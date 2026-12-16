@@ -1,9 +1,6 @@
-import { Injectable, computed, inject, signal } from "@angular/core";
-import {
-  CEG_STATUS_META,
-  MOCK_CEGS,
-  type CegGOM,
-} from "@/components/gom/gerenciamento-cegs/cegs.model";
+import { HttpClient } from "@angular/common/http";
+import { Injectable, computed, effect, inject, signal } from "@angular/core";
+import { CEG_STATUS_META, type CegGOM } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { proximoCodigo } from "@/lib/banco-itens-types";
 import { AssinaturaService } from "./assinatura.service";
 import { ComunidadeService } from "./comunidade.service";
@@ -11,12 +8,23 @@ import { ComunidadeService } from "./comunidade.service";
 /** CEGs da GOM logada — inclui as caixas mercari (CEGs do tipo CAIXA_MERCARI). */
 @Injectable({ providedIn: "root" })
 export class CegsService {
+  private readonly http = inject(HttpClient);
   private readonly assinatura = inject(AssinaturaService);
   private readonly comunidade = inject(ComunidadeService);
 
-  // 🔌 substituir por HttpClient.get(`/api/gom/${gomId}/cegs`)
-  private readonly _cegs = signal<CegGOM[]>(MOCK_CEGS);
+  private readonly _cegs = signal<CegGOM[]>([]);
   readonly cegs = this._cegs.asReadonly();
+
+  constructor() {
+    // Recarrega as CEGs sempre que a comunidade logada mudar.
+    effect(() => {
+      const comunidadeId = this.comunidade.comunidade().id;
+      this.http.get<CegGOM[]>("/api/cegs", { params: { comunidade: comunidadeId } }).subscribe({
+        next: (lista) => this._cegs.set(lista),
+        error: (erro) => console.error("falha ao carregar as CEGs", erro),
+      });
+    });
+  }
 
   readonly caixasMercari = computed(() => this._cegs().filter((c) => c.tipo === "CAIXA_MERCARI"));
 
