@@ -351,7 +351,11 @@ export function brl(v: number) {
 }
 
 export function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("pt-BR", {
+  if (!iso) return "sem prazo";
+  // "2026-06-30" puro é lido como meia-noite UTC (dia 29 no Brasil): força o horário local.
+  const data = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00:00` : iso);
+  if (Number.isNaN(data.getTime())) return "sem prazo";
+  return data.toLocaleDateString("pt-BR", {
     day: "2-digit",
     month: "short",
     year: "2-digit",
