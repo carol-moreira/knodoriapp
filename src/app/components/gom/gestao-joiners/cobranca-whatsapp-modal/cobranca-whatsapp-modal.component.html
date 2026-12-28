@@ -12,7 +12,9 @@
       <div>
         <h2 class="text-sm font-bold">cobrar pelo WhatsApp</h2>
         <p class="text-[11px] text-muted-foreground">
-          {{ devedor() ? devedor()!.nome + " · " + devedor()!.username : "" }}
+          @if (devedor(); as d) {
+            {{ d.nome }} · <app-link-perfil [username]="d.username" />
+          }
         </p>
       </div>
     </div>

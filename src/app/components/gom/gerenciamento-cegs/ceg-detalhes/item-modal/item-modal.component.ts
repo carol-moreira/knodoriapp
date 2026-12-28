@@ -18,6 +18,7 @@ import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS, brl } from "../../cegs.model";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /**
  * Cadastro/edição de um item da CEG: código, nome, valor, avaria e abandono. Na edição mostra
@@ -25,7 +26,13 @@ import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
  */
 @Component({
   selector: "app-item-modal",
-  imports: [DialogComponent, IconDirective, NumberValueDirective, AssinaturaComponent],
+  imports: [
+    LinkPerfilComponent,
+    DialogComponent,
+    IconDirective,
+    NumberValueDirective,
+    AssinaturaComponent,
+  ],
   templateUrl: "./item-modal.component.html",
   styleUrl: "./item-modal.component.scss",
 })

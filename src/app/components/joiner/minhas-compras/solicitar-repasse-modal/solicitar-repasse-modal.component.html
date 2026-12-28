@@ -87,7 +87,7 @@
       @if (destinatario(); as d) {
         <p class="flex items-center gap-1.5 text-[11px] font-medium text-lime-700">
           <svg [appIcon]="icons.UserCheck" class="h-3.5 w-3.5"></svg>
-          {{ d.nome }} · {{ d.username }}
+          {{ d.nome }} · <app-link-perfil [username]="d.username" />
         </p>
       } @else if (codigoInvalido()) {
         <p class="text-[11px] font-medium text-destructive">nenhuma joiner com esse código.</p>

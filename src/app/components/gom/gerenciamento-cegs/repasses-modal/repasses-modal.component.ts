@@ -7,6 +7,7 @@ import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import { REPASSE_META, brl, fmtDate, type CegGOM, type Repasse } from "../cegs.model";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 export interface RepasseUpdate {
   cegId: string;
@@ -15,7 +16,13 @@ export interface RepasseUpdate {
 
 @Component({
   selector: "app-repasses-modal",
-  imports: [DialogComponent, IconDirective, AutofocusDirective, ComprovanteChipComponent],
+  imports: [
+    LinkPerfilComponent,
+    DialogComponent,
+    IconDirective,
+    AutofocusDirective,
+    ComprovanteChipComponent,
+  ],
   templateUrl: "./repasses-modal.component.html",
   styleUrl: "./repasses-modal.component.scss",
 })

@@ -6,7 +6,9 @@
   <div class="flex items-center justify-between border-b border-border/60 px-5 py-4">
     <div>
       <h2 class="text-sm font-bold">solicitar ao admin</h2>
-      <p class="text-[11px] text-muted-foreground">{{ joiner().nome }} · {{ joiner().username }}</p>
+      <p class="text-[11px] text-muted-foreground">
+        {{ joiner().nome }} · <app-link-perfil [username]="joiner().username" />
+      </p>
     </div>
     <button
       type="button"

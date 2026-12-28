@@ -15,6 +15,7 @@ import { IconDirective } from "@/shared/icon.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
 import { EnvioCardComponent } from "../envio-card/envio-card.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** "a fazer" = o que espera a GOM (mesma regra do badge da nav). */
 type Filtro = "A_FAZER" | "TODOS" | StatusEnvio;
@@ -22,7 +23,7 @@ type Filtro = "A_FAZER" | "TODOS" | StatusEnvio;
 /** Rota "/envios" — envios nacionais da comunidade: embalar, cotar, conferir, postar, entregar. */
 @Component({
   selector: "app-gom-envios",
-  imports: [IconDirective, NumberValueDirective, EnvioCardComponent],
+  imports: [LinkPerfilComponent, IconDirective, NumberValueDirective, EnvioCardComponent],
   templateUrl: "./gom-envios.component.html",
   styleUrl: "./gom-envios.component.scss",
 })

@@ -6,6 +6,7 @@ import { inputValue } from "@/shared/dom";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { ITEM_META, type SolicitacaoGOM } from "@/lib/gom-types";
 import { INPUT_CLS, type CegGOM } from "../../gerenciamento-cegs/cegs.model";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** "NOVA" = abrir a próxima caixa mercari ao confirmar. */
 export interface ConfirmarCompra {
@@ -18,7 +19,7 @@ const MAX_PROOF_BYTES = 4 * 1024 * 1024;
 
 @Component({
   selector: "app-confirmar-compra-modal",
-  imports: [DialogComponent, IconDirective],
+  imports: [LinkPerfilComponent, DialogComponent, IconDirective],
   templateUrl: "./confirmar-compra-modal.component.html",
   styleUrl: "./confirmar-compra-modal.component.scss",
 })

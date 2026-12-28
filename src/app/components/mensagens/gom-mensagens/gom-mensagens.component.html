@@ -52,11 +52,7 @@
           (click)="selecionadaId.set(item.conversa.id)"
           [class]="itemClass(item)"
         >
-          <div
-            class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-primary/15 text-xs font-bold text-primary"
-          >
-            {{ iniciais(item.conversa.joinerNome) }}
-          </div>
+          <app-avatar [nome]="item.conversa.joinerNome" class="h-10 w-10 rounded-2xl text-xs" />
           <div class="min-w-0 flex-1">
             <div class="flex items-baseline gap-2">
               <p class="min-w-0 flex-1 truncate text-sm font-semibold">
@@ -110,17 +106,12 @@
         >
           <svg [appIcon]="icons.ArrowLeft" class="h-4 w-4"></svg>
         </button>
-        <div
-          class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-primary/15 text-xs font-bold text-primary"
-        >
-          {{ iniciais(c.joinerNome) }}
-        </div>
+        <app-avatar [nome]="c.joinerNome" class="h-10 w-10 rounded-2xl text-xs" />
         <div class="min-w-0">
           <p class="truncate text-sm font-semibold">{{ c.joinerNome }}</p>
           <p class="text-[11px] text-muted-foreground">
-            {{ c.joinerUsername }} · {{ pedidosDaJoiner().length }} pedido{{
-              pedidosDaJoiner().length !== 1 ? "s" : ""
-            }}
+            <app-link-perfil [username]="c.joinerUsername" /> ·
+            {{ pedidosDaJoiner().length }} pedido{{ pedidosDaJoiner().length !== 1 ? "s" : "" }}
           </p>
         </div>
       </header>

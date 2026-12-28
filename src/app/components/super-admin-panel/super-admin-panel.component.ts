@@ -17,6 +17,8 @@ import {
   Users,
   X,
 } from "lucide-angular";
+import { AvatarComponent } from "@/shared/avatar/avatar.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 
@@ -105,7 +107,7 @@ type RoleFilter = Role | "ALL";
 
 @Component({
   selector: "app-super-admin-panel",
-  imports: [IconDirective],
+  imports: [LinkPerfilComponent, AvatarComponent, IconDirective],
   templateUrl: "./super-admin-panel.component.html",
   styleUrl: "./super-admin-panel.component.scss",
 })
@@ -167,10 +169,6 @@ export class SuperAdminPanelComponent {
         u.id === id ? { ...u, status: u.status === "ATIVO" ? "SUSPENSO" : "ATIVO" } : u,
       ),
     );
-  }
-
-  protected initials(username: string): string {
-    return username.slice(0, 2).toUpperCase();
   }
 
   protected sidebarClass(id: SidebarId): string {

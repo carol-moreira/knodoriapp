@@ -55,14 +55,12 @@
                 <!-- Usuário -->
                 <td class="px-5 py-3.5">
                   <div class="flex items-center gap-3">
-                    <div
-                      class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-xs font-bold text-primary"
-                    >
-                      {{ iniciais(u.nome) }}
-                    </div>
+                    <app-avatar [nome]="u.nome" class="h-8 w-8 rounded-xl text-xs" />
                     <div>
                       <p class="font-semibold">{{ u.nome }}</p>
-                      <p class="text-xs text-muted-foreground">{{ u.username }}</p>
+                      <p class="text-xs text-muted-foreground">
+                        <app-link-perfil [username]="u.username" />
+                      </p>
                     </div>
                   </div>
                 </td>

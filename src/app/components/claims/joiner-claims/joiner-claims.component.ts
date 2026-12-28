@@ -9,11 +9,18 @@ import { IconDirective } from "@/shared/icon.directive";
 import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { ClaimChatComponent } from "../claim-chat/claim-chat.component";
 import { RodadaStatusComponent } from "../rodada-status/rodada-status.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** Rota "/claims" — rodadas de claims: chat + status dos meus claims. */
 @Component({
   selector: "app-joiner-claims",
-  imports: [IconDirective, ClaimChatComponent, RodadaStatusComponent, ComprovanteChipComponent],
+  imports: [
+    LinkPerfilComponent,
+    IconDirective,
+    ClaimChatComponent,
+    RodadaStatusComponent,
+    ComprovanteChipComponent,
+  ],
   templateUrl: "./joiner-claims.component.html",
   styleUrl: "./joiner-claims.component.scss",
 })

@@ -80,9 +80,11 @@
               <span class="shrink-0 text-sm font-bold tabular-nums">{{ brl(s.valorBrl) }}</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
-              <span class="font-medium">{{ s.remetente.username }}</span>
+              <span class="font-medium"><app-link-perfil [username]="s.remetente.username" /></span>
               <svg [appIcon]="icons.ArrowRight" class="h-3 w-3 text-muted-foreground"></svg>
-              <span class="font-medium">{{ s.destinatario.username }}</span>
+              <span class="font-medium"
+                ><app-link-perfil [username]="s.destinatario.username"
+              /></span>
               <span class="font-mono text-[10px] text-muted-foreground">
                 {{ s.destinatario.codigo }}
               </span>
@@ -177,9 +179,13 @@
                 </td>
                 <td class="px-4 py-3.5">
                   <div class="flex items-center gap-1.5 whitespace-nowrap text-xs">
-                    <span class="font-medium">{{ s.remetente.username }}</span>
+                    <span class="font-medium"
+                      ><app-link-perfil [username]="s.remetente.username"
+                    /></span>
                     <svg [appIcon]="icons.ArrowRight" class="h-3 w-3 text-muted-foreground"></svg>
-                    <span class="font-medium">{{ s.destinatario.username }}</span>
+                    <span class="font-medium"
+                      ><app-link-perfil [username]="s.destinatario.username"
+                    /></span>
                   </div>
                   <p class="mt-0.5 font-mono text-[10px] text-muted-foreground">
                     {{ s.destinatario.codigo }}

@@ -6,9 +6,9 @@
         @if (visao() === "gom") {
           <p class="text-[15px] font-bold leading-snug sm:text-sm">
             {{ envio().joinerNome }}
-            <span class="text-xs font-normal text-muted-foreground">{{
-              envio().joinerUsername
-            }}</span>
+            <span class="text-xs font-normal text-muted-foreground"
+              ><app-link-perfil [username]="envio().joinerUsername"
+            /></span>
           </p>
         } @else {
           <p class="text-[15px] font-bold leading-snug sm:text-sm">

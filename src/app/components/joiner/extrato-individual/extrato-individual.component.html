@@ -56,7 +56,7 @@
                 <span>·</span>
                 <span>{{ t.formaPagamento === "pix" ? "PIX" : "cartão " + t.parcelas + "×" }}</span>
                 <span>·</span>
-                <span>{{ t.gomUsername }}</span>
+                <span><app-link-perfil [username]="t.gomUsername" /></span>
               </div>
               @if (t.rastreio) {
                 <div class="flex items-center gap-1 text-[10px] font-medium text-lime-600">

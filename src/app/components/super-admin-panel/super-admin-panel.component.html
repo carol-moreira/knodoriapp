@@ -90,14 +90,12 @@
             <tr class="border-t border-border/60 transition hover:bg-primary/5">
               <td class="px-6 py-4">
                 <div class="flex items-center gap-3">
-                  <div
-                    class="grid h-9 w-9 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground ring-2 ring-primary/20"
-                  >
-                    {{ initials(u.username) }}
-                  </div>
+                  <app-avatar [nome]="u.nome" class="h-9 w-9 rounded-full text-xs" />
                   <div>
                     <div class="font-semibold text-foreground">{{ u.nome }}</div>
-                    <div class="text-xs text-muted-foreground">&#64;{{ u.username }}</div>
+                    <div class="text-xs text-muted-foreground">
+                      <app-link-perfil [username]="'@' + u.username" />
+                    </div>
                   </div>
                 </div>
               </td>
@@ -171,15 +169,11 @@
       <div class="cozy-card w-full max-w-lg p-6" (click)="$event.stopPropagation()">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <div
-              class="grid h-9 w-9 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground ring-2 ring-primary/20"
-            >
-              {{ initials(sel.username) }}
-            </div>
+            <app-avatar [nome]="sel.nome" class="h-9 w-9 rounded-full text-xs" />
             <div>
               <div class="text-sm font-bold">{{ sel.nome }}</div>
               <div class="text-xs text-muted-foreground">
-                &#64;{{ sel.username }} · {{ sel.role }}
+                <app-link-perfil [username]="'@' + sel.username" /> · {{ sel.role }}
               </div>
             </div>
           </div>

@@ -20,6 +20,7 @@ import {
 import { ClaimsService } from "@/services/claims.service";
 import { IconDirective } from "@/shared/icon.directive";
 import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 interface LinhaChat {
   mensagem: ClaimMensagem;
@@ -33,7 +34,7 @@ interface LinhaChat {
  */
 @Component({
   selector: "app-claim-chat",
-  imports: [IconDirective],
+  imports: [LinkPerfilComponent, IconDirective],
   templateUrl: "./claim-chat.component.html",
   styleUrl: "./claim-chat.component.scss",
 })

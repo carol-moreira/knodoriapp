@@ -22,15 +22,12 @@
       @for (gom of gomsAtivas; track gom.id) {
         <div class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
           <div class="flex items-center gap-3 min-w-0">
-            <!-- Avatar iniciais -->
-            <div
-              class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-xs font-bold text-primary-foreground"
-            >
-              {{ gom.nome.slice(0, 2).toUpperCase() }}
-            </div>
+            <app-avatar [nome]="gom.nome" class="h-9 w-9 rounded-xl text-xs" />
             <div class="min-w-0">
               <p class="text-sm font-semibold truncate">{{ gom.nome }}</p>
-              <p class="text-xs text-muted-foreground">{{ gom.username }}</p>
+              <p class="text-xs text-muted-foreground">
+                <app-link-perfil [username]="gom.username" />
+              </p>
             </div>
           </div>
           <div class="flex items-center gap-3 shrink-0">
@@ -79,7 +76,7 @@
                 </span>
               </div>
               <p class="mt-0.5 text-xs text-muted-foreground">
-                {{ ticket.autorNome }} {{ ticket.autorUsername }} ·
+                {{ ticket.autorNome }} <app-link-perfil [username]="ticket.autorUsername" /> ·
                 {{ fmtDateTime(ticket.dataCriacao) }}
               </p>
               @if (ticket.status !== "RESOLVIDO") {
@@ -161,7 +158,9 @@
             <div class="min-w-0 flex-1 space-y-0.5">
               <div class="flex items-center gap-2">
                 <p class="text-sm font-semibold">{{ sol.nome }}</p>
-                <span class="text-xs text-muted-foreground">{{ sol.username }}</span>
+                <span class="text-xs text-muted-foreground"
+                  ><app-link-perfil [username]="sol.username"
+                /></span>
               </div>
               <p class="text-xs text-muted-foreground">
                 {{ sol.email }} · {{ fmtDate(sol.dataSolicitacao) }}

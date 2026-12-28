@@ -22,10 +22,11 @@ import {
   itensComQuantidade,
   type PedidoJoiner,
 } from "../minhas-compras.model";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 @Component({
   selector: "app-solicitar-repasse-modal",
-  imports: [DialogComponent, IconDirective, ComprovanteChipComponent],
+  imports: [LinkPerfilComponent, DialogComponent, IconDirective, ComprovanteChipComponent],
   templateUrl: "./solicitar-repasse-modal.component.html",
   styleUrl: "./solicitar-repasse-modal.component.scss",
 })

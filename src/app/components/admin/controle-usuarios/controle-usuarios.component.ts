@@ -4,6 +4,7 @@ import type { GlobalUser } from "@/lib/admin-types";
 import type { UserRole } from "@/lib/auth";
 import { UsuariosService } from "@/services/usuarios.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
+import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import {
@@ -11,19 +12,21 @@ import {
   ROLE_OPTIONS,
   STATUS_META,
   fmtDate,
-  iniciais,
   type PendingRoleChange,
   type UserEdit,
 } from "./controle-usuarios.model";
 import { SolicitacoesModeracaoComponent } from "../solicitacoes-moderacao/solicitacoes-moderacao.component";
 import { EditUserDialogComponent } from "./edit-user-dialog/edit-user-dialog.component";
 import { RoleChangeDialogComponent } from "./role-change-dialog/role-change-dialog.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 type RoleFilter = UserRole | "TODOS";
 
 @Component({
   selector: "app-controle-usuarios",
   imports: [
+    AvatarComponent,
+    LinkPerfilComponent,
     IconDirective,
     EditUserDialogComponent,
     RoleChangeDialogComponent,
@@ -41,7 +44,6 @@ export class ControleUsuariosComponent {
   protected readonly STATUS_META = STATUS_META;
   protected readonly roleOptions = ROLE_OPTIONS;
   protected readonly roleFilters: RoleFilter[] = ["TODOS", "ADMIN", "GOM", "JOINER"];
-  protected readonly iniciais = iniciais;
   protected readonly fmtDate = fmtDate;
   protected readonly val = inputValue;
 

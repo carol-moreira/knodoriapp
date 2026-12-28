@@ -8,11 +8,18 @@ import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { brl } from "../../cegs.model";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** Claims da CEG vistos joiner a joiner, um por um, com totais e pagamento. */
 @Component({
   selector: "app-claims-joiner-modal",
-  imports: [DialogComponent, IconDirective, AssinaturaComponent, ComprovanteChipComponent],
+  imports: [
+    LinkPerfilComponent,
+    DialogComponent,
+    IconDirective,
+    AssinaturaComponent,
+    ComprovanteChipComponent,
+  ],
   templateUrl: "./claims-joiner-modal.component.html",
   styleUrl: "./claims-joiner-modal.component.scss",
 })

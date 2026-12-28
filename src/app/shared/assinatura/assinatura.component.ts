@@ -2,6 +2,7 @@ import { Component, computed, input } from "@angular/core";
 import { PenLine } from "lucide-angular";
 import type { Autoria } from "@/lib/autoria";
 import { IconDirective } from "../icon.directive";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /**
  * Assinatura de uma alteração: "✎ confirmado por @liapark · 21 out, 14:02".
@@ -11,7 +12,7 @@ import { IconDirective } from "../icon.directive";
  */
 @Component({
   selector: "app-assinatura",
-  imports: [IconDirective],
+  imports: [LinkPerfilComponent, IconDirective],
   templateUrl: "./assinatura.component.html",
   styleUrl: "./assinatura.component.scss",
 })

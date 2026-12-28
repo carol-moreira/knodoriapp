@@ -21,7 +21,9 @@
           {{ TIPO[s.tipo].label }}
         </span>
         <span class="text-sm font-semibold">{{ s.joinerNome }}</span>
-        <span class="text-xs text-muted-foreground">{{ s.joinerUsername }}</span>
+        <span class="text-xs text-muted-foreground"
+          ><app-link-perfil [username]="s.joinerUsername"
+        /></span>
         <span class="text-xs text-muted-foreground">· {{ s.comunidadeNome }}</span>
       </div>
       <blockquote class="rounded-xl bg-muted/50 px-3 py-2 text-sm">“{{ s.motivo }}”</blockquote>
@@ -69,7 +71,11 @@
           <span [class]="'cozy-pill text-[10px] font-semibold ' + STATUS[s.status].badge">
             {{ STATUS[s.status].label }}
           </span>
-          <span>{{ TIPO[s.tipo].label }} de {{ s.joinerUsername }} ({{ s.comunidadeNome }})</span>
+          <span
+            >{{ TIPO[s.tipo].label }} de <app-link-perfil [username]="s.joinerUsername" /> ({{
+              s.comunidadeNome
+            }})</span
+          >
           @if (s.decididoPor; as por) {
             <span class="text-[10px] text-muted-foreground">
               <app-assinatura [por]="por" acao="decidido por" />

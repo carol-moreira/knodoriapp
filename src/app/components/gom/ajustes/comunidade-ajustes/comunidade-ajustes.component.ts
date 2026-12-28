@@ -4,16 +4,18 @@ import { PAPEL_META, STATUS_MEMBRO_META } from "@/lib/comunidade-types";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { AssinaturaService } from "@/services/assinatura.service";
+import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** Dados da comunidade + cadastro das administradoras (só a dona gerencia). */
 @Component({
   selector: "app-comunidade-ajustes",
-  imports: [IconDirective, AssinaturaComponent],
+  imports: [AvatarComponent, LinkPerfilComponent, IconDirective, AssinaturaComponent],
   templateUrl: "./comunidade-ajustes.component.html",
   styleUrl: "./comunidade-ajustes.component.scss",
 })

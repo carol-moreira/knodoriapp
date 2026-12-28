@@ -101,7 +101,7 @@
             <div class="min-w-0 flex-1 space-y-1">
               <p class="text-sm font-semibold">{{ s.joinerNome }}</p>
               <p class="text-xs text-muted-foreground">
-                {{ s.joinerUsername }} ·
+                <app-link-perfil [username]="s.joinerUsername" /> ·
                 {{ s.formaPagamento === "pix" ? "PIX" : "cartão " + s.parcelas + "×" }} ·
                 {{ fmtDate(s.dataSolicitacao) }}
               </p>

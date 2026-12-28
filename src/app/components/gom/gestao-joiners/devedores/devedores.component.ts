@@ -6,14 +6,22 @@ import {
   brl,
   type Devedor,
 } from "@/services/cobrancas.service";
+import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { CobrancaWhatsappModalComponent } from "../cobranca-whatsapp-modal/cobranca-whatsapp-modal.component";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** Joiners com pagamentos pendentes (itens, fretes e taxas) + cobrança pelo WhatsApp. */
 @Component({
   selector: "app-devedores",
-  imports: [IconDirective, CobrancaWhatsappModalComponent, AssinaturaComponent],
+  imports: [
+    AvatarComponent,
+    LinkPerfilComponent,
+    IconDirective,
+    CobrancaWhatsappModalComponent,
+    AssinaturaComponent,
+  ],
   templateUrl: "./devedores.component.html",
   styleUrl: "./devedores.component.scss",
 })
@@ -28,15 +36,6 @@ export class DevedoresComponent {
   protected readonly cobrando = computed<Devedor | null>(
     () => this.cobrancas.devedores().find((d) => d.joinerId === this.cobrandoId()) ?? null,
   );
-
-  protected iniciais(nome: string): string {
-    return nome
-      .split(" ")
-      .slice(0, 2)
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase();
-  }
 
   protected fmtDataHora(iso: string): string {
     return new Date(iso).toLocaleString("pt-BR", {

@@ -5,6 +5,7 @@ import { AuthService } from "@/services/auth.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { IconDirective } from "@/shared/icon.directive";
 import { DashboardSectionComponent } from "./dashboard-section/dashboard-section.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 // ---------------------------------------------------------------------------
 // Tipos e mocks locais
@@ -70,7 +71,7 @@ interface PipelineRow {
 
 @Component({
   selector: "app-gom-dashboard",
-  imports: [IconDirective, DashboardSectionComponent],
+  imports: [LinkPerfilComponent, IconDirective, DashboardSectionComponent],
   templateUrl: "./gom-dashboard.component.html",
   styleUrl: "./gom-dashboard.component.scss",
 })

@@ -6,11 +6,12 @@ import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS } from "../../gerenciamento-cegs/cegs.model";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** GOM solicita remoção ou banimento de uma joiner — com motivo obrigatório, para o admin. */
 @Component({
   selector: "app-moderacao-modal",
-  imports: [DialogComponent, IconDirective],
+  imports: [LinkPerfilComponent, DialogComponent, IconDirective],
   templateUrl: "./moderacao-modal.component.html",
   styleUrl: "./moderacao-modal.component.scss",
 })

@@ -31,10 +31,17 @@ import {
   itensComQuantidade,
   type PedidoJoiner,
 } from "../minhas-compras.model";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 @Component({
   selector: "app-pedido-card",
-  imports: [IconDirective, ImageLightboxComponent, RouterLink, ComprovanteChipComponent],
+  imports: [
+    LinkPerfilComponent,
+    IconDirective,
+    ImageLightboxComponent,
+    RouterLink,
+    ComprovanteChipComponent,
+  ],
   templateUrl: "./pedido-card.component.html",
   styleUrl: "./pedido-card.component.scss",
 })

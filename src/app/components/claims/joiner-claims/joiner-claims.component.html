@@ -98,7 +98,9 @@
               <svg [appIcon]="icons.IdCard" class="h-3.5 w-3.5"></svg>
               seus claims saem com
             </p>
-            <p class="text-xs font-semibold">{{ p.nome }} · {{ p.username }}</p>
+            <p class="text-xs font-semibold">
+              {{ p.nome }} · <app-link-perfil [username]="p.username" />
+            </p>
             <p class="text-[11px] text-muted-foreground">
               {{ p.telefone ?? "sem whatsapp — adicione no seu perfil" }}
             </p>

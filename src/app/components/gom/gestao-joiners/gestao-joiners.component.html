@@ -39,21 +39,19 @@
           (click)="toggle(joiner.id)"
         >
           <!-- Avatar / inicial -->
-          <div
-            class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-primary/10 text-sm font-bold text-primary"
-          >
-            @if (joiner.avatarUrl) {
-              <img [src]="joiner.avatarUrl" alt="" class="h-10 w-10 rounded-2xl object-cover" />
-            } @else {
-              {{ iniciais(joiner.nome) }}
-            }
-          </div>
+          <app-avatar
+            [src]="joiner.avatarUrl"
+            [nome]="joiner.nome"
+            class="h-10 w-10 rounded-2xl text-sm"
+          />
 
           <!-- Info principal -->
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <p class="font-semibold">{{ joiner.nome }}</p>
-              <p class="text-xs text-muted-foreground">{{ joiner.username }}</p>
+              <p class="text-xs text-muted-foreground">
+                <app-link-perfil [username]="joiner.username" />
+              </p>
               <span
                 [class]="
                   'cozy-pill text-[10px] font-semibold ' + CONTA_META[joiner.statusConta].badge

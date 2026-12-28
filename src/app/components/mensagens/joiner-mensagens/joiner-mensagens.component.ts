@@ -3,13 +3,15 @@ import { MessageCircle } from "lucide-angular";
 import { AuthService } from "@/services/auth.service";
 import { MensagensService } from "@/services/mensagens.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
+import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { ChatThreadComponent, type NovaMensagem } from "../chat-thread/chat-thread.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** Rota "/mensagens" — conversa da joiner com a GOM. */
 @Component({
   selector: "app-joiner-mensagens",
-  imports: [IconDirective, ChatThreadComponent],
+  imports: [AvatarComponent, LinkPerfilComponent, IconDirective, ChatThreadComponent],
   templateUrl: "./joiner-mensagens.component.html",
   styleUrl: "./joiner-mensagens.component.scss",
 })

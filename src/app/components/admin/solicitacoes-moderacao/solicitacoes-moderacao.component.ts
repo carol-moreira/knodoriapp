@@ -9,11 +9,12 @@ import { ModeracaoService } from "@/services/moderacao.service";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { IconDirective } from "@/shared/icon.directive";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** Fila do admin: pedidos de remoção/banimento de joiners enviados pelas GOMs. */
 @Component({
   selector: "app-solicitacoes-moderacao",
-  imports: [IconDirective, AssinaturaComponent],
+  imports: [LinkPerfilComponent, IconDirective, AssinaturaComponent],
   templateUrl: "./solicitacoes-moderacao.component.html",
   styleUrl: "./solicitacoes-moderacao.component.scss",
 })

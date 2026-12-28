@@ -17,7 +17,7 @@
                 @if (linha.mensagem.tipo === "CLAIM") {
                   <svg [appIcon]="icons.Hand" class="h-3 w-3 text-amber-600"></svg>
                 }
-                {{ linha.mensagem.autorUsername }}
+                <app-link-perfil [username]="linha.mensagem.autorUsername" />
               </p>
             }
             <p class="whitespace-pre-line wrap-break-word text-sm leading-snug">

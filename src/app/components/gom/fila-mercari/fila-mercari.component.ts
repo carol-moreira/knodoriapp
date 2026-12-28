@@ -12,6 +12,7 @@ import { IconDirective } from "@/shared/icon.directive";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { inputValue } from "@/shared/dom";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 // ---------------------------------------------------------------------------
 // Filtros
@@ -33,7 +34,7 @@ export interface StatusChange {
 
 @Component({
   selector: "app-fila-mercari",
-  imports: [IconDirective, AssinaturaComponent, ComprovanteChipComponent],
+  imports: [LinkPerfilComponent, IconDirective, AssinaturaComponent, ComprovanteChipComponent],
   templateUrl: "./fila-mercari.component.html",
   styleUrl: "./fila-mercari.component.scss",
 })

@@ -23,16 +23,14 @@
     <div class="divide-y divide-border/50">
       @for (d of cobrancas.devedores(); track d.joinerId) {
         <div class="flex flex-wrap items-center gap-3 px-5 py-3.5">
-          <div
-            class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-xs font-bold text-primary"
-          >
-            {{ iniciais(d.nome) }}
-          </div>
+          <app-avatar [nome]="d.nome" class="h-9 w-9 rounded-xl text-xs" />
 
           <div class="min-w-0 flex-1">
             <p class="text-sm font-semibold">
               {{ d.nome }}
-              <span class="text-xs font-normal text-muted-foreground">{{ d.username }}</span>
+              <span class="text-xs font-normal text-muted-foreground"
+                ><app-link-perfil [username]="d.username"
+              /></span>
             </p>
             <div class="mt-1 flex flex-wrap items-center gap-1">
               @for (debito of d.debitos; track debito.id) {

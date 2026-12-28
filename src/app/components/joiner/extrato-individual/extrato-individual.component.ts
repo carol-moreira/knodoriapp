@@ -2,6 +2,7 @@ import { Component } from "@angular/core";
 import { CheckCircle2, Clock, CreditCard, Package, TrendingUp, Truck } from "lucide-angular";
 import { IconDirective } from "@/shared/icon.directive";
 import { ExtratoSectionComponent } from "./extrato-section/extrato-section.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -119,7 +120,7 @@ function brl(v: number) {
 
 @Component({
   selector: "app-extrato-individual",
-  imports: [IconDirective, ExtratoSectionComponent],
+  imports: [LinkPerfilComponent, IconDirective, ExtratoSectionComponent],
   templateUrl: "./extrato-individual.component.html",
   styleUrl: "./extrato-individual.component.scss",
 })

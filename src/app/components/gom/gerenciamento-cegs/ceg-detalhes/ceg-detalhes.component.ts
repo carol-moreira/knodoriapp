@@ -52,6 +52,7 @@ import {
   type Repasse,
 } from "../cegs.model";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 export const AVISO_OPCOES = [0, 5, 15, 30, 60];
 
@@ -62,6 +63,7 @@ export const AVISO_OPCOES = [0, 5, 15, 30, 60];
 @Component({
   selector: "app-ceg-detalhes",
   imports: [
+    LinkPerfilComponent,
     IconDirective,
     RouterLink,
     RodadaStatusComponent,

@@ -5,11 +5,12 @@ import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import { DIALOG_CONTENT_CLS, DIALOG_OVERLAY_CLS, type UserEdit } from "../controle-usuarios.model";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** Modal de edição de nome/e-mail do usuário. */
 @Component({
   selector: "app-edit-user-dialog",
-  imports: [DialogComponent, IconDirective],
+  imports: [LinkPerfilComponent, DialogComponent, IconDirective],
   templateUrl: "./edit-user-dialog.component.html",
   styleUrl: "./edit-user-dialog.component.scss",
 })

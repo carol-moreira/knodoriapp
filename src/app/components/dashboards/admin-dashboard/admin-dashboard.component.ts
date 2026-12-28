@@ -12,8 +12,10 @@ import {
 } from "lucide-angular";
 import { MOCK_USERS } from "@/lib/admin-types";
 import { AuthService } from "@/services/auth.service";
+import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { PainelSectionComponent } from "./painel-section/painel-section.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 // ---------------------------------------------------------------------------
 // Tipos locais (dashboard operacional)
@@ -157,7 +159,7 @@ const PRIORIDADE_META: Record<TicketPrioridade, { label: string; badge: string }
 
 @Component({
   selector: "app-admin-dashboard",
-  imports: [IconDirective, PainelSectionComponent],
+  imports: [AvatarComponent, LinkPerfilComponent, IconDirective, PainelSectionComponent],
   templateUrl: "./admin-dashboard.component.html",
   styleUrl: "./admin-dashboard.component.scss",
 })

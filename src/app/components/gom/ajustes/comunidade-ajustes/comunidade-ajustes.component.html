@@ -69,15 +69,13 @@
     <ul class="divide-y divide-border/60 rounded-2xl border border-border/60">
       @for (m of membros(); track m.id) {
         <li class="flex flex-wrap items-center gap-3 px-4 py-3">
-          <div
-            class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/15 text-xs font-bold text-primary"
-          >
-            {{ m.nome.slice(0, 2).toUpperCase() }}
-          </div>
+          <app-avatar [nome]="m.nome" class="h-9 w-9 rounded-xl text-xs" />
           <div class="min-w-0 flex-1">
             <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
               {{ m.nome }}
-              <span class="text-xs font-normal text-muted-foreground">{{ m.username }}</span>
+              <span class="text-xs font-normal text-muted-foreground"
+                ><app-link-perfil [username]="m.username"
+              /></span>
               @if (m.id === user()?.id) {
                 <span class="text-[10px] font-medium text-muted-foreground">(você)</span>
               }

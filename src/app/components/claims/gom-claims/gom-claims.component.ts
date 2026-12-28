@@ -8,6 +8,7 @@ import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { ClaimChatComponent } from "../claim-chat/claim-chat.component";
 import { RodadaStatusComponent } from "../rodada-status/rodada-status.component";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 interface FilaItem {
   itemId: string;
@@ -20,7 +21,13 @@ interface FilaItem {
 /** Rota "/claims" — salas de claims: chat da rodada + moderação dos claims. */
 @Component({
   selector: "app-gom-claims",
-  imports: [IconDirective, ClaimChatComponent, RodadaStatusComponent, AssinaturaComponent],
+  imports: [
+    LinkPerfilComponent,
+    IconDirective,
+    ClaimChatComponent,
+    RodadaStatusComponent,
+    AssinaturaComponent,
+  ],
   templateUrl: "./gom-claims.component.html",
   styleUrl: "./gom-claims.component.scss",
 })

@@ -4,6 +4,7 @@ import { ITEM_META, type ItemKey, type SolicitacaoGOM } from "@/lib/gom-types";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 function brl(v: number) {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -25,7 +26,7 @@ export interface ComunicadoConfirm {
 
 @Component({
   selector: "app-comunicado-modal",
-  imports: [DialogComponent, IconDirective],
+  imports: [LinkPerfilComponent, DialogComponent, IconDirective],
   templateUrl: "./comunicado-modal.component.html",
   styleUrl: "./comunicado-modal.component.scss",
 })

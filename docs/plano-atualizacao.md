@@ -13,6 +13,7 @@ atual passar em todas as suas verificações. Siga o CLAUDE.md; onde ele divergi
 `git log`. Continue da primeira etapa não concluída.
 
 **Ciclo de cada etapa**
+
 1. Leia o código envolvido antes de editar. Os caminhos citados aqui podem ter mudado.
 2. Implemente só o escopo da etapa.
 3. Rode `npm run lint` e `npm run build`, aplique as migrações com `--local` e faça as
@@ -25,6 +26,7 @@ atual passar em todas as suas verificações. Siga o CLAUDE.md; onde ele divergi
 branch deste plano.
 
 **Proibido**
+
 - `git push`, PR, merge, deploy, qualquer comando `--remote` ou alteração na conta Cloudflare.
 - Comandos que descartem trabalho (`git reset --hard`, `git checkout --`, `git clean`,
   `git stash drop`) e apagar o banco local sem antes copiá-lo.
@@ -33,6 +35,7 @@ branch deste plano.
 - Editar uma migração já commitada: crie outra, com o próximo número.
 
 **Quando algo falhar**
+
 - Investigue a causa. Se três abordagens diferentes não resolverem, registre a etapa como
   "bloqueada" com o erro, sem commitar código quebrado como concluído. Siga apenas para etapas que
   não dependam dela.
@@ -90,6 +93,7 @@ branch deste plano.
   restritas. `/api/pricing` passa a exigir sessão.
 
 **Verificação**
+
 - Joiner em `/fila`, `/membros`, `/usuarios` e `/sistema` vê o 404.
 - `/cegs` mostra a tela certa por role, inclusive ao recarregar e ao trocar de conta.
 - URLs antigas e links de notificação abrem a página nova. `/api/pricing` sem sessão → 401.
@@ -134,6 +138,7 @@ status ou dados de compras. Conta suspensa, com onboarding pendente ou inexisten
 Um @ antigo leva ao perfil atual da dona.
 
 **Página `/perfil/:username`** (sem `@` na URL), no estilo do X (antigo Twitter):
+
 - Capa, avatar sobreposto, nome, @, faves, wishlist e "na KNODORI desde <mês/ano>". Botão "editar
   perfil" só no próprio perfil.
 - A capa é um campo novo e opcional, com as validações do avatar; sem imagem, gradiente do tema.
@@ -141,6 +146,7 @@ Um @ antigo leva ao perfil atual da dona.
   invente seguidores, posts nem outras funções do X.
 
 **Edição**
+
 - Abre sobre a página de perfil, com "salvar" no topo, em tela cheia no celular. Ao salvar, a
   página reflete os dados; se o @ mudou, a URL também. Avise antes de descartar alterações.
 - Junto do @, mostre a regra dos 30 dias; dentro do prazo, desabilite o campo e informe a data.
@@ -159,6 +165,7 @@ scroll do `<body>` em `DialogComponent`. Se a causa estiver nele, corrija lá e 
 diálogos.
 
 **Verificação**
+
 - A resposta da API de perfis não contém campos privados.
 - Recarregar `/perfil/ana.k` (com ponto) funciona no dev e no `npm run preview`.
 - Em 360×640 e em desktop baixo, a edição rola até o fim, a página de trás não rola, e o scroll
@@ -192,18 +199,19 @@ diálogos.
 Regra: nenhum dado restrito a um role ou a uma pessoa fica no bundle. Ele vem do D1, pela API, com
 sessão e role validados.
 
-| Etapa | Domínio |
-|---|---|
-| 7 | Admin: usuários, moderação, métricas, logs e chaves de API |
-| 8 | Comunidade, equipe e membros |
-| 9 | CEGs (a leitura já existe em `GET /api/cegs`), itens, banco de itens e novidades |
-| 10 | Comprovantes e claims |
-| 11 | Pedidos mercari, caixas e repasses |
-| 12 | Envios |
-| 13 | Financeiro, cobranças e extrato |
-| 14 | Mensagens e notificações |
+| Etapa | Domínio                                                                          |
+| ----- | -------------------------------------------------------------------------------- |
+| 7     | Admin: usuários, moderação, métricas, logs e chaves de API                       |
+| 8     | Comunidade, equipe e membros                                                     |
+| 9     | CEGs (a leitura já existe em `GET /api/cegs`), itens, banco de itens e novidades |
+| 10    | Comprovantes e claims                                                            |
+| 11    | Pedidos mercari, caixas e repasses                                               |
+| 12    | Envios                                                                           |
+| 13    | Financeiro, cobranças e extrato                                                  |
+| 14    | Mensagens e notificações                                                         |
 
 **Em cada uma**
+
 - Migre de ponta a ponta: leitura, escrita, tela e remoção do mock. Use as tabelas da migração
   0001, conferindo o schema antes. Organize as rotas por domínio em `server/`.
 - Mova os dados de exemplo para `seeds/` e apague os arrays do cliente, inclusive os de `data` em
@@ -216,6 +224,7 @@ sessão e role validados.
 - Grave a autoria na tabela `auditoria` quando a ação altera dados.
 
 **Acesso**
+
 - JOINER: só os próprios pedidos, claims, envios, pagamentos, mensagens e notificações, e as CEGs
   das comunidades em que participa. Nunca o contato de outra joiner.
 - GOM: só a própria comunidade (`comunidadeId` da sessão). Ações exclusivas da dona verificam
@@ -224,6 +233,7 @@ sessão e role validados.
   servidor, com limite de tentativas. Conta admin sem senha precisa criá-la antes.
 
 **Particularidades**
+
 - Comprovantes: use um binding R2 com a simulação local do `wrangler dev`, com upload e download
   pelo Worker e acesso conferido por registro. Limite de 25 MB por arquivo; valide o tipo no
   servidor pelo conteúdo. Não crie o bucket real: registre em "Pendências para a Carol" que ele é
@@ -233,6 +243,7 @@ sessão e role validados.
 - Métricas e logs sem fonte real: mostre estado vazio, sem números inventados.
 
 **Verificação de cada domínio**
+
 - Chamando a API direto, com duas joiners e GOMs de duas comunidades: sem sessão → 401; role
   errado → 403; id alheio → 404, na leitura e na escrita.
 - O fluxo principal funciona na tela e continua lá depois de recarregar.
@@ -254,24 +265,24 @@ sessão e role validados.
 
 Situação: pendente · em andamento · concluída · bloqueada
 
-| Etapa | Situação | Commit | Testado / não testado |
-|---|---|---|---|
-| 0 · Preparação | concluída | 62dfb62, c7295df | Testado: lint, build, migrações locais, login por API dos 3 roles e das 2 comunidades. Backup do banco local feito antes. |
-| 1 · URLs e acesso | concluída | c30fdf4 | Testado no Chrome (build de produção + Worker local): 404 por role, tela certa por role, recarregar, troca de conta, URLs antigas com query, notificações, /api/pricing sem sessão. Não testado aqui: role alterado no servidor com o app aberto (conferido na etapa 7). |
-| 2 · Política de @ | concluída | 2a6053e | Testado pela API: segunda troca no prazo, 6 trocas simultâneas (só 1 passa), @ antigo reservado (perfil e onboarding), volta ao @ antigo, maiúsculas livres, onboarding não repete. |
-| 3 · Senha Google | concluída | 634187f | Testado: API (senha simultânea, limite, sessões derrubadas), tela completa com conta só-Google simulada, e o callback do Google com o servidor do Google simulado (senha mantida ao voltar pelo Google; anulada se o e-mail nunca foi verificado). Não testado: login real com o Google, que exige uma pessoa. |
-| 4 · Perfil e scroll | concluída | feat: página de perfil | Testado: campos exatos da API, 404 iguais, wishlist/capa inválidas, edição em 360×640 e 1280×480, voltar com alterações, @ antigo, /perfil/ana.k no ng serve e no build, 10 combinações de tema. Não testado: iPhone/Safari real. |
-| 5 · Links de perfil | pendente | | |
-| 6 · Cerejas | pendente | | |
-| 7 · Admin | pendente | | |
-| 8 · Comunidade | pendente | | |
-| 9 · CEGs e itens | pendente | | |
-| 10 · Comprovantes e claims | pendente | | |
-| 11 · Mercari e repasses | pendente | | |
-| 12 · Envios | pendente | | |
-| 13 · Financeiro | pendente | | |
-| 14 · Mensagens e notificações | pendente | | |
-| 15 · Revisão final | pendente | | |
+| Etapa                         | Situação  | Commit           | Testado / não testado                                                                                                                                                                                                                                                                                          |
+| ----------------------------- | --------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 · Preparação                | concluída | 62dfb62, c7295df | Testado: lint, build, migrações locais, login por API dos 3 roles e das 2 comunidades. Backup do banco local feito antes.                                                                                                                                                                                      |
+| 1 · URLs e acesso             | concluída | c30fdf4          | Testado no Chrome (build de produção + Worker local): 404 por role, tela certa por role, recarregar, troca de conta, URLs antigas com query, notificações, /api/pricing sem sessão. Não testado aqui: role alterado no servidor com o app aberto (conferido na etapa 7).                                       |
+| 2 · Política de @             | concluída | 2a6053e          | Testado pela API: segunda troca no prazo, 6 trocas simultâneas (só 1 passa), @ antigo reservado (perfil e onboarding), volta ao @ antigo, maiúsculas livres, onboarding não repete.                                                                                                                            |
+| 3 · Senha Google              | concluída | 634187f          | Testado: API (senha simultânea, limite, sessões derrubadas), tela completa com conta só-Google simulada, e o callback do Google com o servidor do Google simulado (senha mantida ao voltar pelo Google; anulada se o e-mail nunca foi verificado). Não testado: login real com o Google, que exige uma pessoa. |
+| 4 · Perfil e scroll           | concluída | b076225          | Testado: campos exatos da API, 404 iguais, wishlist/capa inválidas, edição em 360×640 e 1280×480, voltar com alterações, @ antigo, /perfil/ana.k no ng serve e no build, 10 combinações de tema. Não testado: iPhone/Safari real.                                                                              |
+| 5 · Links de perfil           | concluída | feat: links de perfil | Testado: link abre o perfil no chat e na fila de claims, mensagens, membros, envios, repasses/CEGs, fila mercari, assinatura, usuários do admin e super admin; nenhum link dentro de botão ou de outro link; foto https no header. |
+| 6 · Cerejas                   | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
+| 7 · Admin                     | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
+| 8 · Comunidade                | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
+| 9 · CEGs e itens              | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
+| 10 · Comprovantes e claims    | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
+| 11 · Mercari e repasses       | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
+| 12 · Envios                   | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
+| 13 · Financeiro               | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
+| 14 · Mensagens e notificações | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
+| 15 · Revisão final            | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
 
 ### Decisões tomadas
 

@@ -24,9 +24,11 @@ import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { ModeracaoService } from "@/services/moderacao.service";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { ModeracaoModalComponent } from "./moderacao-modal/moderacao-modal.component";
 import { DevedoresComponent } from "./devedores/devedores.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 // ---------------------------------------------------------------------------
 // Status conta
@@ -59,7 +61,14 @@ const PEDIDO_LABEL: Record<string, string> = Object.fromEntries(
 
 @Component({
   selector: "app-gestao-joiners",
-  imports: [IconDirective, DevedoresComponent, AssinaturaComponent, ModeracaoModalComponent],
+  imports: [
+    AvatarComponent,
+    LinkPerfilComponent,
+    IconDirective,
+    DevedoresComponent,
+    AssinaturaComponent,
+    ModeracaoModalComponent,
+  ],
   templateUrl: "./gestao-joiners.component.html",
   styleUrl: "./gestao-joiners.component.scss",
 })
@@ -118,15 +127,6 @@ export class GestaoJoinersComponent {
 
   protected historico(joinerId: string): HistoricoPedido[] {
     return MOCK_HISTORICO[joinerId] ?? [];
-  }
-
-  protected iniciais(nome: string): string {
-    return nome
-      .split(" ")
-      .slice(0, 2)
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase();
   }
 
   protected brl(v: number): string {

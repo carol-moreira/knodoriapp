@@ -60,7 +60,8 @@
               <div class="min-w-0 flex-1">
                 <p class="text-sm font-semibold">{{ rep.joinerNome }}</p>
                 <p class="text-xs text-muted-foreground">
-                  {{ rep.joinerUsername }} · vence {{ fmtDate(rep.dataVencimento) }}
+                  <app-link-perfil [username]="rep.joinerUsername" /> · vence
+                  {{ fmtDate(rep.dataVencimento) }}
                 </p>
               </div>
               <div class="flex items-center gap-2 shrink-0">

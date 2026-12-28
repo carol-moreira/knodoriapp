@@ -12,12 +12,13 @@ import {
 } from "@/services/cobrancas.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { inputValue } from "@/shared/dom";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 import { IconDirective } from "@/shared/icon.directive";
 
 /** GOM escolhe o que cobrar (itens / frete / taxas) e envia a cobrança pelo WhatsApp. */
 @Component({
   selector: "app-cobranca-whatsapp-modal",
-  imports: [DialogComponent, IconDirective],
+  imports: [LinkPerfilComponent, DialogComponent, IconDirective],
   templateUrl: "./cobranca-whatsapp-modal.component.html",
   styleUrl: "./cobranca-whatsapp-modal.component.scss",
 })

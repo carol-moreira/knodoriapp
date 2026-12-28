@@ -52,7 +52,9 @@
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p class="text-sm font-bold">{{ d.perfil.joinerNome }}</p>
-              <p class="text-[11px] text-muted-foreground">{{ d.perfil.joinerUsername }}</p>
+              <p class="text-[11px] text-muted-foreground">
+                <app-link-perfil [username]="d.perfil.joinerUsername" />
+              </p>
               @if (d.perfil.joinerTelefone) {
                 <p class="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
                   <svg [appIcon]="icons.Phone" class="h-3 w-3"></svg>{{ d.perfil.joinerTelefone }}

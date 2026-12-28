@@ -10,6 +10,7 @@ import {
 } from "lucide-angular";
 import { ITEM_META, etapaMercari, type ItemKey, type SolicitacaoGOM } from "@/lib/gom-types";
 import { IconDirective } from "@/shared/icon.directive";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 // ---------------------------------------------------------------------------
 // Derivação financeira (calculada, não hardcoded)
@@ -80,7 +81,7 @@ function fmtDate(iso: string) {
 
 @Component({
   selector: "app-resumo-financeiro",
-  imports: [IconDirective],
+  imports: [LinkPerfilComponent, IconDirective],
   templateUrl: "./resumo-financeiro.component.html",
   styleUrl: "./resumo-financeiro.component.scss",
 })

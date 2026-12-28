@@ -5,8 +5,10 @@ import type { Conversa, Mensagem } from "@/lib/mensagens-types";
 import { AuthService } from "@/services/auth.service";
 import { MensagensService } from "@/services/mensagens.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
+import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { ChatThreadComponent, type NovaMensagem } from "../chat-thread/chat-thread.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 interface ItemConversa {
   conversa: Conversa;
@@ -17,7 +19,7 @@ interface ItemConversa {
 /** Rota "/mensagens" — caixa de entrada da GOM com todas as joiners. */
 @Component({
   selector: "app-gom-mensagens",
-  imports: [IconDirective, ChatThreadComponent],
+  imports: [AvatarComponent, LinkPerfilComponent, IconDirective, ChatThreadComponent],
   templateUrl: "./gom-mensagens.component.html",
   styleUrl: "./gom-mensagens.component.scss",
 })
@@ -89,15 +91,6 @@ export class GomMensagensComponent {
   protected enviar(nova: NovaMensagem): void {
     const c = this.selecionada();
     if (c) this.mensagensService.enviar(c.id, nova);
-  }
-
-  protected iniciais(nome: string): string {
-    return nome
-      .split(" ")
-      .slice(0, 2)
-      .map((p) => p[0])
-      .join("")
-      .toUpperCase();
   }
 
   protected previa(item: ItemConversa): string {

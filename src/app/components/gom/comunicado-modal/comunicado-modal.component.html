@@ -32,7 +32,9 @@
       <div class="rounded-2xl border border-border bg-muted/40 p-4 space-y-1">
         <p class="text-xs font-semibold">
           {{ s.joinerNome }}
-          <span class="font-normal text-muted-foreground">{{ s.joinerUsername }}</span>
+          <span class="font-normal text-muted-foreground"
+            ><app-link-perfil [username]="s.joinerUsername"
+          /></span>
         </p>
         <p class="text-xs text-muted-foreground">
           {{ brl(s.valorBrl) }} ·
