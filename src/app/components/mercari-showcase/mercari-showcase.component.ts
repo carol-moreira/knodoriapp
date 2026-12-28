@@ -66,7 +66,7 @@ const MOCK_SOLICITACOES: SolicitacaoMercari[] = [
   {
     id: "req_3",
     joinerNome: "Marina Souza",
-    joinerUser: "@cherrygom",
+    joinerUser: "@moongom",
     link: "https://jp.mercari.com/item/m778899",
     itens: { grande: 1 },
     valorJpy: 6500,

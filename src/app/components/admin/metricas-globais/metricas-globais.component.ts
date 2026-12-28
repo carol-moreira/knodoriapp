@@ -11,7 +11,7 @@ import { IconDirective } from "@/shared/icon.directive";
 // gráficos ficou pendente. Os KPIs abaixo continuam usando a mesma série histórica.
 // ---------------------------------------------------------------------------
 
-type KpiColor = "cherry" | "blue" | "emerald";
+type KpiColor = "primary" | "blue" | "emerald";
 
 interface Kpi {
   icon: LucideIconData;
@@ -22,7 +22,7 @@ interface Kpi {
 }
 
 const ICON_CLS: Record<KpiColor, string> = {
-  cherry: "text-primary",
+  primary: "text-primary",
   blue: "text-blue-500",
   emerald: "text-lime-500",
 };
@@ -62,7 +62,7 @@ export class MetricasGlobaisComponent {
         label: "faturamento global",
         value: brl(totalFaturamento),
         trend: tendFat,
-        color: "cherry",
+        color: "primary",
       },
       {
         icon: ShoppingBag,

@@ -67,7 +67,7 @@ export const MOCK_CONVERSAS: Conversa[] = [
     id: "conv_j3",
     joinerId: "j3",
     joinerNome: "Marina Souza",
-    joinerUsername: "@cherrymari",
+    joinerUsername: "@marimoon",
     gomId: GOM_PADRAO.id,
     gomUsername: GOM_PADRAO.username,
   },

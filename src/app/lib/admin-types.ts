@@ -127,7 +127,7 @@ export const MOCK_USERS: GlobalUser[] = [
   },
   {
     id: "u5",
-    username: "@cherrymari",
+    username: "@marimoon",
     nome: "Marina Souza",
     email: "marina@example.com",
     role: "JOINER",

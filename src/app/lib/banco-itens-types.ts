@@ -91,7 +91,7 @@ export const MOCK_BANCO_ITENS: ItemBanco[] = [
     id: "bi_02",
     codigo: "ITM-0002",
     comunidadeId: "com_01",
-    nome: "keyring cherry",
+    nome: "keyring moon",
     valor: 25,
     categoria: "pequeno",
     criadoEm: "2026-10-02T14:05:00Z",

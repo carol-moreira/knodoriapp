@@ -53,7 +53,7 @@ const MOCK_USERS: GlobalUser[] = [
   },
   {
     id: "u2",
-    username: "cherrygom",
+    username: "moongom",
     nome: "Marina Souza",
     role: "GOM",
     status: "ATIVO",

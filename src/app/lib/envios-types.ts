@@ -267,7 +267,7 @@ export function linkRastreio(codigo: string): string {
 const DONA = { id: "usr_gom_01", nome: "Knodori", username: "@knodori_gom" };
 const LIA = { id: "adm_lia", nome: "Lia Park", username: "@liapark" };
 const ANA = { id: "j2", nome: "Ana Reis", username: "@bunbun" };
-const MARINA = { id: "j3", nome: "Marina Souza", username: "@cherrymari" };
+const MARINA = { id: "j3", nome: "Marina Souza", username: "@marimoon" };
 
 const BIA = { id: "j1", nome: "Bia Costa", username: "@miniheart" };
 
@@ -315,7 +315,7 @@ export const MOCK_ENVIOS: EnvioNacional[] = [
     comunidadeId: "com_01",
     joinerId: "j3",
     joinerNome: "Marina Souza",
-    joinerUsername: "@cherrymari",
+    joinerUsername: "@marimoon",
     joinerTelefone: "(31) 98888-1122",
     itens: [
       {

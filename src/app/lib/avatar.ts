@@ -7,7 +7,6 @@ export interface AvatarPreset {
 }
 
 export const AVATAR_PRESETS: AvatarPreset[] = [
-  { id: "cherry", emoji: "🍒", bg: "bg-rose-100", ring: "ring-rose-400" },
   { id: "star", emoji: "⭐", bg: "bg-amber-100", ring: "ring-amber-400" },
   { id: "moon", emoji: "🌙", bg: "bg-indigo-100", ring: "ring-indigo-400" },
   { id: "flower", emoji: "🌸", bg: "bg-pink-100", ring: "ring-pink-400" },

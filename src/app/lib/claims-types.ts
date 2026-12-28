@@ -239,7 +239,7 @@ export const MOCK_CEG_ITENS: CegItem[] = [
     valor: 18.0,
     status: "DISPONIVEL",
   },
-  // ceg_01 — Cherry Haul Jun/26 (agendada)
+  // ceg_01 — Moon Haul Jun/26 (agendada)
   {
     id: "it_11",
     cegId: "ceg_01",
@@ -261,7 +261,7 @@ export const MOCK_CEG_ITENS: CegItem[] = [
     cegId: "ceg_01",
     codigo: "B1",
     bancoId: "bi_02",
-    nome: "keyring cherry",
+    nome: "keyring moon",
     valor: 25.0,
     status: "DISPONIVEL",
   },
@@ -320,7 +320,7 @@ export const MOCK_CLAIMS: Claim[] = [
     status: "CONFIRMADO",
     decididoEm: iso(-10),
   },
-  // Empate no mesmo milissegundo no item 03: @cherrymari chegou antes (seq menor)
+  // Empate no mesmo milissegundo no item 03: @marimoon chegou antes (seq menor)
   {
     id: "clm_02",
     cegId: "ceg_03",
@@ -328,7 +328,7 @@ export const MOCK_CLAIMS: Claim[] = [
     mensagemId: "cmsg_03",
     joinerId: "j3",
     joinerNome: "Marina Souza",
-    joinerUsername: "@cherrymari",
+    joinerUsername: "@marimoon",
     joinerTelefone: "(31) 98888-1122",
     criadoEm: iso(-11, 87),
     seq: 2,
@@ -379,7 +379,7 @@ export const MOCK_CLAIMS: Claim[] = [
     mensagemId: "cmsg_52",
     joinerId: "j3",
     joinerNome: "Marina Souza",
-    joinerUsername: "@cherrymari",
+    joinerUsername: "@marimoon",
     joinerTelefone: "(31) 98888-1122",
     criadoEm: "2026-04-02T20:00:01.480Z",
     seq: 52,
@@ -412,7 +412,7 @@ export const MOCK_CLAIM_MENSAGENS: ClaimMensagem[] = [
     id: "cmsg_03",
     cegId: "ceg_03",
     autorId: "j3",
-    autorUsername: "@cherrymari",
+    autorUsername: "@marimoon",
     texto: "claim 03 pfv",
     data: iso(-11, 87),
     tipo: "CLAIM",

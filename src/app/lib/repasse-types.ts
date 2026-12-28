@@ -60,7 +60,7 @@ export function normalizarCodigo(codigo: string): string {
 export const MOCK_CADASTROS: JoinerCadastro[] = [
   { codigo: "KN-1042", id: "j1", nome: "Bia Costa", username: "@miniheart" },
   { codigo: "KN-2087", id: "j2", nome: "Ana Reis", username: "@bunbun" },
-  { codigo: "KN-3150", id: "j3", nome: "Marina Souza", username: "@cherrymari" },
+  { codigo: "KN-3150", id: "j3", nome: "Marina Souza", username: "@marimoon" },
   { codigo: "KN-4421", id: "j4", nome: "Lara Kim", username: "@larakim" },
 ];
 
@@ -68,7 +68,7 @@ export const MOCK_SOLICITACOES_REPASSE: SolicitacaoRepasse[] = [
   {
     id: "rep_01",
     cegId: "ceg_01",
-    cegNome: "Cherry Haul Jun/26",
+    cegNome: "Moon Haul Jun/26",
     itemDescricao: "2× photocard · 1× adesivo",
     valorBrl: 118.4,
     remetente: { id: "j1", nome: "Bia Costa", username: "@miniheart" },
@@ -93,10 +93,10 @@ export const MOCK_SOLICITACOES_REPASSE: SolicitacaoRepasse[] = [
   {
     id: "rep_03",
     cegId: "ceg_01",
-    cegNome: "Cherry Haul Jun/26",
+    cegNome: "Moon Haul Jun/26",
     itemDescricao: "3× postcard",
     valorBrl: 54.9,
-    remetente: { id: "j3", nome: "Marina Souza", username: "@cherrymari" },
+    remetente: { id: "j3", nome: "Marina Souza", username: "@marimoon" },
     destinatario: MOCK_CADASTROS[0],
     pagamentoConfirmado: true,
     status: "CONFIRMADO",

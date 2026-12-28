@@ -119,7 +119,7 @@ export const MOCK_CEGS: CegGOM[] = [
     id: "ceg_01",
     codigo: "CEG-004",
     comunidadeId: "com_01",
-    nome: "Cherry Haul Jun/26",
+    nome: "Moon Haul Jun/26",
     loja: "Mercari",
     prazo: "2026-06-20",
     status: "ABERTA",
@@ -209,7 +209,7 @@ export const MOCK_REPASSES: Record<string, Repasse[]> = {
     {
       id: "r4",
       joinerNome: "Marina Souza",
-      joinerUsername: "@cherrymari",
+      joinerUsername: "@marimoon",
       valorTotal: 301.0,
       valorPago: 301.0,
       status: "PAGO",
@@ -220,7 +220,7 @@ export const MOCK_REPASSES: Record<string, Repasse[]> = {
     {
       id: "r5",
       joinerNome: "Marina Souza",
-      joinerUsername: "@cherrymari",
+      joinerUsername: "@marimoon",
       valorTotal: 301.0,
       valorPago: 150.0,
       status: "PARCIAL",

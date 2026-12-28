@@ -27,7 +27,7 @@ interface CegResumo {
 const MOCK_CEGS: CegResumo[] = [
   {
     id: "ceg_01",
-    nome: "Cherry Haul Jun/26",
+    nome: "Moon Haul Jun/26",
     loja: "Mercari",
     prazo: "2026-06-20",
     status: "ABERTA",

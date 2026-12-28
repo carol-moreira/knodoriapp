@@ -84,7 +84,7 @@ const MOCK_TICKETS: Ticket[] = [
   {
     id: "tkt_04",
     autorNome: "Marina Souza",
-    autorUsername: "@cherrymari",
+    autorUsername: "@marimoon",
     assunto: "Dúvida sobre prazo de entrega",
     mensagem: "Quando meu item chega ao Brasil?",
     status: "RESOLVIDO",

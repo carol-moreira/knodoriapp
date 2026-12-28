@@ -57,7 +57,7 @@ const MOCK_POSTS: CegPost[] = [
     cegId: "ceg_cx1",
     tipo: "COMUNICADO",
     texto:
-      "caixa mercari 3 aberta! 🍒 os pedidos com compra confirmada entram aqui. a previsão de fechamento é no fim do mês.",
+      "caixa mercari 3 aberta! 📦 os pedidos com compra confirmada entram aqui. a previsão de fechamento é no fim do mês.",
     autor: "@knodori_gom",
     data: "2026-05-16T12:00:00Z",
   },
