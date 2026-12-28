@@ -3,6 +3,7 @@
 // O estado da sessão vive em AuthService (src/app/services/auth.service.ts).
 // ---------------------------------------------------------------------------
 
+import type { DocumentoAceite } from "./legal";
 import type { DadosCadastroComunidade, PapelComunidade } from "./comunidade-types";
 
 export type UserRole = "ADMIN" | "GOM" | "JOINER";
@@ -18,6 +19,8 @@ export interface AuthUser {
   role: UserRole;
   /** False para quem só entrou com o Google e ainda não criou a senha. */
   temSenha: boolean;
+  /** Documentos em vigor que a conta ainda não aceitou; enquanto houver, a API não libera dados. */
+  aceitesPendentes: DocumentoAceite[];
   avatarUrl?: string;
   telefone?: string;
   /** Aceitou receber avisos de pagamento no WhatsApp. */
@@ -40,6 +43,9 @@ export interface OnboardingData {
   avatarUrl?: string;
   /** Só para GOM: pede o cadastro da comunidade junto com o perfil. */
   comunidade?: DadosCadastroComunidade;
+  /** Versão dos termos (e da política) aceita. */
+  aceiteTermos: string;
+  maiorDeIdade: boolean;
 }
 
 // Estados possíveis da sessão

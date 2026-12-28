@@ -200,6 +200,8 @@
         }
       </div>
 
+      <app-aceite-campos [documentos]="documentos()" (aceitoChange)="aceito.set($event)" />
+
       <!-- Erro global -->
       @if (error()) {
         <div

@@ -17,6 +17,7 @@ import {
   violouUnique,
 } from "./comum";
 import { arroba } from "./comunidade";
+import { gravarAceite, versaoAtual } from "./privacidade";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { rota, type Ctx } from "./rotas";
 
@@ -24,6 +25,8 @@ export const CadastroComunidadeSchema = z.object({
   nome: z.string().trim().min(3, "informe o nome da comunidade.").max(80),
   instagram: z.string().trim().max(60).default("").transform(arroba),
   mensagem: z.string().trim().max(500).default(""),
+  /** Termo de responsabilidade da GOM. */
+  aceite: versaoAtual("GOM"),
 });
 
 /** Uma conta tem um papel só: quem já compra em uma comunidade perderia o acesso às compras. */
@@ -92,6 +95,7 @@ export async function pedirComunidade(
              VALUES (?, ?, ?, ?, ?)`,
           )
           .bind(id, user.id, d.nome, d.instagram || null, d.mensagem || null),
+        gravarAceite(db, user.id, "GOM", false),
         auditar(db, user, "COMUNIDADE", `pediu o cadastro da comunidade ${d.nome}`, id),
         notificarAdmins(db, {
           tipo: "MODERACAO",

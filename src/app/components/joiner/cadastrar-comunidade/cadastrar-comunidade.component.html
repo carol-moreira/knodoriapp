@@ -60,12 +60,13 @@
           aria-label="sobre a comunidade"
           [class]="campo + ' resize-none'"
         ></textarea>
+        <app-aceite-campos [documentos]="documentos" (aceitoChange)="aceito.set($event)" />
         @if (erro()) {
           <p role="alert" class="text-xs font-medium text-destructive">{{ erro() }}</p>
         }
         <button
           type="submit"
-          [disabled]="nome().trim().length < 3 || enviando()"
+          [disabled]="nome().trim().length < 3 || !aceito() || enviando()"
           class="h-11 w-full rounded-xl bg-primary text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
         >
           {{ enviando() ? "enviando…" : "enviar para aprovação" }}

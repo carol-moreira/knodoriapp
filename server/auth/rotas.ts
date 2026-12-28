@@ -5,10 +5,12 @@
  *   POST  /api/auth/login            { email, password }          → sessão
  *   POST  /api/auth/logout                                        → encerra a sessão
  *   GET   /api/auth/me                                            → { user, needsOnboarding } | 401
- *   PATCH /api/auth/onboarding       { nome, username, avatarUrl? }
+ *   PATCH /api/auth/onboarding       { nome, username, avatarUrl?, comunidade?, aceiteTermos, maiorDeIdade }
  *   PATCH /api/auth/perfil           { nome?, username?, avatarUrl?, telefone?, faves?, wishlistUrl?, capaUrl? }
  *   POST  /api/auth/senha            { novaSenha, senhaAtual? }   → cria ou troca a senha
  *   POST  /api/auth/senha/esqueci   ·  POST /api/auth/senha/redefinir  (recuperacao.ts)
+ *   POST  /api/auth/aceite  ·  GET /api/auth/dados  ·  GET /api/auth/exclusao  ·  POST /api/auth/excluir
+ *                                                                (../privacidade.ts)
  *   GET   /api/auth/google  ·  GET /api/auth/google/callback
  */
 
@@ -19,6 +21,15 @@ import { agoraIso, erro, ipDe, json, lerCorpo, type WorkerEnv } from "../http";
 import { conferirSenha, gastarTempoDeSenha, gerarHashSenha } from "./cripto";
 import { callbackGoogle, iniciarGoogle, usernameProvisorio } from "./google";
 import { CadastroComunidadeSchema, pedirComunidade } from "../cadastro-comunidade";
+import {
+  aceitar,
+  excluirConta,
+  exportarDados,
+  gravarAceite,
+  maiorDeIdade,
+  situacaoExclusao,
+  versaoAtual,
+} from "../privacidade";
 import { esqueciSenha, redefinirSenha } from "./recuperacao";
 import { LIMITES, bloqueado, contar, tentar, zerar } from "./limite";
 import { cookieApagado, criarSessao, encerrarSessao, lerSessao, type SessaoAtual } from "./sessao";
@@ -102,6 +113,8 @@ const OnboardingSchema = z.object({
   avatarUrl: avatarUrl.nullish(),
   /** Quem é GOM já pede o cadastro da comunidade junto com o perfil. */
   comunidade: CadastroComunidadeSchema.optional(),
+  aceiteTermos: versaoAtual("TERMOS"),
+  maiorDeIdade,
 });
 const PerfilSchema = z
   .object({
@@ -216,13 +229,17 @@ async function onboarding(request: Request, env: WorkerEnv, sessao: SessaoAtual)
   if (!corpo.ok) return corpo.resposta;
   const { nome, username, avatarUrl, comunidade } = corpo.data;
   try {
-    const { meta } = await env.DB.prepare(
-      `UPDATE users SET username = ?1, nome = ?3, avatar_url = COALESCE(?4, avatar_url),
+    const [{ meta }] = await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE users SET username = ?1, nome = ?3, avatar_url = COALESCE(?4, avatar_url),
               onboarding_ok = 1, atualizado_em = ?5
         WHERE id = ?2 AND onboarding_ok = 0 AND ${NAO_RESERVADO}`,
-    )
-      .bind(username, sessao.user.id, nome, avatarUrl ?? null, agoraIso())
-      .run();
+      ).bind(username, sessao.user.id, nome, avatarUrl ?? null, agoraIso()),
+      gravarAceite(env.DB, sessao.user.id, "TERMOS", true, {
+        sql: `EXISTS (SELECT 1 FROM users WHERE id = ? AND onboarding_ok = 1)`,
+        binds: [sessao.user.id],
+      }),
+    ]);
     if (!meta.changes) {
       const atual = await buscarPorId(env.DB, sessao.user.id);
       return atual?.onboarding_ok ? jaFeito() : erro(409, MSG_USERNAME);
@@ -444,6 +461,15 @@ export async function rotasAuth(
       return salvarSenha(request, env, sessao);
     case "PATCH /api/auth/perfil":
       return salvarPerfil(request, env, sessao);
+    case "POST /api/auth/aceite":
+      await aceitar(request, env, sessao);
+      return respostaDaConta(env, sessao.user.id);
+    case "GET /api/auth/dados":
+      return exportarDados(env, sessao);
+    case "GET /api/auth/exclusao":
+      return situacaoExclusao(env, sessao);
+    case "POST /api/auth/excluir":
+      return excluirConta(request, env, url, sessao);
   }
 
   return erro(404, "não encontrado.");

@@ -7,6 +7,7 @@
  * Esta pasta inteira é só para testes. Para se livrar dela: rode o "limpar", apague a pasta
  * mocks/ e as duas linhas "mocks" do package.json. O app não usa nada daqui.
  */
+import { readFileSync } from "node:fs";
 import { d1, erroD1 } from "./d1.mjs";
 
 try {
@@ -25,6 +26,20 @@ try {
     console.log(`carregando ${f}…`);
     d1(["execute", "knodori-db", "--file", `mocks/${f}.sql`]);
   }
+  // As contas de exemplo já aceitaram a versão atual dos termos
+  const legal = readFileSync("src/app/lib/legal.ts", "utf8");
+  const versao = (doc) => new RegExp(`${doc}: "([\\d-]+)"`).exec(legal)[1];
+  d1([
+    "execute",
+    "knodori-db",
+    "--command",
+    ["TERMOS", "GOM"]
+      .map(
+        (doc) =>
+          `INSERT OR IGNORE INTO aceites (user_id, documento, versao, maior_idade) SELECT id, '${doc}', '${versao(doc)}', 1 FROM users WHERE onboarding_ok = 1${doc === "GOM" ? " AND role = 'GOM'" : ""}`,
+      )
+      .join("; "),
+  ]);
   console.log("\npronto. rode: npm run dev\n");
   console.log("admin   admin@knodori.app");
   console.log("GOM     gom@knodori.app      (comunidade Knodori)");

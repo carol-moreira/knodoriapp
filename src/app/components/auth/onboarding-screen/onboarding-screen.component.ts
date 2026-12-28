@@ -2,15 +2,17 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { AlertCircle, AtSign, CheckCircle2, Heart, Loader2, Upload } from "lucide-angular";
 import { DIAS_TROCA_USERNAME, type OnboardingData } from "@/lib/auth";
 import { AVATAR_PRESETS, type AvatarPreset } from "@/lib/avatar";
+import { VERSOES, type DocumentoAceite } from "@/lib/legal";
 import { lerImagem } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import { inputCls, labelCls } from "../auth-form.styles";
+import { AceiteCamposComponent } from "../aceite-campos/aceite-campos.component";
 
 @Component({
   selector: "app-onboarding-screen",
-  imports: [IconDirective],
+  imports: [AceiteCamposComponent, IconDirective],
   templateUrl: "./onboarding-screen.component.html",
   styleUrl: "./onboarding-screen.component.scss",
 })
@@ -37,6 +39,10 @@ export class OnboardingScreenComponent {
     { gom: false, titulo: "sou joiner", texto: "quero participar de CEGs" },
     { gom: true, titulo: "sou GOM", texto: "quero cadastrar minha comunidade" },
   ];
+  protected readonly documentos = computed<DocumentoAceite[]>(() =>
+    this.ehGom() ? ["TERMOS", "GOM"] : ["TERMOS"],
+  );
+  protected readonly aceito = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal("");
   protected readonly touched = signal({ nome: false, username: false });
@@ -60,6 +66,7 @@ export class OnboardingScreenComponent {
       this.rawUsername().length >= 3 &&
       !this.usernameError() &&
       (!this.ehGom() || this.comunidade().trim().length >= 3) &&
+      this.aceito() &&
       !this.loading(),
   );
 
@@ -130,12 +137,15 @@ export class OnboardingScreenComponent {
       username: `@${this.rawUsername()}`,
       // 🔌 upload real: await uploadToStorage(uploadedAvatar) → URL
       avatarUrl: this.uploadedAvatar() ?? this.selectedPreset() ?? undefined,
+      aceiteTermos: VERSOES.TERMOS,
+      maiorDeIdade: true, // sem as caixas marcadas o botão não envia
       ...(this.ehGom()
         ? {
             comunidade: {
               nome: this.comunidade().trim(),
               instagram: this.instagram().trim(),
               mensagem: this.mensagem().trim(),
+              aceite: VERSOES.GOM,
             },
           }
         : {}),

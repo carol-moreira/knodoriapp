@@ -22,6 +22,8 @@ export const LIMITES = {
   esqueciConta: { max: 3, janelaMin: 60 },
   /** Pedidos de cadastro de comunidade da mesma conta. */
   comunidade: { max: 5, janelaMin: 24 * 60 },
+  /** Cópias dos próprios dados baixadas pela mesma conta. */
+  dados: { max: 10, janelaMin: 60 },
   /** Códigos de comunidade digitados pela mesma conta. */
   entrada: { max: 10, janelaMin: 60 },
 } satisfies Record<string, Regra>;
@@ -67,4 +69,12 @@ export async function tentar(db: D1Database, chave: string, regra: Regra): Promi
 
 export async function zerar(db: D1Database, chave: string): Promise<void> {
   await db.prepare(`DELETE FROM tentativas_login WHERE chave = ?`).bind(chave).run();
+}
+
+/** Apaga as contagens vencidas (a maior janela é de 1 dia): a chave pode ter e-mail ou IP. */
+export async function limparTentativas(db: D1Database): Promise<void> {
+  await db
+    .prepare(`DELETE FROM tentativas_login WHERE janela_inicio < ?`)
+    .bind(new Date(Date.now() - 24 * 60 * 60_000).toISOString())
+    .run();
 }

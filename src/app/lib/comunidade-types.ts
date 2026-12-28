@@ -72,6 +72,8 @@ export interface DadosCadastroComunidade {
   nome: string;
   instagram: string;
   mensagem: string;
+  /** Versão aceita do termo da GOM. */
+  aceite: string;
 }
 
 export interface MembroComunidade {

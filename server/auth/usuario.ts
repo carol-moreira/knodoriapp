@@ -3,6 +3,7 @@
  */
 
 import { DIAS_TROCA_USERNAME, type AuthUser, type UserRole } from "../../src/app/lib/auth";
+import { VERSOES, type DocumentoAceite } from "../../src/app/lib/legal";
 import type { PapelComunidade } from "../../src/app/lib/comunidade-types";
 
 /** Colunas de `users` que a autenticação lê. */
@@ -23,11 +24,18 @@ export interface UserRow {
   password_hash: string | null;
   google_sub: string | null;
   email_verificado: number;
+  aceitou_termos: number;
+  aceitou_gom: number;
 }
+
+const aceitou = (doc: DocumentoAceite) =>
+  `EXISTS (SELECT 1 FROM aceites a WHERE a.user_id = users.id AND a.documento = '${doc}'
+     AND a.versao = '${VERSOES[doc]}')`;
 
 export const COLUNAS_USER =
   "id, email, username, username_trocado_em, nome, role, status, avatar_url, telefone, whatsapp_pagamentos_em, faves, wishlist_url, " +
-  "onboarding_ok, password_hash, google_sub, email_verificado";
+  `onboarding_ok, password_hash, google_sub, email_verificado, ${aceitou("TERMOS")} AS aceitou_termos, ` +
+  `${aceitou("GOM")} AS aceitou_gom`;
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -63,6 +71,9 @@ export const buscarPorEmail = (db: D1Database, email: string) =>
 /** Monta o AuthUser (com comunidade e papel, para GOM) a partir da linha de `users`. */
 export async function montarSessaoUsuaria(db: D1Database, row: UserRow): Promise<SessaoUsuaria> {
   const liberadoEm = usernameLiberadoEm(row);
+  const aceitesPendentes: DocumentoAceite[] = [];
+  if (!row.aceitou_termos) aceitesPendentes.push("TERMOS");
+  if (row.role === "GOM" && !row.aceitou_gom) aceitesPendentes.push("GOM");
   const user: AuthUser = {
     id: row.id,
     email: row.email,
@@ -70,6 +81,7 @@ export async function montarSessaoUsuaria(db: D1Database, row: UserRow): Promise
     nome: row.nome,
     role: row.role,
     temSenha: !!row.password_hash,
+    aceitesPendentes,
     ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),
     ...(row.telefone ? { telefone: row.telefone } : {}),
     ...(row.whatsapp_pagamentos_em ? { whatsappPagamentos: true } : {}),
@@ -95,8 +107,11 @@ export async function montarSessaoUsuaria(db: D1Database, row: UserRow): Promise
     }
   }
 
-  // Perfil por configurar ou conta sem senha (entrou só com o Google): falta uma etapa
-  return { user, needsOnboarding: !row.onboarding_ok || !row.password_hash };
+  // Perfil por configurar, conta sem senha (só Google) ou documento sem aceite: falta uma etapa
+  return {
+    user,
+    needsOnboarding: !row.onboarding_ok || !row.password_hash || aceitesPendentes.length > 0,
+  };
 }
 
 /**

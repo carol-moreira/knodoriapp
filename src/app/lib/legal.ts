@@ -1,0 +1,42 @@
+// ---------------------------------------------------------------------------
+// Documentos legais: versões, aceite e dados de quem responde pela plataforma.
+// Os textos ficam em legal-textos.ts.
+// ---------------------------------------------------------------------------
+
+/** TERMOS cobre os termos de uso e a política de privacidade; GOM é o termo de quem tem comunidade. */
+export type DocumentoAceite = "TERMOS" | "GOM";
+
+/**
+ * Versão em vigor de cada documento. Mudou o texto de um jeito que afeta as pessoas? Troque a
+ * data: o app pede o aceite de novo a todo mundo.
+ */
+export const VERSOES: Record<DocumentoAceite, string> = {
+  TERMOS: "2026-12-28",
+  GOM: "2026-12-28",
+};
+
+/**
+ * Preencher antes de publicar. Enquanto houver um `null`, as páginas mostram "[a preencher]" e
+ * uma faixa de rascunho.
+ */
+export const PLATAFORMA: Record<"responsavel" | "contato" | "guarda", string | null> = {
+  /** Nome completo ou razão social, com CPF ou CNPJ. */
+  responsavel: null,
+  /** E-mail público para pedidos de privacidade. */
+  contato: null,
+  /** Prazo de guarda dos registros de pagamento. Ex.: "5 anos". Confirmar com a advogada. */
+  guarda: null,
+};
+
+export const RASCUNHO = Object.values(PLATAFORMA).some((v) => !v);
+
+/** Por que a conta ainda não pode ser excluída. */
+export interface SituacaoExclusao {
+  pendencias: string[];
+}
+
+export interface DadosAceite {
+  /** Versões que a pessoa viu e aceitou. */
+  versoes: Partial<Record<DocumentoAceite, string>>;
+  maiorDeIdade: boolean;
+}
