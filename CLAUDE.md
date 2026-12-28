@@ -17,7 +17,7 @@ npm run vapid        # Gera as chaves do push (uma vez só; ver docs/configuraca
 npm run format       # Prettier (write mode; templates .html usam o parser "angular")
 ```
 
-No test runner is configured. There are no unit or integration tests in the project.
+No test runner is configured. There are no unit or integration tests in the project. The manual test script for every feature (dev and prod) is [docs/como-testar.md](docs/como-testar.md); update it with every new feature.
 
 ## Architecture
 
