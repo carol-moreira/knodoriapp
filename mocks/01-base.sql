@@ -1,3 +1,4 @@
+-- Mocks: SÓ NO BANCO LOCAL. Carregue com: npm run mocks
 -- 1) usuárias: a conta da GOM e uma joiner
 INSERT INTO users (id, email, username, nome, role) VALUES
  ('usr_gom_01', 'gom@knodori.app', '@knodori_gom', 'Knodori', 'GOM'),

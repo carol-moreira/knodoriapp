@@ -124,7 +124,7 @@ async function ver({ db, user }: Ctx) {
   });
 }
 
-const arroba = (s: string) => {
+export const arroba = (s: string) => {
   const limpo = s.replace(/^@+/, "").replace(/\s+/g, "");
   return limpo ? `@${limpo}` : "";
 };

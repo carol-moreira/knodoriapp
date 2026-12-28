@@ -76,12 +76,21 @@
   <app-painel-section
     [icon]="icons.UserPlus"
     title="acessos GOM a liberar"
-    [count]="0"
+    [count]="comunidade.cadastros().length"
     countLabel="pendentes"
     href="/usuarios"
-    linkLabel="ver usuários"
+    linkLabel="responder"
     iconColor="text-violet-600"
     iconBg="bg-violet-50"
     emptyLabel="nenhuma solicitação de acesso pendente."
-  />
+  >
+    <ul class="divide-y divide-border/50">
+      @for (c of comunidade.cadastros(); track c.id) {
+        <li class="py-2.5 text-sm first:pt-0 last:pb-0">
+          <span class="font-semibold">{{ c.nome }}</span>
+          <span class="text-xs text-muted-foreground"> · {{ c.gom.nome }}</span>
+        </li>
+      }
+    </ul>
+  </app-painel-section>
 </div>

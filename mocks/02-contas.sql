@@ -1,9 +1,9 @@
 -- =====================================================================
 -- Contas de teste para o login real — SÓ NO BANCO LOCAL. Nunca rode com --remote.
 --
---   npx wrangler d1 execute knodori-db --local --file seeds/contas-de-teste.sql
+--   npm run mocks
 --
--- Rode depois de seeds/dados-de-teste.sql. Senha de todas: knodori123
+-- Rode depois de 01-base.sql. Senha de todas: knodori123
 -- Pode ser rodado mais de uma vez.
 --   admin@knodori.app   → ADMIN
 --   gom@knodori.app     → GOM, dona da comunidade Knodori (com_01)

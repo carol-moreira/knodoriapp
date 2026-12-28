@@ -1,7 +1,10 @@
 import { Injectable, computed, inject } from "@angular/core";
 import type {
+  CadastroComunidade,
   Comunidade,
+  DadosCadastroComunidade,
   MembroComunidade,
+  MeuCadastroComunidade,
   MeuPedidoEntrada,
   PedidoEntrada,
 } from "@/lib/comunidade-types";
@@ -64,6 +67,34 @@ export class ComunidadeService {
 
   historicoDe(joinerId: string): Promise<HistoricoPedido[]> {
     return this.api.get(`/api/comunidade/joiners/${encodeURIComponent(joinerId)}/historico`);
+  }
+
+  // ── Cadastro de comunidade ──
+
+  /** Último pedido da conta (pendente ou recusado); null se nunca pediu. */
+  readonly recursoCadastro = this.api.recurso<MeuCadastroComunidade | null>(
+    "/api/cadastro-comunidade",
+    null,
+    { roles: ["JOINER"], intervaloMs: 60_000 },
+  );
+  /** Fila da admin da plataforma. */
+  readonly recursoCadastros = this.api.recurso<CadastroComunidade[]>("/api/admin/comunidades", [], {
+    roles: ["ADMIN"],
+    intervaloMs: 60_000,
+  });
+  readonly cadastros = this.recursoCadastros.valor;
+
+  pedirCadastro(dados: DadosCadastroComunidade): Promise<void> {
+    return this.api.post("/api/cadastro-comunidade", dados);
+  }
+
+  cancelarCadastro(): Promise<void> {
+    return this.api.delete("/api/cadastro-comunidade");
+  }
+
+  decidirCadastro(id: string, aprovar: boolean, resposta: string): Promise<void> {
+    const acao = aprovar ? "aprovar" : "recusar";
+    return this.api.post(`/api/admin/comunidades/${encodeURIComponent(id)}/${acao}`, { resposta });
   }
 
   pedirEntrada(codigo: string): Promise<void> {

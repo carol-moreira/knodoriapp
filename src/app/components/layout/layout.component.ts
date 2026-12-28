@@ -267,7 +267,7 @@ export class LayoutComponent {
       case "GOM /membros":
         return this.comunidade.pedidosEntrada().length;
       case "ADMIN /usuarios":
-        return this.moderacao.pendentes().length;
+        return this.moderacao.pendentes().length + this.comunidade.cadastros().length;
       default:
         return 0;
     }

@@ -11,6 +11,8 @@
     "preview": "ng build && wrangler dev --port 8787",
     "deploy": "ng build && wrangler deploy",
     "vapid": "node scripts/gerar-vapid.mjs",
+    "mocks": "node mocks/carregar.mjs",
+    "mocks:limpar": "node mocks/limpar.mjs",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

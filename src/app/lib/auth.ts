@@ -3,7 +3,7 @@
 // O estado da sessão vive em AuthService (src/app/services/auth.service.ts).
 // ---------------------------------------------------------------------------
 
-import type { PapelComunidade } from "./comunidade-types";
+import type { DadosCadastroComunidade, PapelComunidade } from "./comunidade-types";
 
 export type UserRole = "ADMIN" | "GOM" | "JOINER";
 
@@ -38,6 +38,8 @@ export interface OnboardingData {
   nome: string;
   username: string;
   avatarUrl?: string;
+  /** Só para GOM: pede o cadastro da comunidade junto com o perfil. */
+  comunidade?: DadosCadastroComunidade;
 }
 
 // Estados possíveis da sessão

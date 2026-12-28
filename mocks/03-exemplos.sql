@@ -1,9 +1,9 @@
 -- =====================================================================
 -- Dados de exemplo das telas — SÓ NO BANCO LOCAL. Nunca rode com --remote.
 --
---   npx wrangler d1 execute knodori-db --local --file seeds/exemplos.sql
+--   npm run mocks
 --
--- Rode depois de seeds/dados-de-teste.sql e seeds/contas-de-teste.sql. Pode ser rodado mais de
+-- Rode depois de 01-base.sql e 02-contas.sql. Pode ser rodado mais de
 -- uma vez: o que já existe não é alterado.
 -- =====================================================================
 

@@ -4,7 +4,8 @@ import { z } from "zod";
 import type { ChaveApi, DbStatus, GlobalUser, PontoMetrica } from "../src/app/lib/admin-types";
 import { conferirSenha } from "./auth/cripto";
 import { LIMITES, tentar, zerar } from "./auth/limite";
-import { auditar, avatarSql, novoId } from "./comum";
+import { virarGom } from "./cadastro-comunidade";
+import { auditar, avatarSql } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { rota, type Ctx } from "./rotas";
 
@@ -129,31 +130,7 @@ async function alterarRole(ctx: Ctx) {
     auditar(db, user, "MODERACAO", `mudou ${alvo.username} de ${alvo.role} para ${role}`, alvo.id),
   ];
   if (role === "GOM") {
-    const semEquipe = `NOT EXISTS (SELECT 1 FROM comunidade_membros WHERE user_id = ?1)`;
-    const com = novoId("com");
-    comandos.push(
-      db
-        .prepare(
-          `INSERT INTO comunidades (id, nome, gom_id)
-           SELECT ?2, ?3, ?1 WHERE ${semEquipe}
-             AND NOT EXISTS (SELECT 1 FROM comunidades WHERE gom_id = ?1)`,
-        )
-        .bind(alvo.id, com, `comunidade de ${alvo.nome}`),
-      // Um convite pendente para o mesmo e-mail daria duas equipes à mesma pessoa
-      db
-        .prepare(
-          `DELETE FROM comunidade_membros WHERE email = ?2 AND user_id IS NULL AND ${semEquipe}`,
-        )
-        .bind(alvo.id, alvo.email),
-      db
-        .prepare(
-          `INSERT INTO comunidade_membros
-             (id, comunidade_id, user_id, email, nome, username, papel, status, adicionado_por_id)
-           SELECT ?1, c.id, ?1, ?2, ?3, ?4, 'DONA', 'ATIVO', ?5 FROM comunidades c
-            WHERE c.gom_id = ?1 AND ${semEquipe}`,
-        )
-        .bind(alvo.id, alvo.email, alvo.nome, alvo.username, user.id),
-    );
+    comandos.push(...virarGom(db, alvo, { nome: `comunidade de ${alvo.nome}` }, user.id));
   } else {
     comandos.push(
       db

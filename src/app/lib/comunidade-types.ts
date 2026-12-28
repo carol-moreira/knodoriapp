@@ -42,6 +42,38 @@ export interface MeuPedidoEntrada {
   criadoEm: string; // ISO
 }
 
+/** Pedido de cadastro de comunidade visto por quem o fez. */
+export interface MeuCadastroComunidade {
+  id: string;
+  nome: string;
+  status: "PENDENTE" | "RECUSADO";
+  resposta: string | null;
+  criadoEm: string; // ISO
+}
+
+/** Pedido de cadastro de comunidade na fila da admin da plataforma. */
+export interface CadastroComunidade {
+  id: string;
+  nome: string;
+  instagram?: string;
+  mensagem?: string;
+  criadoEm: string; // ISO
+  gom: {
+    nome: string;
+    username: string;
+    email: string;
+    /** Comprovado pelo Google ou pelo link de senha. */
+    emailVerificado: boolean;
+    avatarUrl?: string;
+  };
+}
+
+export interface DadosCadastroComunidade {
+  nome: string;
+  instagram: string;
+  mensagem: string;
+}
+
 export interface MembroComunidade {
   id: string;
   /** Conta vinculada; vazio enquanto o convite não foi aceito. */

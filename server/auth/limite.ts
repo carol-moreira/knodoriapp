@@ -20,6 +20,8 @@ export const LIMITES = {
   esqueciIp: { max: 10, janelaMin: 60 },
   /** E-mails de recuperação enviados para a mesma conta. */
   esqueciConta: { max: 3, janelaMin: 60 },
+  /** Pedidos de cadastro de comunidade da mesma conta. */
+  comunidade: { max: 5, janelaMin: 24 * 60 },
   /** Códigos de comunidade digitados pela mesma conta. */
   entrada: { max: 10, janelaMin: 60 },
 } satisfies Record<string, Regra>;

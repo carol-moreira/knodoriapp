@@ -142,6 +142,64 @@
         </p>
       </div>
 
+      <!-- Joiner ou GOM -->
+      <div class="space-y-3">
+        <p id="perfil-tipo" [class]="labelCls">como você vai usar a KNODORI?</p>
+        <div role="radiogroup" aria-labelledby="perfil-tipo" class="grid grid-cols-2 gap-2">
+          @for (p of perfis; track p.titulo) {
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="ehGom() === p.gom"
+              (click)="ehGom.set(p.gom)"
+              [class]="
+                'rounded-2xl border p-3 text-left transition ' +
+                (ehGom() === p.gom
+                  ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                  : 'border-border hover:bg-muted')
+              "
+            >
+              <span class="block text-sm font-semibold">{{ p.titulo }}</span>
+              <span class="block text-xs text-muted-foreground">{{ p.texto }}</span>
+            </button>
+          }
+        </div>
+        @if (ehGom()) {
+          <div class="space-y-3">
+            <input
+              [value]="comunidade()"
+              (input)="comunidade.set(val($event))"
+              placeholder="nome da comunidade *"
+              aria-label="nome da comunidade"
+              maxlength="80"
+              [class]="inputCls(false)"
+            />
+            <input
+              [value]="instagram()"
+              (input)="instagram.set(val($event))"
+              placeholder="instagram da comunidade"
+              aria-label="instagram da comunidade"
+              autocapitalize="none"
+              maxlength="60"
+              [class]="inputCls(false)"
+            />
+            <textarea
+              rows="2"
+              maxlength="500"
+              [value]="mensagem()"
+              (input)="mensagem.set(val($event))"
+              placeholder="conte um pouco sobre as suas CEGs (opcional)"
+              aria-label="sobre a comunidade"
+              [class]="inputCls(false) + ' resize-none'"
+            ></textarea>
+            <p class="text-xs text-muted-foreground">
+              a equipe da KNODORI confere o pedido antes de abrir a comunidade. você recebe um aviso
+              no app quando for aprovada.
+            </p>
+          </div>
+        }
+      </div>
+
       <!-- Erro global -->
       @if (error()) {
         <div

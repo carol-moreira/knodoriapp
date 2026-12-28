@@ -16,6 +16,7 @@ import {
   fmtDate,
   type PendingRoleChange,
 } from "./controle-usuarios.model";
+import { CadastrosComunidadeComponent } from "../cadastros-comunidade/cadastros-comunidade.component";
 import { SolicitacoesModeracaoComponent } from "../solicitacoes-moderacao/solicitacoes-moderacao.component";
 import { EditUserDialogComponent } from "./edit-user-dialog/edit-user-dialog.component";
 import { RoleChangeDialogComponent } from "./role-change-dialog/role-change-dialog.component";
@@ -26,6 +27,7 @@ type RoleFilter = UserRole | "TODOS";
 @Component({
   selector: "app-controle-usuarios",
   imports: [
+    CadastrosComunidadeComponent,
     AvatarComponent,
     EstadoListaComponent,
     LinkPerfilComponent,

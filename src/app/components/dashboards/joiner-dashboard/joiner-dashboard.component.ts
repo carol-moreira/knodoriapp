@@ -19,6 +19,7 @@ import { ITEM_META, type ItemKey, type SolicitacaoGOM } from "@/lib/gom-types";
 import { AuthService } from "@/services/auth.service";
 import { ExtratoService } from "@/services/extrato.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
+import { CadastrarComunidadeComponent } from "@/components/joiner/cadastrar-comunidade/cadastrar-comunidade.component";
 import { EntrarComunidadeComponent } from "@/components/joiner/entrar-comunidade/entrar-comunidade.component";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { IconDirective } from "@/shared/icon.directive";
@@ -68,7 +69,7 @@ function lerOcultarValores(): boolean {
 
 @Component({
   selector: "app-joiner-dashboard",
-  imports: [EntrarComunidadeComponent, IconDirective, RouterLink],
+  imports: [CadastrarComunidadeComponent, EntrarComunidadeComponent, IconDirective, RouterLink],
   templateUrl: "./joiner-dashboard.component.html",
   styleUrl: "./joiner-dashboard.component.scss",
 })

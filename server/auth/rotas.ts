@@ -18,6 +18,7 @@ import { linkHttp } from "../../src/app/lib/perfil";
 import { agoraIso, erro, ipDe, json, lerCorpo, type WorkerEnv } from "../http";
 import { conferirSenha, gastarTempoDeSenha, gerarHashSenha } from "./cripto";
 import { callbackGoogle, iniciarGoogle, usernameProvisorio } from "./google";
+import { CadastroComunidadeSchema, pedirComunidade } from "../cadastro-comunidade";
 import { esqueciSenha, redefinirSenha } from "./recuperacao";
 import { LIMITES, bloqueado, contar, tentar, zerar } from "./limite";
 import { cookieApagado, criarSessao, encerrarSessao, lerSessao, type SessaoAtual } from "./sessao";
@@ -95,7 +96,13 @@ const SenhaSchema = z.object({
 });
 const EsqueciSchema = z.object({ email });
 const RedefinirSchema = z.object({ token: z.string().min(20).max(100), novaSenha: senhaNova });
-const OnboardingSchema = z.object({ nome, username, avatarUrl: avatarUrl.nullish() });
+const OnboardingSchema = z.object({
+  nome,
+  username,
+  avatarUrl: avatarUrl.nullish(),
+  /** Quem é GOM já pede o cadastro da comunidade junto com o perfil. */
+  comunidade: CadastroComunidadeSchema.optional(),
+});
 const PerfilSchema = z
   .object({
     nome,
@@ -207,7 +214,7 @@ async function onboarding(request: Request, env: WorkerEnv, sessao: SessaoAtual)
 
   const corpo = await lerCorpo(request, OnboardingSchema);
   if (!corpo.ok) return corpo.resposta;
-  const { nome, username, avatarUrl } = corpo.data;
+  const { nome, username, avatarUrl, comunidade } = corpo.data;
   try {
     const { meta } = await env.DB.prepare(
       `UPDATE users SET username = ?1, nome = ?3, avatar_url = COALESCE(?4, avatar_url),
@@ -223,6 +230,12 @@ async function onboarding(request: Request, env: WorkerEnv, sessao: SessaoAtual)
   } catch (e) {
     if (violouUnico(e, "users.username")) return erro(409, MSG_USERNAME);
     throw e;
+  }
+  if (comunidade && sessao.user.role === "JOINER") {
+    // O perfil já está salvo: se o pedido falhar, dá para refazer no início ou em preferências
+    await pedirComunidade(env.DB, { ...sessao.user, nome, username }, comunidade).catch((e) =>
+      console.error("cadastro de comunidade", e),
+    );
   }
   return respostaDaConta(env, sessao.user.id);
 }

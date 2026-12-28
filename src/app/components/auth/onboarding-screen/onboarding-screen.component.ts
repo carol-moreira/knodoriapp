@@ -28,6 +28,15 @@ export class OnboardingScreenComponent {
   protected readonly username = signal("");
   protected readonly selectedPreset = signal<string | null>(null);
   protected readonly uploadedAvatar = signal<string | null>(null);
+  /** GOM pede o cadastro da comunidade já aqui; a conta só muda depois da aprovação. */
+  protected readonly ehGom = signal(false);
+  protected readonly comunidade = signal("");
+  protected readonly instagram = signal("");
+  protected readonly mensagem = signal("");
+  protected readonly perfis = [
+    { gom: false, titulo: "sou joiner", texto: "quero participar de CEGs" },
+    { gom: true, titulo: "sou GOM", texto: "quero cadastrar minha comunidade" },
+  ];
   protected readonly loading = signal(false);
   protected readonly error = signal("");
   protected readonly touched = signal({ nome: false, username: false });
@@ -50,6 +59,7 @@ export class OnboardingScreenComponent {
       this.nome().trim().length >= 2 &&
       this.rawUsername().length >= 3 &&
       !this.usernameError() &&
+      (!this.ehGom() || this.comunidade().trim().length >= 3) &&
       !this.loading(),
   );
 
@@ -120,6 +130,15 @@ export class OnboardingScreenComponent {
       username: `@${this.rawUsername()}`,
       // 🔌 upload real: await uploadToStorage(uploadedAvatar) → URL
       avatarUrl: this.uploadedAvatar() ?? this.selectedPreset() ?? undefined,
+      ...(this.ehGom()
+        ? {
+            comunidade: {
+              nome: this.comunidade().trim(),
+              instagram: this.instagram().trim(),
+              mensagem: this.mensagem().trim(),
+            },
+          }
+        : {}),
     };
 
     try {
