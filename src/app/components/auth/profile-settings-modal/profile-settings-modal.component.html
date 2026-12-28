@@ -159,6 +159,9 @@
     <app-aparencia-settings />
 
     <!-- ── Botões ─────────────────────────────────────────────────── -->
+    @if (erro()) {
+      <p class="text-center text-xs text-destructive" role="alert">{{ erro() }}</p>
+    }
     <div class="flex gap-2">
       <button
         type="button"

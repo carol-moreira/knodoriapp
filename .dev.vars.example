@@ -1,0 +1,11 @@
+# Copie para .dev.vars (já está no .gitignore) e preencha. Usado só pelo `wrangler dev`.
+# Em produção use: npx wrangler secret put GOOGLE_CLIENT_SECRET  (e o mesmo para o CLIENT_ID)
+
+# Origem que o navegador usa no dev com `npm run dev` (ng serve faz proxy de /api para a :8787).
+# Com `npm run preview` (tudo na :8787), troque para http://localhost:8787.
+APP_URL=http://localhost:4200
+
+# Google Cloud Console › APIs e serviços › Credenciais › ID do cliente OAuth (aplicativo da Web)
+# URI de redirecionamento autorizado: http://localhost:4200/api/auth/google/callback
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

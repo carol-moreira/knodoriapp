@@ -1,55 +1,40 @@
+import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { Injectable, computed, inject, signal } from "@angular/core";
-import {
-  delay,
-  type AuthStatus,
-  type AuthUser,
-  type OnboardingData,
-  type UserRole,
-} from "@/lib/auth";
-import { ComunidadeService } from "./comunidade.service";
-import { UsuariosService } from "./usuarios.service";
+import { firstValueFrom } from "rxjs";
+import type { AuthStatus, AuthUser, OnboardingData } from "@/lib/auth";
 
-// ---------------------------------------------------------------------------
-// Mocks de usuários para desenvolvimento
-// 🔌 Remover quando integrar com provedor real (ver lib/auth-providers.ts)
-// ---------------------------------------------------------------------------
+/** Resposta das rotas /api/auth/* que devolvem a conta. */
+interface SessaoResposta {
+  user: AuthUser;
+  needsOnboarding: boolean;
+}
 
-const MOCK_EXISTING_USER: AuthUser = {
-  id: "usr_gom_01",
-  email: "gom@knodori.app",
-  username: "@knodori_gom",
-  nome: "Knodori",
-  role: "GOM",
-  avatarUrl: undefined,
-};
+/** Campos do perfil que a própria usuária edita (PATCH /api/auth/perfil). */
+export type PerfilEditavel = Partial<
+  Pick<AuthUser, "nome" | "username" | "telefone" | "faves" | "wishlistUrl">
+> & { avatarUrl?: string | null };
 
-/** Joiner de teste: mesma id ("j1") dos pedidos mock da fila Mercari. */
-const MOCK_JOINER_USER: AuthUser = {
-  id: "j1",
-  email: "bia@knodori.app",
-  username: "@miniheart",
-  nome: "Bia Costa",
-  role: "JOINER",
-  avatarUrl: undefined,
-};
+/** Mensagem do servidor ({ message }) ou um texto padrão. */
+export function mensagemDeErro(err: unknown, padrao: string): string {
+  if (err instanceof HttpErrorResponse) {
+    if (err.status === 0) return "sem conexão com o servidor. tente novamente.";
+    const msg = (err.error as { message?: unknown } | null)?.message;
+    if (typeof msg === "string" && msg) return msg;
+  }
+  return padrao;
+}
 
-const MOCK_GOOGLE_USER: AuthUser = {
-  id: "usr_google_01",
-  email: "user@gmail.com",
-  username: "@newuser",
-  nome: "K-pop Fan",
-  role: "JOINER",
-  avatarUrl: undefined,
-};
-
-/** Estado global da sessão (substitui o AuthProvider/useAuth do React). */
+/**
+ * Estado global da sessão. A sessão é um cookie HttpOnly emitido pelo Worker
+ * (server/auth): o navegador nunca vê o token, e ele vai sozinho em toda chamada a /api.
+ */
 @Injectable({ providedIn: "root" })
 export class AuthService {
-  private readonly comunidade = inject(ComunidadeService);
-  private readonly usuarios = inject(UsuariosService);
+  private readonly http = inject(HttpClient);
 
   private readonly _user = signal<AuthUser | null>(null);
-  private readonly _status = signal<AuthStatus>("unauthenticated");
+  // Começa em "loading" até GET /api/auth/me responder (guards esperam)
+  private readonly _status = signal<AuthStatus>("loading");
   private readonly _needsOnboarding = signal(false);
 
   readonly user = this._user.asReadonly();
@@ -57,146 +42,95 @@ export class AuthService {
   readonly needsOnboarding = this._needsOnboarding.asReadonly();
   readonly isAuthenticated = computed(() => this._status() === "authenticated" && !!this._user());
 
-  // ---------------------------------------------------------------------------
-  // 🔌 signInWithEmail
-  // Real: POST /api/auth/login → { token, user }
-  // ---------------------------------------------------------------------------
-  async signInWithEmail(email: string, _password: string): Promise<void> {
-    // Conta suspensa (banimento aprovado pelo admin) não entra — 🔌 o servidor recusa o login
-    const membro = this.comunidade.membroPorEmail(email);
-    const username =
-      membro?.username ??
-      (email.startsWith("admin@") || email.startsWith("gom@") ? null : MOCK_JOINER_USER.username);
-    if (username && this.usuarios.suspenso(username)) {
-      throw new Error("sua conta está suspensa. fale com o suporte da KNODORI.");
-    }
+  constructor() {
+    void this.restaurarSessao();
+  }
 
-    this._status.set("loading");
+  /** Lê a sessão do cookie (ao abrir o app ou recarregar a página). */
+  async restaurarSessao(): Promise<void> {
     try {
-      await delay(700);
-
-      // E-mail cadastrado numa comunidade (dona ou admin) → entra como GOM daquela comunidade
-      if (membro) {
-        const comunidade = this.comunidade.comunidade();
-        this.comunidade.registrarAcesso(membro.id);
-        this._user.set({
-          id: membro.id,
-          email: membro.email,
-          username: membro.username,
-          nome: membro.nome,
-          role: "GOM",
-          gomId: comunidade.gomId,
-          comunidadeId: comunidade.id,
-          comunidadeNome: comunidade.nome,
-          papel: membro.papel,
-        });
-        this._needsOnboarding.set(false);
-        this._status.set("authenticated");
-        return;
-      }
-
-      // Dev: prefixo do e-mail define o role → admin@, gom@, qualquer outro = JOINER
-      const role: UserRole = email.startsWith("admin@")
-        ? "ADMIN"
-        : email.startsWith("gom@")
-          ? "GOM"
-          : "JOINER";
-      const base = role === "JOINER" ? MOCK_JOINER_USER : MOCK_EXISTING_USER;
-      const comunidade = this.comunidade.comunidade();
-      this._user.set({
-        ...base,
-        email,
-        role,
-        // Qualquer outro gom@… entra como a dona da comunidade mock
-        ...(role === "GOM"
-          ? {
-              gomId: comunidade.gomId,
-              comunidadeId: comunidade.id,
-              comunidadeNome: comunidade.nome,
-              papel: "DONA" as const,
-            }
-          : {}),
-      });
-      this._needsOnboarding.set(false);
-      this._status.set("authenticated");
+      this.aplicar(await firstValueFrom(this.http.get<SessaoResposta>("/api/auth/me")));
     } catch {
-      this._status.set("unauthenticated");
-      throw new Error("credenciais inválidas. verifique e-mail e senha.");
+      this.limpar();
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 🔌 signUpWithEmail
-  // Real: POST /api/auth/register → { token, user }
-  // O usuário recebe role JOINER por padrão; admin pode elevar depois.
-  // ---------------------------------------------------------------------------
-  async signUpWithEmail(email: string, _password: string): Promise<void> {
-    this._status.set("loading");
-    try {
-      await delay(800);
-      const newUser: AuthUser = {
-        id: `usr_new_${Date.now()}`,
-        email,
-        username: "",
-        nome: "",
-        role: "JOINER",
-      };
-      this._user.set(newUser);
-      this._needsOnboarding.set(true);
-      this._status.set("authenticated");
-    } catch {
-      this._status.set("unauthenticated");
-      throw new Error("não foi possível criar a conta. tente novamente.");
-    }
+  async signInWithEmail(email: string, password: string): Promise<void> {
+    await this.autenticar("/api/auth/login", { email, password }, "não foi possível entrar.");
   }
 
-  // ---------------------------------------------------------------------------
-  // 🔌 signInWithGoogle
-  // Real: ver auth-providers.ts — Firebase signInWithPopup ou redirect OAuth2
-  // ---------------------------------------------------------------------------
-  async signInWithGoogle(): Promise<void> {
-    this._status.set("loading");
-    try {
-      await delay(1000);
-      this._user.set(MOCK_GOOGLE_USER);
-      this._needsOnboarding.set(false);
-      this._status.set("authenticated");
-    } catch {
-      this._status.set("unauthenticated");
-      throw new Error("login com google falhou. tente novamente.");
-    }
+  /** Cria a conta como JOINER; o servidor já abre a sessão e pede o onboarding. */
+  async signUpWithEmail(email: string, password: string): Promise<void> {
+    await this.autenticar(
+      "/api/auth/register",
+      { email, password },
+      "não foi possível criar a conta. tente novamente.",
+    );
   }
 
-  // ---------------------------------------------------------------------------
-  // 🔌 completeOnboarding
-  // Real: PATCH /api/user/onboarding  { nome, username, avatarUrl }
-  // ---------------------------------------------------------------------------
+  /**
+   * Login com Google: navegação completa para o Worker, que leva ao Google e volta para "/"
+   * com a sessão criada (ou para /login?erro=… se algo falhar).
+   */
+  signInWithGoogle(): void {
+    window.location.assign("/api/auth/google");
+  }
+
   async completeOnboarding(data: OnboardingData): Promise<void> {
-    this._status.set("loading");
     try {
-      await delay(600);
-      this._user.update((prev) => (prev ? { ...prev, ...data } : null));
-      this._needsOnboarding.set(false);
-      this._status.set("authenticated");
-    } catch {
-      this._status.set("authenticated");
-      throw new Error("erro ao salvar perfil. tente novamente.");
+      this.aplicar(
+        await firstValueFrom(this.http.patch<SessaoResposta>("/api/auth/onboarding", data)),
+      );
+    } catch (err) {
+      throw new Error(mensagemDeErro(err, "erro ao salvar perfil. tente novamente."));
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // updateUser — atualiza campos do perfil localmente
-  // 🔌 Real: PATCH /api/user/profile  { ...data }
-  // ---------------------------------------------------------------------------
+  /** Salva o perfil no servidor e atualiza a sessão com o que foi gravado. */
+  async salvarPerfil(dados: PerfilEditavel): Promise<void> {
+    try {
+      this.aplicar(
+        await firstValueFrom(this.http.patch<SessaoResposta>("/api/auth/perfil", dados)),
+      );
+    } catch (err) {
+      throw new Error(mensagemDeErro(err, "erro ao salvar o perfil. tente novamente."));
+    }
+  }
+
+  /** Ajuste local da sessão (ex.: nome da comunidade renomeada). Não grava o perfil. */
   updateUser(data: Partial<AuthUser>): void {
     this._user.update((prev) => (prev ? { ...prev, ...data } : null));
   }
 
-  // ---------------------------------------------------------------------------
-  // 🔌 signOut
-  // Real: DELETE /api/auth/session  (invalidar token/cookie)
-  // ---------------------------------------------------------------------------
-  signOut(): void {
+  async signOut(): Promise<void> {
+    try {
+      await firstValueFrom(this.http.post("/api/auth/logout", {}));
+    } catch {
+      // Mesmo sem resposta, a sessão local é encerrada
+    }
+    this.limpar();
+  }
+
+  /** Chamado pelo interceptor quando a API responde 401 (sessão vencida ou revogada). */
+  sessaoExpirou(): void {
+    if (this._user()) this.limpar();
+  }
+
+  private async autenticar(url: string, corpo: unknown, padrao: string): Promise<void> {
+    try {
+      this.aplicar(await firstValueFrom(this.http.post<SessaoResposta>(url, corpo)));
+    } catch (err) {
+      throw new Error(mensagemDeErro(err, padrao));
+    }
+  }
+
+  private aplicar({ user, needsOnboarding }: SessaoResposta): void {
+    this._user.set(user);
+    this._needsOnboarding.set(needsOnboarding);
+    this._status.set("authenticated");
+  }
+
+  private limpar(): void {
     this._user.set(null);
     this._needsOnboarding.set(false);
     this._status.set("unauthenticated");

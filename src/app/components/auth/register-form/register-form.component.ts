@@ -25,6 +25,9 @@ const STRENGTH_COLORS = [
   "bg-lime-500",
 ];
 
+/** Mesma regra do servidor (server/auth/rotas.ts): 8+ caracteres, com letras e números. */
+const senhaAceita = (p: string) => p.length >= 8 && /[A-Za-z]/.test(p) && /[0-9]/.test(p);
+
 @Component({
   selector: "app-register-form",
   imports: [IconDirective],
@@ -60,9 +63,12 @@ export class RegisterFormComponent {
   protected readonly emailError = computed(() =>
     this.touched().email && !isValidEmail(this.email()) ? "e-mail inválido." : "",
   );
-  protected readonly passwordError = computed(() =>
-    this.touched().password && this.password().length < 8 ? "mínimo de 8 caracteres." : "",
-  );
+  protected readonly passwordError = computed(() => {
+    if (!this.touched().password) return "";
+    if (this.password().length < 8) return "mínimo de 8 caracteres.";
+    if (!senhaAceita(this.password())) return "use letras e números.";
+    return "";
+  });
   protected readonly confirmError = computed(() =>
     this.touched().confirm && this.confirm() !== this.password() ? "as senhas não coincidem." : "",
   );
@@ -70,7 +76,7 @@ export class RegisterFormComponent {
   protected readonly canSubmit = computed(
     () =>
       isValidEmail(this.email()) &&
-      this.password().length >= 8 &&
+      senhaAceita(this.password()) &&
       this.confirm() === this.password() &&
       !this.loading(),
   );

@@ -18,8 +18,8 @@ export interface NovoAdmin {
 
 /**
  * Comunidade da GOM e seus membros (dona + administradoras).
- * Não depende do AuthService nem do AssinaturaService (o AuthService consulta este service no
- * login — injetar os dois criaria um ciclo). Quem chama passa a autoria e registra o histórico.
+ * Não depende do AssinaturaService (que depende do AuthService). Quem chama passa a autoria e
+ * registra o histórico. O login real resolve comunidade e papel no servidor (server/auth).
  */
 @Injectable({ providedIn: "root" })
 export class ComunidadeService {

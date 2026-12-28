@@ -9,15 +9,13 @@
  * dentro do handler, nunca no escopo do módulo.
  */
 
+import { rotasAuth } from "./auth/rotas";
+import { lerSessao } from "./auth/sessao";
+import { erro, json, origemPermitida, type WorkerEnv } from "./http";
 import { calcularPreco, PricingInputSchema } from "./pricing-engine";
 
-// `Env` (bindings DB e ASSETS) vem de worker-configuration.d.ts, gerado por `npx wrangler types`.
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8" },
-  });
+// `Env` (bindings DB e ASSETS) vem de worker-configuration.d.ts, gerado por `npx wrangler types`;
+// as variáveis do login com Google estão em `EnvAuth` (server/http.ts).
 
 /** Linha da view vw_cegs, como o D1 devolve (snake_case). */
 interface CegRow {
@@ -49,13 +47,20 @@ const deRowCeg = (r: CegRow) => ({
 });
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
 
     try {
+      if (url.pathname.startsWith("/api/") && !origemPermitida(request, env, url)) {
+        return erro(403, "origem não permitida.");
+      }
+
+      const auth = await rotasAuth(request, env, url);
+      if (auth) return auth;
+
       // POST /api/pricing — antes era a server function calcularPrecoFn
       if (url.pathname === "/api/pricing") {
-        if (request.method !== "POST") return json({ message: "método não permitido." }, 405);
+        if (request.method !== "POST") return erro(405, "método não permitido.");
 
         let body: unknown;
         try {
@@ -72,16 +77,31 @@ export default {
         return json(await calcularPreco(parsed.data));
       }
 
-      // GET /api/cegs?comunidade=<id> — primeira rota lendo o D1
+      // GET /api/cegs — CEGs visíveis para a usuária logada:
+      //   GOM → as da própria comunidade · JOINER → as das comunidades em que participa ·
+      //   ADMIN → todas.
       if (url.pathname === "/api/cegs") {
-        if (request.method !== "GET") return json({ message: "método não permitido." }, 405);
-        const comunidade = url.searchParams.get("comunidade");
-        if (!comunidade) return json({ message: "informe ?comunidade=<id>." }, 400);
-        const { results } = await env.DB.prepare(
-          "SELECT * FROM vw_cegs WHERE comunidade_id = ? ORDER BY criado_em DESC",
-        )
-          .bind(comunidade)
-          .all<CegRow>();
+        if (request.method !== "GET") return erro(405, "método não permitido.");
+        const sessao = await lerSessao(request, env, url);
+        if (!sessao) return erro(401, "sem sessão.");
+        const { user } = sessao;
+
+        let consulta: D1PreparedStatement;
+        if (user.role === "ADMIN") {
+          consulta = env.DB.prepare("SELECT * FROM vw_cegs ORDER BY criado_em DESC");
+        } else if (user.role === "GOM") {
+          if (!user.comunidadeId) return json([]);
+          consulta = env.DB.prepare(
+            "SELECT * FROM vw_cegs WHERE comunidade_id = ? ORDER BY criado_em DESC",
+          ).bind(user.comunidadeId);
+        } else {
+          consulta = env.DB.prepare(
+            `SELECT * FROM vw_cegs WHERE comunidade_id IN
+               (SELECT comunidade_id FROM comunidade_joiners WHERE joiner_id = ?)
+             ORDER BY criado_em DESC`,
+          ).bind(user.id);
+        }
+        const { results } = await consulta.all<CegRow>();
         return json(results.map(deRowCeg));
       }
 

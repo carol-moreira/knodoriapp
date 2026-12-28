@@ -3,6 +3,7 @@ import { Injectable, computed, effect, inject, signal } from "@angular/core";
 import { CEG_STATUS_META, type CegGOM } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { proximoCodigo } from "@/lib/banco-itens-types";
 import { AssinaturaService } from "./assinatura.service";
+import { AuthService } from "./auth.service";
 import { ComunidadeService } from "./comunidade.service";
 
 /** CEGs da GOM logada — inclui as caixas mercari (CEGs do tipo CAIXA_MERCARI). */
@@ -11,15 +12,23 @@ export class CegsService {
   private readonly http = inject(HttpClient);
   private readonly assinatura = inject(AssinaturaService);
   private readonly comunidade = inject(ComunidadeService);
+  private readonly auth = inject(AuthService);
+  /** Só o id: editar o perfil não deve recarregar a lista. */
+  private readonly userId = computed(() => this.auth.user()?.id ?? null);
 
   private readonly _cegs = signal<CegGOM[]>([]);
   readonly cegs = this._cegs.asReadonly();
 
   constructor() {
-    // Recarrega as CEGs sempre que a comunidade logada mudar.
+    // Recarrega as CEGs quando a conta logada muda. O servidor escolhe quais CEGs a sessão
+    // pode ver (GOM: a própria comunidade; joiner: as comunidades em que participa).
     effect(() => {
-      const comunidadeId = this.comunidade.comunidade().id;
-      this.http.get<CegGOM[]>("/api/cegs", { params: { comunidade: comunidadeId } }).subscribe({
+      const userId = this.userId();
+      if (!userId) {
+        this._cegs.set([]);
+        return;
+      }
+      this.http.get<CegGOM[]>("/api/cegs").subscribe({
         next: (lista) => this._cegs.set(lista),
         error: (erro) => console.error("falha ao carregar as CEGs", erro),
       });

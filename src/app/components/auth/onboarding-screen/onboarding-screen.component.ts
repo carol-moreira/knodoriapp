@@ -121,8 +121,9 @@ export class OnboardingScreenComponent {
       this.error.set("selecione uma imagem (JPG, PNG, WebP).");
       return;
     }
-    if (file.size > 4 * 1024 * 1024) {
-      this.error.set("imagem muito grande. máximo 4 MB.");
+    // O servidor aceita até ~700 KB (foto guardada no banco até o upload ir para o R2)
+    if (file.size > 700 * 1024) {
+      this.error.set("imagem muito grande. máximo 700 KB.");
       return;
     }
     this.error.set("");

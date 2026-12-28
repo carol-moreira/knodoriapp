@@ -1,0 +1,47 @@
+/**
+ * Limite de tentativas (contra força bruta), contado no D1 numa janela fixa.
+ */
+
+export interface Regra {
+  max: number;
+  janelaMin: number;
+}
+
+export const LIMITES = {
+  /** Senha errada para o mesmo e-mail. */
+  loginEmail: { max: 5, janelaMin: 15 },
+  /** Senha errada vinda do mesmo IP (vários e-mails). */
+  loginIp: { max: 20, janelaMin: 15 },
+  /** Contas criadas pelo mesmo IP. */
+  registroIp: { max: 10, janelaMin: 60 },
+} satisfies Record<string, Regra>;
+
+const inicioJanela = (regra: Regra) =>
+  new Date(Date.now() - regra.janelaMin * 60_000).toISOString();
+
+/** True se a chave estourou o limite dentro da janela. */
+export async function bloqueado(db: D1Database, chave: string, regra: Regra): Promise<boolean> {
+  const row = await db
+    .prepare(`SELECT falhas, janela_inicio FROM tentativas_login WHERE chave = ?`)
+    .bind(chave)
+    .first<{ falhas: number; janela_inicio: string }>();
+  return !!row && row.janela_inicio >= inicioJanela(regra) && row.falhas >= regra.max;
+}
+
+/** Soma uma tentativa (recomeça a contagem se a janela anterior já passou). */
+export async function contar(db: D1Database, chave: string, regra: Regra): Promise<void> {
+  const limite = inicioJanela(regra);
+  await db
+    .prepare(
+      `INSERT INTO tentativas_login (chave, falhas, janela_inicio) VALUES (?1, 1, ?2)
+       ON CONFLICT(chave) DO UPDATE SET
+         falhas = CASE WHEN janela_inicio < ?3 THEN 1 ELSE falhas + 1 END,
+         janela_inicio = CASE WHEN janela_inicio < ?3 THEN ?2 ELSE janela_inicio END`,
+    )
+    .bind(chave, new Date().toISOString(), limite)
+    .run();
+}
+
+export async function zerar(db: D1Database, chave: string): Promise<void> {
+  await db.prepare(`DELETE FROM tentativas_login WHERE chave = ?`).bind(chave).run();
+}

@@ -49,20 +49,16 @@ Path alias `@/*` → `src/app/*`.
 
 ### Auth & RBAC
 
-Auth lives in [src/app/services/auth.service.ts](src/app/services/auth.service.ts) (`AuthService`, `providedIn: 'root'`). Pure types/helpers (`AuthUser`, `UserRole`, `dashboardForRole`, `isValidEmail`, `getPasswordStrength`) live in [src/app/lib/auth.ts](src/app/lib/auth.ts). Role is determined at sign-in from the email prefix (dev mock only):
+Real login, run by the Worker ([server/auth/](server/auth/)); the browser never sees the session token.
 
-| Email | Role |
-|---|---|
-| registered in a community (`ComunidadeService`, e.g. `lia@knodori.app`) | `GOM` of that community (dona or admin) |
-| `admin@…` | `ADMIN` |
-| `gom@…` | `GOM` (dona of the mock community) |
-| anything else | `JOINER` |
+- **E-mail + senha**: `POST /api/auth/register` (always creates a `JOINER`; password needs 8+ chars with letters and numbers) and `POST /api/auth/login`. Passwords are PBKDF2-SHA256 (WebCrypto, 100k iterations, stored as `pbkdf2_sha256$iter$salt$hash`) in `users.password_hash`. Wrong passwords are rate limited per e-mail and per IP (`tentativas_login`), and an unknown e-mail costs the same time as a wrong password.
+- **Google**: `GET /api/auth/google` → Google (authorization code + PKCE S256 + `state` + `nonce`) → `GET /api/auth/google/callback`, which validates the ID token claims and links by `google_sub`, then by verified e-mail, or creates a JOINER. Linking Google to an account whose e-mail was never verified **drops that account's password and sessions** (prevents pre-registering someone else's e-mail).
+- **Sessão**: random token in an HttpOnly `SameSite=Lax` cookie (`__Host-knodori_sessao` on HTTPS, `knodori_sessao` on http dev); table `sessoes` stores only its SHA-256. 30 days, sliding. `lerSessao()` returns `null` for expired sessions or `SUSPENSO` accounts. Mutating `/api/*` requests from another origin are refused (`origemPermitida` in [server/http.ts](server/http.ts)).
+- **Role**: `users.role`. A GOM's community and `papel` come from `comunidade_membros` (`user_id`, status `ATIVO`). A team invite (`CONVIDADO`, matched by e-mail) is only linked to a **verified** e-mail — today that means signing in with Google.
+- Other routes: `GET /api/auth/me`, `POST /api/auth/logout`, `PATCH /api/auth/onboarding`, `PATCH /api/auth/perfil`. Any new `/api` route must call `lerSessao()` and derive the user/community from it, never from the request.
+- Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (secret), `APP_URL` (dev only: `http://localhost:4200`). See [.dev.vars.example](.dev.vars.example). Local test accounts: [seeds/contas-de-teste.sql](seeds/contas-de-teste.sql) (local only).
 
-The mock JOINER signs in as Bia Costa (`id: "j1"`), the same id used by the mock Mercari orders, so the joiner screens have data.
-
-`AuthService` exposes read-only signals `user`, `status`, `needsOnboarding` and methods `signInWithEmail`, `signUpWithEmail`, `signInWithGoogle`, `completeOnboarding`, `updateUser`, `signOut`.
-
-All auth functions are mocked for development. Integration points are marked with `// 🔌`. Provider adapters (Firebase, Cognito, OAuth2) and the integration guide are in [src/app/lib/auth-providers.ts](src/app/lib/auth-providers.ts).
+Client: [AuthService](src/app/services/auth.service.ts) starts in `status: "loading"`, restores the session with `GET /api/auth/me`, and exposes `user`, `status`, `needsOnboarding`, `signInWithEmail`, `signUpWithEmail`, `signInWithGoogle` (full-page redirect), `completeOnboarding`, `salvarPerfil` (persists), `updateUser` (local only), `signOut`. [sessaoInterceptor](src/app/services/sessao.interceptor.ts) clears the session on any 401 outside `/api/auth/*`. Pure types/helpers (`AuthUser`, `UserRole`, `dashboardForRole`, `isValidEmail`, `getPasswordStrength`) live in [src/app/lib/auth.ts](src/app/lib/auth.ts). Password reset and e-mail verification are not built yet (they need an e-mail provider).
 
 ### Routing
 

@@ -285,8 +285,8 @@ export class LayoutComponent {
       : path === item.to || path.startsWith(item.to + "/");
   }
 
-  protected handleSignOut(): void {
-    this.auth.signOut();
+  protected async handleSignOut(): Promise<void> {
+    await this.auth.signOut();
     void this.router.navigateByUrl("/login", { replaceUrl: true });
   }
 }
