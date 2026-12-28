@@ -61,7 +61,7 @@ export class MinhasComprasComponent {
 
   /** Envio nacional: abre a página de envios já com o pedido selecionado. */
   protected solicitarEnvio(pedido: PedidoJoiner): void {
-    void this.router.navigate(["/joiner/envios"], { queryParams: { pedido: pedido.id } });
+    void this.router.navigate(["/envios"], { queryParams: { pedido: pedido.id } });
   }
 
   protected abrirRepasse(pedido: PedidoJoiner | null): void {

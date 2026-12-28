@@ -42,9 +42,8 @@ export class AuthService {
   readonly needsOnboarding = this._needsOnboarding.asReadonly();
   readonly isAuthenticated = computed(() => this._status() === "authenticated" && !!this._user());
 
-  constructor() {
-    void this.restaurarSessao();
-  }
+  /** Resolve quando a sessão inicial foi lida (o status saiu de "loading"). */
+  readonly pronta: Promise<void> = this.restaurarSessao();
 
   /** Lê a sessão do cookie (ao abrir o app ou recarregar a página). */
   async restaurarSessao(): Promise<void> {
@@ -52,6 +51,15 @@ export class AuthService {
       this.aplicar(await firstValueFrom(this.http.get<SessaoResposta>("/api/auth/me")));
     } catch {
       this.limpar();
+    }
+  }
+
+  /** Relê a sessão com o app aberto (role ou comunidade podem ter mudado no servidor). */
+  async reler(): Promise<void> {
+    try {
+      this.aplicar(await firstValueFrom(this.http.get<SessaoResposta>("/api/auth/me")));
+    } catch (err) {
+      if (err instanceof HttpErrorResponse && err.status === 401) this.limpar();
     }
   }
 

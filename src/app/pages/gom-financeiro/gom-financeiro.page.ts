@@ -6,7 +6,7 @@ import {
 import { ResumoFinanceiroComponent } from "@/components/gom/resumo-financeiro/resumo-financeiro.component";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 
-/** Rota "/gom/financeiro". */
+/** Rota "/financeiro". */
 @Component({
   selector: "app-gom-financeiro-page",
   imports: [ResumoFinanceiroComponent, ComunicadoModalComponent],

@@ -86,7 +86,7 @@ export class RepassesService {
       "REPASSE",
       "nova solicitação de repasse",
       `${user.username} quer repassar ${nova.itemDescricao} (${nova.cegNome}) para ${nova.destinatario.username}.`,
-      "/gom/cegs",
+      "/cegs",
     );
   }
 
@@ -121,14 +121,14 @@ export class RepassesService {
       "REPASSE",
       "repasse confirmado 🎉",
       `${s.itemDescricao} da CEG ${s.cegNome} agora é seu! repassado por ${s.remetente.username} e confirmado${quem}.`,
-      "/joiner/compras",
+      "/compras",
     );
     this.notificacoes.enviar(
       s.remetente.id,
       "REPASSE",
       "repasse confirmado",
       `o repasse de ${s.itemDescricao} (${s.cegNome}) para ${s.destinatario.username} foi confirmado${quem}.`,
-      "/joiner/compras",
+      "/compras",
     );
   }
 }

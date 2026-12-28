@@ -123,7 +123,8 @@ export class MensagensService {
       "MENSAGEM",
       `nova mensagem de ${daGom ? conversa.gomUsername : conversa.joinerUsername} 💬`,
       resumo,
-      daGom ? "/joiner/mensagens" : "/gom/mensagens",
+      "/mensagens",
+      daGom ? "JOINER" : "GOM",
     );
   }
 

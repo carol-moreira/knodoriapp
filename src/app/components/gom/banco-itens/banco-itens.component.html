@@ -94,7 +94,7 @@
           <div class="mt-3 flex flex-wrap items-center gap-1.5">
             @if (l.cegItem; as ci) {
               <a
-                routerLink="/gom/cegs"
+                routerLink="/cegs"
                 class="cozy-pill bg-primary/10 text-[10px] font-semibold text-primary"
               >
                 {{ l.ceg?.codigo }} · #{{ ci.codigo }}
@@ -202,7 +202,7 @@
                 @if (l.cegItem; as ci) {
                   <div class="flex flex-wrap items-center gap-1.5">
                     <a
-                      routerLink="/gom/cegs"
+                      routerLink="/cegs"
                       class="cozy-pill bg-primary/10 text-[10px] font-semibold text-primary hover:underline"
                     >
                       {{ l.ceg?.codigo }} · #{{ ci.codigo }}

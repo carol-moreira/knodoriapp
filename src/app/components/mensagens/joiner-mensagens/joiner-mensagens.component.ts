@@ -6,7 +6,7 @@ import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { IconDirective } from "@/shared/icon.directive";
 import { ChatThreadComponent, type NovaMensagem } from "../chat-thread/chat-thread.component";
 
-/** Rota "/joiner/mensagens" — conversa da joiner com a GOM. */
+/** Rota "/mensagens" — conversa da joiner com a GOM. */
 @Component({
   selector: "app-joiner-mensagens",
   imports: [IconDirective, ChatThreadComponent],

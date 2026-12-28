@@ -14,7 +14,7 @@ const ABAS: { value: Aba; label: string; icon: LucideIconData }[] = [
 ];
 
 /**
- * Rota "/gom/ajustes" — comunidade (admins) e taxas.
+ * Rota "/ajustes" — comunidade (admins) e taxas.
  * Perfil e aparência ficam no modal de configurações de perfil (menu do avatar).
  */
 @Component({

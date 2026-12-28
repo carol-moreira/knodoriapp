@@ -138,7 +138,7 @@ export class CegPostsService {
         statusAlfandega ? "CEG_STATUS" : "CEG_NOVIDADE",
         TITULO_POST[tipo](ceg.nome),
         resumo,
-        "/joiner/cegs",
+        "/cegs",
       );
     }
   }
@@ -154,7 +154,7 @@ export class CegPostsService {
         "CEG_STATUS",
         `${ceg.nome} ${texto}`,
         `status da CEG: ${CEG_STATUS_META[ceg.status].label}.`,
-        "/joiner/cegs",
+        "/cegs",
       );
     }
   }

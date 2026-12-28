@@ -16,7 +16,7 @@
   <app-dashboard-section
     title="pipeline de pedidos"
     [count]="pipeline().total"
-    href="/gom/fila"
+    href="/fila"
     linkLabel="ver fila"
   >
     <div class="space-y-3">
@@ -63,7 +63,7 @@
   <app-dashboard-section
     title="CEGs em aberto"
     [count]="cegs.length"
-    href="/gom/cegs"
+    href="/cegs"
     linkLabel="ver CEGs"
   >
     <div class="divide-y divide-border/50">
@@ -105,7 +105,7 @@
   <app-dashboard-section
     title="pagamentos a liberar"
     [count]="pagamentosALiberar().length"
-    href="/gom/fila"
+    href="/fila"
     linkLabel="ver fila"
     emptyLabel="nenhum pagamento aguardando confirmação."
     [alert]="pagamentosALiberar().length > 0"
@@ -141,7 +141,7 @@
   <app-dashboard-section
     title="repasses pendentes"
     [count]="repassesPendentes.length"
-    href="/gom/joiners"
+    href="/membros"
     linkLabel="ver joiners"
     emptyLabel="nenhum repasse ou frete pendente."
     [alert]="algumInadimplente"

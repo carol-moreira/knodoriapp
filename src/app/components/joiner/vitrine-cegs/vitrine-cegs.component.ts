@@ -19,7 +19,7 @@ const FILTROS: { value: Filtro; label: string }[] = [
 ];
 
 /**
- * Rota "/joiner/vitrine" — CEGs abertas das comunidades da joiner, com os itens e o claim direto.
+ * Rota "/vitrine" — CEGs abertas das comunidades da joiner, com os itens e o claim direto.
  * O claim feito aqui vira uma mensagem na sala da rodada (mesmo fluxo do chat de claims).
  */
 @Component({

@@ -337,7 +337,7 @@ export class ClaimsService {
         `o ${item.codigo} (${item.nome}) chegou com avaria${
           dados.avariaNota?.trim() ? `: ${dados.avariaNota.trim()}` : "."
         } fale com a GOM pelo chat.`,
-        "/joiner/claims",
+        "/claims",
       );
     }
     return null;
@@ -383,7 +383,7 @@ export class ClaimsService {
       "CLAIM_ITEM",
       "item liberado",
       `o ${item.codigo} (${item.nome}) foi marcado como abandonado e voltou para o estoque.`,
-      "/joiner/claims",
+      "/claims",
     );
   }
 
@@ -430,7 +430,7 @@ export class ClaimsService {
         "PAGAMENTO_CONFIRMADO",
         "pagamento confirmado ✓",
         `o pagamento do ${item.codigo} (${item.nome}) foi conferido${atualizadoPor ? ` por ${atualizadoPor.username}` : ""}.`,
-        "/joiner/claims",
+        "/claims",
       );
     }
   }
@@ -451,7 +451,7 @@ export class ClaimsService {
       "COMPROVANTE_ENVIADO",
       "comprovante para conferir 🧾",
       `${user.username} enviou o comprovante do ${item.codigo} (${item.nome})${ceg ? ` · ${ceg.nome}` : ""}.`,
-      "/gom/cegs",
+      "/cegs",
     );
     return null;
   }
@@ -577,7 +577,7 @@ export class ClaimsService {
         "CLAIM_NOVO",
         `novo claim em ${ceg?.nome ?? "CEG"} ✋`,
         `${user.username} pediu ${rotulos}.`,
-        "/gom/claims",
+        "/claims",
       );
     }
     return resultado;
@@ -628,7 +628,7 @@ export class ClaimsService {
       "CLAIM_DECIDIDO",
       "claim confirmado ✓",
       `seu claim do ${rotulo} foi confirmado${quem}. o pagamento aparece em minhas CEGs.`,
-      "/joiner/claims",
+      "/claims",
     );
     for (const p of perdedores) {
       this.notificacoes.enviar(
@@ -636,7 +636,7 @@ export class ClaimsService {
         "CLAIM_DECIDIDO",
         "claim não confirmado",
         `o ${rotulo} foi confirmado para quem chegou antes na fila. :(`,
-        "/joiner/claims",
+        "/claims",
       );
     }
   }
@@ -676,7 +676,7 @@ export class ClaimsService {
       "CLAIM_DECIDIDO",
       "claim rejeitado",
       `seu claim do ${rotulo} foi rejeitado${quem}${motivo.trim() ? `: ${motivo.trim()}` : "."}`,
-      "/joiner/claims",
+      "/claims",
     );
   }
 
@@ -726,7 +726,7 @@ export class ClaimsService {
   /** 🔌 em produção: joiners vinculadas à GOM (+ Web Push para quem permitiu). */
   private avisarJoiners(tipo: TipoNotificacao, titulo: string, mensagem: string): void {
     for (const j of MOCK_JOINERS) {
-      this.notificacoes.enviar(j.id, tipo, titulo, mensagem, "/joiner/claims");
+      this.notificacoes.enviar(j.id, tipo, titulo, mensagem, "/claims");
     }
   }
 

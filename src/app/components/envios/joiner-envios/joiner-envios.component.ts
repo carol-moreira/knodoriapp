@@ -11,7 +11,7 @@ import { SolicitarEnvioModalComponent } from "../solicitar-envio-modal/solicitar
 
 type Aba = "ATIVOS" | "CONCLUIDOS";
 
-/** Rota "/joiner/envios" — itens prontos para envio + os envios nacionais da joiner. */
+/** Rota "/envios" — itens prontos para envio + os envios nacionais da joiner. */
 @Component({
   selector: "app-joiner-envios",
   imports: [IconDirective, EnvioCardComponent, SolicitarEnvioModalComponent],

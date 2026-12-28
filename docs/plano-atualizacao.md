@@ -256,8 +256,8 @@ Situação: pendente · em andamento · concluída · bloqueada
 
 | Etapa | Situação | Commit | Testado / não testado |
 |---|---|---|---|
-| 0 · Preparação | concluída | 62dfb62 (trabalho anterior) + commit do seed | Testado: lint, build, migrações locais, login por API dos 3 roles e das 2 comunidades. Backup do banco local feito antes. |
-| 1 · URLs e acesso | pendente | | |
+| 0 · Preparação | concluída | 62dfb62, c7295df | Testado: lint, build, migrações locais, login por API dos 3 roles e das 2 comunidades. Backup do banco local feito antes. |
+| 1 · URLs e acesso | concluída | feat: URLs sem role | Testado no Chrome (build de produção + Worker local): 404 por role, tela certa por role, recarregar, troca de conta, URLs antigas com query, notificações, /api/pricing sem sessão. Não testado aqui: role alterado no servidor com o app aberto (conferido na etapa 7). |
 | 2 · Política de @ | pendente | | |
 | 3 · Senha Google | pendente | | |
 | 4 · Perfil e scroll | pendente | | |
@@ -274,5 +274,10 @@ Situação: pendente · em andamento · concluída · bloqueada
 | 15 · Revisão final | pendente | | |
 
 ### Decisões tomadas
+
+- Etapa 1: `/api/pricing` no cliente usava `environment.api_url` (outro servidor, sem o cookie da sessão). Passou a chamar o próprio Worker, já que a rota agora exige login. Os arquivos de `environments` ficaram sem uso, mas não foram apagados.
+- Etapa 1: sem sessão, um caminho que existe leva a `/login` e um inexistente mostra o 404.
+- Etapa 1: conta com cadastro incompleto recebe 403 em toda rota de dados.
+- Etapa 1: um 403 da API faz o app reler a sessão; se o role mudou, a tela reage na hora.
 
 ### Pendências para a Carol

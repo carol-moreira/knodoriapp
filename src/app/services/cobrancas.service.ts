@@ -204,7 +204,7 @@ export class CobrancasService {
       "COBRANCA",
       "pagamento pendente 💸",
       `${por ? por.username : "a GOM"} enviou uma cobrança de ${brl(valor)}: ${debitos.map((d) => d.descricao).join(", ")}.`,
-      "/joiner/compras",
+      "/compras",
     );
   }
 }

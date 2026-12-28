@@ -1,6 +1,6 @@
 import { Component, effect, inject } from "@angular/core";
 import { Router } from "@angular/router";
-import { dashboardForRole } from "@/lib/auth";
+import { ROTA_INICIO } from "@/lib/auth";
 import { AuthService } from "@/services/auth.service";
 import { OnboardingScreenComponent } from "@/components/auth/onboarding-screen/onboarding-screen.component";
 import { SpinnerComponent } from "@/shared/spinner/spinner.component";
@@ -30,13 +30,13 @@ export class OnboardingPage {
       }
       // Já completou onboarding → vai para o dashboard
       if (!needsOnboarding) {
-        void this.router.navigateByUrl(dashboardForRole(user.role), { replaceUrl: true });
+        void this.router.navigateByUrl(ROTA_INICIO, { replaceUrl: true });
       }
     });
   }
 
   protected handleComplete(): void {
     const user = this.auth.user();
-    if (user) void this.router.navigateByUrl(dashboardForRole(user.role), { replaceUrl: true });
+    if (user) void this.router.navigateByUrl(ROTA_INICIO, { replaceUrl: true });
   }
 }

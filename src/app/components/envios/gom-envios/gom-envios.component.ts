@@ -19,7 +19,7 @@ import { EnvioCardComponent } from "../envio-card/envio-card.component";
 /** "a fazer" = o que espera a GOM (mesma regra do badge da nav). */
 type Filtro = "A_FAZER" | "TODOS" | StatusEnvio;
 
-/** Rota "/gom/envios" — envios nacionais da comunidade: embalar, cotar, conferir, postar, entregar. */
+/** Rota "/envios" — envios nacionais da comunidade: embalar, cotar, conferir, postar, entregar. */
 @Component({
   selector: "app-gom-envios",
   imports: [IconDirective, NumberValueDirective, EnvioCardComponent],

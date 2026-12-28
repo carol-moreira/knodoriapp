@@ -14,7 +14,7 @@ interface ItemConversa {
   naoLidas: number;
 }
 
-/** Rota "/gom/mensagens" — caixa de entrada da GOM com todas as joiners. */
+/** Rota "/mensagens" — caixa de entrada da GOM com todas as joiners. */
 @Component({
   selector: "app-gom-mensagens",
   imports: [IconDirective, ChatThreadComponent],

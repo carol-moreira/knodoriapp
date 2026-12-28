@@ -29,6 +29,37 @@ export const json = (body: unknown, status = 200, headers: HeadersInit = {}) => 
 
 export const erro = (status: number, message: string) => json({ message }, status);
 
+/** Erro com status HTTP: lançado em qualquer ponto do handler, vira resposta no worker.ts. */
+export class ErroHttp extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Registro inexistente ou de outra pessoa/comunidade: sempre a mesma resposta. */
+export const naoEncontrado = () => new ErroHttp(404, "não encontrado.");
+
+/** Corpo JSON validado, ou ErroHttp 400. */
+export async function corpo<T extends z.ZodTypeAny>(
+  request: Request,
+  schema: T,
+): Promise<z.infer<T>> {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    throw new ErroHttp(400, "JSON inválido.");
+  }
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    throw new ErroHttp(400, parsed.error.issues[0]?.message ?? "entrada inválida.");
+  }
+  return parsed.data;
+}
+
 /** Lê e valida o corpo JSON. Devolve os dados ou uma Response 400 pronta. */
 export async function lerCorpo<T extends z.ZodTypeAny>(
   request: Request,

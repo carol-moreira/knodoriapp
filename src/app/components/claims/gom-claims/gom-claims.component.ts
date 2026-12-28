@@ -17,7 +17,7 @@ interface FilaItem {
   fila: Claim[];
 }
 
-/** Rota "/gom/claims" — salas de claims: chat da rodada + moderação dos claims. */
+/** Rota "/claims" — salas de claims: chat da rodada + moderação dos claims. */
 @Component({
   selector: "app-gom-claims",
   imports: [IconDirective, ClaimChatComponent, RodadaStatusComponent, AssinaturaComponent],

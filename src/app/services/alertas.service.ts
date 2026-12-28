@@ -55,7 +55,7 @@ export class AlertasService {
           ? `prazo de consolidação vencido ⏰`
           : `consolidação: ${dias <= 0 ? "vence hoje" : `faltam ${dias} dia${dias !== 1 ? "s" : ""}`} ⏰`,
         `${caixa.nome} (prazo ${fmtData(caixa.prazo)}) ainda está aberta com ${caixa.qtdItens} item(ns). feche a caixa ou ajuste o prazo.`,
-        "/gom/fila",
+        "/fila",
       );
     }
   }
@@ -72,7 +72,7 @@ export class AlertasService {
         "PACOTE_AGUARDANDO",
         `pacote aguardando há ${dias} dia${dias !== 1 ? "s" : ""} ⚠️`,
         `o envio de ${envio.joinerUsername} está parado em “aguardando”: ${envio.eventos.at(-1)?.nota ?? "sem motivo"}.`,
-        "/gom/envios",
+        "/envios",
       );
     }
   }
@@ -89,7 +89,7 @@ export class AlertasService {
         "PRAZO_PAGAMENTO",
         vencido ? "prazo do frete vencido 💸" : "o prazo do frete vence em breve 💸",
         `frete de ${(envio.frete ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} — pague e anexe o comprovante em envios${vencido ? " ou fale com a GOM" : ""}.`,
-        "/joiner/envios",
+        "/envios",
       );
     }
   }

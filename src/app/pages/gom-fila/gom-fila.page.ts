@@ -15,7 +15,7 @@ import { CegsService } from "@/services/cegs.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 
-/** Rota "/gom/fila". */
+/** Rota "/fila". */
 @Component({
   selector: "app-gom-fila-page",
   imports: [

@@ -82,7 +82,7 @@ export class ModeracaoService {
       "MODERACAO",
       `pedido de ${meta.label} 🛡️`,
       `${solicitadoPor.username} (${user.comunidadeNome}) pediu ${meta.label} de ${joiner.username}.`,
-      "/admin/usuarios",
+      "/usuarios",
     );
     return null;
   }
@@ -110,7 +110,7 @@ export class ModeracaoService {
       "MODERACAO",
       `${meta.label} aprovada`,
       `o admin aprovou a ${meta.label} de ${s.joinerUsername}.${resposta.trim() ? ` “${resposta.trim()}”` : ""}`,
-      "/gom/joiners",
+      "/membros",
     );
     if (s.tipo === "REMOCAO") {
       this.notificacoes.enviar(
@@ -118,7 +118,7 @@ export class ModeracaoService {
         "MODERACAO",
         `você saiu da comunidade ${s.comunidadeNome}`,
         "a GOM e o admin removeram sua participação. as CEGs dessa comunidade não aparecem mais pra você.",
-        "/joiner",
+        "/inicio",
       );
     }
   }
@@ -138,7 +138,7 @@ export class ModeracaoService {
       "MODERACAO",
       `${meta.label} recusada`,
       `o admin recusou a ${meta.label} de ${s.joinerUsername}.${resposta.trim() ? ` “${resposta.trim()}”` : ""}`,
-      "/gom/joiners",
+      "/membros",
     );
   }
 

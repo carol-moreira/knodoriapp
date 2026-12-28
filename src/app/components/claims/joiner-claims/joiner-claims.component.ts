@@ -10,7 +10,7 @@ import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { ClaimChatComponent } from "../claim-chat/claim-chat.component";
 import { RodadaStatusComponent } from "../rodada-status/rodada-status.component";
 
-/** Rota "/joiner/claims" — rodadas de claims: chat + status dos meus claims. */
+/** Rota "/claims" — rodadas de claims: chat + status dos meus claims. */
 @Component({
   selector: "app-joiner-claims",
   imports: [IconDirective, ClaimChatComponent, RodadaStatusComponent, ComprovanteChipComponent],

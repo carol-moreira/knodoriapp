@@ -1,6 +1,6 @@
 import { Component, effect, inject } from "@angular/core";
 import { Router } from "@angular/router";
-import { dashboardForRole } from "@/lib/auth";
+import { ROTA_INICIO } from "@/lib/auth";
 import { AuthService } from "@/services/auth.service";
 import { SpinnerComponent } from "@/shared/spinner/spinner.component";
 
@@ -33,7 +33,7 @@ export class RootRedirectPage {
         return;
       }
 
-      void this.router.navigateByUrl(dashboardForRole(user.role), { replaceUrl: true });
+      void this.router.navigateByUrl(ROTA_INICIO, { replaceUrl: true });
     });
   }
 }

@@ -1,6 +1,9 @@
-import type { Routes } from "@angular/router";
+import { inject } from "@angular/core";
+import { Router, type Route, type Routes } from "@angular/router";
+import type { UserRole } from "@/lib/auth";
 import { MOCK_API_KEYS, MOCK_CHART_DATA, MOCK_DB_STATUS, MOCK_LOGS } from "@/lib/admin-types";
 import { MOCK_JOINERS } from "@/lib/gom-types";
+import { paraRoles } from "./services/acesso.guard";
 import type { RouteSeo } from "./services/seo-title.strategy";
 
 /**
@@ -9,13 +12,31 @@ import type { RouteSeo } from "./services/seo-title.strategy";
  * - `title` + `data.seo` substituem o `head()` de cada rota.
  * - Os mocks passados como props no React vão em `data` e chegam aos inputs dos
  *   componentes via `withComponentInputBinding()` (ver app.config.ts).
- * - /admin, /gom e /joiner usam RoleGuardPage como layout protegido por role.
+ * - Os caminhos não dizem o role. Cada `area()` declara as rotas de um role: o `canMatch` escolhe
+ *   a tela (o mesmo caminho pode existir em mais de uma área) e, se nenhuma servir, cai no 404.
+ *   É só experiência de uso: quem protege os dados é o Worker.
  */
 
 const seo = (description: string, og?: { title: string; description: string }): RouteSeo => ({
   description,
   ogTitle: og?.title,
   ogDescription: og?.description,
+});
+
+/** Rotas de um role. RoleGuardPage reage se a sessão cair ou o role mudar com a tela aberta. */
+const area = (roles: readonly UserRole[], children: Routes): Route => ({
+  path: "",
+  data: { roles },
+  loadComponent: () => import("./pages/role-guard/role-guard.page").then((m) => m.RoleGuardPage),
+  children: children.map((r) => ({ ...r, canMatch: [paraRoles(...roles)] })),
+});
+
+/** URL antiga (com o role no caminho) → nova, preservando query params e fragmento. */
+const antiga = (path: string, nova: string): Route => ({
+  path,
+  pathMatch: "full",
+  redirectTo: ({ queryParams, fragment }) =>
+    inject(Router).createUrlTree([nova], { queryParams, fragment: fragment ?? undefined }),
 });
 
 export const routes: Routes = [
@@ -37,58 +58,61 @@ export const routes: Routes = [
     data: { seo: seo("personalize seu perfil para começar.") },
     loadComponent: () => import("./pages/onboarding/onboarding.page").then((m) => m.OnboardingPage),
   },
-  {
-    path: "calculadora",
-    title: "calculadora · KNODORI",
-    data: {
-      seo: seo("converta won, iene, dólar e rupia para real rapidinho.", {
+  // ── Qualquer pessoa logada ───────────────────────────────────────────────
+  area(
+    ["ADMIN", "GOM", "JOINER"],
+    [
+      {
+        path: "calculadora",
         title: "calculadora · KNODORI",
-        description: "conversor de moedas para joiners de CEG.",
-      }),
-    },
-    loadComponent: () =>
-      import("./components/currency-calculator/currency-calculator.component").then(
-        (m) => m.CurrencyCalculatorComponent,
-      ),
-  },
-  {
-    path: "mercari",
-    title: "mercari · KNODORI",
-    data: {
-      seo: seo("vitrine fofa de itens k-pop garimpados no mercari.", {
+        data: {
+          seo: seo("converta won, iene, dólar e rupia para real rapidinho.", {
+            title: "calculadora · KNODORI",
+            description: "conversor de moedas para joiners de CEG.",
+          }),
+        },
+        loadComponent: () =>
+          import("./components/currency-calculator/currency-calculator.component").then(
+            (m) => m.CurrencyCalculatorComponent,
+          ),
+      },
+      {
+        path: "mercari",
         title: "mercari · KNODORI",
-        description: "vitrine mercari para joiners.",
-      }),
-    },
-    loadComponent: () =>
-      import("./components/mercari-showcase/mercari-showcase.component").then(
-        (m) => m.MercariShowcaseComponent,
-      ),
-  },
-  {
-    path: "sistema",
-    title: "sistema · super admin · KNODORI",
-    data: {
-      seo: seo("painel de super administração: gerenciamento global de GOMs, joiners e CEGs.", {
-        title: "super admin · KNODORI",
-        description: "gerenciamento global do sistema.",
-      }),
-    },
-    loadComponent: () =>
-      import("./components/super-admin-panel/super-admin-panel.component").then(
-        (m) => m.SuperAdminPanelComponent,
-      ),
-  },
+        data: {
+          seo: seo("vitrine fofa de itens k-pop garimpados no mercari.", {
+            title: "mercari · KNODORI",
+            description: "vitrine mercari para joiners.",
+          }),
+        },
+        loadComponent: () =>
+          import("./components/mercari-showcase/mercari-showcase.component").then(
+            (m) => m.MercariShowcaseComponent,
+          ),
+      },
+    ],
+  ),
 
   // ── ADMIN ────────────────────────────────────────────────────────────────
-  {
-    path: "admin",
-    data: { role: "ADMIN" },
-    loadComponent: () => import("./pages/role-guard/role-guard.page").then((m) => m.RoleGuardPage),
-    children: [
+  area(
+    ["ADMIN"],
+    [
       {
-        path: "",
-        pathMatch: "full",
+        path: "sistema",
+        title: "sistema · super admin · KNODORI",
+        data: {
+          seo: seo("painel de super administração: gerenciamento global de GOMs, joiners e CEGs.", {
+            title: "super admin · KNODORI",
+            description: "gerenciamento global do sistema.",
+          }),
+        },
+        loadComponent: () =>
+          import("./components/super-admin-panel/super-admin-panel.component").then(
+            (m) => m.SuperAdminPanelComponent,
+          ),
+      },
+      {
+        path: "inicio",
         title: "admin · KNODORI",
         data: { seo: seo("painel de administração global do sistema.") },
         loadComponent: () =>
@@ -131,17 +155,14 @@ export const routes: Routes = [
           ),
       },
     ],
-  },
+  ),
 
   // ── GOM ──────────────────────────────────────────────────────────────────
-  {
-    path: "gom",
-    data: { role: "GOM" },
-    loadComponent: () => import("./pages/role-guard/role-guard.page").then((m) => m.RoleGuardPage),
-    children: [
+  area(
+    ["GOM"],
+    [
       {
-        path: "",
-        pathMatch: "full",
+        path: "inicio",
         title: "painel GOM · KNODORI",
         data: { seo: seo("painel da GOM: CEGs, pedidos mercari e suas joiners.") },
         loadComponent: () =>
@@ -208,7 +229,7 @@ export const routes: Routes = [
           ),
       },
       {
-        path: "joiners",
+        path: "membros",
         title: "joiners · KNODORI",
         data: { seo: seo("gestão de joiners e histórico de pedidos."), joiners: MOCK_JOINERS },
         loadComponent: () =>
@@ -223,20 +244,15 @@ export const routes: Routes = [
         loadComponent: () =>
           import("./components/gom/ajustes/ajustes.component").then((m) => m.AjustesComponent),
       },
-      // Antigo nome da página de ajustes
-      { path: "taxas", redirectTo: "ajustes" },
     ],
-  },
+  ),
 
   // ── JOINER ───────────────────────────────────────────────────────────────
-  {
-    path: "joiner",
-    data: { role: "JOINER" },
-    loadComponent: () => import("./pages/role-guard/role-guard.page").then((m) => m.RoleGuardPage),
-    children: [
+  area(
+    ["JOINER"],
+    [
       {
-        path: "",
-        pathMatch: "full",
+        path: "inicio",
         title: "minha área · KNODORI",
         data: { seo: seo("sua área de joiner: pedidos, pagamentos e perfil.") },
         loadComponent: () =>
@@ -310,7 +326,32 @@ export const routes: Routes = [
           ),
       },
     ],
-  },
+  ),
+
+  // ── URLs antigas ─────────────────────────────────────────────────────────
+  antiga("admin", "/inicio"),
+  antiga("admin/metricas", "/metricas"),
+  antiga("admin/usuarios", "/usuarios"),
+  antiga("admin/configuracoes", "/configuracoes"),
+  antiga("gom", "/inicio"),
+  antiga("gom/cegs", "/cegs"),
+  antiga("gom/itens", "/itens"),
+  antiga("gom/claims", "/claims"),
+  antiga("gom/financeiro", "/financeiro"),
+  antiga("gom/fila", "/fila"),
+  antiga("gom/envios", "/envios"),
+  antiga("gom/mensagens", "/mensagens"),
+  antiga("gom/ajustes", "/ajustes"),
+  antiga("gom/joiners", "/membros"),
+  antiga("gom/taxas", "/ajustes"),
+  antiga("joiner", "/inicio"),
+  antiga("joiner/compras", "/compras"),
+  antiga("joiner/cegs", "/cegs"),
+  antiga("joiner/vitrine", "/vitrine"),
+  antiga("joiner/claims", "/claims"),
+  antiga("joiner/envios", "/envios"),
+  antiga("joiner/mensagens", "/mensagens"),
+  antiga("joiner/extrato", "/extrato"),
 
   // ── 404 ──────────────────────────────────────────────────────────────────
   {

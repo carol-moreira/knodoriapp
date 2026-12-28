@@ -61,40 +61,38 @@ type NavItem = {
 const ITENS_BARRA = 4;
 
 /** Mensagens ficam num ícone próprio no header (junto às notificações), fora da nav. */
-const MENSAGENS_POR_ROLE: Partial<Record<UserRole, string>> = {
-  GOM: "/gom/mensagens",
-  JOINER: "/joiner/mensagens",
-};
+const ROTA_MENSAGENS = "/mensagens";
+const ROLES_COM_MENSAGENS: readonly UserRole[] = ["GOM", "JOINER"];
 
 export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   ADMIN: [
-    { to: "/admin", label: "dashboard", curto: "início", icon: LayoutDashboard, exact: true },
-    { to: "/admin/metricas", label: "métricas", icon: BarChart2 },
-    { to: "/admin/usuarios", label: "usuários", icon: Users },
-    { to: "/admin/configuracoes", label: "configurações", curto: "config.", icon: Settings2 },
+    { to: "/inicio", label: "dashboard", curto: "início", icon: LayoutDashboard, exact: true },
+    { to: "/metricas", label: "métricas", icon: BarChart2 },
+    { to: "/usuarios", label: "usuários", icon: Users },
+    { to: "/configuracoes", label: "configurações", curto: "config.", icon: Settings2 },
   ],
   GOM: [
     // Os 4 primeiros ficam na barra inferior do celular
-    { to: "/gom", label: "dashboard", curto: "início", icon: LayoutDashboard, exact: true },
-    { to: "/gom/cegs", label: "CEGs", icon: Layers },
-    { to: "/gom/claims", label: "claims", icon: Hand },
-    { to: "/gom/fila", label: "fila mercari", curto: "fila", icon: ShoppingBag },
-    { to: "/gom/itens", label: "banco de itens", curto: "itens", icon: Boxes },
-    { to: "/gom/envios", label: "envios", icon: Truck },
-    { to: "/gom/financeiro", label: "financeiro", icon: BarChart2 },
-    { to: "/gom/joiners", label: "joiners", icon: Users },
-    { to: "/gom/ajustes", label: "ajustes", icon: Settings2 },
+    { to: "/inicio", label: "dashboard", curto: "início", icon: LayoutDashboard, exact: true },
+    { to: "/cegs", label: "CEGs", icon: Layers },
+    { to: "/claims", label: "claims", icon: Hand },
+    { to: "/fila", label: "fila mercari", curto: "fila", icon: ShoppingBag },
+    { to: "/itens", label: "banco de itens", curto: "itens", icon: Boxes },
+    { to: "/envios", label: "envios", icon: Truck },
+    { to: "/financeiro", label: "financeiro", icon: BarChart2 },
+    { to: "/membros", label: "joiners", icon: Users },
+    { to: "/ajustes", label: "ajustes", icon: Settings2 },
   ],
   JOINER: [
     // Os 4 primeiros ficam na barra inferior do celular
-    { to: "/joiner", label: "dashboard", curto: "início", icon: LayoutDashboard, exact: true },
-    { to: "/joiner/vitrine", label: "vitrine", icon: Store },
-    { to: "/joiner/claims", label: "claims", icon: Hand },
-    { to: "/joiner/compras", label: "minhas compras", curto: "compras", icon: ShoppingBag },
-    { to: "/joiner/envios", label: "envios", icon: Truck },
-    { to: "/joiner/cegs", label: "minhas CEGs", curto: "CEGs", icon: Layers },
+    { to: "/inicio", label: "dashboard", curto: "início", icon: LayoutDashboard, exact: true },
+    { to: "/vitrine", label: "vitrine", icon: Store },
+    { to: "/claims", label: "claims", icon: Hand },
+    { to: "/compras", label: "minhas compras", curto: "compras", icon: ShoppingBag },
+    { to: "/envios", label: "envios", icon: Truck },
+    { to: "/cegs", label: "minhas CEGs", curto: "CEGs", icon: Layers },
     { to: "/calculadora", label: "calculadora", icon: Calculator },
-    { to: "/joiner/extrato", label: "extrato", icon: FileText },
+    { to: "/extrato", label: "extrato", icon: FileText },
   ],
 };
 
@@ -255,7 +253,7 @@ export class LayoutComponent {
 
   protected readonly mensagensRota = computed(() => {
     const user = this.auth.user();
-    return user ? (MENSAGENS_POR_ROLE[user.role] ?? null) : null;
+    return user && ROLES_COM_MENSAGENS.includes(user.role) ? ROTA_MENSAGENS : null;
   });
 
   protected readonly avatar = computed(() => {
@@ -269,13 +267,20 @@ export class LayoutComponent {
     return { kind: "initials" as const, initials: user.nome.slice(0, 2).toUpperCase() };
   });
 
-  /** Contador no item da navegação (claims pendentes da GOM, pedidos de moderação do admin). */
+  /** Contador no item da navegação. Os caminhos são comuns aos roles: decide pelo role também. */
   protected badge(item: NavItem): number {
-    if (item.to === "/gom/claims") return this.claims.pendentes().length;
-    if (item.to === "/admin/usuarios") return this.moderacao.pendentes().length;
-    if (item.to === "/gom/envios") return this.envios.pendentesGom().length;
-    if (item.to === "/joiner/envios") return this.envios.pendentesJoiner().length;
-    return 0;
+    switch (`${this.auth.user()?.role} ${item.to}`) {
+      case "GOM /claims":
+        return this.claims.pendentes().length;
+      case "GOM /envios":
+        return this.envios.pendentesGom().length;
+      case "JOINER /envios":
+        return this.envios.pendentesJoiner().length;
+      case "ADMIN /usuarios":
+        return this.moderacao.pendentes().length;
+      default:
+        return 0;
+    }
   }
 
   protected isActive(item: NavItem): boolean {

@@ -452,11 +452,11 @@ export class EnviosService {
     titulo: string,
     mensagem: string,
   ): void {
-    this.notificacoes.enviar(envio.joinerId, tipo, titulo, mensagem, "/joiner/envios");
+    this.notificacoes.enviar(envio.joinerId, tipo, titulo, mensagem, "/envios");
   }
 
   private avisarGom(tipo: TipoNotificacao, titulo: string, mensagem: string): void {
-    this.notificacoes.enviar("GOM", tipo, titulo, mensagem, "/gom/envios");
+    this.notificacoes.enviar("GOM", tipo, titulo, mensagem, "/envios");
   }
 
   private patch(id: string, patch: Partial<EnvioNacional>): void {

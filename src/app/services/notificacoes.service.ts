@@ -86,8 +86,7 @@ export class NotificacoesService {
   /**
    * Envia uma notificação.
    * `para` é o id da destinatária ou um role inteiro ("GOM", "JOINER", "ADMIN").
-   * `link` é a rota aberta ao tocar; o role de uma destinatária individual sai da área do link
-   * (/gom, /admin, senão joiner) quando não é informado.
+   * `link` é a rota aberta ao tocar; `role` é o da destinatária individual (padrão: joiner).
    */
   enviar(
     para: string | UserRole,
@@ -95,14 +94,14 @@ export class NotificacoesService {
     titulo: string,
     mensagem: string,
     link?: string,
-    role?: UserRole,
+    role: UserRole = "JOINER",
   ): void {
     const paraRole = (ROLES as readonly string[]).includes(para);
     // 🔌 POST /api/notificacoes — em produção quem cria é o servidor, junto com a ação
     const nova: Notificacao = {
       id: `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       userId: paraRole ? null : para,
-      role: paraRole ? (para as UserRole) : (role ?? roleDoLink(link)),
+      role: paraRole ? (para as UserRole) : role,
       type: tipo,
       title: titulo,
       message: mensagem,
@@ -152,12 +151,6 @@ export class NotificacoesService {
     }
     if (ativo) tocarFeedback();
   }
-}
-
-function roleDoLink(link?: string): UserRole {
-  if (link?.startsWith("/gom")) return "GOM";
-  if (link?.startsWith("/admin")) return "ADMIN";
-  return "JOINER";
 }
 
 function lerPreferencia(): boolean {

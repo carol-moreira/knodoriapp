@@ -80,7 +80,7 @@ export class PedidosMercariService {
       "PEDIDO_NOVO",
       "novo pedido mercari 🛒",
       `${nova.joinerUsername} enviou ${resumo(solicitacao)} (${brl(nova.valorBrl)}) para a fila.`,
-      "/gom/fila",
+      "/fila",
     );
   }
 
@@ -129,19 +129,13 @@ export class PedidosMercariService {
         "PAGAMENTO_CONFIRMADO",
         "pagamento confirmado ✓",
         `a GOM conferiu o pagamento de ${resumo(atual)} (${brl(atual.valorBrl)}).`,
-        "/joiner/compras",
+        "/compras",
       );
     }
     const aviso = AVISO_POR_STATUS[status];
     if (aviso && etapaMercari(status) > etapaMercari(atual.status)) {
       const [titulo, mensagem] = aviso({ ...atual, status });
-      this.notificacoes.enviar(
-        atual.joinerId,
-        "PEDIDO_STATUS",
-        titulo,
-        mensagem,
-        "/joiner/compras",
-      );
+      this.notificacoes.enviar(atual.joinerId, "PEDIDO_STATUS", titulo, mensagem, "/compras");
     }
   }
 
@@ -157,7 +151,7 @@ export class PedidosMercariService {
       "COMPROVANTE_ENVIADO",
       "comprovante para conferir 🧾",
       `${atual.joinerUsername} enviou o comprovante de ${resumo(atual)} (${brl(atual.valorBrl)}).`,
-      "/gom/fila",
+      "/fila",
     );
   }
 
@@ -189,7 +183,7 @@ export class PedidosMercariService {
       "PEDIDO_STATUS",
       "compra confirmada ✅",
       `a compra de ${resumo(atual)} foi confirmada e o proof já está disponível. seu pedido entrou na ${caixa.nome}.`,
-      "/joiner/compras",
+      "/compras",
     );
   }
 
@@ -214,7 +208,7 @@ export class PedidosMercariService {
         "CEG_STATUS",
         `${caixa.nome} fechada 📦`,
         `a ${caixa.nome} foi fechada e vai sair da warehouse. em breve você recebe a cobrança do frete internacional e das taxas.`,
-        "/joiner/cegs",
+        "/cegs",
       );
     }
   }
@@ -244,7 +238,7 @@ export class PedidosMercariService {
         "COBRANCA",
         "frete e taxas da caixa 💸",
         `cobrança da ${caixa.nome}: ${brl(porJoiner[joinerId])} (frete internacional ${brl(parte)} + taxas ${brl(taxaPorJoiner)}).`,
-        "/joiner/compras",
+        "/compras",
       );
     }
   }
@@ -262,7 +256,7 @@ export class PedidosMercariService {
         "CEG_STATUS",
         `${caixa.nome} chegou no Brasil 🇧🇷`,
         "a caixa passou pela alfândega e está com a GOM. o envio nacional é liberado em breve.",
-        "/joiner/cegs",
+        "/cegs",
       );
     }
   }
@@ -292,7 +286,7 @@ export class PedidosMercariService {
       "COMPROVANTE_ENVIADO",
       "comprovante para conferir 🧾",
       `${comprovante.por.username} enviou o comprovante do frete + taxas da ${caixa.nome} (${brl(cob.porJoiner[joinerId])}).`,
-      "/gom/cegs",
+      "/cegs",
     );
   }
 
@@ -323,7 +317,7 @@ export class PedidosMercariService {
       "PAGAMENTO_CONFIRMADO",
       "frete + taxas confirmados ✓",
       `${por?.username ?? "a GOM"} conferiu o pagamento do frete internacional + taxas da ${caixa.nome}.`,
-      "/joiner/compras",
+      "/compras",
     );
   }
 
@@ -340,7 +334,7 @@ export class PedidosMercariService {
         "CEG_STATUS",
         "envio nacional liberado 🚚",
         `seus itens da ${caixa.nome} chegaram na GOM! já pode solicitar o envio nacional em minhas compras.`,
-        "/joiner/envios",
+        "/envios",
       );
     }
   }

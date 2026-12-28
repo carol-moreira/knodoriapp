@@ -34,15 +34,8 @@ export interface OnboardingData {
 // Estados possíveis da sessão
 export type AuthStatus = "loading" | "unauthenticated" | "authenticated";
 
-/** Retorna o path do dashboard raiz para cada role. */
-export function dashboardForRole(role: UserRole): string {
-  const map: Record<UserRole, string> = {
-    ADMIN: "/admin",
-    GOM: "/gom",
-    JOINER: "/joiner",
-  };
-  return map[role];
-}
+/** Página inicial de quem entrou. O caminho é o mesmo para todos; o role escolhe a tela. */
+export const ROTA_INICIO = "/inicio";
 
 /** Validação básica de e-mail. */
 export function isValidEmail(email: string): boolean {

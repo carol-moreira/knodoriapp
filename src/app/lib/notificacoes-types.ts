@@ -147,7 +147,7 @@ export const MOCK_NOTIFICACOES: Notificacao[] = [
     title: "nova solicitação de repasse",
     message:
       "@miniheart quer repassar 2× photocard · 1× adesivo (Cherry Haul Jun/26) para @bunbun.",
-    link_url: "/gom/cegs",
+    link_url: "/cegs",
     created_at: "2026-06-10T14:20:00Z",
   }),
   mock({
@@ -157,7 +157,7 @@ export const MOCK_NOTIFICACOES: Notificacao[] = [
     type: "REPASSE",
     title: "nova solicitação de repasse",
     message: "@larakim quer repassar 1× álbum (Spring Box Ktown4u) para @cherrymari.",
-    link_url: "/gom/cegs",
+    link_url: "/cegs",
     created_at: "2026-06-11T09:05:00Z",
   }),
   mock({
@@ -167,7 +167,7 @@ export const MOCK_NOTIFICACOES: Notificacao[] = [
     type: "CLAIM_NOVO",
     title: "novo claim em Idol Power CEG ✋",
     message: "@cherrymari pediu #B4 photocard set.",
-    link_url: "/gom/claims",
+    link_url: "/claims",
     read_at: "2026-06-09T12:00:00Z",
     created_at: "2026-06-09T11:58:00Z",
   }),
@@ -178,7 +178,7 @@ export const MOCK_NOTIFICACOES: Notificacao[] = [
     type: "PACOTE_STATUS",
     title: "pacote aguardando ⏳",
     message: "seu envio está aguardando: os correios não fizeram a coleta, nova tentativa amanhã.",
-    link_url: "/joiner/envios",
+    link_url: "/envios",
     created_at: "2026-06-12T16:30:00Z",
   }),
   mock({
@@ -188,7 +188,7 @@ export const MOCK_NOTIFICACOES: Notificacao[] = [
     type: "CEG_STATUS",
     title: "caixa mercari 1 chegou no Brasil 🇧🇷",
     message: "a caixa passou pela alfândega e está com a GOM. o envio nacional sai em breve.",
-    link_url: "/joiner/cegs",
+    link_url: "/cegs",
     read_at: "2026-05-20T11:00:00Z",
     created_at: "2026-05-20T10:00:00Z",
   }),
