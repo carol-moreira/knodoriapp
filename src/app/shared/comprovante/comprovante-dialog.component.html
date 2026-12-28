@@ -75,9 +75,7 @@
           <span class="text-sm font-semibold">
             {{ p.existentes?.length ? "anexar outro comprovante" : "anexar comprovante" }}
           </span>
-          <span class="text-[11px] text-muted-foreground">
-            png, jpg, webp ou pdf · até 500 MB
-          </span>
+          <span class="text-[11px] text-muted-foreground"> png, jpg, webp ou pdf · até 25 MB </span>
           <input type="file" [accept]="accept" (change)="onArquivo($event)" class="sr-only" />
         </label>
       }

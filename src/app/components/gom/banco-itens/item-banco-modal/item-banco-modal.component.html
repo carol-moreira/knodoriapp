@@ -155,6 +155,7 @@
       </button>
       <button
         type="submit"
+        [disabled]="salvando()"
         class="flex-1 rounded-2xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
       >
         {{ item() ? "salvar" : "adicionar" }}

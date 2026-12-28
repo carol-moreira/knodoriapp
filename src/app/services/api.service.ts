@@ -23,6 +23,16 @@ export class ErroApi extends Error {
   }
 }
 
+/** Espera a escrita: null se deu certo, ou a mensagem de erro para o formulário. */
+export async function erroDe(acao: Promise<unknown>): Promise<string | null> {
+  try {
+    await acao;
+    return null;
+  } catch (e) {
+    return e instanceof ErroApi ? e.message : "não deu certo. tente novamente.";
+  }
+}
+
 /** Dado mais velho que isso é buscado de novo ao navegar. */
 const VALIDADE_MS = 15_000;
 
@@ -67,6 +77,18 @@ export class ApiService {
     this.escrever<T>("PATCH", url, body, atualizar);
   delete = <T = void>(url: string, atualizar?: Recarregavel[]) =>
     this.escrever<T>("DELETE", url, undefined, atualizar);
+
+  /** Envia um arquivo (e campos de texto) em multipart. */
+  enviarArquivo<T = void>(
+    url: string,
+    arquivo: File | File[],
+    campos: Record<string, string> = {},
+  ): Promise<T> {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(campos)) form.append(k, v);
+    for (const f of Array.isArray(arquivo) ? arquivo : [arquivo]) form.append("arquivo", f, f.name);
+    return this.post<T>(url, form);
+  }
 
   private async escrever<T>(
     metodo: string,

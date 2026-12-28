@@ -56,6 +56,7 @@ export class ItemBancoModalComponent {
   protected readonly notas = signal("");
   protected readonly continuar = signal(false);
   protected readonly erro = signal("");
+  protected readonly salvando = signal(false);
   /** Código do último item cadastrado com "cadastrar outro" ligado. */
   protected readonly cadastrado = signal("");
 
@@ -89,32 +90,33 @@ export class ItemBancoModalComponent {
     if (!open) this.closed.emit();
   }
 
-  protected salvar(): void {
+  protected async salvar(): Promise<void> {
+    if (this.salvando()) return;
     const dados = {
       nome: this.nome(),
-      valor: this.valor(),
+      valor: this.valor() || 0,
       categoria: this.categoria() || undefined,
       notas: this.notas(),
     };
     const id = this.itemId();
-    if (id) {
-      const erro = this.banco.atualizar(id, dados);
-      this.erro.set(erro ?? "");
-      if (!erro) this.closed.emit();
+    this.salvando.set(true);
+    let novo: { codigo: string; nome: string } | undefined;
+    try {
+      if (id) await this.banco.atualizar(id, dados);
+      else novo = await this.banco.adicionar(dados);
+    } catch (e) {
+      this.erro.set((e as Error).message);
       return;
-    }
-    const r = this.banco.adicionar(dados);
-    if (typeof r === "string") {
-      this.erro.set(r);
-      return;
+    } finally {
+      this.salvando.set(false);
     }
     this.erro.set("");
-    if (!this.continuar()) {
+    if (!novo || !this.continuar()) {
       this.closed.emit();
       return;
     }
     // Próximo item: mantém a categoria (costuma ser um lote do mesmo tipo)
-    this.cadastrado.set(`${r.codigo} · ${r.nome}`);
+    this.cadastrado.set(`${novo.codigo} · ${novo.nome}`);
     this.nome.set("");
     this.valor.set(0);
     this.notas.set("");

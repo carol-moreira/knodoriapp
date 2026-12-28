@@ -73,7 +73,7 @@ export class VitrineCegsComponent {
 
   protected async darClaim(ceg: CegGOM, item: CegItem): Promise<void> {
     const fila = this.claims.filaDoItem(item.id).length;
-    const ok = await this.confirm.confirmar({
+    const confirmou = await this.confirm.confirmar({
       titulo: `dar claim no #${item.codigo}?`,
       mensagem: `${item.nome} · ${brl(item.valor)}${
         fila > 0 ? ` — você entra na fila em ${fila + 1}º lugar.` : ""
@@ -81,14 +81,19 @@ export class VitrineCegsComponent {
       confirmar: "dar claim",
       icone: Hand,
     });
-    if (!ok) return;
-    const r = this.claims.darClaim(ceg.id, item.id);
-    const texto = r.erro
-      ? r.erro
-      : r.claims.length > 0
+    if (!confirmou) return;
+    let ok = false;
+    let texto: string;
+    try {
+      const r = await this.claims.darClaim(ceg.id, item.id);
+      ok = r.claims > 0;
+      texto = ok
         ? `claim do #${item.codigo} enviado — aguardando a GOM.`
         : `#${item.codigo}: ${r.ignorados[0]?.motivo ?? "não foi possível dar claim"}.`;
-    this.feedback.update((f) => ({ ...f, [ceg.id]: { ok: r.claims.length > 0, texto } }));
+    } catch (e) {
+      texto = (e as Error).message;
+    }
+    this.feedback.update((f) => ({ ...f, [ceg.id]: { ok, texto } }));
   }
 
   protected filtroClass(f: Filtro): string {

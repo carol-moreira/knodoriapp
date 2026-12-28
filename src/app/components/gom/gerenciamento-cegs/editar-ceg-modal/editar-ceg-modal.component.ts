@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
 import { X } from "lucide-angular";
-import { CegPostsService } from "@/services/ceg-posts.service";
+import { erroDe } from "@/services/api.service";
 import { CegsService } from "@/services/cegs.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
@@ -28,7 +28,6 @@ export class EditarCegModalComponent {
   readonly closed = output<void>();
 
   private readonly cegs = inject(CegsService);
-  private readonly posts = inject(CegPostsService);
 
   protected readonly icons = { X };
   protected readonly INPUT_CLS = INPUT_CLS;
@@ -42,6 +41,9 @@ export class EditarCegModalComponent {
   protected readonly moeda = signal<Moeda>("JPY");
   protected readonly prazo = signal("");
   protected readonly status = signal<CegStatus>("ABERTA");
+
+  protected readonly erro = signal("");
+  protected readonly salvando = signal(false);
 
   /** Lojas sugeridas + a atual (caso seja uma loja fora da lista). */
   protected readonly lojas = computed(() =>
@@ -61,6 +63,7 @@ export class EditarCegModalComponent {
         this.moeda.set(ceg.moeda);
         this.prazo.set(ceg.prazo);
         this.status.set(ceg.status);
+        this.erro.set("");
       }
     });
   }
@@ -69,17 +72,21 @@ export class EditarCegModalComponent {
     if (!open) this.closed.emit();
   }
 
-  protected salvar(): void {
+  protected async salvar(): Promise<void> {
     const ceg = this.ceg();
-    if (!ceg || !this.canSave()) return;
-    this.cegs.editar(ceg.id, {
+    if (!ceg || !this.canSave() || this.salvando()) return;
+    const dados = {
       nome: this.nome().trim(),
       loja: this.loja(),
       moeda: this.moeda(),
       prazo: this.prazo(),
-      status: this.status(),
-    });
-    this.posts.avisarStatus(ceg.id, ceg.status);
-    this.closed.emit();
+      // O status da caixa mercari muda pelas ações da fila
+      ...(ceg.tipo === "CAIXA_MERCARI" ? {} : { status: this.status() }),
+    };
+    this.salvando.set(true);
+    const erro = await erroDe(this.cegs.editar(ceg.id, dados));
+    this.salvando.set(false);
+    this.erro.set(erro ?? "");
+    if (!erro) this.closed.emit();
   }
 }

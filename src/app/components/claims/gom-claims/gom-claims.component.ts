@@ -3,6 +3,7 @@ import { ArrowLeft, Check, Hand, Phone, X } from "lucide-angular";
 import { CLAIM_STATUS_META, compararClaims, type Claim } from "@/lib/claims-types";
 import { AuthService } from "@/services/auth.service";
 import { ClaimsService } from "@/services/claims.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { IconDirective } from "@/shared/icon.directive";
 import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { ClaimChatComponent } from "../claim-chat/claim-chat.component";
@@ -37,6 +38,7 @@ export class GomClaimsComponent {
 
   protected readonly auth = inject(AuthService);
   protected readonly claims = inject(ClaimsService);
+  private readonly avisos = inject(AvisosService);
 
   protected readonly icons = { ArrowLeft, Check, Hand, Phone, X };
   protected readonly CLAIM_META = CLAIM_STATUS_META;
@@ -98,19 +100,33 @@ export class GomClaimsComponent {
   protected readonly rejeitandoId = signal<string | null>(null);
   protected readonly motivo = signal("");
 
-  protected enviar(texto: string): void {
+  /** Claim com a decisão a caminho (evita o clique duplo). */
+  protected readonly decidindoId = signal<string | null>(null);
+
+  protected readonly enviar = async (texto: string): Promise<boolean> => {
     const ceg = this.selecionada();
-    if (ceg) this.claims.enviar(ceg.id, texto);
-  }
+    return !!ceg && this.avisos.tentar(this.claims.enviar(ceg.id, texto));
+  };
 
   protected abrirRejeicao(id: string): void {
     this.rejeitandoId.set(id);
     this.motivo.set("");
   }
 
-  protected rejeitar(id: string): void {
-    this.claims.rejeitar(id, this.motivo());
-    this.rejeitandoId.set(null);
+  protected async confirmar(id: string): Promise<void> {
+    if (this.decidindoId()) return;
+    this.decidindoId.set(id);
+    await this.avisos.tentar(this.claims.confirmar(id));
+    this.decidindoId.set(null);
+  }
+
+  protected async rejeitar(id: string): Promise<void> {
+    if (this.decidindoId()) return;
+    this.decidindoId.set(id);
+    if (await this.avisos.tentar(this.claims.rejeitar(id, this.motivo()))) {
+      this.rejeitandoId.set(null);
+    }
+    this.decidindoId.set(null);
   }
 
   protected itemNome(itemId: string): string {

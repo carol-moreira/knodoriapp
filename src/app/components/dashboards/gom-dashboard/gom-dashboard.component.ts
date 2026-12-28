@@ -2,65 +2,13 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { AlertCircle, CheckCircle2, Clock, Layers, Package, Users } from "lucide-angular";
 import { etapaMercari } from "@/lib/gom-types";
 import { AuthService } from "@/services/auth.service";
+import { CegsService } from "@/services/cegs.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { IconDirective } from "@/shared/icon.directive";
+import { CEG_STATUS_META } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { DashboardSectionComponent } from "./dashboard-section/dashboard-section.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
-
-// ---------------------------------------------------------------------------
-// Tipos e mocks locais
-// ---------------------------------------------------------------------------
-
-type CegStatus = "ABERTA" | "EM_COMPRA" | "TRANSITO" | "CHEGOU_BR";
-
-interface CegResumo {
-  id: string;
-  nome: string;
-  loja: string;
-  prazo: string;
-  status: CegStatus;
-  qtdJoiners: number;
-  qtdItens: number;
-}
-
-// 🔌 substituir por HttpClient.get(`/api/gom/${gomId}/cegs?status=abertas`)
-const MOCK_CEGS: CegResumo[] = [
-  {
-    id: "ceg_01",
-    nome: "Moon Haul Jun/26",
-    loja: "Mercari",
-    prazo: "2026-06-20",
-    status: "ABERTA",
-    qtdJoiners: 4,
-    qtdItens: 9,
-  },
-  {
-    id: "ceg_02",
-    nome: "Spring Box Ktown4u",
-    loja: "Ktown4u",
-    prazo: "2026-07-05",
-    status: "EM_COMPRA",
-    qtdJoiners: 6,
-    qtdItens: 12,
-  },
-  {
-    id: "ceg_03",
-    nome: "WTS Álbuns Dopamine",
-    loja: "Mercari",
-    prazo: "2026-07-15",
-    status: "ABERTA",
-    qtdJoiners: 2,
-    qtdItens: 3,
-  },
-];
-
-const CEG_STATUS_META: Record<CegStatus, { label: string; badge: string }> = {
-  ABERTA: { label: "aberta", badge: "bg-lime-50 text-lime-700 ring-1 ring-lime-200" },
-  EM_COMPRA: { label: "em compra", badge: "bg-blue-50 text-blue-700 ring-1 ring-blue-200" },
-  TRANSITO: { label: "em trânsito", badge: "bg-sky-50 text-sky-700 ring-1 ring-sky-200" },
-  CHEGOU_BR: { label: "chegou BR", badge: "bg-violet-50 text-violet-700 ring-1 ring-violet-200" },
-};
 
 interface PipelineRow {
   label: string;
@@ -80,7 +28,10 @@ export class GomDashboardComponent {
   protected readonly auth = inject(AuthService);
 
   protected readonly icons = { AlertCircle, CheckCircle2, Clock, Layers, Package, Users };
-  protected readonly cegs = MOCK_CEGS;
+  private readonly cegsService = inject(CegsService);
+  protected readonly cegs = computed(() =>
+    this.cegsService.cegs().filter((c) => c.status !== "FINALIZADA"),
+  );
   protected readonly CEG_STATUS_META = CEG_STATUS_META;
 
   private readonly pedidos = inject(PedidosMercariService);

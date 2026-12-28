@@ -50,13 +50,21 @@
       </label>
       <label class="block space-y-1.5">
         <span class="text-xs font-semibold">status</span>
-        <select (change)="status.set($any(val($event)))" [class]="INPUT_CLS">
+        <select
+          [disabled]="ceg()?.tipo === 'CAIXA_MERCARI'"
+          (change)="status.set($any(val($event)))"
+          [class]="INPUT_CLS"
+        >
           @for (s of statusList; track s) {
             <option [value]="s" [selected]="s === status()">{{ STATUS_META[s].label }}</option>
           }
         </select>
       </label>
     </div>
+
+    @if (erro()) {
+      <p role="alert" class="text-[11px] font-medium text-destructive">{{ erro() }}</p>
+    }
 
     <div class="flex gap-2 pt-1">
       <button
@@ -68,7 +76,7 @@
       </button>
       <button
         type="submit"
-        [disabled]="!canSave()"
+        [disabled]="!canSave() || salvando()"
         class="flex-1 rounded-2xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
       >
         salvar

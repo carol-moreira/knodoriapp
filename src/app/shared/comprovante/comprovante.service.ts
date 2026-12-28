@@ -16,8 +16,10 @@ export interface PedidoComprovanteOpcoes {
   confirmar?: string;
 }
 
-/** `comprovante` vem vazio quando a pessoa confirmou só com os `existentes`. */
+/** `arquivo` vem vazio quando a pessoa confirmou só com os `existentes`. */
 export interface RespostaComprovante {
+  arquivo?: File;
+  /** 🔌 só para os domínios que ainda não gravam na API. */
   comprovante?: Comprovante;
 }
 

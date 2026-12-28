@@ -4,7 +4,8 @@ import { Clock, Layers, Megaphone, Package, Truck, TriangleAlert } from "lucide-
 import { IconDirective } from "@/shared/icon.directive";
 import { AuthService } from "@/services/auth.service";
 import { CegsService } from "@/services/cegs.service";
-import { CEG_POST_META, CegPostsService } from "@/services/ceg-posts.service";
+import { CEG_POST_META } from "@/lib/ceg-posts-types";
+import { CegPostsService } from "@/services/ceg-posts.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { ITEM_META, MERCARI_STATUS_META, type SolicitacaoGOM } from "@/lib/gom-types";
 import {

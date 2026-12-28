@@ -70,8 +70,14 @@
           >
             <svg [appIcon]="icons.MessagesSquare" class="h-6 w-6"></svg>
           </div>
-          <p class="text-sm font-semibold">sala vazia por enquanto</p>
-          <p class="text-xs text-muted-foreground">as mensagens da rodada aparecem aqui ── .✦</p>
+          @if (mensagens()) {
+            <p class="text-sm font-semibold">sala vazia por enquanto</p>
+            <p class="text-xs text-muted-foreground">as mensagens da rodada aparecem aqui ── .✦</p>
+          } @else {
+            <p class="text-sm text-muted-foreground" role="status">
+              {{ falhou() ? "não deu para carregar o chat. tentando de novo…" : "carregando…" }}
+            </p>
+          }
         </div>
       </div>
     }
@@ -119,7 +125,7 @@
         ></textarea>
         <button
           type="submit"
-          [disabled]="!texto().trim()"
+          [disabled]="!texto().trim() || enviando()"
           aria-label="enviar"
           class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-95 disabled:opacity-40"
         >

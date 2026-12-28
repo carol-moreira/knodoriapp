@@ -74,7 +74,7 @@ export class ComprovanteDialogComponent {
       }
       // A URL agora pertence ao comprovante — não revogar no reset
       this.preview.set(null);
-      this.comprovantes.responder({ comprovante });
+      this.comprovantes.responder({ comprovante, arquivo });
       return;
     }
     if (pedido.existentes?.length) {

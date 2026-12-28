@@ -40,7 +40,7 @@
         </span>
       </a>
       <a
-        [href]="comprovante().url"
+        [href]="comprovante().url + '?baixar'"
         [attr.download]="comprovante().nome"
         [attr.aria-label]="'baixar ' + comprovante().nome"
         class="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-muted-foreground transition hover:bg-card hover:text-foreground"

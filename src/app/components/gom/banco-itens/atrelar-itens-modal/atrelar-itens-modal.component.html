@@ -159,7 +159,7 @@
       </button>
       <button
         type="submit"
-        [disabled]="linhas().length === 0 || !cegSel()"
+        [disabled]="linhas().length === 0 || !cegSel() || salvando()"
         class="flex-1 rounded-2xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
       >
         atrelar {{ linhas().length || "" }} {{ linhas().length === 1 ? "item" : "itens" }}

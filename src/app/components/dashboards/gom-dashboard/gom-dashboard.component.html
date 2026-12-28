@@ -59,12 +59,13 @@
   <!-- ── 2. CEGs em aberto ────────────────────────────────────────────── -->
   <app-dashboard-section
     title="CEGs em aberto"
-    [count]="cegs.length"
+    [count]="cegs().length"
+    emptyLabel="nenhuma CEG em aberto."
     href="/cegs"
     linkLabel="ver CEGs"
   >
     <div class="divide-y divide-border/50">
-      @for (ceg of cegs; track ceg.id) {
+      @for (ceg of cegs(); track ceg.id) {
         <div class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
           <div class="min-w-0 flex-1">
             <p class="truncate text-sm font-semibold">{{ ceg.nome }}</p>

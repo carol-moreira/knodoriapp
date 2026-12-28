@@ -12,9 +12,12 @@
 import { rotasAdmin } from "./admin";
 import { rotasAuth } from "./auth/rotas";
 import { rotasCegs } from "./cegs";
+import { abrirRodadas, rotasClaims } from "./claims";
+import { rotasComprovantes } from "./comprovantes";
 import { comunidadeDaJoiner, rotasComunidade, taxasDaComunidade } from "./comunidade";
 import { ErroHttp, corpo, erro, json, origemPermitida, type WorkerEnv } from "./http";
 import { calcularPreco, PricingInputSchema } from "./pricing-engine";
+import { rotasItens } from "./itens";
 import { rotasModeracao } from "./moderacao";
 import { rotasPerfis } from "./perfis";
 import { TODAS, despachar, rota, type Rota } from "./rotas";
@@ -37,6 +40,9 @@ const ROTAS: Rota[] = [
   ...rotasAdmin,
   ...rotasModeracao,
   ...rotasComunidade,
+  ...rotasItens,
+  ...rotasClaims,
+  ...rotasComprovantes,
 ];
 
 export default {
@@ -58,5 +64,10 @@ export default {
       console.error(error);
       return erro(500, "erro interno no servidor.");
     }
+  },
+
+  /** Cron Trigger (a cada minuto, ver wrangler.jsonc): lembretes que dependem do tempo. */
+  async scheduled(_evento: ScheduledController, env: WorkerEnv): Promise<void> {
+    await abrirRodadas(env.DB);
   },
 };

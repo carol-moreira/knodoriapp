@@ -58,7 +58,7 @@ Real login, run by the Worker ([server/auth/](server/auth/)); the browser never 
 - **Troca de @**: one change every `DIAS_TROCA_USERNAME` (30, in `lib/auth.ts`); onboarding doesn't count, same @ or case-only changes are free. The rule and the reservation of old @s (`username_historico.de`, reserved to the account that used them) are checked inside the UPDATE in `salvarPerfil`. `AuthUser.usernameLiberadoEm` tells the owner when the next change is allowed. `PATCH /api/auth/onboarding` works only once.
 - **Role**: `users.role`. A GOM's community and `papel` come from `comunidade_membros` (`user_id`, status `ATIVO`). A team invite (`CONVIDADO`, matched by e-mail) is only linked to a **verified** e-mail — today that means signing in with Google.
 - Other routes: `GET /api/auth/me`, `POST /api/auth/logout`, `PATCH /api/auth/onboarding`, `PATCH /api/auth/perfil`. Every other `/api` route is declared with `rota(method, path, roles, handler)` in the table of its domain ([server/rotas.ts](server/rotas.ts)), listed in `ROTAS` in [worker.ts](server/worker.ts): `despachar()` answers 401/403 (`exigirRole`) before the handler, which gets `ctx.user` / `ctx.params` and must filter by owner or community (`comunidadeDaSessao(user)`), throwing `naoEncontrado()` (404) for someone else's record. Bodies go through `corpo(request, zodSchema)`; throw `ErroHttp(status, message)` for errors.
-- Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (secret), `APP_URL` (dev only: `http://localhost:4200`). See [.dev.vars.example](.dev.vars.example). Local test accounts: [seeds/contas-de-teste.sql](seeds/contas-de-teste.sql) (local only).
+- Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (secret), `APP_URL` (dev only: `http://localhost:4200`). See [.dev.vars.example](.dev.vars.example). Local test accounts: [seeds/contas-de-teste.sql](seeds/contas-de-teste.sql), then example data: [seeds/exemplos.sql](seeds/exemplos.sql) (local only).
 
 Client: [AuthService](src/app/services/auth.service.ts) starts in `status: "loading"`, restores the session with `GET /api/auth/me`, and exposes `user`, `status`, `needsOnboarding`, `signInWithEmail`, `signUpWithEmail`, `signInWithGoogle` (full-page redirect), `completeOnboarding`, `salvarPerfil` (persists), `updateUser` (local only), `signOut`. [sessaoInterceptor](src/app/services/sessao.interceptor.ts) clears the session on any 401 outside `/api/auth/*`. Pure types/helpers (`AuthUser`, `UserRole`, `ROTA_INICIO`, `isValidEmail`, `getPasswordStrength`) live in [src/app/lib/auth.ts](src/app/lib/auth.ts). Password reset by e-mail and e-mail verification are not built yet (they need an e-mail provider).
 
@@ -75,18 +75,18 @@ Routes are declared in [src/app/app.routes.ts](src/app/app.routes.ts) (Angular R
 - Navigation per role is defined in `NAV_BY_ROLE` inside [layout.component.ts](src/app/components/layout/layout.component.ts). Index routes use `exact: true` to avoid active-state collision with sub-routes.
 - Mobile-first shell (the app is mostly used on phones): below `lg` the header shows only logo + page title + actions, and navigation is a fixed bottom bar with the first 4 `NAV_BY_ROLE` items (`curto` = short label) plus a "mais" bottom sheet for the rest; from `lg` up the nav sits in the header and the items that don't fit the width go to a "mais" dropdown (a hidden row measures each item; a `ResizeObserver` recomputes on resize, role or badge changes). The shell is a `min-h-dvh flex flex-col` column with `<main class="flex-1">`, so the footer (desktop only — phones have the bottom bar) always sits at the bottom of short pages. Full-height screens (chats) use `h-[calc(100dvh-var(--app-chrome))]`; `--app-chrome` lives in `styles.css` and must match the header/`<main>` paddings in `layout.component.html`. Wide tables get a card list below `sm` (`sm:hidden` cards + `hidden sm:block` table).
 
-| Role | Paths |
-|---|---|
-| ADMIN | `/inicio`, `/metricas`, `/usuarios`, `/configuracoes`, `/sistema` (Super Admin) |
-| GOM | `/inicio`, `/cegs`, `/claims`, `/fila`, `/itens`, `/envios`, `/financeiro`, `/membros`, `/ajustes`, `/mensagens` |
-| JOINER | `/inicio`, `/vitrine`, `/claims`, `/compras`, `/envios`, `/cegs`, `/extrato`, `/mensagens` |
-| any logged-in | `/calculadora`, `/mercari`, `/perfil/:username`, `/preferencias` |
+| Role          | Paths                                                                                                            |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| ADMIN         | `/inicio`, `/metricas`, `/usuarios`, `/configuracoes`, `/sistema` (Super Admin)                                  |
+| GOM           | `/inicio`, `/cegs`, `/claims`, `/fila`, `/itens`, `/envios`, `/financeiro`, `/membros`, `/ajustes`, `/mensagens` |
+| JOINER        | `/inicio`, `/vitrine`, `/claims`, `/compras`, `/envios`, `/cegs`, `/extrato`, `/mensagens`                       |
+| any logged-in | `/calculadora`, `/mercari`, `/perfil/:username`, `/preferencias`                                                 |
 
 ### State Management
 
 - **Services + Signals** — global state (`AuthService`, `ThemeService`) lives in root services.
 - **Data from the API** — `ApiService` ([api.service.ts](src/app/services/api.service.ts)): `recurso(url, inicial, { roles, intervaloMs? })` binds a GET to the logged-in account (reloads on account change, optional polling while the tab is visible) and exposes `valor` / `estado` / `recarregar` / `ajustar`; `get/post/put/patch/delete` reject with `ErroApi` (message ready for the UI). Wrap lists in `<app-estado-lista [de]="recurso">` (loading / error / retry). A successful write reloads every live `recurso` before resolving (pass `atualizar` to limit it), and navigation refreshes data older than 15 s and run fire-and-forget actions through `AvisosService.tentar(promise)` (toast on failure).
-- **Server helpers** — [server/comum.ts](server/comum.ts): `novoId`, `autoria`, `auditar`, `notificar` / `notificarEquipe` / `notificarAdmins`, `avatarSql` (uploaded photos in lists become `/api/avatares/:id`).
+- **Server helpers** — [server/comum.ts](server/comum.ts): `transacao(db, condicao, mensagem, comandos)` (all or nothing; answers 409 when the SQL condition is false at write time — use it for every status transition, so two simultaneous clicks can't both win), `novoId`, `autoria`, `auditar`, `notificar` / `notificarEquipe` / `notificarAdmins`, `avatarSql` (uploaded photos in lists become `/api/avatares/:id`).
 - **Mock data** — domains not migrated yet still use mock arrays in `lib/*-types.ts`; comments marked `// 🔌` flag the integration points.
 - **Optimistic local state** — status changes use `signal.update()` + immediate array map. Undo (or reload) when the API fails.
 - **Forms** — signals with `[value]` + `(input)` (controlled-input style). For `<input type="number">` use `[appNumberValue]` ([NumberValueDirective](src/app/shared/number-value.directive.ts)), which mirrors React's controlled number input semantics. For `<select>`, bind `[selected]` on each `<option>`.
@@ -113,23 +113,36 @@ Canonical types live in [src/app/lib/gom-types.ts](src/app/lib/gom-types.ts) and
 ```ts
 // SolicitacaoGOM — Mercari purchase request
 interface SolicitacaoGOM {
-  id, joinerId, joinerNome, joinerUsername, linkMercari,
-  itens: Record<ItemKey, number>,
-  valorJpy, valorBrl,
-  formaPagamento: "pix" | "cartao", parcelas,
-  status: "PENDENTE" | "AGUARDANDO_PAGAMENTO" | "COMPRADO",
-  dataSolicitacao, rastreio?
+  id;
+  joinerId;
+  joinerNome;
+  joinerUsername;
+  linkMercari;
+  itens: Record<ItemKey, number>;
+  valorJpy;
+  valorBrl;
+  formaPagamento: "pix" | "cartao";
+  parcelas;
+  status: "PENDENTE" | "AGUARDANDO_PAGAMENTO" | "COMPRADO";
+  dataSolicitacao;
+  rastreio?;
 }
 
 // ItemKey — item types for markup calculation
-type ItemKey = "photocard" | "postcard" | "adesivo" | "pequeno" | "pelucia_pequena" | "album" | "grande"
+type ItemKey =
+  "photocard" | "postcard" | "adesivo" | "pequeno" | "pelucia_pequena" | "album" | "grande";
 
 // GlobalUser — platform user (admin view)
 interface GlobalUser {
-  id, username, nome, email,
-  role: "ADMIN" | "GOM" | "JOINER",
-  status: "ATIVO" | "SUSPENSO",
-  cadastro, ultimaAtividade, totalCegs
+  id;
+  username;
+  nome;
+  email;
+  role: "ADMIN" | "GOM" | "JOINER";
+  status: "ATIVO" | "SUSPENSO";
+  cadastro;
+  ultimaAtividade;
+  totalCegs;
 }
 ```
 
@@ -137,24 +150,25 @@ interface GlobalUser {
 
 Tailwind CSS v4 (via `@tailwindcss/postcss`, see `.postcssrc.json`) with OKLCH colors defined in [src/styles.css](src/styles.css). Most styling is Tailwind classes in templates; component `.scss` files only set the host `display` (`block` by default, `contents` for modal/dialog wrappers). Custom utilities in `@layer utilities`:
 
-| Class | Purpose |
-|---|---|
-| `.cozy-card` | Rounded card (1.5rem radius) with border + shadow |
-| `.cozy-pill` | Pill badge (rounded-full, padded) |
-| `.silver-surface` | Gradient background |
-| `.no-scrollbar` | Hides scrollbar (Webkit + Firefox) |
+| Class             | Purpose                                           |
+| ----------------- | ------------------------------------------------- |
+| `.cozy-card`      | Rounded card (1.5rem radius) with border + shadow |
+| `.cozy-pill`      | Pill badge (rounded-full, padded)                 |
+| `.silver-surface` | Gradient background                               |
+| `.no-scrollbar`   | Hides scrollbar (Webkit + Firefox)                |
 
 Theme: `ThemeService` sets `data-theme` (classic-elegance [default], winter-frost, matcha-latte, spring-blossom, berry-vanilla — each theme only defines `--bg-color`, `--text-color`, `--primary-color`, `--secondary-color` (+ `--on-*`); semantic tokens are derived with `color-mix`) and the `.dark` class on `<html>`, persisted in `localStorage` (`knodori-color-theme`, `knodori-mode`).
 
 Global cursor rules are in `@layer base`: `button:not(:disabled)`, `a`, `select:not(:disabled)`, `[role="button"]` all get `cursor-pointer`; disabled elements get `cursor-not-allowed`.
 
-**Critical CSS caveat:** `.cozy-card` sets `background-color: var(--color-card)` and is declared *after* Tailwind-generated utilities in the CSS cascade. This means `class="cozy-card bg-primary"` will render as a white card — `cozy-card` wins. When a card needs a colored background, skip `cozy-card` and replicate manually:
+**Critical CSS caveat:** `.cozy-card` sets `background-color: var(--color-card)` and is declared _after_ Tailwind-generated utilities in the CSS cascade. This means `class="cozy-card bg-primary"` will render as a white card — `cozy-card` wins. When a card needs a colored background, skip `cozy-card` and replicate manually:
+
 ```html
 <!-- Wrong — bg-primary is overridden by cozy-card -->
 <div class="cozy-card bg-primary p-5">
-
-<!-- Correct -->
-<div class="rounded-3xl border border-primary/30 bg-primary p-5 shadow-sm">
+  <!-- Correct -->
+  <div class="rounded-3xl border border-primary/30 bg-primary p-5 shadow-sm"></div>
+</div>
 ```
 
 Font stack: `SF Pro Rounded`, `Nunito`, `Quicksand`.
@@ -175,7 +189,7 @@ Every delete in the app goes through `ConfirmService.confirmar({ titulo, mensage
 
 ### Autoria (signatures)
 
-Every action that changes data records who did it, from the logged-in user's registration: `Autoria` (`id`, `nome`, `username`, `em`) in [autoria.ts](src/app/lib/autoria.ts). Services call `AssinaturaService.assinar(area, texto)` ([assinatura.service.ts](src/app/services/assinatura.service.ts)) and store the returned `Autoria` on the changed record (`atualizadoPor`, `decididoPor`, `confirmadoPor`, `por`, `enviadoPor`, `solicitadoPor`…); `area`/`texto` are the payload of the server-side audit (🔌). There is no history screen — authorship is shown **only** as a signature next to the record, always through `<app-assinatura [por] acao="confirmado por">` ([assinatura.component.ts](src/app/shared/assinatura/assinatura.component.ts)). New mutations must do the same. In `CegsService`, use `editar()` for team edits (signed) and `atualizar()` for automatic adjustments.
+Every action that changes data records who did it, from the logged-in user's registration: `Autoria` (`id`, `nome`, `username`, `em`) in [autoria.ts](src/app/lib/autoria.ts). Services call `AssinaturaService.assinar(area, texto)` ([assinatura.service.ts](src/app/services/assinatura.service.ts)) and store the returned `Autoria` on the changed record (`atualizadoPor`, `decididoPor`, `confirmadoPor`, `por`, `enviadoPor`, `solicitadoPor`…); `area`/`texto` are the payload of the server-side audit (🔌). There is no history screen — authorship is shown **only** as a signature next to the record, always through `<app-assinatura [por] acao="confirmado por">` ([assinatura.component.ts](src/app/shared/assinatura/assinatura.component.ts)). New mutations must do the same. For data already in the API the server signs with the session account (`autoria()` / `auditar()` in [server/comum.ts](server/comum.ts)); the client never sends authorship.
 
 ### Moderação de joiners
 
@@ -183,9 +197,9 @@ On `/membros` the GOM (dona or admin of the community) can only **request** the 
 
 ### Vitrine de CEGs (joiner)
 
-`/vitrine` ([vitrine-cegs](src/app/components/joiner/vitrine-cegs/vitrine-cegs.component.ts)) lists the `ABERTA` CEGs of the joiner's communities (`ClaimsService.cegsDaJoiner`) with their items, queue and her claims (status + payment). "dar claim" calls `ClaimsService.darClaim()`, which goes through the same private `publicar()` as the chat: it posts a CLAIM message in the round's room, so queue, GOM confirmation, reservation, inventory and payment are one flow. `bloqueioDeClaim()` centralizes the rules (joiner only, member of the CEG's community, round open). A CEG whose status leaves `ABERTA` ends its round (`estado()` returns `ENCERRADA`).
+`/vitrine` ([vitrine-cegs](src/app/components/joiner/vitrine-cegs/vitrine-cegs.component.ts)) lists the `ABERTA` CEGs of the joiner's communities (`ClaimsService.cegsDaJoiner`) with their items, queue and her claims (status + payment). "dar claim" calls `POST /api/cegs/:id/claims`, which goes through the same `publicar()` as the chat ([server/claims.ts](server/claims.ts)): it posts a CLAIM message in the round's room, so queue, GOM confirmation, reservation, inventory and payment are one flow. The server checks the rules (joiner only, member of the CEG's community, round open); `bloqueioDeClaim()` only explains them on screen. A CEG whose status leaves `ABERTA` ends its round (`estado()` returns `ENCERRADA`).
 
-The "nova CEG" modal ([criar-ceg-modal](src/app/components/gom/gerenciamento-cegs/criar-ceg-modal/criar-ceg-modal.component.ts)) has the same fields as the detail panel — data + status, items (code/name/price) and the claim round (open/close/warning) — and creates the CEG, its items and its schedule in one go.
+The "nova CEG" modal ([criar-ceg-modal](src/app/components/gom/gerenciamento-cegs/criar-ceg-modal/criar-ceg-modal.component.ts)) has the same fields as the detail panel — data + status, items (code/name/price) and the claim round (open/close/warning) — and `POST /api/cegs` creates the CEG, its items and its schedule in one transaction.
 
 ### Comunidade & admins (GOM)
 
@@ -209,17 +223,17 @@ Note: the `/calculadora` page (`CurrencyCalculator`) still computes prices clien
 
 ### Minhas CEGs & novidades
 
-`/cegs` ([minhas-cegs](src/app/components/joiner/minhas-cegs/minhas-cegs.component.ts)) lists every CEG where the logged-in joiner has orders (via `cegId` in `PedidosMercariService`): her items, the CEG status bar, her freight/fee charge and the CEG feed. The feed lives in `CegPostsService` ([ceg-posts.service.ts](src/app/services/ceg-posts.service.ts)): the GOM publishes `COMUNICADO` / `AVISO` posts from the "novidades" button on each CEG card (`NovidadesModal`), and every joiner with items in that CEG is notified.
+`/cegs` ([minhas-cegs](src/app/components/joiner/minhas-cegs/minhas-cegs.component.ts)) lists every CEG where the logged-in joiner has orders (via `cegId` in `PedidosMercariService`): her items, the CEG status bar, her freight/fee charge and the CEG feed. The feed is `GET /api/novidades` through `CegPostsService` ([ceg-posts.service.ts](src/app/services/ceg-posts.service.ts); types in [ceg-posts-types.ts](src/app/lib/ceg-posts-types.ts)): the GOM publishes `COMUNICADO` / `AVISO` posts from the "novidades" button on each CEG card (`NovidadesModal`), and every joiner with items in that CEG is notified.
 
 ### Claims de CEG (rodada + chat)
 
-State lives in `ClaimsService` ([claims.service.ts](src/app/services/claims.service.ts)); types, mocks and the pure parser `itensCitados()` in [claims-types.ts](src/app/lib/claims-types.ts). The GOM registers items (código, nome, valor) and schedules the round in the expandable "itens & claims" panel of each CEG card ([ceg-detalhes](src/app/components/gom/gerenciamento-cegs/ceg-detalhes/ceg-detalhes.component.ts)), which also shows the full inventory (status, claimer, WhatsApp, pagamento). `/claims` (joiner and GOM) share `ClaimChatComponent`: while the round is open, a joiner's message citing item codes/names becomes one `Claim` per item, carrying a snapshot of her profile. Competing claims on the same item form a queue ordered by `(criadoEm, seq)`; confirming one rejects the rest, and rejecting the last one frees the item. A 1 s clock in the service drives countdowns and fires the advance warning and opening notifications (in production that is a Durable Object alarm). Backend contract and real-time design: [docs/claims.md](docs/claims.md).
+Server: [server/claims.ts](server/claims.ts) (rounds, queue, chat, decisions), [server/itens.ts](server/itens.ts) (inventory, item bank, schedule) and [server/cegs.ts](server/cegs.ts) (CEGs, news, per-CEG payments). Client: `ClaimsService` ([claims.service.ts](src/app/services/claims.service.ts)) keeps only reads (`/api/claims`: items, schedules, claims) and API calls; types and the pure parser `itensCitados()` (also used by the server) in [claims-types.ts](src/app/lib/claims-types.ts). The GOM registers items (código, nome, valor) and schedules the round in the expandable panel of each CEG card ([ceg-detalhes](src/app/components/gom/gerenciamento-cegs/ceg-detalhes/ceg-detalhes.component.ts)). `/claims` (joiner and GOM) share `ClaimChatComponent`, which polls every 4 s while open: while the round is open, a joiner's message citing item codes/names becomes one `Claim` per item, with a snapshot of her profile. The database gives `criadoEm` and `seq`, which order the queue; confirming a claim rejects the others of the item, and rejecting the last one frees it. A joiner's response never has another joiner's phone, payment or receipts. The advance warning and opening notices come from `abrirRodadas()` (Cron Trigger every minute + on each read, sent once). Real time through a Durable Object is not built: [docs/claims.md](docs/claims.md).
 
 ### Banco de itens & códigos
 
-`/itens` ([banco-itens](src/app/components/gom/banco-itens/banco-itens.component.ts)) is the community's item bank: the GOM registers items one at a time (`ItemBancoModal`, with "cadastrar outro em seguida") and later links them to a CEG with `AtrelarItensModal`. The same modal is opened from the bank (CEG to choose, item pre-selected) and from the "do banco de itens" button in the CEG's inventory (`cegId` fixed). State: `BancoItensService` ([banco-itens.service.ts](src/app/services/banco-itens.service.ts)); types, mocks and the pure helpers `proximoCodigo` / `sugerirCodigosClaim` in [banco-itens-types.ts](src/app/lib/banco-itens-types.ts). Each bank item is a unit: it sits in at most one CEG. `ClaimsService.atrelarDoBanco()` (all or nothing) creates the `CegItem` with `bancoId`, its own claim code and price for that CEG. The link is **derived** (`ClaimsService.itemDoBanco`), never stored on the bank item. Removing the `CegItem` (only while `DISPONIVEL`) returns the item to the bank. Only `ABERTA` CEGs whose round isn't `ENCERRADA` accept items (`cegsParaAtrelar`). `BancoItensService` doesn't inject `ClaimsService`.
+`/itens` ([banco-itens](src/app/components/gom/banco-itens/banco-itens.component.ts)) is the community's item bank: the GOM registers items one at a time (`ItemBancoModal`, with "cadastrar outro em seguida") and later links them to a CEG with `AtrelarItensModal`. The same modal is opened from the bank (CEG to choose, item pre-selected) and from the "do banco de itens" button in the CEG's inventory (`cegId` fixed). State: `BancoItensService` ([banco-itens.service.ts](src/app/services/banco-itens.service.ts)); types and the pure helpers `proximoCodigo` / `sugerirCodigosClaim` in [banco-itens-types.ts](src/app/lib/banco-itens-types.ts). Each bank item is a unit: it sits in at most one CEG. `POST /api/cegs/:id/itens-do-banco` (all or nothing) creates the `CegItem` with `bancoId`, its own claim code and price for that CEG. The link is **derived** (`ClaimsService.itemDoBanco`), never stored on the bank item. Removing the `CegItem` (only while `DISPONIVEL`) returns the item to the bank. Only `ABERTA` CEGs whose round isn't `ENCERRADA` accept items (`cegsParaAtrelar`). `BancoItensService` doesn't inject `ClaimsService`.
 
-Codes: `id` is the internal key on every entity (not shown in the UI). `CegGOM.codigo` (`CEG-001`) and `ItemBanco.codigo` (`ITM-0001`) are readable, unique per community and generated by the service (`CegsService.criar` takes `Omit<CegGOM, "codigo">`). `CegItem.codigo` is the claim code, unique only within the CEG.
+Codes: `id` is the internal key on every entity (not shown in the UI). `CegGOM.codigo` (`CEG-001`) and `ItemBanco.codigo` (`ITM-0001`) are readable, unique per community and generated by the server. `CegItem.codigo` is the claim code, unique only within the CEG.
 
 ### Envios nacionais
 
@@ -231,11 +245,11 @@ State lives in `RepassesService` ([repasses.service.ts](src/app/services/repasse
 
 ### Notificações
 
-`NotificacoesService` ([notificacoes.service.ts](src/app/services/notificacoes.service.ts)); types, categories and mocks in [notificacoes-types.ts](src/app/lib/notificacoes-types.ts). Model = the `notifications` table (`id, user_id, role, type, title, message, link_url, read_at, created_at`) in camelCase; `NotificacaoRow` + `deRow()` map the API rows. Send with `enviar(para, tipo, titulo, mensagem, link?)` — `para` is a user id or a whole role (`"GOM"`); every call must pass a `TipoNotificacao` and the route to open. Each type belongs to a tab (`CATEGORIA_DO_TIPO`: claims, pacotes, CEGs, financeiro, or geral — only under "todas"). The bell opens `CentralNotificacoesComponent` (bottom sheet on phones, panel under the bell from `lg`): tabs with unread counts, infinite list (`VisivelDirective` sentinel), "marcar todas como lidas", "limpar lidas", tap → mark read + navigate. New notifications during the session trigger a short vibration + soft tone (toggle persisted in `localStorage` `knodori-notif-feedback`). Time-based reminders (caixa consolidation deadline, envio stuck in `AGUARDANDO` > 24 h, frete deadline) come from `AlertasService` ([alertas.service.ts](src/app/services/alertas.service.ts)), instantiated in `App` (🔌 Cron Trigger in production). CEG status changes and the new `TAXACAO` / `ALFANDEGA` posts notify every joiner of the CEG (`CegPostsService.avisarStatus` / `joinersDaCeg`: Mercari orders + confirmed claims).
+`NotificacoesService` ([notificacoes.service.ts](src/app/services/notificacoes.service.ts)); types, categories and mocks in [notificacoes-types.ts](src/app/lib/notificacoes-types.ts). Model = the `notifications` table (`id, user_id, role, type, title, message, link_url, read_at, created_at`) in camelCase; `NotificacaoRow` + `deRow()` map the API rows. Send with `enviar(para, tipo, titulo, mensagem, link?)` — `para` is a user id or a whole role (`"GOM"`); every call must pass a `TipoNotificacao` and the route to open. Each type belongs to a tab (`CATEGORIA_DO_TIPO`: claims, pacotes, CEGs, financeiro, or geral — only under "todas"). The bell opens `CentralNotificacoesComponent` (bottom sheet on phones, panel under the bell from `lg`): tabs with unread counts, infinite list (`VisivelDirective` sentinel), "marcar todas como lidas", "limpar lidas", tap → mark read + navigate. New notifications during the session trigger a short vibration + soft tone (toggle persisted in `localStorage` `knodori-notif-feedback`). Time-based reminders (caixa consolidation deadline, envio stuck in `AGUARDANDO` > 24 h, frete deadline) come from `AlertasService` ([alertas.service.ts](src/app/services/alertas.service.ts)), instantiated in `App` (🔌 Cron Trigger in production). CEG status changes and posts notify every joiner of the CEG on the server (`notificarJoinersDaCeg`, view `vw_joiners_da_ceg`: Mercari orders + confirmed claims).
 
 ### Comprovantes de pagamento
 
-Every payment needs a receipt: claim items (`CegItem.comprovantes`), Mercari orders (`SolicitacaoGOM.comprovantes`; reaching `PAGO` requires one), caixa frete + taxas (`CobrancaCaixa.comprovantes` per joiner, GOM confirms in the caixa's detail panel), envio frete, repasses (`SolicitacaoRepasse.comprovante`) and payments logged in the per-CEG "pagamentos" modal. Type/validation in [comprovante.ts](src/app/lib/comprovante.ts): only `image/png`, `image/jpeg`, `image/webp`, `application/pdf`, up to 500 MB. Ask for one with `await ComprovanteService.pedir({ titulo, valor?, existentes?, confirmar? })` ([comprovante.service.ts](src/app/shared/comprovante/comprovante.service.ts)) — a single `<app-comprovante-dialog>` in `app.html` (z-60, like the confirm popup). With `existentes` (the joiner's receipts) the GOM can confirm without a new file. Show receipts with `<app-comprovante-chip [comprovante] [compacto]>` (preview, open, download) on both sides. Mock files are `blob:` URLs; 🔌 production uploads straight to R2 through a presigned URL.
+Every payment needs a receipt: claim items (`CegItem.comprovantes`), Mercari orders (`SolicitacaoGOM.comprovantes`; reaching `PAGO` requires one), caixa frete + taxas (`CobrancaCaixa.comprovantes` per joiner, GOM confirms in the caixa's detail panel), envio frete, repasses (`SolicitacaoRepasse.comprovante`) and payments logged in the per-CEG "pagamentos" modal. Type/validation in [comprovante.ts](src/app/lib/comprovante.ts): only `image/png`, `image/jpeg`, `image/webp`, `application/pdf`, up to 25 MB, checked again on the server by content. Ask for one with `await ComprovanteService.pedir({ titulo, valor?, existentes?, confirmar? })` ([comprovante.service.ts](src/app/shared/comprovante/comprovante.service.ts)) — a single `<app-comprovante-dialog>` in `app.html` (z-60, like the confirm popup). With `existentes` (the joiner's receipts) the GOM can confirm without a new file. Show receipts with `<app-comprovante-chip [comprovante] [compacto]>` (preview, open, download) on both sides. The dialog resolves with `arquivo` (a `File`), sent as multipart through the Worker to R2 (binding `ARQUIVOS`, simulated locally by wrangler): `POST /api/comprovantes/:contexto/:ref`; `GET /api/comprovantes/:id` checks on every download that the account is the joiner of that payment or the team of its community ([server/comprovantes.ts](server/comprovantes.ts)).
 
 ### Admin
 

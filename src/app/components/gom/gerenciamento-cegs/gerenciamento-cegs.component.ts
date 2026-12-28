@@ -14,15 +14,14 @@ import {
 import { IconDirective } from "@/shared/icon.directive";
 import { CegPostsService } from "@/services/ceg-posts.service";
 import { CegsService } from "@/services/cegs.service";
-import { AssinaturaService } from "@/services/assinatura.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { ClaimsService } from "@/services/claims.service";
 import { RepassesService } from "@/services/repasses.service";
 import { inputValue } from "@/shared/dom";
 import {
   CEG_STATUS_META,
   FILTROS,
-  MOCK_REPASSES,
-  brl,
   fmtDate,
   type CegGOM,
   type CegStatus,
@@ -36,14 +35,12 @@ import {
   FilaRepassesComponent,
   type FiltroRepasseCeg,
 } from "./fila-repasses/fila-repasses.component";
-import {
-  RepassesModalComponent,
-  type RepasseUpdate,
-} from "./repasses-modal/repasses-modal.component";
+import { RepassesModalComponent } from "./repasses-modal/repasses-modal.component";
 
 @Component({
   selector: "app-gerenciamento-cegs",
   imports: [
+    EstadoListaComponent,
     IconDirective,
     CriarCegModalComponent,
     RepassesModalComponent,
@@ -56,7 +53,7 @@ import {
   styleUrl: "./gerenciamento-cegs.component.scss",
 })
 export class GerenciamentoCegsComponent {
-  private readonly assinatura = inject(AssinaturaService);
+  private readonly avisos = inject(AvisosService);
   protected readonly repasseService = inject(RepassesService);
 
   protected readonly posts = inject(CegPostsService);
@@ -82,9 +79,9 @@ export class GerenciamentoCegsComponent {
   protected readonly ACAO_CLS =
     "flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-border bg-muted/50 px-3 text-xs font-medium transition hover:bg-muted active:scale-[0.98]";
 
-  private readonly cegsService = inject(CegsService);
+  protected readonly cegsService = inject(CegsService);
   protected readonly cegs = this.cegsService.cegs;
-  protected readonly repasses = signal<Record<string, Repasse[]>>(MOCK_REPASSES);
+  protected readonly repasses = this.cegsService.pagamentos;
   protected readonly filtro = signal<CegStatus | "TODAS">("TODAS");
   protected readonly criarOpen = signal(false);
   protected readonly repassesCeg = signal<CegGOM | null>(null);
@@ -113,7 +110,7 @@ export class GerenciamentoCegsComponent {
     }`;
   }
 
-  /** Cobranças da CEG (nem toda CEG tem entrada no mock). */
+  /** Pagamentos da CEG (nem toda CEG tem). */
   protected repassesDa(cegId: string): Repasse[] {
     return this.repasses()[cegId] ?? [];
   }
@@ -145,31 +142,16 @@ export class GerenciamentoCegsComponent {
     }`;
   }
 
-  protected onStatusChange(cegId: string, e: Event): void {
+  protected async onStatusChange(ceg: CegGOM, e: Event): Promise<void> {
     const status = inputValue(e) as CegStatus;
-    const de = this.cegsService.porId(cegId)?.status;
-    this.cegsService.editar(cegId, { status });
-    if (de) this.posts.avisarStatus(cegId, de);
+    // Controlado: o select só muda junto com o dado salvo
+    (e.target as HTMLSelectElement).value = ceg.status;
+    await this.avisos.tentar(this.cegsService.editar(ceg.id, { status }));
   }
 
   /** O modal já criou a CEG (com itens e agenda): abre o card dela já expandido. */
-  protected handleCriar(nova: CegGOM): void {
-    this.repasses.update((prev) => ({ ...prev, [nova.id]: [] }));
+  protected handleCriar(id: string): void {
     this.filtro.set("TODAS");
-    this.expandidas.update((prev) => new Set(prev).add(nova.id));
-  }
-
-  protected handleUpdateRepasse({ cegId, updated }: RepasseUpdate): void {
-    const ceg = this.cegsService.porId(cegId);
-    const atualizadoPor = this.assinatura.assinar(
-      "PAGAMENTO",
-      `registrou pagamento de ${updated.joinerUsername} em ${ceg?.nome ?? "CEG"}: ${brl(updated.valorPago)} de ${brl(updated.valorTotal)}`,
-    );
-    this.repasses.update((prev) => ({
-      ...prev,
-      [cegId]: (prev[cegId] ?? []).map((r) =>
-        r.id === updated.id ? { ...updated, atualizadoPor } : r,
-      ),
-    }));
+    this.expandidas.update((prev) => new Set(prev).add(id));
   }
 }

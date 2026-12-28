@@ -3,6 +3,7 @@
 import type { AuthUser, UserRole } from "../src/app/lib/auth";
 import type { AreaAuditoria, Autoria } from "../src/app/lib/autoria";
 import type { TipoNotificacao } from "../src/app/lib/notificacoes-types";
+import { ErroHttp } from "./http";
 
 export const novoId = (prefixo: string) => `${prefixo}_${crypto.randomUUID()}`;
 
@@ -83,3 +84,47 @@ export const notificarAdmins = (db: D1Database, a: Aviso): D1PreparedStatement =
         WHERE role = 'ADMIN' AND status = 'ATIVO'`,
     )
     .bind(a.tipo, a.titulo, a.mensagem, a.link ?? null);
+
+/** Reais → centavos inteiros. */
+export const centavos = (v: number) => Math.round(v * 100);
+
+export const brl = (cents: number) =>
+  (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** Data e hora de Brasília, para textos de notificação. */
+export const dataHora = (iso: string) =>
+  new Date(iso).toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+export const violouUnique = (e: unknown, coluna = "") =>
+  e instanceof Error && e.message.includes("UNIQUE") && e.message.includes(coluna);
+
+/**
+ * Transação condicionada: os `comandos` só valem se `condicao` for verdadeira no momento em que
+ * o banco os executa. Senão nada é gravado e a resposta é 409 com `mensagem`. É assim que dois
+ * cliques simultâneos não confirmam o mesmo item, repasse ou envio duas vezes.
+ */
+export async function transacao(
+  db: D1Database,
+  condicao: { sql: string; binds: unknown[] },
+  mensagem: string,
+  comandos: D1PreparedStatement[],
+): Promise<D1Result[]> {
+  // json() com texto inválido gera um erro, e um erro desfaz o batch inteiro
+  const guarda = db
+    .prepare(`SELECT CASE WHEN (${condicao.sql}) THEN 1 ELSE json('conflito') END`)
+    .bind(...condicao.binds);
+  try {
+    return (await db.batch([guarda, ...comandos])).slice(1);
+  } catch (e) {
+    if (e instanceof Error && e.message.includes("malformed JSON")) {
+      throw new ErroHttp(409, mensagem);
+    }
+    throw e;
+  }
+}
