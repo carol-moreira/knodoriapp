@@ -1,8 +1,8 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
 import type { Autoria } from "@/lib/autoria";
-import { MOCK_JOINERS } from "@/lib/gom-types";
 import { resumoItens } from "@/lib/mensagens-types";
 import { CegsService } from "./cegs.service";
+import { ComunidadeService } from "./comunidade.service";
 import { AssinaturaService } from "./assinatura.service";
 import { NotificacoesService } from "./notificacoes.service";
 import { PedidosMercariService } from "./pedidos-mercari.service";
@@ -77,6 +77,7 @@ export function mensagemCobranca(devedor: Devedor, debitos: Debito[], gomUsernam
 export class CobrancasService {
   private readonly pedidos = inject(PedidosMercariService);
   private readonly cegs = inject(CegsService);
+  private readonly comunidade = inject(ComunidadeService);
   private readonly notificacoes = inject(NotificacoesService);
   private readonly assinatura = inject(AssinaturaService);
 
@@ -143,8 +144,7 @@ export class CobrancasService {
     const solicitacoes = this.pedidos.solicitacoes();
     return [...this.debitosPorJoiner()]
       .map(([joinerId, debitos]): Devedor => {
-        // 🔌 dados da joiner virão do vínculo GOM ↔ joiner na API
-        const cadastro = MOCK_JOINERS.find((j) => j.id === joinerId);
+        const cadastro = this.comunidade.joiner(joinerId);
         const pedido = solicitacoes.find((s) => s.joinerId === joinerId);
         return {
           joinerId,

@@ -1,14 +1,7 @@
-import { Injectable, computed, signal } from "@angular/core";
-import { isValidEmail } from "@/lib/auth";
-import type { Autoria } from "@/lib/autoria";
-import {
-  MOCK_COMUNIDADE,
-  MOCK_MEMBROS,
-  MOCK_PARTICIPACOES,
-  type Comunidade,
-  type MembroComunidade,
-  type ParticipacaoJoiner,
-} from "@/lib/comunidade-types";
+import { Injectable, computed, inject } from "@angular/core";
+import type { Comunidade, MembroComunidade } from "@/lib/comunidade-types";
+import type { HistoricoPedido, JoinerResumo } from "@/lib/gom-types";
+import { ApiService } from "./api.service";
 
 export interface NovoAdmin {
   nome: string;
@@ -16,112 +9,58 @@ export interface NovoAdmin {
   username: string;
 }
 
-/**
- * Comunidade da GOM e seus membros (dona + administradoras).
- * Não depende do AssinaturaService (que depende do AuthService). Quem chama passa a autoria e
- * registra o histórico. O login real resolve comunidade e papel no servidor (server/auth).
- */
+const VAZIA: Comunidade = { id: "", nome: "", gomId: "", criadaEm: "" };
+
+/** GOM: a própria comunidade, a equipe e as joiners. Joiner: as comunidades em que participa. */
 @Injectable({ providedIn: "root" })
 export class ComunidadeService {
-  // 🔌 GET /api/gom/comunidade
-  private readonly _comunidade = signal<Comunidade>(MOCK_COMUNIDADE);
-  // 🔌 GET /api/gom/comunidade/membros
-  private readonly _membros = signal<MembroComunidade[]>(MOCK_MEMBROS);
+  private readonly api = inject(ApiService);
 
-  readonly comunidade = this._comunidade.asReadonly();
+  readonly recurso = this.api.recurso<{ comunidade: Comunidade; membros: MembroComunidade[] }>(
+    "/api/comunidade",
+    { comunidade: VAZIA, membros: [] },
+    { roles: ["GOM"] },
+  );
+  readonly recursoJoiners = this.api.recurso<JoinerResumo[]>("/api/comunidade/joiners", [], {
+    roles: ["GOM"],
+  });
+  readonly recursoMinhas = this.api.recurso<Comunidade[]>("/api/minhas-comunidades", [], {
+    roles: ["JOINER"],
+  });
 
-  // 🔌 GET /api/gom/comunidade/joiners e /api/joiner/comunidades
-  private readonly _participacoes = signal<ParticipacaoJoiner[]>(MOCK_PARTICIPACOES);
-
-  /** A joiner participa da comunidade? */
-  participa(joinerId: string, comunidadeId: string): boolean {
-    return this._participacoes().some(
-      (p) => p.joinerId === joinerId && p.comunidadeId === comunidadeId,
-    );
-  }
-
-  /** Comunidades da joiner (vitrine de CEGs). 🔌 o mock tem uma comunidade só. */
-  comunidadesDaJoiner(joinerId: string): Comunidade[] {
-    const c = this._comunidade();
-    return this.participa(joinerId, c.id) ? [c] : [];
-  }
-
-  /** Remoção aprovada pelo admin (ModeracaoService). */
-  removerJoiner(joinerId: string, comunidadeId: string): void {
-    // 🔌 feito pelo servidor em POST /api/admin/moderacao/:id/aprovar
-    this._participacoes.update((prev) =>
-      prev.filter((p) => !(p.joinerId === joinerId && p.comunidadeId === comunidadeId)),
-    );
-  }
+  readonly comunidade = computed(() => this.recurso.valor().comunidade);
+  /** Joiners da comunidade da GOM logada. */
+  readonly joiners = this.recursoJoiners.valor;
+  /** Comunidades da joiner logada. */
+  readonly minhas = this.recursoMinhas.valor;
 
   /** Dona primeiro, depois as admins em ordem alfabética. */
   readonly membros = computed(() =>
-    [...this._membros()].sort(
+    [...this.recurso.valor().membros].sort(
       (a, b) =>
         (a.papel === "DONA" ? 0 : 1) - (b.papel === "DONA" ? 0 : 1) ||
         a.nome.localeCompare(b.nome, "pt-BR"),
     ),
   );
 
-  /** Membro cadastrado com este e-mail (sem diferenciar maiúsculas). */
-  membroPorEmail(email: string): MembroComunidade | undefined {
-    const alvo = email.trim().toLowerCase();
-    return this._membros().find((m) => m.email.toLowerCase() === alvo);
+  joiner(id: string): JoinerResumo | undefined {
+    return this.joiners().find((j) => j.id === id);
   }
 
-  /** Primeiro login ativa o convite; todo login atualiza o último acesso. */
-  registrarAcesso(membroId: string): void {
-    // 🔌 feito pelo servidor no POST /api/auth/login
-    const agora = new Date().toISOString();
-    this._membros.update((prev) =>
-      prev.map((m) => (m.id === membroId ? { ...m, status: "ATIVO", ultimoAcesso: agora } : m)),
-    );
+  historicoDe(joinerId: string): Promise<HistoricoPedido[]> {
+    return this.api.get(`/api/comunidade/joiners/${encodeURIComponent(joinerId)}/historico`);
   }
 
-  /** Retorna uma mensagem de erro, ou null se cadastrou. */
-  adicionarAdmin(dados: NovoAdmin, por?: Autoria): string | null {
-    const nome = dados.nome.trim();
-    const email = dados.email.trim().toLowerCase();
-    const username = normalizarUsername(dados.username);
-    if (!nome) return "informe o nome.";
-    if (!isValidEmail(email)) return "e-mail inválido.";
-    if (this.membroPorEmail(email)) return "esse e-mail já faz parte da comunidade.";
-    if (!username) return "informe o @ da admin.";
-
-    // 🔌 POST /api/gom/comunidade/membros — o servidor envia o convite por e-mail
-    const membro: MembroComunidade = {
-      id: `adm_${Date.now()}`,
-      comunidadeId: this._comunidade().id,
-      nome,
-      email,
-      username,
-      papel: "ADMIN",
-      status: "CONVIDADO",
-      adicionadoEm: new Date().toISOString(),
-      adicionadoPor: por,
-    };
-    this._membros.update((prev) => [...prev, membro]);
-    return null;
+  /** O convite vale quando ela entrar com esse e-mail. */
+  adicionarAdmin(dados: NovoAdmin): Promise<void> {
+    return this.api.post("/api/comunidade/membros", dados);
   }
 
-  /** A dona não pode ser removida. */
-  removerAdmin(id: string): void {
-    // 🔌 DELETE /api/gom/comunidade/membros/:id (+ invalidar sessões dela)
-    this._membros.update((prev) => prev.filter((m) => m.id !== id || m.papel === "DONA"));
+  removerAdmin(id: string): Promise<void> {
+    return this.api.delete(`/api/comunidade/membros/${encodeURIComponent(id)}`);
   }
 
-  atualizarComunidade(patch: Pick<Comunidade, "nome" | "instagram">, por?: Autoria): void {
-    // 🔌 PATCH /api/gom/comunidade
-    this._comunidade.update((c) => ({
-      ...c,
-      nome: patch.nome.trim() || c.nome,
-      instagram: patch.instagram?.trim() ? normalizarUsername(patch.instagram) : undefined,
-      atualizadoPor: por,
-    }));
+  atualizarComunidade(dados: { nome: string; instagram: string }): Promise<void> {
+    return this.api.patch("/api/comunidade", dados);
   }
-}
-
-function normalizarUsername(valor: string): string {
-  const limpo = valor.trim().replace(/^@+/, "").replace(/\s+/g, "");
-  return limpo ? `@${limpo}` : "";
 }

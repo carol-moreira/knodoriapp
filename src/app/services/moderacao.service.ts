@@ -1,13 +1,11 @@
 import { Injectable, computed, inject } from "@angular/core";
 import type { SolicitacaoModeracao, TipoModeracao } from "@/lib/moderacao-types";
 import { ApiService } from "./api.service";
-import { UsuariosService } from "./usuarios.service";
 
 /** Solicitações de remoção/banimento de joiners: a GOM pede, o admin decide. */
 @Injectable({ providedIn: "root" })
 export class ModeracaoService {
   private readonly api = inject(ApiService);
-  private readonly usuarios = inject(UsuariosService);
 
   readonly recurso = this.api.recurso<SolicitacaoModeracao[]>("/api/moderacao", [], {
     roles: ["ADMIN", "GOM"],
@@ -27,9 +25,8 @@ export class ModeracaoService {
     );
   }
 
-  async solicitar(tipo: TipoModeracao, joinerId: string, motivo: string): Promise<void> {
-    await this.api.post("/api/moderacao", { tipo, joinerId, motivo });
-    await this.recurso.recarregar();
+  solicitar(tipo: TipoModeracao, joinerId: string, motivo: string): Promise<void> {
+    return this.api.post("/api/moderacao", { tipo, joinerId, motivo });
   }
 
   /** Admin aprova: o servidor aplica a remoção / o banimento. */
@@ -44,9 +41,10 @@ export class ModeracaoService {
   private async decidir(id: string, acao: "aprovar" | "recusar", resposta: string): Promise<void> {
     try {
       await this.api.post(`/api/moderacao/${encodeURIComponent(id)}/${acao}`, { resposta });
-    } finally {
-      // Mesmo com erro (ex.: outro admin já decidiu), a lista volta a bater com o servidor
-      await Promise.all([this.recurso.recarregar(), this.usuarios.recurso.recarregar()]);
+    } catch (e) {
+      // Ex.: outro admin já decidiu — a lista volta a bater com o servidor
+      await this.recurso.recarregar();
+      throw e;
     }
   }
 }

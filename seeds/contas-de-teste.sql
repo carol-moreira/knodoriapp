@@ -65,3 +65,16 @@ INSERT OR IGNORE INTO moderacao_solicitacoes
 VALUES
   ('mod_teste_01', 'REMOCAO', 'j5', 'com_02',
    'não responde às cobranças de frete há dois meses, mesmo depois de vários avisos.', 'usr_gom_02');
+
+-- Comunidade Knodori: mais duas joiners e uma admin convidada que ainda não entrou
+INSERT OR IGNORE INTO users (id, email, username, nome, role, telefone) VALUES
+ ('j3', 'marina@exemplo.com', '@marimoon', 'Marina Souza', 'JOINER', '(31) 98888-1122'),
+ ('j4', 'lara@exemplo.com',   '@larakim',  'Lara Kim',     'JOINER', NULL);
+UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE id = 'usr_admin_01'),
+  onboarding_ok = 1, email_verificado = 1
+WHERE id IN ('j3', 'j4') AND password_hash IS NULL;
+INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES
+ ('com_01', 'j3'), ('com_01', 'j4');
+INSERT OR IGNORE INTO comunidade_membros
+ (id, comunidade_id, email, nome, username, papel, status, adicionado_por_id) VALUES
+ ('adm_duda', 'com_01', 'duda@knodori.app', 'Duda Lima', '@dudalima', 'ADMIN', 'CONVIDADO', 'usr_gom_01');

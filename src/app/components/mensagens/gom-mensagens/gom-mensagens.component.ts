@@ -1,8 +1,8 @@
 import { Component, computed, effect, inject, signal } from "@angular/core";
 import { ArrowLeft, Link2, MessageCircle, Search, SquarePen } from "lucide-angular";
-import { MOCK_JOINERS } from "@/lib/gom-types";
 import type { Conversa, Mensagem } from "@/lib/mensagens-types";
 import { AuthService } from "@/services/auth.service";
+import { ComunidadeService } from "@/services/comunidade.service";
 import { MensagensService } from "@/services/mensagens.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
@@ -25,6 +25,7 @@ interface ItemConversa {
 })
 export class GomMensagensComponent {
   protected readonly auth = inject(AuthService);
+  private readonly comunidade = inject(ComunidadeService);
   private readonly mensagensService = inject(MensagensService);
   private readonly pedidosService = inject(PedidosMercariService);
 
@@ -54,7 +55,7 @@ export class GomMensagensComponent {
   /** Joiners da GOM que ainda não têm conversa (para iniciar uma). */
   protected readonly semConversa = computed(() => {
     const comConversa = new Set(this.mensagensService.minhasConversas().map((c) => c.joinerId));
-    return MOCK_JOINERS.filter((j) => !comConversa.has(j.id));
+    return this.comunidade.joiners().filter((j) => !comConversa.has(j.id));
   });
 
   protected readonly selecionada = computed(
@@ -82,7 +83,7 @@ export class GomMensagensComponent {
   }
 
   protected iniciarConversa(joinerId: string): void {
-    const joiner = MOCK_JOINERS.find((j) => j.id === joinerId);
+    const joiner = this.comunidade.joiner(joinerId);
     if (!joiner) return;
     const conversa = this.mensagensService.abrirConversa(joiner);
     this.selecionadaId.set(conversa.id);

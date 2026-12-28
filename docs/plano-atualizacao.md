@@ -274,8 +274,8 @@ Situação: pendente · em andamento · concluída · bloqueada
 | 4 · Perfil e scroll           | concluída | b076225          | Testado: campos exatos da API, 404 iguais, wishlist/capa inválidas, edição em 360×640 e 1280×480, voltar com alterações, @ antigo, /perfil/ana.k no ng serve e no build, 10 combinações de tema. Não testado: iPhone/Safari real.                                                                              |
 | 5 · Links de perfil           | concluída | 68a610c | Testado: link abre o perfil no chat e na fila de claims, mensagens, membros, envios, repasses/CEGs, fila mercari, assinatura, usuários do admin e super admin; nenhum link dentro de botão ou de outro link; foto https no header. |
 | 6 · Cerejas                   | concluída | b0f0a1b | Testado: busca vazia em src, server e seeds; migração troca o id salvo cherry por heart; dist sem cerejas; lint e build. |
-| 7 · Admin                     | concluída | (este) | Testado: 401/403/404 em todas as rotas, pedido e decisão simultâneos (só um vale), banimento derruba a sessão, senha errada e limite na troca de role, telas do admin; role mudado e sessão revogada com o app aberto (pendência da etapa 1). |
-| 8 · Comunidade                | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
+| 7 · Admin                     | concluída | 9dc568e | Testado: 401/403/404 em todas as rotas, pedido e decisão simultâneos (só um vale), banimento derruba a sessão, senha errada e limite na troca de role, telas do admin; role mudado e sessão revogada com o app aberto (pendência da etapa 1). |
+| 8 · Comunidade                | concluída | (este) | Testado: 401/403/404 em todas as rotas, isolamento entre as 2 comunidades, ações só da dona, remoção derruba a sessão, taxas por comunidade no preço, telas de membros, ajustes e taxas no celular com persistência. Não testado: aceite de convite com o Google real. |
 | 9 · CEGs e itens              | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
 | 10 · Comprovantes e claims    | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
 | 11 · Mercari e repasses       | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
@@ -300,7 +300,11 @@ Situação: pendente · em andamento · concluída · bloqueada
 - Etapa 7: contas de admin não podem ser rebaixadas, suspensas nem editadas por outra admin pela API.
 - Etapa 7: chaves de API ficaram só para consulta (rótulo e prefixo). O botão de regenerar saiu, porque nada no app usa essas chaves ainda.
 - Etapa 7: suporte, pedidos de acesso GOM e logs não têm tabela nem origem: as seções ficam vazias.
+- Etapa 8: 'inadimplente' é quem tem algum débito em aberto há mais de 15 dias; com débito mais novo, 'pendente'.
+- Etapa 8: remover uma admin da comunidade tira o role GOM (volta a JOINER) e encerra as sessões dela.
+- Etapa 8: as taxas são editadas por toda a equipe (dona e admins), como a tela já permitia.
 
 ### Pendências para a Carol
 
 - Etapa 7: avisos gravados pelo servidor (moderação) só aparecem no sino quando a etapa 14 migrar as notificações.
+- Etapa 8: não existe tela para uma joiner entrar em uma comunidade. Só o banco (comunidade_joiners) faz esse vínculo, então uma conta nova não vê nenhuma CEG. É preciso decidir como será a entrada (convite, código ou a GOM adiciona).

@@ -7,7 +7,6 @@ import {
   compararClaims,
   estadoDaRodada,
   itensCitados,
-  telefoneDaJoiner,
   type CegItem,
   type CegSchedule,
   type Claim,
@@ -16,7 +15,6 @@ import {
   type PagamentoItem,
 } from "@/lib/claims-types";
 import type { Comprovante } from "@/lib/comprovante";
-import { MOCK_JOINERS } from "@/lib/gom-types";
 import type { TipoNotificacao } from "@/lib/notificacoes-types";
 import { AuthService } from "./auth.service";
 import { BancoItensService } from "./banco-itens.service";
@@ -95,7 +93,8 @@ export class ClaimsService {
   readonly cegsDaJoiner = computed(() => {
     const user = this.auth.user();
     if (!user) return [];
-    return this.cegsComClaims().filter((c) => this.comunidade.participa(user.id, c.comunidadeId));
+    const minhas = new Set(this.comunidade.minhas().map((c) => c.id));
+    return this.cegsComClaims().filter((c) => minhas.has(c.comunidadeId));
   });
 
   /** Claims pendentes de todas as CEGs (badge da GOM). */
@@ -490,7 +489,7 @@ export class ClaimsService {
     const user = this.auth.user();
     const ceg = this.cegs.porId(cegId);
     if (!user || user.role !== "JOINER") return "só joiners dão claim.";
-    if (!ceg || !this.comunidade.participa(user.id, ceg.comunidadeId)) {
+    if (!ceg || !this.comunidade.minhas().some((c) => c.id === ceg.comunidadeId)) {
       return "você não participa da comunidade desta CEG.";
     }
     const estado = this.estado(cegId);
@@ -539,7 +538,7 @@ export class ClaimsService {
           joinerId: user.id,
           joinerNome: user.nome,
           joinerUsername: user.username,
-          joinerTelefone: telefoneDaJoiner(user.id, user.telefone),
+          joinerTelefone: user.telefone,
           criadoEm: data,
           seq: ++this.seq,
           status: "PENDENTE",
@@ -725,7 +724,7 @@ export class ClaimsService {
 
   /** 🔌 em produção: joiners vinculadas à GOM (+ Web Push para quem permitiu). */
   private avisarJoiners(tipo: TipoNotificacao, titulo: string, mensagem: string): void {
-    for (const j of MOCK_JOINERS) {
+    for (const j of this.comunidade.joiners()) {
       this.notificacoes.enviar(j.id, tipo, titulo, mensagem, "/claims");
     }
   }

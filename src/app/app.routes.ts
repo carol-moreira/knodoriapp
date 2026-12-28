@@ -1,7 +1,6 @@
 import { inject } from "@angular/core";
 import { Router, type Route, type Routes } from "@angular/router";
 import type { UserRole } from "@/lib/auth";
-import { MOCK_JOINERS } from "@/lib/gom-types";
 import type { PerfilPage } from "./pages/perfil/perfil.page";
 import { paraRoles } from "./services/acesso.guard";
 import type { RouteSeo } from "./services/seo-title.strategy";
@@ -242,7 +241,7 @@ export const routes: Routes = [
       {
         path: "membros",
         title: "joiners · KNODORI",
-        data: { seo: seo("gestão de joiners e histórico de pedidos."), joiners: MOCK_JOINERS },
+        data: { seo: seo("gestão de joiners e histórico de pedidos.") },
         loadComponent: () =>
           import("./components/gom/gestao-joiners/gestao-joiners.component").then(
             (m) => m.GestaoJoinersComponent,

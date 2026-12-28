@@ -13,7 +13,6 @@
 
 import type { Autoria } from "./autoria";
 import type { Comprovante } from "./comprovante";
-import { MOCK_JOINERS } from "./gom-types";
 
 // ---------------------------------------------------------------------------
 // Entidades
@@ -169,11 +168,6 @@ export function itensCitados(texto: string, itens: CegItem[]): CegItem[] {
     const nome = normalizar(item.nome);
     return nome.length >= 3 && new RegExp(`(^|\\W)${escapeRegex(nome)}($|\\W)`).test(msg);
   });
-}
-
-/** WhatsApp cadastrado da joiner (perfil > cadastro na GOM). */
-export function telefoneDaJoiner(joinerId: string, perfil?: string): string | undefined {
-  return perfil || MOCK_JOINERS.find((j) => j.id === joinerId)?.telefone;
 }
 
 // ---------------------------------------------------------------------------

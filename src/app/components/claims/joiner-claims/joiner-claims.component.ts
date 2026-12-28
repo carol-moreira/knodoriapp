@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
 import { ArrowLeft, Hand, IdCard, Receipt } from "lucide-angular";
-import { CLAIM_STATUS_META, telefoneDaJoiner, type CegItem } from "@/lib/claims-types";
+import { CLAIM_STATUS_META, type CegItem } from "@/lib/claims-types";
 import { AuthService } from "@/services/auth.service";
 import { ClaimsService, type ResultadoEnvio } from "@/services/claims.service";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
@@ -59,7 +59,7 @@ export class JoinerClaimsComponent {
     return {
       nome: user.nome,
       username: user.username,
-      telefone: telefoneDaJoiner(user.id, user.telefone),
+      telefone: user.telefone,
     };
   });
 

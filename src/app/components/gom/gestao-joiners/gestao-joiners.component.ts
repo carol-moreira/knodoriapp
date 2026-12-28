@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from "@angular/core";
+import { Component, computed, inject, signal } from "@angular/core";
 import {
   AlertCircle,
   CheckCircle2,
@@ -14,7 +14,6 @@ import {
 } from "lucide-angular";
 import {
   MERCARI_STATUS_META,
-  MOCK_HISTORICO,
   type HistoricoPedido,
   type JoinerResumo,
   type StatusConta,
@@ -25,6 +24,7 @@ import { ComunidadeService } from "@/services/comunidade.service";
 import { ModeracaoService } from "@/services/moderacao.service";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { ModeracaoModalComponent } from "./moderacao-modal/moderacao-modal.component";
 import { DevedoresComponent } from "./devedores/devedores.component";
@@ -63,6 +63,7 @@ const PEDIDO_LABEL: Record<string, string> = Object.fromEntries(
   selector: "app-gestao-joiners",
   imports: [
     AvatarComponent,
+    EstadoListaComponent,
     LinkPerfilComponent,
     IconDirective,
     DevedoresComponent,
@@ -73,10 +74,8 @@ const PEDIDO_LABEL: Record<string, string> = Object.fromEntries(
   styleUrl: "./gestao-joiners.component.scss",
 })
 export class GestaoJoinersComponent {
-  readonly joiners = input.required<JoinerResumo[]>();
-
   private readonly auth = inject(AuthService);
-  private readonly comunidade = inject(ComunidadeService);
+  protected readonly comunidade = inject(ComunidadeService);
   protected readonly moderacao = inject(ModeracaoService);
 
   protected readonly MOD_TIPO = TIPO_MODERACAO_META;
@@ -85,14 +84,9 @@ export class GestaoJoinersComponent {
   /** Joiner com o modal de remoção/banimento aberto. */
   protected readonly moderando = signal<JoinerResumo | null>(null);
 
-  private readonly comunidadeId = computed(
-    () => this.auth.user()?.comunidadeId ?? this.comunidade.comunidade().id,
-  );
+  private readonly comunidadeId = computed(() => this.auth.user()?.comunidadeId ?? "");
 
-  /** Só as joiners que participam da comunidade (remoções aprovadas saem da lista). */
-  protected readonly visiveis = computed(() =>
-    this.joiners().filter((j) => this.comunidade.participa(j.id, this.comunidadeId())),
-  );
+  protected readonly visiveis = this.comunidade.joiners;
 
   protected solicitacaoDe(joinerId: string) {
     return this.moderacao.ultimaDoJoiner(joinerId, this.comunidadeId());
@@ -121,12 +115,24 @@ export class GestaoJoinersComponent {
     () => this.visiveis().filter((j) => j.statusConta === "INADIMPLENTE").length,
   );
 
+  /** Pedidos da joiner aberta; null enquanto carrega, "erro" se falhou. */
+  protected readonly historico = signal<HistoricoPedido[] | "erro" | null>(null);
+
+  protected readonly lista = computed(() => {
+    const h = this.historico();
+    return Array.isArray(h) ? h : [];
+  });
+
   protected toggle(id: string): void {
-    this.expandedId.set(this.expandedId() === id ? null : id);
+    const abrir = this.expandedId() !== id;
+    this.expandedId.set(abrir ? id : null);
+    if (abrir) void this.carregarHistorico(id);
   }
 
-  protected historico(joinerId: string): HistoricoPedido[] {
-    return MOCK_HISTORICO[joinerId] ?? [];
+  protected async carregarHistorico(id: string): Promise<void> {
+    this.historico.set(null);
+    const lista = await this.comunidade.historicoDe(id).catch(() => "erro" as const);
+    if (this.expandedId() === id) this.historico.set(lista);
   }
 
   protected brl(v: number): string {

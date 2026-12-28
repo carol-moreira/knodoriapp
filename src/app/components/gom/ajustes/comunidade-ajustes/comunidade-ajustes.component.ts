@@ -3,7 +3,8 @@ import { AtSign, Mail, ShieldCheck, Trash2, UserPlus, Users } from "lucide-angul
 import { PAPEL_META, STATUS_MEMBRO_META } from "@/lib/comunidade-types";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
-import { AssinaturaService } from "@/services/assinatura.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
@@ -15,14 +16,20 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 /** Dados da comunidade + cadastro das administradoras (só a dona gerencia). */
 @Component({
   selector: "app-comunidade-ajustes",
-  imports: [AvatarComponent, LinkPerfilComponent, IconDirective, AssinaturaComponent],
+  imports: [
+    AvatarComponent,
+    LinkPerfilComponent,
+    IconDirective,
+    AssinaturaComponent,
+    EstadoListaComponent,
+  ],
   templateUrl: "./comunidade-ajustes.component.html",
   styleUrl: "./comunidade-ajustes.component.scss",
 })
 export class ComunidadeAjustesComponent {
   private readonly auth = inject(AuthService);
   private readonly confirm = inject(ConfirmService);
-  private readonly assinatura = inject(AssinaturaService);
+  private readonly avisos = inject(AvisosService);
   protected readonly comunidadeService = inject(ComunidadeService);
 
   protected readonly icons = { AtSign, Mail, ShieldCheck, Trash2, UserPlus, Users };
@@ -40,6 +47,7 @@ export class ComunidadeAjustesComponent {
   protected readonly nomeComunidade = signal("");
   protected readonly instagram = signal("");
   protected readonly comunidadeSalva = signal(false);
+  protected readonly enviando = signal(false);
 
   // Nova admin
   protected readonly nome = signal("");
@@ -56,35 +64,42 @@ export class ComunidadeAjustesComponent {
     });
   }
 
-  protected salvarComunidade(): void {
-    const por = this.assinatura.assinar("COMUNIDADE", "editou os dados da comunidade");
-    this.comunidadeService.atualizarComunidade(
-      { nome: this.nomeComunidade(), instagram: this.instagram() },
-      por,
+  protected async salvarComunidade(): Promise<void> {
+    if (this.enviando()) return;
+    this.enviando.set(true);
+    const ok = await this.avisos.tentar(
+      this.comunidadeService.atualizarComunidade({
+        nome: this.nomeComunidade(),
+        instagram: this.instagram(),
+      }),
     );
+    this.enviando.set(false);
+    if (!ok) return;
     // O nome da comunidade aparece no menu do avatar
     this.auth.updateUser({ comunidadeNome: this.comunidade().nome });
     this.comunidadeSalva.set(true);
   }
 
-  protected cadastrar(): void {
+  protected async cadastrar(): Promise<void> {
+    if (this.enviando()) return;
     const email = this.email().trim().toLowerCase();
-    const erro = this.comunidadeService.adicionarAdmin(
-      { nome: this.nome(), email, username: this.username() },
-      this.assinatura.autoria(),
-    );
-    if (!erro) {
-      this.assinatura.assinar(
-        "COMUNIDADE",
-        `cadastrou ${this.nome().trim()} (${email}) como admin`,
-      );
-    }
-    this.erro.set(erro ?? "");
-    this.convidada.set(erro ? "" : email);
-    if (!erro) {
+    this.enviando.set(true);
+    this.erro.set("");
+    this.convidada.set("");
+    try {
+      await this.comunidadeService.adicionarAdmin({
+        nome: this.nome(),
+        email,
+        username: this.username(),
+      });
+      this.convidada.set(email);
       this.nome.set("");
       this.email.set("");
       this.username.set("");
+    } catch (e) {
+      this.erro.set(e instanceof Error ? e.message : "não deu para cadastrar.");
+    } finally {
+      this.enviando.set(false);
     }
   }
 
@@ -94,9 +109,7 @@ export class ComunidadeAjustesComponent {
       mensagem: "ela perde o acesso à comunidade na hora.",
       confirmar: "remover",
     });
-    if (!ok) return;
-    this.assinatura.assinar("COMUNIDADE", `removeu ${nome} das admins`);
-    this.comunidadeService.removerAdmin(id);
+    if (ok) await this.avisos.tentar(this.comunidadeService.removerAdmin(id));
   }
 
   protected fmtData(iso?: string): string {

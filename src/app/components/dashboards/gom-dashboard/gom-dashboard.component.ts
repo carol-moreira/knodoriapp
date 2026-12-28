@@ -1,7 +1,8 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { AlertCircle, CheckCircle2, Clock, Layers, Package, Users } from "lucide-angular";
-import { MOCK_JOINERS, etapaMercari } from "@/lib/gom-types";
+import { etapaMercari } from "@/lib/gom-types";
 import { AuthService } from "@/services/auth.service";
+import { ComunidadeService } from "@/services/comunidade.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { IconDirective } from "@/shared/icon.directive";
 import { DashboardSectionComponent } from "./dashboard-section/dashboard-section.component";
@@ -128,11 +129,12 @@ export class GomDashboardComponent {
   );
 
   // Repasses pendentes: joiners com débito ou frete em aberto
-  protected readonly repassesPendentes = MOCK_JOINERS.filter(
-    (j) => j.statusConta !== "EM_DIA" || j.fretesPendentes > 0,
+  private readonly comunidade = inject(ComunidadeService);
+  protected readonly repassesPendentes = computed(() =>
+    this.comunidade.joiners().filter((j) => j.statusConta !== "EM_DIA" || j.fretesPendentes > 0),
   );
-  protected readonly algumInadimplente = this.repassesPendentes.some(
-    (j) => j.statusConta === "INADIMPLENTE",
+  protected readonly algumInadimplente = computed(() =>
+    this.repassesPendentes().some((j) => j.statusConta === "INADIMPLENTE"),
   );
 
   protected handleConfirmarPagamento(id: string): void {

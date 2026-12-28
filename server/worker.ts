@@ -12,6 +12,7 @@
 import { rotasAdmin } from "./admin";
 import { rotasAuth } from "./auth/rotas";
 import { rotasCegs } from "./cegs";
+import { comunidadeDaJoiner, rotasComunidade, taxasDaComunidade } from "./comunidade";
 import { ErroHttp, corpo, erro, json, origemPermitida, type WorkerEnv } from "./http";
 import { calcularPreco, PricingInputSchema } from "./pricing-engine";
 import { rotasModeracao } from "./moderacao";
@@ -23,13 +24,19 @@ import { TODAS, despachar, rota, type Rota } from "./rotas";
 
 /** Rotas com sessão e role obrigatórios. As de /api/auth/* ficam em auth/rotas.ts. */
 const ROTAS: Rota[] = [
-  rota("POST", "/api/pricing", TODAS, async ({ request }) =>
-    json(await calcularPreco(await corpo(request, PricingInputSchema))),
-  ),
+  rota("POST", "/api/pricing", TODAS, async ({ request, db, user }) => {
+    const dados = await corpo(request, PricingInputSchema);
+    const comunidadeId =
+      user.role === "JOINER"
+        ? await comunidadeDaJoiner(db, user, dados.comunidadeId)
+        : (user.comunidadeId ?? null);
+    return json(calcularPreco(dados, await taxasDaComunidade(db, comunidadeId)));
+  }),
   ...rotasCegs,
   ...rotasPerfis,
   ...rotasAdmin,
   ...rotasModeracao,
+  ...rotasComunidade,
 ];
 
 export default {

@@ -15,7 +15,6 @@ import {
   type ModalidadeEnvio,
   type StatusEnvio,
 } from "@/lib/envios-types";
-import { MOCK_JOINERS } from "@/lib/gom-types";
 import { resumoItens } from "@/lib/mensagens-types";
 import type { TipoNotificacao } from "@/lib/notificacoes-types";
 import { AssinaturaService } from "./assinatura.service";
@@ -181,12 +180,11 @@ export class EnviosService {
     // 🔌 POST /api/joiner/envios
     const envio: EnvioNacional = {
       id: `env_${Date.now()}`,
-      comunidadeId:
-        this.comunidade.comunidadesDaJoiner(user.id)[0]?.id ?? this.comunidade.comunidade().id,
+      comunidadeId: this.comunidade.minhas()[0]?.id ?? this.comunidade.comunidade().id,
       joinerId: user.id,
       joinerNome: user.nome,
       joinerUsername: user.username,
-      joinerTelefone: user.telefone ?? MOCK_JOINERS.find((j) => j.id === user.id)?.telefone,
+      joinerTelefone: user.telefone,
       itens: novo.itens,
       endereco: novo.modalidade === "RETIRADA" ? undefined : novo.endereco,
       modalidade: novo.modalidade,

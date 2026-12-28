@@ -1,7 +1,6 @@
 import { Component, inject, input, linkedSignal } from "@angular/core";
 import { Router } from "@angular/router";
 import { Percent, Users, type LucideIconData } from "lucide-angular";
-import { CONFIG_TAXAS_DEFAULT } from "@/lib/gom-types";
 import { IconDirective } from "@/shared/icon.directive";
 import { PainelTaxasComponent } from "../painel-taxas/painel-taxas.component";
 import { ComunidadeAjustesComponent } from "./comunidade-ajustes/comunidade-ajustes.component";
@@ -30,9 +29,6 @@ export class AjustesComponent {
   private readonly router = inject(Router);
 
   protected readonly abas = ABAS;
-  // 🔌 GET /api/gom/config-taxas
-  protected readonly configTaxas = CONFIG_TAXAS_DEFAULT;
-
   protected readonly atual = linkedSignal<Aba>(() => {
     const aba = this.aba();
     return ABAS.some((a) => a.value === aba) ? (aba as Aba) : "comunidade";

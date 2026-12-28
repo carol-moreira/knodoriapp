@@ -137,14 +137,14 @@
   <!-- ── 4. Repasses pendentes ─────────────────────────────────────────── -->
   <app-dashboard-section
     title="repasses pendentes"
-    [count]="repassesPendentes.length"
+    [count]="repassesPendentes().length"
     href="/membros"
     linkLabel="ver joiners"
     emptyLabel="nenhum repasse ou frete pendente."
-    [alert]="algumInadimplente"
+    [alert]="algumInadimplente()"
   >
     <div class="divide-y divide-border/50">
-      @for (joiner of repassesPendentes; track joiner.id) {
+      @for (joiner of repassesPendentes(); track joiner.id) {
         <div class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
           <div class="min-w-0 flex-1 space-y-0.5">
             <div class="flex items-center gap-2">

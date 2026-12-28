@@ -47,7 +47,7 @@ export class VitrineCegsComponent {
 
   protected readonly comunidades = computed(() => {
     const id = this.auth.user()?.id;
-    return id ? this.comunidade.comunidadesDaJoiner(id) : [];
+    return id ? this.comunidade.minhas() : [];
   });
 
   /** CEGs abertas das comunidades da joiner: claims abertos primeiro, depois as agendadas. */
