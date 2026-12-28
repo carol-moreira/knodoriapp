@@ -338,7 +338,7 @@ Situação: pendente · em andamento · concluída · bloqueada
 
 - Etapa 10: criar o bucket R2 'knodori-arquivos' antes do deploy (npx wrangler r2 bucket create knodori-arquivos). Sem ele o deploy falha, porque o wrangler.jsonc já declara o binding ARQUIVOS.
 - Etapa 10: o wrangler.jsonc passou a ter um Cron Trigger (a cada minuto), que é criado junto com o deploy.
-- E-mail, push e WhatsApp: criar as contas e cadastrar as chaves (docs/configuracao.md).
+- E-mail, push e WhatsApp: criar as contas e cadastrar as chaves (docs/como-testar.pdf, anexo A).
 - Tempo real (Durable Object) não foi feito: chats e notificações usam consulta periódica.
 - Confirmar o e-mail no cadastro ainda não existe (recuperar a senha confirma).
 - Fazer um login real com o Google e um aceite de convite de admin (não dá para testar sem uma pessoa).

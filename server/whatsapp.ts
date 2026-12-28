@@ -1,6 +1,6 @@
 /**
  * Aviso de pagamento pela API oficial do WhatsApp (Meta, Cloud API). Fora de uma conversa aberta
- * a Meta só aceita modelos aprovados; o texto e os parâmetros estão em docs/configuracao.md.
+ * a Meta só aceita modelos aprovados; o texto e os parâmetros estão em docs/como-testar.pdf.
  */
 
 import type { WorkerEnv } from "./http";

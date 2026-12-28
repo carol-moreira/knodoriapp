@@ -13,11 +13,11 @@ npm run build:dev    # Build de desenvolvimento (source maps, sem otimização)
 npm run preview      # Build de produção + wrangler dev servindo o resultado
 npm run deploy       # Build + wrangler deploy (Cloudflare Workers)
 npm run lint         # ESLint (typescript-eslint + angular-eslint, templates incluídos)
-npm run vapid        # Gera as chaves do push (uma vez só; ver docs/configuracao.md)
+npm run vapid        # Gera as chaves do push (uma vez só; ver docs/como-testar.pdf, anexo A)
 npm run format       # Prettier (write mode; templates .html usam o parser "angular")
 ```
 
-No test runner is configured. There are no unit or integration tests in the project. The manual test script for every feature (dev and prod) is [docs/como-testar.md](docs/como-testar.md); update it with every new feature.
+No test runner is configured. There are no unit or integration tests in the project. The manual test script for every feature (dev and prod) is [docs/como-testar.pdf](docs/como-testar.pdf).
 
 ## Architecture
 
@@ -58,13 +58,13 @@ Real login, run by the Worker ([server/auth/](server/auth/)); the browser never 
 - **Sessão**: random token in an HttpOnly `SameSite=Lax` cookie (`__Host-knodori_sessao` on HTTPS, `knodori_sessao` on http dev); table `sessoes` stores only its SHA-256. 30 days, sliding. `lerSessao()` returns `null` for expired sessions or `SUSPENSO` accounts. Mutating `/api/*` requests from another origin are refused (`origemPermitida` in [server/http.ts](server/http.ts)).
 - **Troca de @**: one change every `DIAS_TROCA_USERNAME` (30, in `lib/auth.ts`); onboarding doesn't count, same @ or case-only changes are free. The rule and the reservation of old @s (`username_historico.de`, reserved to the account that used them) are checked inside the UPDATE in `salvarPerfil`. `AuthUser.usernameLiberadoEm` tells the owner when the next change is allowed. `PATCH /api/auth/onboarding` works only once.
 - **Role**: `users.role`. A GOM's community and `papel` come from `comunidade_membros` (`user_id`, status `ATIVO`). A team invite (`CONVIDADO`, matched by e-mail) is only linked to a **verified** e-mail — today that means signing in with Google.
-- All routes with their role and owner filter: [docs/rotas-api.md](docs/rotas-api.md) (update it with every new route).
+- All routes with their role are declared with `rota(...)` in `server/*.ts`.
 - Other routes: `GET /api/auth/me`, `POST /api/auth/logout`, `PATCH /api/auth/onboarding`, `PATCH /api/auth/perfil`. Every other `/api` route is declared with `rota(method, path, roles, handler)` in the table of its domain ([server/rotas.ts](server/rotas.ts)), listed in `ROTAS` in [worker.ts](server/worker.ts): `despachar()` answers 401/403 (`exigirRole`) before the handler, which gets `ctx.user` / `ctx.params` and must filter by owner or community (`comunidadeDaSessao(user)`), throwing `naoEncontrado()` (404) for someone else's record. Bodies go through `corpo(request, zodSchema)`; throw `ErroHttp(status, message)` for errors.
 - Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (secret), `APP_URL` (dev only: `http://localhost:4200`). See [.dev.vars.example](.dev.vars.example). Local test data, in this order: [seeds/dados-de-teste.sql](seeds/dados-de-teste.sql), accounts [seeds/contas-de-teste.sql](seeds/contas-de-teste.sql), example data [seeds/exemplos.sql](seeds/exemplos.sql) (local only).
 
 Client: [AuthService](src/app/services/auth.service.ts) starts in `status: "loading"`, restores the session with `GET /api/auth/me`, and exposes `user`, `status`, `needsOnboarding`, `signInWithEmail`, `signUpWithEmail`, `signInWithGoogle` (full-page redirect), `completeOnboarding`, `salvarPerfil` (persists), `updateUser` (local only), `signOut`. [sessaoInterceptor](src/app/services/sessao.interceptor.ts) clears the session on any 401 outside `/api/auth/*`. Pure types/helpers (`AuthUser`, `UserRole`, `ROTA_INICIO`, `isValidEmail`, `getPasswordStrength`) live in [src/app/lib/auth.ts](src/app/lib/auth.ts). E-mail verification on sign-up is not built.
 
-**Recuperação de senha**: `/esqueci-senha` → `POST /api/auth/senha/esqueci` (same answer whether or not the account exists; the e-mail goes out in `waitUntil`) → link `/redefinir-senha#token=…` → `POST /api/auth/senha/redefinir` ([server/auth/recuperacao.ts](server/auth/recuperacao.ts)). `senha_tokens` stores only the SHA-256; single use, 1 hour; resetting ends every session and marks the e-mail as verified. E-mails go through Resend ([server/email.ts](server/email.ts)); with no key, only local dev works (link printed in the Worker's terminal). All external services are set up in [docs/configuracao.md](docs/configuracao.md).
+**Recuperação de senha**: `/esqueci-senha` → `POST /api/auth/senha/esqueci` (same answer whether or not the account exists; the e-mail goes out in `waitUntil`) → link `/redefinir-senha#token=…` → `POST /api/auth/senha/redefinir` ([server/auth/recuperacao.ts](server/auth/recuperacao.ts)). `senha_tokens` stores only the SHA-256; single use, 1 hour; resetting ends every session and marks the e-mail as verified. E-mails go through Resend ([server/email.ts](server/email.ts)); with no key, only local dev works (link printed in the Worker's terminal). All external services are set up in [docs/como-testar.pdf](docs/como-testar.pdf) (annex A).
 
 ### Routing
 
