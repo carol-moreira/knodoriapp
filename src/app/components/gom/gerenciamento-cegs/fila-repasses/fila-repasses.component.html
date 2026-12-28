@@ -85,9 +85,6 @@
               <span class="font-medium"
                 ><app-link-perfil [username]="s.destinatario.username"
               /></span>
-              <span class="font-mono text-[10px] text-muted-foreground">
-                {{ s.destinatario.codigo }}
-              </span>
             </div>
             @if (s.observacao) {
               <p class="text-[11px] text-muted-foreground">“{{ s.observacao }}”</p>
@@ -105,6 +102,7 @@
                     <button
                       type="button"
                       (click)="confirmar(s.id)"
+                      [disabled]="enviando()"
                       class="flex h-9 items-center gap-1 rounded-pill bg-lime-600 px-3 text-xs font-bold text-white"
                     >
                       <svg [appIcon]="icons.CheckCircle2" class="h-3.5 w-3.5"></svg>
@@ -187,9 +185,6 @@
                       ><app-link-perfil [username]="s.destinatario.username"
                     /></span>
                   </div>
-                  <p class="mt-0.5 font-mono text-[10px] text-muted-foreground">
-                    {{ s.destinatario.codigo }}
-                  </p>
                 </td>
                 <td class="whitespace-nowrap px-4 py-3.5 text-right text-xs font-bold">
                   {{ brl(s.valorBrl) }}
@@ -221,6 +216,7 @@
                         <button
                           type="button"
                           (click)="confirmar(s.id)"
+                          [disabled]="enviando()"
                           class="flex items-center gap-1 rounded-pill bg-lime-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-lime-700"
                         >
                           <svg [appIcon]="icons.CheckCircle2" class="h-3 w-3"></svg>

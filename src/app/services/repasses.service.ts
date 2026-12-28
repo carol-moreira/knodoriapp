@@ -1,40 +1,25 @@
-import { Injectable, computed, inject, signal } from "@angular/core";
-import type { Comprovante } from "@/lib/comprovante";
-import {
-  MOCK_CADASTROS,
-  MOCK_SOLICITACOES_REPASSE,
-  normalizarCodigo,
-  type JoinerCadastro,
-  type SolicitacaoRepasse,
-} from "@/lib/repasse-types";
-import { AuthService } from "./auth.service";
-import { AssinaturaService } from "./assinatura.service";
-import { NotificacoesService } from "./notificacoes.service";
-import { PedidosMercariService } from "./pedidos-mercari.service";
+import { Injectable, computed, inject } from "@angular/core";
+import type { JoinerCadastro, SolicitacaoRepasse } from "@/lib/repasse-types";
+import { ApiService, ErroApi } from "./api.service";
 
 export interface NovaSolicitacaoRepasse {
-  cegId: string;
-  cegNome: string;
   pedidoId: string;
-  itemDescricao: string;
-  valorBrl: number;
-  destinatario: JoinerCadastro;
+  destinatarioId: string;
   observacao?: string;
-  comprovante: Comprovante;
+  comprovante: File;
 }
 
-/** Fila de repasses de claim (joiner → joiner), compartilhada entre joiner e GOM. */
+/** Repasses de claim (joiner → joiner). GOM: os da comunidade; joiner: os que ela pediu. */
 @Injectable({ providedIn: "root" })
 export class RepassesService {
-  private readonly auth = inject(AuthService);
-  private readonly notificacoes = inject(NotificacoesService);
-  private readonly assinatura = inject(AssinaturaService);
-  private readonly pedidos = inject(PedidosMercariService);
+  private readonly api = inject(ApiService);
 
-  private readonly _solicitacoes = signal<SolicitacaoRepasse[]>(MOCK_SOLICITACOES_REPASSE);
-  readonly solicitacoes = this._solicitacoes.asReadonly();
+  readonly recurso = this.api.recurso<SolicitacaoRepasse[]>("/api/repasses", [], {
+    roles: ["GOM", "JOINER"],
+  });
+  readonly solicitacoes = this.recurso.valor;
 
-  readonly pendentes = computed(() => this._solicitacoes().filter((s) => s.status === "PENDENTE"));
+  readonly pendentes = computed(() => this.solicitacoes().filter((s) => s.status === "PENDENTE"));
 
   /** pedidoId → repasse pendente (bloqueia nova solicitação para o mesmo item). */
   readonly pendentePorPedido = computed(
@@ -50,85 +35,28 @@ export class RepassesService {
     return this.pendentes().filter((s) => s.cegId === cegId).length;
   }
 
-  /** 🔌 GET /api/joiners/cadastro/:codigo */
-  buscarCadastro(codigo: string): JoinerCadastro | null {
-    const c = normalizarCodigo(codigo);
-    return MOCK_CADASTROS.find((j) => j.codigo === c) ?? null;
+  /** Joiner da mesma comunidade com esse @ exato, ou null. */
+  async buscarJoiner(username: string): Promise<JoinerCadastro | null> {
+    try {
+      return await this.api.get<JoinerCadastro>(
+        `/api/joiners/${encodeURIComponent(username.trim().replace(/^@+/, ""))}`,
+      );
+    } catch (e) {
+      if (e instanceof ErroApi && e.status === 404) return null;
+      throw e;
+    }
   }
 
   async solicitar(nova: NovaSolicitacaoRepasse): Promise<void> {
-    const user = this.auth.user();
-    if (!user) throw new Error("sessão expirada.");
-    if (nova.destinatario.id === user.id) throw new Error("você não pode repassar para si mesma.");
-    if (this.pendentePorPedido().has(nova.pedidoId))
-      throw new Error("este item já tem um repasse em análise.");
-    if (!nova.comprovante) throw new Error("anexe o comprovante do pagamento.");
-
-    // 🔌 POST /api/joiner/repasses — o servidor deve validar que o item é da remetente e está pago
-    await new Promise((r) => setTimeout(r, 600));
-
-    const solicitacao: SolicitacaoRepasse = {
-      ...nova,
-      id: `rep_${Date.now()}`,
-      remetente: { id: user.id, nome: user.nome, username: user.username },
-      pagamentoConfirmado: true,
-      status: "PENDENTE",
-      dataSolicitacao: new Date().toISOString(),
-    };
-    this._solicitacoes.update((prev) => [solicitacao, ...prev]);
-    this.assinatura.assinar(
-      "REPASSE",
-      `pediu o repasse de ${nova.itemDescricao} (${nova.cegNome}) para ${nova.destinatario.username}`,
-    );
-
-    this.notificacoes.enviar(
-      "GOM",
-      "REPASSE",
-      "nova solicitação de repasse",
-      `${user.username} quer repassar ${nova.itemDescricao} (${nova.cegNome}) para ${nova.destinatario.username}.`,
-      "/cegs",
-    );
+    await this.api.enviarArquivo("/api/repasses", nova.comprovante, {
+      pedidoId: nova.pedidoId,
+      destinatarioId: nova.destinatarioId,
+      observacao: nova.observacao ?? "",
+    });
   }
 
-  /** GOM confirma: o item passa para a destinatária, que recebe a confirmação. */
-  confirmar(id: string): void {
-    const s = this._solicitacoes().find((x) => x.id === id);
-    if (!s || s.status !== "PENDENTE") return;
-
-    // 🔌 POST /api/gom/repasses/:id/confirmar — transfere a claim no servidor
-    const por = this.assinatura.assinar(
-      "REPASSE",
-      `confirmou o repasse de ${s.itemDescricao} de ${s.remetente.username} para ${s.destinatario.username}`,
-    );
-    this._solicitacoes.update((prev) =>
-      prev.map((x) =>
-        x.id === id
-          ? {
-              ...x,
-              status: "CONFIRMADO",
-              dataConfirmacao: new Date().toISOString(),
-              confirmadoPor: por,
-            }
-          : x,
-      ),
-    );
-    const quem = por ? ` por ${por.username}` : " pela GOM";
-    // O item muda de dona na fila Mercari
-    if (s.pedidoId) this.pedidos.transferir(s.pedidoId, s.destinatario);
-
-    this.notificacoes.enviar(
-      s.destinatario.id,
-      "REPASSE",
-      "repasse confirmado 🎉",
-      `${s.itemDescricao} da CEG ${s.cegNome} agora é seu! repassado por ${s.remetente.username} e confirmado${quem}.`,
-      "/compras",
-    );
-    this.notificacoes.enviar(
-      s.remetente.id,
-      "REPASSE",
-      "repasse confirmado",
-      `o repasse de ${s.itemDescricao} (${s.cegNome}) para ${s.destinatario.username} foi confirmado${quem}.`,
-      "/compras",
-    );
+  /** GOM confirma: o item passa para a destinatária. */
+  confirmar(id: string): Promise<void> {
+    return this.api.post(`/api/repasses/${id}/confirmar`);
   }
 }

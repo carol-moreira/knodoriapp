@@ -45,3 +45,28 @@ INSERT OR IGNORE INTO ceg_posts (id, ceg_id, tipo, texto, autor, data, por_id) V
 INSERT OR IGNORE INTO ceg_pagamentos (id, ceg_id, joiner_id, valor_total_cents, valor_pago_cents, status, data_vencimento) VALUES
  ('pag_e1', 'ceg_e3', 'j1', 9000, 0, 'PENDENTE', date('now','+10 days')),
  ('pag_e2', 'ceg_e3', 'j3', 4500, 0, 'PENDENTE', date('now','+10 days'));
+
+-- ── Pedidos mercari, caixas, cobrança e repasse ───────────────────────
+INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, tipo, nome, loja, prazo, status, moeda, atualizado_por_id, atualizado_em) VALUES
+ ('ceg_x1', 'CEG-901', 'com_01', 'CAIXA_MERCARI', 'caixa mercari 1', 'Mercari', date('now','-15 days'), 'FINALIZADA', 'JPY', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-5 days')),
+ ('ceg_x2', 'CEG-902', 'com_01', 'CAIXA_MERCARI', 'caixa mercari 2', 'Mercari', date('now','+2 days'),  'ABERTA',     'JPY', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'));
+
+INSERT OR IGNORE INTO pedidos_mercari (id, comunidade_id, joiner_id, link_mercari, valor_jpy, valor_brl_cents, forma_pagamento, parcelas, status, data_solicitacao, ceg_id, atualizado_por_id, atualizado_em) VALUES
+ ('req_e1', 'com_01', 'j1', 'https://jp.mercari.com/item/m10000000001', 2200, 9403,  'pix',    1, 'PENDENTE',             strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'),   NULL,     'j1', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day')),
+ ('req_e2', 'com_01', 'j2', 'https://jp.mercari.com/item/m10000000002', 3800, 15923, 'pix',    1, 'AGUARDANDO_PAGAMENTO', strftime('%Y-%m-%dT%H:%M:%fZ','now','-4 days'),  NULL,     'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 days')),
+ ('req_e3', 'com_01', 'j1', 'https://jp.mercari.com/item/m10000000003', 5000, 20250, 'pix',    1, 'COMPRADO',             strftime('%Y-%m-%dT%H:%M:%fZ','now','-9 days'),  'ceg_x2', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days')),
+ ('req_e4', 'com_01', 'j3', 'https://jp.mercari.com/item/m10000000004', 1500, 6380,  'pix',    1, 'NA_WAREHOUSE',         strftime('%Y-%m-%dT%H:%M:%fZ','now','-12 days'), 'ceg_x2', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days')),
+ ('req_e5', 'com_01', 'j1', 'https://jp.mercari.com/item/m10000000005', 7000, 28000, 'pix',    1, 'ENVIO_LIBERADO',       strftime('%Y-%m-%dT%H:%M:%fZ','now','-60 days'), 'ceg_x1', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-5 days')),
+ ('req_e6', 'com_01', 'j2', 'https://jp.mercari.com/item/m10000000006', 2600, 10845, 'pix',    1, 'ENVIO_LIBERADO',       strftime('%Y-%m-%dT%H:%M:%fZ','now','-58 days'), 'ceg_x1', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-5 days'));
+INSERT OR IGNORE INTO pedido_mercari_itens (pedido_id, item_key, quantidade) VALUES
+ ('req_e1','photocard',2), ('req_e2','album',1), ('req_e3','photocard',3), ('req_e3','adesivo',1),
+ ('req_e4','postcard',2), ('req_e5','pelucia_pequena',1), ('req_e6','photocard',1);
+
+INSERT OR IGNORE INTO caixa_cobrancas (ceg_id, frete_total_cents, taxa_por_joiner_cents, data, por_id) VALUES
+ ('ceg_x1', 9000, 1500, strftime('%Y-%m-%dT%H:%M:%fZ','now','-18 days'), 'usr_gom_01');
+INSERT OR IGNORE INTO caixa_cobranca_joiners (ceg_id, joiner_id, valor_cents, pago_em, confirmado_por_id) VALUES
+ ('ceg_x1', 'j1', 6000, strftime('%Y-%m-%dT%H:%M:%fZ','now','-16 days'), 'usr_gom_01'),
+ ('ceg_x1', 'j2', 6000, NULL, NULL);
+
+INSERT OR IGNORE INTO repasses (id, ceg_id, pedido_id, item_descricao, valor_cents, remetente_id, destinatario_id, observacao, status, data_solicitacao) VALUES
+ ('rep_e1', 'ceg_x2', 'req_e4', '2× postcard', 6380, 'j3', 'j1', 'já combinamos o pix entre a gente', 'PENDENTE', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'));

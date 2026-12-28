@@ -5,6 +5,7 @@ import {
 } from "@/components/gom/comunicado-modal/comunicado-modal.component";
 import { ResumoFinanceiroComponent } from "@/components/gom/resumo-financeiro/resumo-financeiro.component";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 
 /** Rota "/financeiro". */
 @Component({
@@ -16,14 +17,17 @@ import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 export class GomFinanceiroPage {
   private readonly pedidos = inject(PedidosMercariService);
   protected readonly solicitacoes = this.pedidos.solicitacoes;
+  private readonly avisos = inject(AvisosService);
   protected readonly comunicandoId = signal<string | null>(null);
 
   protected readonly comunicandoSol = computed(
     () => this.solicitacoes().find((s) => s.id === this.comunicandoId()) ?? null,
   );
 
-  protected handleConfirmar({ id }: ComunicadoConfirm): void {
-    this.pedidos.alterarStatus(id, "PAGO");
+  protected async handleConfirmar({ id }: ComunicadoConfirm): Promise<void> {
+    const s = this.comunicandoSol();
     this.comunicandoId.set(null);
+    const r = s && (await this.pedidos.conferirPagamento(s));
+    if (r) await this.avisos.tentar(this.pedidos.alterarStatus(id, "PAGO", r.arquivo));
   }
 }

@@ -89,20 +89,6 @@ export const routes: Routes = [
             (m) => m.CurrencyCalculatorComponent,
           ),
       },
-      {
-        path: "mercari",
-        title: "mercari · KNODORI",
-        data: {
-          seo: seo("vitrine fofa de itens k-pop garimpados no mercari.", {
-            title: "mercari · KNODORI",
-            description: "vitrine mercari para joiners.",
-          }),
-        },
-        loadComponent: () =>
-          import("./components/mercari-showcase/mercari-showcase.component").then(
-            (m) => m.MercariShowcaseComponent,
-          ),
-      },
     ],
   ),
 
@@ -343,6 +329,7 @@ export const routes: Routes = [
   antiga("admin/metricas", "/metricas"),
   antiga("admin/usuarios", "/usuarios"),
   antiga("admin/configuracoes", "/configuracoes"),
+  antiga("mercari", "/calculadora"),
   antiga("gom", "/inicio"),
   antiga("gom/cegs", "/cegs"),
   antiga("gom/itens", "/itens"),

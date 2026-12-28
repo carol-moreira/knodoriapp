@@ -1,9 +1,6 @@
 import { Injectable, computed, inject } from "@angular/core";
 import type { CegGOM, Repasse } from "@/components/gom/gerenciamento-cegs/cegs.model";
-import { proximoCodigo } from "@/lib/banco-itens-types";
 import { ApiService } from "./api.service";
-import { AssinaturaService } from "./assinatura.service";
-import { ComunidadeService } from "./comunidade.service";
 
 type DadosCeg = Pick<CegGOM, "nome" | "loja" | "moeda" | "prazo" | "status">;
 
@@ -17,8 +14,6 @@ export interface NovaCeg extends DadosCeg {
 @Injectable({ providedIn: "root" })
 export class CegsService {
   private readonly api = inject(ApiService);
-  private readonly assinatura = inject(AssinaturaService);
-  private readonly comunidade = inject(ComunidadeService);
 
   readonly recurso = this.api.recurso<CegGOM[]>("/api/cegs", [], { roles: ["GOM", "JOINER"] });
   readonly cegs = this.recurso.valor;
@@ -62,38 +57,5 @@ export class CegsService {
     return this.api.enviarArquivo(`/api/ceg-pagamentos/${id}/registrar`, comprovante, {
       valor: String(valor),
     });
-  }
-
-  /** 🔌 ajuste local, usado pelas caixas mercari até a etapa delas. */
-  atualizar(id: string, patch: Partial<CegGOM>): void {
-    this.recurso.ajustar((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-  }
-
-  /** 🔌 Abre a próxima caixa mercari ("caixa mercari N"). */
-  novaCaixaMercari(): CegGOM {
-    const n = this.caixasMercari().length + 1;
-    const prazo = new Date();
-    prazo.setDate(prazo.getDate() + 30);
-    const codigo = proximoCodigo(
-      "CEG",
-      this.cegs().map((c) => c.codigo),
-      3,
-    );
-    const caixa: CegGOM = {
-      id: `ceg_cx${Date.now()}`,
-      codigo,
-      comunidadeId: this.comunidade.comunidade().id,
-      nome: `caixa mercari ${n}`,
-      loja: "Mercari",
-      prazo: prazo.toISOString().slice(0, 10),
-      status: "ABERTA",
-      qtdJoiners: 0,
-      qtdItens: 0,
-      moeda: "JPY",
-      tipo: "CAIXA_MERCARI",
-      atualizadoPor: this.assinatura.assinar("CEG", `criou a caixa ${codigo}`),
-    };
-    this.recurso.ajustar((prev) => [caixa, ...prev]);
-    return caixa;
   }
 }

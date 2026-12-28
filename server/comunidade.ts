@@ -266,7 +266,7 @@ async function joiners({ db, user }: Ctx) {
 /** "2x photocard · 1x álbum" a partir de um JSON {item_key: quantidade}. */
 export const resumoDosItens = (itens: string | null): string =>
   Object.entries(JSON.parse(itens ?? "{}") as Record<ItemKey, number>)
-    .map(([k, q]) => `${q}x ${ITEM_META[k as ItemKey]?.label ?? k}`)
+    .map(([k, q]) => `${q}× ${ITEM_META[k as ItemKey]?.label ?? k}`)
     .join(" · ") || "pedido mercari";
 
 /** Subconsulta com os itens do pedido mercari em JSON. */

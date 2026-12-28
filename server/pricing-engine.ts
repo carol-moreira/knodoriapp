@@ -130,7 +130,6 @@ function buildInstallments(baseCents: number): InstallmentOption[] {
     formaPagamento: "pix",
     totalCents: baseCents,
     parcelaCents: baseCents,
-    taxaPercent: 0,
     economiaVsPix: 0,
   });
 
@@ -150,7 +149,6 @@ function buildInstallments(baseCents: number): InstallmentOption[] {
       formaPagamento: "cartao",
       totalCents,
       parcelaCents,
-      taxaPercent: parseFloat((taxa * 100).toFixed(2)),
       economiaVsPix: baseCents - totalCents, // negativo = mais caro que PIX
     });
   }

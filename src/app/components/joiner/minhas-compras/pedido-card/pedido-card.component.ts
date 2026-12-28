@@ -18,6 +18,7 @@ import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { RepassesService } from "@/services/repasses.service";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ImageLightboxComponent } from "../image-lightbox/image-lightbox.component";
 import {
   BAR_COLOR,
@@ -75,6 +76,7 @@ export class PedidoCardComponent {
   private readonly repasses = inject(RepassesService);
   private readonly fila = inject(PedidosMercariService);
   private readonly comprovantes = inject(ComprovanteService);
+  private readonly avisos = inject(AvisosService);
 
   /** PIX do pedido: anexa o comprovante e a GOM confere. */
   protected async pagarPedido(): Promise<void> {
@@ -84,7 +86,7 @@ export class PedidoCardComponent {
       mensagem: `${this.resumoItens()} — faça o pix para a GOM e anexe o comprovante.`,
       valor: p.valorBrl,
     });
-    if (r?.comprovante) this.fila.enviarComprovante(p.id, r.comprovante);
+    if (r?.arquivo) await this.avisos.tentar(this.fila.enviarComprovante(p.id, r.arquivo));
   }
 
   /** Frete internacional + taxas da caixa. */
@@ -95,7 +97,9 @@ export class PedidoCardComponent {
       mensagem: "faça o pix para a GOM e anexe o comprovante — ela confere e confirma.",
       valor: p.cobrancaCaixa,
     });
-    if (r?.comprovante) this.fila.enviarComprovanteCaixa(p.cegId, r.comprovante);
+    if (r?.arquivo) {
+      await this.avisos.tentar(this.fila.enviarComprovanteCaixa(p.cegId, r.arquivo));
+    }
   }
   /** Repasse aguardando confirmação da GOM para este pedido. */
   protected readonly repassePendente = computed(

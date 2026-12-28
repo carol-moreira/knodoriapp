@@ -106,27 +106,28 @@
 
             <!-- Medição (invisível): largura de cada item para decidir quantos cabem -->
             <div
-              #navMedida
               aria-hidden="true"
               inert
-              class="pointer-events-none invisible absolute left-0 top-0 flex gap-0.5 whitespace-nowrap"
+              class="pointer-events-none invisible absolute inset-0 overflow-hidden"
             >
-              @for (item of nav(); track item.to) {
+              <div #navMedida class="flex w-max gap-0.5 whitespace-nowrap">
+                @for (item of nav(); track item.to) {
+                  <span [class]="navItemClass(true)">
+                    <svg [appIcon]="item.icon" class="h-4 w-4"></svg>
+                    {{ item.label }}
+                    @if (badge(item) > 0) {
+                      <span class="grid h-4 min-w-4 place-items-center px-1 text-[9px] font-bold">
+                        {{ badge(item) }}
+                      </span>
+                    }
+                  </span>
+                }
                 <span [class]="navItemClass(true)">
-                  <svg [appIcon]="item.icon" class="h-4 w-4"></svg>
-                  {{ item.label }}
-                  @if (badge(item) > 0) {
-                    <span class="grid h-4 min-w-4 place-items-center px-1 text-[9px] font-bold">
-                      {{ badge(item) }}
-                    </span>
-                  }
+                  <svg [appIcon]="icons.Ellipsis" class="h-4 w-4"></svg>
+                  mais
+                  <span class="h-2 w-2"></span>
                 </span>
-              }
-              <span [class]="navItemClass(true)">
-                <svg [appIcon]="icons.Ellipsis" class="h-4 w-4"></svg>
-                mais
-                <span class="h-2 w-2"></span>
-              </span>
+              </div>
             </div>
           </div>
         }

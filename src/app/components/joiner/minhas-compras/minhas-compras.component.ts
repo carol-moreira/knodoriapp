@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { Router } from "@angular/router";
 import { Package, PackageCheck } from "lucide-angular";
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { AuthService } from "@/services/auth.service";
 import { CegsService } from "@/services/cegs.service";
@@ -13,14 +14,19 @@ import { SolicitarRepasseModalComponent } from "./solicitar-repasse-modal/solici
 
 @Component({
   selector: "app-minhas-compras",
-  imports: [IconDirective, PedidoCardComponent, SolicitarRepasseModalComponent],
+  imports: [
+    EstadoListaComponent,
+    IconDirective,
+    PedidoCardComponent,
+    SolicitarRepasseModalComponent,
+  ],
   templateUrl: "./minhas-compras.component.html",
   styleUrl: "./minhas-compras.component.scss",
 })
 export class MinhasComprasComponent {
   private readonly auth = inject(AuthService);
   private readonly cegs = inject(CegsService);
-  private readonly fila = inject(PedidosMercariService);
+  protected readonly fila = inject(PedidosMercariService);
   private readonly router = inject(Router);
   private readonly envios = inject(EnviosService);
 

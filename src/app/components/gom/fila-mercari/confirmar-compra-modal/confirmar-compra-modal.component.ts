@@ -1,9 +1,20 @@
-import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from "@angular/core";
 import { CheckCircle2, ImagePlus, Package, X } from "lucide-angular";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
+import { COMPROVANTE_MAX_BYTES } from "@/lib/comprovante";
 import { ITEM_META, type SolicitacaoGOM } from "@/lib/gom-types";
 import { INPUT_CLS, type CegGOM } from "../../gerenciamento-cegs/cegs.model";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
@@ -11,11 +22,17 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 /** "NOVA" = abrir a próxima caixa mercari ao confirmar. */
 export interface ConfirmarCompra {
   id: string;
-  proofs: string[];
+  proofs: File[];
   cegId: string | "NOVA";
 }
 
-const MAX_PROOF_BYTES = 4 * 1024 * 1024;
+const TIPOS_PROOF = ["image/jpeg", "image/png", "image/webp"];
+const MAX_PROOFS = 10;
+
+interface Proof {
+  arquivo: File;
+  url: string;
+}
 
 @Component({
   selector: "app-confirmar-compra-modal",
@@ -32,6 +49,7 @@ export class ConfirmarCompraModalComponent {
   readonly caixas = input.required<CegGOM[]>();
   /** Nome que a próxima caixa receberá se nenhuma estiver aberta. */
   readonly proximaCaixa = input.required<string>();
+  readonly enviando = input(false);
   readonly closed = output<void>();
   readonly confirmed = output<ConfirmarCompra>();
 
@@ -39,7 +57,7 @@ export class ConfirmarCompraModalComponent {
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly val = inputValue;
 
-  protected readonly proofs = signal<string[]>([]);
+  protected readonly proofs = signal<Proof[]>([]);
   protected readonly cegId = signal<string>("NOVA");
   protected readonly erro = signal("");
 
@@ -55,14 +73,20 @@ export class ConfirmarCompraModalComponent {
   constructor() {
     effect(() => {
       if (!this.open()) return;
-      this.proofs.set([]);
+      untracked(() => this.limpar());
       this.erro.set("");
-      this.cegId.set(this.caixas()[0]?.id ?? "NOVA");
+      this.cegId.set(untracked(this.caixas)[0]?.id ?? "NOVA");
     });
+    inject(DestroyRef).onDestroy(() => this.limpar());
+  }
+
+  private limpar(): void {
+    for (const p of this.proofs()) URL.revokeObjectURL(p.url);
+    this.proofs.set([]);
   }
 
   protected onOpenChange(open: boolean): void {
-    if (!open) this.closed.emit();
+    if (!open && !this.enviando()) this.closed.emit();
   }
 
   protected handleFiles(e: Event): void {
@@ -71,23 +95,27 @@ export class ConfirmarCompraModalComponent {
     input.value = "";
     this.erro.set("");
     for (const file of files) {
-      if (!file.type.startsWith("image/")) {
+      if (!TIPOS_PROOF.includes(file.type)) {
         this.erro.set("selecione apenas imagens (JPG, PNG, WebP).");
         continue;
       }
-      if (file.size > MAX_PROOF_BYTES) {
-        this.erro.set(`${file.name} é muito grande. máximo 4 MB por imagem.`);
+      if (file.size > COMPROVANTE_MAX_BYTES) {
+        this.erro.set(`${file.name} é muito grande. máximo 25 MB por imagem.`);
         continue;
       }
-      const reader = new FileReader();
-      reader.onload = (ev) => this.proofs.update((p) => [...p, ev.target?.result as string]);
-      reader.readAsDataURL(file);
+      if (this.proofs().length >= MAX_PROOFS) {
+        this.erro.set(`no máximo ${MAX_PROOFS} imagens.`);
+        break;
+      }
+      this.proofs.update((p) => [...p, { arquivo: file, url: URL.createObjectURL(file) }]);
     }
   }
 
   protected async remover(i: number): Promise<void> {
     const ok = await this.confirm.confirmar({ titulo: `excluir o proof ${i + 1}?` });
-    if (ok) this.proofs.update((p) => p.filter((_, idx) => idx !== i));
+    if (!ok) return;
+    URL.revokeObjectURL(this.proofs()[i].url);
+    this.proofs.update((p) => p.filter((_, idx) => idx !== i));
   }
 
   protected handleConfirm(): void {
@@ -97,6 +125,10 @@ export class ConfirmarCompraModalComponent {
       this.erro.set("anexe ao menos uma imagem de proof da compra.");
       return;
     }
-    this.confirmed.emit({ id: s.id, proofs: this.proofs(), cegId: this.cegId() });
+    this.confirmed.emit({
+      id: s.id,
+      proofs: this.proofs().map((p) => p.arquivo),
+      cegId: this.cegId(),
+    });
   }
 }

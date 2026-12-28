@@ -71,26 +71,29 @@
 
     <!-- 3. Destinatária -->
     <div class="space-y-1.5">
-      <label for="repasse-codigo" class="text-xs font-semibold">
-        código de cadastro da joiner que vai receber
+      <label for="repasse-username" class="text-xs font-semibold">
+        @ da joiner que vai receber
       </label>
       <input
-        id="repasse-codigo"
+        id="repasse-username"
         type="text"
         autocomplete="off"
-        [value]="codigo()"
-        (input)="codigo.set(val($event))"
+        [value]="username()"
+        (input)="username.set(val($event))"
+        autocapitalize="none"
         [disabled]="sending() || sent()"
-        placeholder="ex: KN-2087"
-        [class]="INPUT_CLS + ' uppercase placeholder:normal-case'"
+        placeholder="ex: @bunbun"
+        [class]="INPUT_CLS"
       />
       @if (destinatario(); as d) {
         <p class="flex items-center gap-1.5 text-[11px] font-medium text-lime-700">
           <svg [appIcon]="icons.UserCheck" class="h-3.5 w-3.5"></svg>
           {{ d.nome }} · <app-link-perfil [username]="d.username" />
         </p>
-      } @else if (codigoInvalido()) {
-        <p class="text-[11px] font-medium text-destructive">nenhuma joiner com esse código.</p>
+      } @else if (naoEncontrada()) {
+        <p class="text-[11px] font-medium text-destructive">
+          nenhuma joiner da sua comunidade com esse @.
+        </p>
       }
     </div>
 
@@ -118,7 +121,7 @@
     <div class="space-y-1.5">
       <p class="text-xs font-semibold">comprovante do pagamento</p>
       @if (comprovante(); as c) {
-        <app-comprovante-chip [comprovante]="c" />
+        <p class="truncate text-xs text-muted-foreground">{{ c.name }}</p>
       }
       <button
         type="button"

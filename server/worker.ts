@@ -19,7 +19,9 @@ import { ErroHttp, corpo, erro, json, origemPermitida, type WorkerEnv } from "./
 import { calcularPreco, PricingInputSchema } from "./pricing-engine";
 import { rotasItens } from "./itens";
 import { rotasModeracao } from "./moderacao";
+import { rotasPedidos } from "./pedidos";
 import { rotasPerfis } from "./perfis";
+import { rotasRepasses } from "./repasses";
 import { TODAS, despachar, rota, type Rota } from "./rotas";
 
 // `Env` (bindings DB e ASSETS) vem de worker-configuration.d.ts, gerado por `npx wrangler types`;
@@ -43,6 +45,8 @@ const ROTAS: Rota[] = [
   ...rotasItens,
   ...rotasClaims,
   ...rotasComprovantes,
+  ...rotasPedidos,
+  ...rotasRepasses,
 ];
 
 export default {

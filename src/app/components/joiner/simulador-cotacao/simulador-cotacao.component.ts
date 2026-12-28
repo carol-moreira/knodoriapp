@@ -89,16 +89,12 @@ export class SimuladorCotacaoComponent {
     }`;
   }
 
-  protected taxa(o: InstallmentOption): string {
-    return o.taxaPercent.toFixed(2).replace(".", ",");
-  }
-
   protected labelParcela(o: InstallmentOption): string {
     const extraVsPix =
       this.optionPix() && o.economiaVsPix < 0
         ? ` (+${centsToDisplay(Math.abs(o.economiaVsPix))} vs. PIX)`
         : "";
-    return `${o.parcelas}x de ${centsToDisplay(o.parcelaCents)} · ${this.taxa(o)}%${extraVsPix}`;
+    return `${o.parcelas}x de ${centsToDisplay(o.parcelaCents)}${extraVsPix}`;
   }
 
   protected isAtual(o: InstallmentOption): boolean {

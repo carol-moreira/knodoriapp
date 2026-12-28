@@ -8,12 +8,12 @@ import {
   UserCheck,
   X,
 } from "lucide-angular";
-import type { Comprovante } from "@/lib/comprovante";
-import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
+import type { JoinerCadastro } from "@/lib/repasse-types";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
+import { EnviosService } from "@/services/envios.service";
 import { RepassesService } from "@/services/repasses.service";
 import {
   INPUT_CLS,
@@ -26,7 +26,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 
 @Component({
   selector: "app-solicitar-repasse-modal",
-  imports: [LinkPerfilComponent, DialogComponent, IconDirective, ComprovanteChipComponent],
+  imports: [LinkPerfilComponent, DialogComponent, IconDirective],
   templateUrl: "./solicitar-repasse-modal.component.html",
   styleUrl: "./solicitar-repasse-modal.component.scss",
 })
@@ -40,6 +40,7 @@ export class SolicitarRepasseModalComponent {
 
   private readonly repasses = inject(RepassesService);
   private readonly comprovantes = inject(ComprovanteService);
+  private readonly envios = inject(EnviosService);
 
   protected readonly icons = {
     AlertCircle,
@@ -56,10 +57,12 @@ export class SolicitarRepasseModalComponent {
 
   protected readonly cegId = signal("");
   protected readonly pedidoId = signal("");
-  protected readonly codigo = signal("");
+  protected readonly username = signal("");
+  protected readonly destinatario = signal<JoinerCadastro | null>(null);
+  protected readonly naoEncontrada = signal(false);
   protected readonly pagamentoOk = signal(false);
   protected readonly obs = signal("");
-  protected readonly comprovante = signal<Comprovante | null>(null);
+  protected readonly comprovante = signal<File | null>(null);
   protected readonly sending = signal(false);
   protected readonly sent = signal(false);
   protected readonly erro = signal("");
@@ -67,7 +70,7 @@ export class SolicitarRepasseModalComponent {
   /** CEGs em que a joiner tem claim. */
   protected readonly cegs = computed(() => {
     const map = new Map<string, string>();
-    for (const p of this.pedidos()) map.set(p.cegId, p.cegNome);
+    for (const p of this.pedidos()) if (p.cegId) map.set(p.cegId, p.cegNome);
     return [...map].map(([id, nome]) => ({ id, nome }));
   });
 
@@ -77,14 +80,6 @@ export class SolicitarRepasseModalComponent {
 
   protected readonly pedidoSelecionado = computed(
     () => this.pedidos().find((p) => p.id === this.pedidoId()) ?? null,
-  );
-
-  protected readonly destinatario = computed(() =>
-    this.codigo().trim() ? this.repasses.buscarCadastro(this.codigo()) : null,
-  );
-
-  protected readonly codigoInvalido = computed(
-    () => this.codigo().trim().length >= 4 && !this.destinatario(),
   );
 
   protected readonly podeEnviar = computed(
@@ -98,12 +93,34 @@ export class SolicitarRepasseModalComponent {
   );
 
   constructor() {
+    // Procura a joiner um instante depois da última tecla
+    effect((onCleanup) => {
+      const username = this.username().trim().replace(/^@+/, "");
+      this.destinatario.set(null);
+      this.naoEncontrada.set(false);
+      if (username.length < 3) return;
+      let atual = true;
+      const timer = setTimeout(async () => {
+        try {
+          const joiner = await this.repasses.buscarJoiner(username);
+          if (!atual) return;
+          this.destinatario.set(joiner);
+          this.naoEncontrada.set(!joiner);
+        } catch {
+          if (atual) this.erro.set("não deu para procurar a joiner. tente de novo.");
+        }
+      }, 400);
+      onCleanup(() => {
+        atual = false;
+        clearTimeout(timer);
+      });
+    });
     effect(() => {
       if (!this.open()) return;
       const inicial = this.pedidoInicial();
       this.cegId.set(inicial?.cegId ?? "");
       this.pedidoId.set(inicial && this.motivoBloqueio(inicial) === null ? inicial.id : "");
-      this.codigo.set("");
+      this.username.set("");
       this.pagamentoOk.set(false);
       this.obs.set("");
       this.comprovante.set(null);
@@ -122,6 +139,7 @@ export class SolicitarRepasseModalComponent {
   protected motivoBloqueio(p: PedidoJoiner): string | null {
     if (!p.pagamentoConfirmado) return "aguardando pagamento";
     if (this.repasses.pendentePorPedido().has(p.id)) return "repasse em análise";
+    if (this.envios.envioDoItem(p.id)) return "já está em um envio";
     return null;
   }
 
@@ -133,7 +151,7 @@ export class SolicitarRepasseModalComponent {
       valor: this.pedidoSelecionado()?.valorBrl,
       confirmar: "anexar",
     });
-    if (r?.comprovante) this.comprovante.set(r.comprovante);
+    if (r?.arquivo) this.comprovante.set(r.arquivo);
   }
 
   protected onCegChange(e: Event): void {
@@ -154,12 +172,8 @@ export class SolicitarRepasseModalComponent {
     this.erro.set("");
     try {
       await this.repasses.solicitar({
-        cegId: pedido.cegId,
-        cegNome: pedido.cegNome,
         pedidoId: pedido.id,
-        itemDescricao: this.resumoItens(pedido),
-        valorBrl: pedido.valorBrl,
-        destinatario,
+        destinatarioId: destinatario.id,
         observacao: this.obs().trim() || undefined,
         comprovante,
       });

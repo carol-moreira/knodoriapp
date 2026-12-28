@@ -200,7 +200,11 @@ export class CegDetalhesComponent {
       existentes: l.comprovantes,
       confirmar: "confirmar pagamento",
     });
-    if (r) this.pedidos.confirmarPagamentoCaixa(this.ceg().id, l.joinerId, r.comprovante);
+    if (r) {
+      await this.avisos.tentar(
+        this.pedidos.confirmarPagamentoCaixa(this.ceg().id, l.joinerId, r.arquivo),
+      );
+    }
   }
 
   protected readonly agenda = computed(() => this.claims.agendaDa(this.ceg().id));

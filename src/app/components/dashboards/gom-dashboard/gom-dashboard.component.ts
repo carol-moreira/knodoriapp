@@ -5,6 +5,7 @@ import { AuthService } from "@/services/auth.service";
 import { CegsService } from "@/services/cegs.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { IconDirective } from "@/shared/icon.directive";
 import { CEG_STATUS_META } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { DashboardSectionComponent } from "./dashboard-section/dashboard-section.component";
@@ -36,6 +37,7 @@ export class GomDashboardComponent {
 
   private readonly pedidos = inject(PedidosMercariService);
   protected readonly solicitacoes = this.pedidos.solicitacoes;
+  private readonly avisos = inject(AvisosService);
 
   // Derivados do estado vivo — atualizam quando statuses mudam
   protected readonly pipeline = computed(() => {
@@ -88,8 +90,10 @@ export class GomDashboardComponent {
     this.repassesPendentes().some((j) => j.statusConta === "INADIMPLENTE"),
   );
 
-  protected handleConfirmarPagamento(id: string): void {
-    this.pedidos.alterarStatus(id, "PAGO");
+  protected async handleConfirmarPagamento(id: string): Promise<void> {
+    const s = this.solicitacoes().find((x) => x.id === id);
+    const r = s && (await this.pedidos.conferirPagamento(s));
+    if (r) await this.avisos.tentar(this.pedidos.alterarStatus(id, "PAGO", r.arquivo));
   }
 
   protected pct(count: number): number {

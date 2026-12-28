@@ -9,11 +9,12 @@ import {
   type StatusChange,
 } from "@/components/gom/fila-mercari/fila-mercari.component";
 import { ImageLightboxComponent } from "@/components/joiner/minhas-compras/image-lightbox/image-lightbox.component";
-import type { Comprovante } from "@/lib/comprovante";
 import type { SolicitacaoGOM } from "@/lib/gom-types";
 import { CegsService } from "@/services/cegs.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
-import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 
 /** Rota "/fila". */
 @Component({
@@ -23,20 +24,22 @@ import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
     CaixasMercariComponent,
     ConfirmarCompraModalComponent,
     ImageLightboxComponent,
+    EstadoListaComponent,
   ],
   templateUrl: "./gom-fila.page.html",
   styleUrl: "./gom-fila.page.scss",
 })
 export class GomFilaPage {
-  private readonly pedidos = inject(PedidosMercariService);
-  private readonly comprovantes = inject(ComprovanteService);
+  protected readonly pedidos = inject(PedidosMercariService);
+  private readonly avisos = inject(AvisosService);
   protected readonly cegs = inject(CegsService);
 
   protected readonly solicitacoes = this.pedidos.solicitacoes;
   protected readonly confirmandoId = signal<string | null>(null);
   protected readonly proofPedido = signal<SolicitacaoGOM | null>(null);
   /** Comprovante anexado ao pular o pagamento direto para "compra confirmada". */
-  private comprovanteDaCompra: Comprovante | undefined;
+  private comprovanteDaCompra: File | undefined;
+  protected readonly enviando = signal(false);
 
   protected readonly confirmandoSol = computed(
     () => this.solicitacoes().find((s) => s.id === this.confirmandoId()) ?? null,
@@ -49,19 +52,11 @@ export class GomFilaPage {
     const atual = this.solicitacoes().find((s) => s.id === id);
     if (!atual) return;
     // Passar por "pago" exige o comprovante (o da joiner, para conferir, ou um anexado agora)
-    let comprovante: Comprovante | undefined;
+    let comprovante: File | undefined;
     if (this.pedidos.cruzaPagamento(atual.status, novoStatus)) {
-      const r = await this.comprovantes.pedir({
-        titulo: `pagamento de ${atual.joinerUsername}`,
-        mensagem: atual.comprovantes?.length
-          ? "confira o comprovante que a joiner enviou antes de marcar como pago."
-          : "anexe o comprovante do pagamento que você recebeu.",
-        valor: atual.valorBrl,
-        existentes: atual.comprovantes,
-        confirmar: "confirmar pagamento",
-      });
+      const r = await this.pedidos.conferirPagamento(atual);
       if (!r) return;
-      comprovante = r.comprovante;
+      comprovante = r.arquivo;
     }
     // Compra confirmada exige proof + caixa → abre o modal
     if (novoStatus === "COMPRADO") {
@@ -69,13 +64,20 @@ export class GomFilaPage {
       this.confirmandoId.set(id);
       return;
     }
-    this.pedidos.alterarStatus(id, novoStatus, comprovante);
+    await this.avisos.tentar(this.pedidos.alterarStatus(id, novoStatus, comprovante));
   }
 
-  protected handleConfirmarCompra({ id, proofs, cegId }: ConfirmarCompra): void {
-    const caixaId = cegId === "NOVA" ? this.cegs.novaCaixaMercari().id : cegId;
-    this.pedidos.confirmarCompra(id, proofs, caixaId, this.comprovanteDaCompra);
-    this.fecharCompra();
+  protected async handleConfirmarCompra({ id, proofs, cegId }: ConfirmarCompra): Promise<void> {
+    if (this.enviando()) return;
+    this.enviando.set(true);
+    const comprovante = this.comprovanteDaCompra;
+    // O comprovante sobe antes da compra: se ela falhar, a nova tentativa não o envia de novo
+    const ok = await this.avisos.tentar(
+      this.pedidos.confirmarCompra(id, proofs, cegId, comprovante),
+    );
+    this.enviando.set(false);
+    if (ok) this.fecharCompra();
+    else if (this.confirmandoSol()?.comprovantes?.length) this.comprovanteDaCompra = undefined;
   }
 
   protected fecharCompra(): void {
