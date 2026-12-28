@@ -1,13 +1,10 @@
 import { Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
-import type { UserRole } from "@/lib/auth";
 import {
   CATEGORIA_DO_TIPO,
-  MOCK_NOTIFICACOES,
-  ROLES,
   type FiltroNotificacao,
   type Notificacao,
-  type TipoNotificacao,
 } from "@/lib/notificacoes-types";
+import { ApiService } from "./api.service";
 import { AuthService } from "./auth.service";
 
 const FEEDBACK_KEY = "knodori-notif-feedback";
@@ -16,28 +13,17 @@ const FEEDBACK_KEY = "knodori-notif-feedback";
 @Injectable({ providedIn: "root" })
 export class NotificacoesService {
   private readonly auth = inject(AuthService);
-  // 🔌 GET /api/notificacoes?cursor= (paginado) + websocket/Web Push para as novas
-  private readonly _todas = signal<Notificacao[]>(MOCK_NOTIFICACOES);
+  private readonly api = inject(ApiService);
+
+  readonly recurso = this.api.recurso<Notificacao[]>("/api/notificacoes", [], {
+    roles: ["ADMIN", "GOM", "JOINER"],
+    intervaloMs: 30_000,
+  });
+  /** Notificações da conta logada, mais recentes primeiro. */
+  readonly minhas = this.recurso.valor;
 
   /** Som + vibração quando chega notificação nova (preferência do aparelho). */
   readonly feedbackAtivo = signal(lerPreferencia());
-
-  /**
-   * Notificações do usuário logado, mais recentes primeiro: as endereçadas a ele, à conta da GOM
-   * (as admins da comunidade enxergam as da dona) e ao role inteiro.
-   */
-  readonly minhas = computed(() => {
-    const user = this.auth.user();
-    if (!user) return [];
-    return this._todas()
-      .filter(
-        (n) =>
-          n.userId === user.id ||
-          (!!user.gomId && n.userId === user.gomId) ||
-          (n.userId === null && n.role === user.role),
-      )
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  });
 
   readonly naoLidas = computed(() => this.minhas().filter((n) => !n.readAt).length);
 
@@ -61,17 +47,21 @@ export class NotificacoesService {
 
   constructor() {
     // Feedback sutil só para notificações que chegam durante a sessão (não no login)
-    let usuario: string | null = null;
+    let conta: string | null = null;
     const vistas = new Set<string>();
     effect(() => {
-      const id = this.auth.user()?.id ?? null;
+      const id = this.auth.contaId();
+      const pronto = this.recurso.estado() === "pronto";
       const lista = this.minhas();
       untracked(() => {
-        const novas = id === usuario ? lista.filter((n) => !n.readAt && !vistas.has(n.id)) : [];
-        if (id !== usuario) {
-          usuario = id;
-          vistas.clear();
+        if (!id || !pronto) {
+          conta = null;
+          return;
         }
+        // A primeira lista da conta é só a referência
+        const novas = id === conta ? lista.filter((n) => !n.readAt && !vistas.has(n.id)) : [];
+        if (id !== conta) vistas.clear();
+        conta = id;
         for (const n of lista) vistas.add(n.id);
         if (novas.length > 0 && this.feedbackAtivo()) tocarFeedback();
       });
@@ -83,62 +73,47 @@ export class NotificacoesService {
     return filtro === "TODAS" ? lista : lista.filter((n) => CATEGORIA_DO_TIPO[n.type] === filtro);
   }
 
-  /**
-   * Envia uma notificação.
-   * `para` é o id da destinatária ou um role inteiro ("GOM", "JOINER", "ADMIN").
-   * `link` é a rota aberta ao tocar; `role` é o da destinatária individual (padrão: joiner).
-   */
-  enviar(
-    para: string | UserRole,
-    tipo: TipoNotificacao,
-    titulo: string,
-    mensagem: string,
-    link?: string,
-    role: UserRole = "JOINER",
-  ): void {
-    const paraRole = (ROLES as readonly string[]).includes(para);
-    // 🔌 POST /api/notificacoes — em produção quem cria é o servidor, junto com a ação
-    const nova: Notificacao = {
-      id: `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      userId: paraRole ? null : para,
-      role: paraRole ? (para as UserRole) : role,
-      type: tipo,
-      title: titulo,
-      message: mensagem,
-      linkUrl: link,
-      readAt: null,
-      createdAt: new Date().toISOString(),
-    };
-    this._todas.update((prev) => [nova, ...prev]);
-  }
-
-  marcarLida(id: string): void {
-    // 🔌 PATCH /api/notificacoes/:id { read_at }
-    const agora = new Date().toISOString();
-    this._todas.update((prev) =>
-      prev.map((n) => (n.id === id && !n.readAt ? { ...n, readAt: agora } : n)),
-    );
+  marcarLida(id: string): Promise<void> {
+    return this.ler(this.minhas().filter((n) => n.id === id && !n.readAt));
   }
 
   /** Marca como lidas as notificações do filtro (padrão: todas). */
-  marcarTodasLidas(filtro: FiltroNotificacao = "TODAS"): void {
-    // 🔌 POST /api/notificacoes/ler { filtro }
-    const ids = new Set(this.filtrar(filtro).map((n) => n.id));
-    const agora = new Date().toISOString();
-    this._todas.update((prev) =>
-      prev.map((n) => (ids.has(n.id) && !n.readAt ? { ...n, readAt: agora } : n)),
-    );
+  marcarTodasLidas(filtro: FiltroNotificacao = "TODAS"): Promise<void> {
+    return this.ler(this.filtrar(filtro).filter((n) => !n.readAt));
   }
 
   /** Remove as já lidas do filtro (padrão: todas). */
-  limparLidas(filtro: FiltroNotificacao = "TODAS"): void {
-    // 🔌 DELETE /api/notificacoes?lidas=1&filtro=
+  limparLidas(filtro: FiltroNotificacao = "TODAS"): Promise<void> {
     const ids = new Set(
       this.filtrar(filtro)
         .filter((n) => n.readAt)
         .map((n) => n.id),
     );
-    this._todas.update((prev) => prev.filter((n) => !ids.has(n.id)));
+    return this.mudar("limpar", ids, (lista) => lista.filter((n) => !ids.has(n.id)));
+  }
+
+  private ler(novas: Notificacao[]): Promise<void> {
+    const ids = new Set(novas.map((n) => n.id));
+    const readAt = new Date().toISOString();
+    return this.mudar("lidas", ids, (lista) =>
+      lista.map((n) => (ids.has(n.id) ? { ...n, readAt } : n)),
+    );
+  }
+
+  /** Muda na hora; se a API falhar, a lista do servidor volta para a tela. */
+  private async mudar(
+    acao: "lidas" | "limpar",
+    ids: Set<string>,
+    ajuste: (lista: Notificacao[]) => Notificacao[],
+  ): Promise<void> {
+    if (ids.size === 0) return;
+    this.recurso.ajustar(ajuste);
+    try {
+      await this.api.post(`/api/notificacoes/${acao}`, { ids: [...ids] }, [this.recurso]);
+    } catch (e) {
+      await this.recurso.recarregar();
+      throw e;
+    }
   }
 
   alternarFeedback(): void {

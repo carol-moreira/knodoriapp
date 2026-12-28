@@ -10,6 +10,7 @@
  */
 
 import { rotasAdmin } from "./admin";
+import { enviarAlertas } from "./alertas";
 import { rotasAuth } from "./auth/rotas";
 import { rotasCegs } from "./cegs";
 import { abrirRodadas, rotasClaims } from "./claims";
@@ -20,7 +21,9 @@ import { calcularPreco, PricingInputSchema } from "./pricing-engine";
 import { rotasEnvios } from "./envios";
 import { rotasFinanceiro } from "./financeiro";
 import { rotasItens } from "./itens";
+import { rotasMensagens } from "./mensagens";
 import { rotasModeracao } from "./moderacao";
+import { rotasNotificacoes } from "./notificacoes";
 import { rotasPedidos } from "./pedidos";
 import { rotasPerfis } from "./perfis";
 import { rotasRepasses } from "./repasses";
@@ -51,6 +54,8 @@ const ROTAS: Rota[] = [
   ...rotasRepasses,
   ...rotasEnvios,
   ...rotasFinanceiro,
+  ...rotasMensagens,
+  ...rotasNotificacoes,
 ];
 
 export default {
@@ -76,6 +81,6 @@ export default {
 
   /** Cron Trigger (a cada minuto, ver wrangler.jsonc): lembretes que dependem do tempo. */
   async scheduled(_evento: ScheduledController, env: WorkerEnv): Promise<void> {
-    await abrirRodadas(env.DB);
+    await Promise.all([abrirRodadas(env.DB), enviarAlertas(env.DB)]);
   },
 };

@@ -1,8 +1,8 @@
 # Claims de CEG — modelo, API e tempo real
 
-O front já implementa o fluxo completo com mocks em memória. Os pontos de integração estão
-marcados com `// 🔌` em [claims.service.ts](../src/app/services/claims.service.ts). Este documento
-descreve o backend que substitui esses mocks.
+> Documento de projeto, anterior à implementação. O que existe hoje está em `server/claims.ts` e no
+> CLAUDE.md: a API e o banco estão prontos, com consulta periódica no chat. Falta só o tempo real por
+> Durable Object, descrito abaixo.
 
 - Tipos canônicos: [src/app/lib/claims-types.ts](../src/app/lib/claims-types.ts)
 - Telas: `/gom/cegs` › "itens & claims" (painel expandido), `/gom/claims` (sala + moderação),
@@ -96,22 +96,22 @@ não muda.
 Todas as rotas exigem sessão. As rotas `gom/*` exigem o role `GOM` e que a CEG pertença à GOM.
 Corpos validados com Zod, como em `/api/pricing`.
 
-| Método | Rota | Corpo / retorno |
-|---|---|---|
-| GET | `/api/cegs/:id/claims` | snapshot: `{ itens, agenda, claims, mensagens }` |
-| POST | `/api/gom/cegs/:id/itens` | `{ codigo, nome, valorCents }` → `CegItem` (409 se o código repetir) |
-| PATCH | `/api/gom/cegs/:id` | dados gerais da CEG: `{ nome?, loja?, moeda?, prazo?, status? }` |
-| PATCH | `/api/gom/cegs/:id/itens/:itemId` | `{ codigo?, nome?, valorCents?, pagamento?, avaria?, avariaNota?, abandonado? }` (avaria nova notifica a dona) |
-| POST | `/api/gom/cegs/:id/itens/:itemId/liberar` | item abandonado volta ao estoque: claim → `REJEITADO` ("item abandonado") |
-| DELETE | `/api/gom/cegs/:id/itens/:itemId` | 409 se o item tiver claims |
-| PUT | `/api/gom/cegs/:id/claims/agenda` | `{ abreEm, fechaEm?, avisoMinutos }` (rearma os avisos) |
-| POST | `/api/gom/cegs/:id/claims/encerrar` | define `fechaEm = agora` |
-| POST | `/api/cegs/:id/claims/mensagens` | `{ texto }` → `{ mensagem, claims, ignorados }` (fallback HTTP do WebSocket) |
-| POST | `/api/cegs/:id/claims` | `{ itemId }` — claim pela vitrine; o servidor publica a mensagem de claim na sala (mesmo fluxo do chat) |
-| POST | `/api/gom/claims/:id/confirmar` | confirma + rejeita o resto da fila (transação) |
-| POST | `/api/gom/claims/:id/rejeitar` | `{ motivo? }` |
-| GET | `/api/cegs/:id/claims/ws` | upgrade para WebSocket da sala (§4) |
-| POST | `/api/push/subscriptions` | Web Push: grava a `PushSubscription` do navegador |
+| Método | Rota                                      | Corpo / retorno                                                                                                |
+| ------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/cegs/:id/claims`                    | snapshot: `{ itens, agenda, claims, mensagens }`                                                               |
+| POST   | `/api/gom/cegs/:id/itens`                 | `{ codigo, nome, valorCents }` → `CegItem` (409 se o código repetir)                                           |
+| PATCH  | `/api/gom/cegs/:id`                       | dados gerais da CEG: `{ nome?, loja?, moeda?, prazo?, status? }`                                               |
+| PATCH  | `/api/gom/cegs/:id/itens/:itemId`         | `{ codigo?, nome?, valorCents?, pagamento?, avaria?, avariaNota?, abandonado? }` (avaria nova notifica a dona) |
+| POST   | `/api/gom/cegs/:id/itens/:itemId/liberar` | item abandonado volta ao estoque: claim → `REJEITADO` ("item abandonado")                                      |
+| DELETE | `/api/gom/cegs/:id/itens/:itemId`         | 409 se o item tiver claims                                                                                     |
+| PUT    | `/api/gom/cegs/:id/claims/agenda`         | `{ abreEm, fechaEm?, avisoMinutos }` (rearma os avisos)                                                        |
+| POST   | `/api/gom/cegs/:id/claims/encerrar`       | define `fechaEm = agora`                                                                                       |
+| POST   | `/api/cegs/:id/claims/mensagens`          | `{ texto }` → `{ mensagem, claims, ignorados }` (fallback HTTP do WebSocket)                                   |
+| POST   | `/api/cegs/:id/claims`                    | `{ itemId }` — claim pela vitrine; o servidor publica a mensagem de claim na sala (mesmo fluxo do chat)        |
+| POST   | `/api/gom/claims/:id/confirmar`           | confirma + rejeita o resto da fila (transação)                                                                 |
+| POST   | `/api/gom/claims/:id/rejeitar`            | `{ motivo? }`                                                                                                  |
+| GET    | `/api/cegs/:id/claims/ws`                 | upgrade para WebSocket da sala (§4)                                                                            |
+| POST   | `/api/push/subscriptions`                 | Web Push: grava a `PushSubscription` do navegador                                                              |
 
 No envio de claim o cliente manda só `{ texto }`. Usuário, nome, @ e telefone vêm da sessão, nunca
 do corpo, então uma joiner não consegue dar claim em nome de outra.

@@ -80,3 +80,11 @@ INSERT OR IGNORE INTO envio_eventos (id, envio_id, status, nota, por_id, em) VAL
  ('eve_e1', 'env_e1', 'PENDENTE', NULL, 'j2', strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 days')),
  ('eve_e2', 'env_e1', 'EMBALADO', NULL, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days')),
  ('eve_e3', 'env_e1', 'COTACAO_ENVIADA', 'frete R$ 24,90', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'));
+
+-- ── Mensagens ─────────────────────────────────────────────────────────
+INSERT OR IGNORE INTO conversas (id, joiner_id, gom_id) VALUES
+ ('conv_e1', 'j1', 'usr_gom_01'), ('conv_e2', 'j2', 'usr_gom_01');
+INSERT OR IGNORE INTO mensagens (id, conversa_id, autor_id, texto, data, pedido_id, lida_em, enviado_por_id) VALUES
+ ('msg_e1', 'conv_e1', 'j1', 'oi! consegue ver esse pedido pra mim? ✨', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'), 'req_e1', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'), 'j1'),
+ ('msg_e2', 'conv_e1', 'usr_gom_01', 'oi, Bia! já estou conferindo com a vendedora 💖', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), NULL, strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), 'adm_lia'),
+ ('msg_e3', 'conv_e2', 'j2', 'posso pagar o frete amanhã?', strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 hours'), NULL, NULL, 'j2');
