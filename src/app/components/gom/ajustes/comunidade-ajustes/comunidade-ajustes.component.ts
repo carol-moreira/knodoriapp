@@ -1,5 +1,16 @@
 import { Component, computed, effect, inject, signal } from "@angular/core";
-import { AtSign, Mail, ShieldCheck, Trash2, UserPlus, Users } from "lucide-angular";
+import {
+  AtSign,
+  Check,
+  Copy,
+  KeyRound,
+  Mail,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  Users,
+} from "lucide-angular";
 import { PAPEL_META, STATUS_MEMBRO_META } from "@/lib/comunidade-types";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
@@ -32,7 +43,18 @@ export class ComunidadeAjustesComponent {
   private readonly avisos = inject(AvisosService);
   protected readonly comunidadeService = inject(ComunidadeService);
 
-  protected readonly icons = { AtSign, Mail, ShieldCheck, Trash2, UserPlus, Users };
+  protected readonly icons = {
+    AtSign,
+    Check,
+    Copy,
+    KeyRound,
+    RefreshCw,
+    Mail,
+    ShieldCheck,
+    Trash2,
+    UserPlus,
+    Users,
+  };
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly PAPEL_META = PAPEL_META;
   protected readonly STATUS_META = STATUS_MEMBRO_META;
@@ -78,6 +100,26 @@ export class ComunidadeAjustesComponent {
     // O nome da comunidade aparece no menu do avatar
     this.auth.updateUser({ comunidadeNome: this.comunidade().nome });
     this.comunidadeSalva.set(true);
+  }
+
+  protected readonly codigoCopiado = signal(false);
+
+  protected async copiarCodigo(): Promise<void> {
+    const ok = await this.avisos.tentar(
+      navigator.clipboard.writeText(this.comunidade().codigoEntrada ?? ""),
+    );
+    this.codigoCopiado.set(ok);
+  }
+
+  protected async gerarCodigo(): Promise<void> {
+    const ok = await this.confirm.confirmar({
+      titulo: "gerar outro código?",
+      mensagem: "o código atual para de funcionar. os pedidos já enviados continuam valendo.",
+      confirmar: "gerar outro",
+    });
+    if (!ok) return;
+    await this.avisos.tentar(this.comunidadeService.gerarCodigo());
+    this.codigoCopiado.set(false);
   }
 
   protected async cadastrar(): Promise<void> {

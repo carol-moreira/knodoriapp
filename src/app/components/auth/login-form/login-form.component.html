@@ -23,14 +23,9 @@
   <div class="space-y-1.5">
     <div class="flex items-center justify-between">
       <label [class]="labelCls">senha</label>
-      <button
-        type="button"
-        class="text-xs text-primary hover:underline underline-offset-2"
-        tabindex="-1"
-        (click)="forgotPassword()"
+      <a routerLink="/esqueci-senha" class="text-xs text-primary hover:underline underline-offset-2"
+        >esqueceu a senha?</a
       >
-        esqueceu a senha?
-      </button>
     </div>
     <div class="relative">
       <input

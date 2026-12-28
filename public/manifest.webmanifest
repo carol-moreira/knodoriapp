@@ -1,0 +1,21 @@
+{
+  "name": "KNODORI",
+  "short_name": "KNODORI",
+  "description": "gerenciamento fofo de CEGs e coleções de k-pop.",
+  "lang": "pt-BR",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e2e8f0",
+  "theme_color": "#e2e8f0",
+  "icons": [
+    { "src": "/images/init/app-192.png", "sizes": "192x192", "type": "image/png" },
+    {
+      "src": "/images/init/app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

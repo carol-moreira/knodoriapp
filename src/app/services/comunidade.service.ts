@@ -1,5 +1,10 @@
 import { Injectable, computed, inject } from "@angular/core";
-import type { Comunidade, MembroComunidade } from "@/lib/comunidade-types";
+import type {
+  Comunidade,
+  MembroComunidade,
+  MeuPedidoEntrada,
+  PedidoEntrada,
+} from "@/lib/comunidade-types";
 import type { HistoricoPedido, JoinerResumo } from "@/lib/gom-types";
 import { ApiService } from "./api.service";
 
@@ -26,7 +31,17 @@ export class ComunidadeService {
   });
   readonly recursoMinhas = this.api.recurso<Comunidade[]>("/api/minhas-comunidades", [], {
     roles: ["JOINER"],
+    intervaloMs: 60_000,
   });
+  /** Pedidos de entrada: os que a equipe precisa responder e os da joiner logada. */
+  readonly pedidosEntrada = this.api.recurso<PedidoEntrada[]>("/api/comunidade/pedidos", [], {
+    roles: ["GOM"],
+    intervaloMs: 60_000,
+  }).valor;
+  readonly meusPedidos = this.api.recurso<MeuPedidoEntrada[]>("/api/entrada", [], {
+    roles: ["JOINER"],
+    intervaloMs: 60_000,
+  }).valor;
 
   readonly comunidade = computed(() => this.recurso.valor().comunidade);
   /** Joiners da comunidade da GOM logada. */
@@ -49,6 +64,24 @@ export class ComunidadeService {
 
   historicoDe(joinerId: string): Promise<HistoricoPedido[]> {
     return this.api.get(`/api/comunidade/joiners/${encodeURIComponent(joinerId)}/historico`);
+  }
+
+  pedirEntrada(codigo: string): Promise<void> {
+    return this.api.post("/api/entrada", { codigo });
+  }
+
+  cancelarEntrada(id: string): Promise<void> {
+    return this.api.delete(`/api/entrada/${encodeURIComponent(id)}`);
+  }
+
+  responderEntrada(id: string, aprovar: boolean): Promise<void> {
+    const acao = aprovar ? "aprovar" : "recusar";
+    return this.api.post(`/api/comunidade/pedidos/${encodeURIComponent(id)}/${acao}`);
+  }
+
+  /** O código antigo para de funcionar. */
+  gerarCodigo(): Promise<void> {
+    return this.api.post("/api/comunidade/codigo");
   }
 
   /** O convite vale quando ela entrar com esse e-mail. */

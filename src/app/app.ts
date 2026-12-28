@@ -5,6 +5,7 @@ import { ComprovanteDialogComponent } from "./shared/comprovante/comprovante-dia
 import { AvisosComponent } from "./shared/avisos/avisos.component";
 import { ConfirmDialogComponent } from "./shared/confirm-dialog/confirm-dialog.component";
 import { AppErrorService } from "./services/app-error.service";
+import { PushService } from "./services/push.service";
 import { ThemeService } from "./services/theme.service";
 
 @Component({
@@ -20,6 +21,8 @@ export class App {
   constructor() {
     // Instancia o tema na inicialização (aplica data-theme e .dark no <html>)
     inject(ThemeService);
+    // Religa o push deste aparelho à sessão
+    inject(PushService);
   }
 
   protected tryAgain(): void {

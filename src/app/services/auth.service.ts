@@ -11,7 +11,7 @@ interface SessaoResposta {
 
 /** Campos do perfil que a própria usuária edita (PATCH /api/auth/perfil). */
 export type PerfilEditavel = Partial<
-  Pick<AuthUser, "nome" | "username" | "telefone" | "faves" | "wishlistUrl">
+  Pick<AuthUser, "nome" | "username" | "telefone" | "faves" | "wishlistUrl" | "whatsappPagamentos">
 > & { avatarUrl?: string | null; capaUrl?: string | null };
 
 /** Mensagem do servidor ({ message }) ou um texto padrão. */
@@ -107,6 +107,25 @@ export class AuthService {
       );
     } catch (err) {
       throw new Error(mensagemDeErro(err, "erro ao salvar a senha. tente novamente."));
+    }
+  }
+
+  /** Pede o link de recuperação. A resposta é a mesma para e-mail sem conta. */
+  pedirNovaSenha(email: string): Promise<void> {
+    return this.enviar("/api/auth/senha/esqueci", { email });
+  }
+
+  /** Troca a senha com o token do link; todas as sessões da conta caem. */
+  async redefinirSenha(token: string, novaSenha: string): Promise<void> {
+    await this.enviar("/api/auth/senha/redefinir", { token, novaSenha });
+    await this.reler();
+  }
+
+  private async enviar(url: string, corpo: unknown): Promise<void> {
+    try {
+      await firstValueFrom(this.http.post(url, corpo));
+    } catch (err) {
+      throw new Error(mensagemDeErro(err, "não deu certo. tente novamente."));
     }
   }
 

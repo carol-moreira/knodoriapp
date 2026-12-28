@@ -56,6 +56,42 @@
       </form>
     </section>
 
+    <!-- ── Código de entrada ─────────────────────────────────────────────── -->
+    <section class="cozy-card space-y-3 p-5">
+      <div>
+        <h3 class="flex items-center gap-1.5 text-sm font-semibold">
+          <svg [appIcon]="icons.KeyRound" class="h-4 w-4 text-primary"></svg>
+          código de entrada
+        </h3>
+        <p class="mt-0.5 text-xs text-muted-foreground">
+          passe para a joiner que quer entrar. ela digita no app e o pedido aparece em joiners para
+          você aprovar.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <code class="rounded-xl bg-muted px-4 py-2.5 text-base font-bold tracking-widest">{{
+          comunidade().codigoEntrada
+        }}</code>
+        <button
+          type="button"
+          (click)="copiarCodigo()"
+          class="flex h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold transition hover:bg-muted"
+        >
+          <svg [appIcon]="codigoCopiado() ? icons.Check : icons.Copy" class="h-3.5 w-3.5"></svg>
+          {{ codigoCopiado() ? "copiado!" : "copiar" }}
+        </button>
+        @if (ehDona()) {
+          <button
+            type="button"
+            (click)="gerarCodigo()"
+            class="flex h-10 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+          >
+            <svg [appIcon]="icons.RefreshCw" class="h-3.5 w-3.5"></svg> gerar outro
+          </button>
+        }
+      </div>
+    </section>
+
     <!-- ── Membros ───────────────────────────────────────────────────────── -->
     <section class="cozy-card space-y-4 p-5">
       <div>

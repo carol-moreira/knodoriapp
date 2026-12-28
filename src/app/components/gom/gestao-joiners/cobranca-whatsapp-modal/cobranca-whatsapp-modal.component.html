@@ -10,7 +10,7 @@
         <svg [appIcon]="icons.Send" class="h-4 w-4 text-lime-600"></svg>
       </div>
       <div>
-        <h2 class="text-sm font-bold">cobrar pelo WhatsApp</h2>
+        <h2 class="text-sm font-bold">cobrar pagamento</h2>
         <p class="text-[11px] text-muted-foreground">
           @if (devedor(); as d) {
             {{ d.nome }} · <app-link-perfil [username]="d.username" />
@@ -32,7 +32,7 @@
   @if (devedor(); as d) {
     <div class="space-y-5 px-6 py-5">
       <!-- Telefone -->
-      @if (d.telefone) {
+      @if (d.whatsapp) {
         <p class="flex items-center gap-1.5 text-xs text-muted-foreground">
           <svg [appIcon]="icons.Phone" class="h-3.5 w-3.5"></svg>
           WhatsApp: <span class="font-semibold text-foreground">{{ d.telefone }}</span>
@@ -41,7 +41,8 @@
         <p
           class="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700 ring-1 ring-amber-200"
         >
-          essa joiner não tem WhatsApp cadastrado. peça para ela preencher o telefone no perfil.
+          essa joiner não ativou os avisos no privado. a cobrança vai só pelo app (ela pode ativar o
+          WhatsApp em preferências).
         </p>
       }
 

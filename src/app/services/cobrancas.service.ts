@@ -1,5 +1,10 @@
 import { Injectable, computed, inject } from "@angular/core";
-import type { Devedor, ResumoGom } from "@/lib/financeiro-types";
+import {
+  MAX_POR_DISPARO,
+  type Devedor,
+  type ResultadoDisparo,
+  type ResumoGom,
+} from "@/lib/financeiro-types";
 import { ApiService } from "./api.service";
 
 /** Financeiro da GOM: quem deve o quê, cobranças enviadas e totais da comunidade. */
@@ -17,6 +22,30 @@ export class CobrancasService {
     { roles: ["GOM"] },
   );
   readonly resumo = this.recursoResumo.valor;
+
+  /**
+   * Avisa que o pagamento está liberado, em partes pequenas (cada uma faz envios externos).
+   * `aoReceber` traz o resultado de cada parte.
+   */
+  async disparar(
+    joinerIds: string[],
+    aoReceber: (parte: ResultadoDisparo[]) => void,
+  ): Promise<void> {
+    try {
+      for (let i = 0; i < joinerIds.length; i += MAX_POR_DISPARO) {
+        const parte = joinerIds.slice(i, i + MAX_POR_DISPARO);
+        aoReceber(
+          await this.api.post<ResultadoDisparo[]>(
+            "/api/cobrancas/disparo",
+            { joinerIds: parte },
+            [],
+          ),
+        );
+      }
+    } finally {
+      await this.recurso.recarregar();
+    }
+  }
 
   /** Registra a cobrança e avisa a joiner no app. O valor é somado pelo servidor. */
   registrar(joinerId: string, debitoIds: string[], mensagem: string): Promise<void> {

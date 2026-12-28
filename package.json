@@ -10,6 +10,7 @@
     "build:dev": "ng build --configuration development",
     "preview": "ng build && wrangler dev --port 8787",
     "deploy": "ng build && wrangler deploy",
+    "vapid": "node scripts/gerar-vapid.mjs",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

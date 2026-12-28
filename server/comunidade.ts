@@ -19,7 +19,7 @@ import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 const DIAS_INADIMPLENCIA = 15;
 
 /** Ações exclusivas da dona: a admin da comunidade recebe 403. */
-function comunidadeDaDona(user: AuthUser): string {
+export function comunidadeDaDona(user: AuthUser): string {
   const id = comunidadeDaSessao(user);
   if (user.papel !== "DONA") throw new ErroHttp(403, "só a dona da comunidade pode fazer isso.");
   return id;
@@ -91,6 +91,7 @@ async function ver({ db, user }: Ctx) {
     nome: com["nome"]!,
     instagram: com["instagram"] ?? undefined,
     gomId: com["gom_id"]!,
+    codigoEntrada: com["codigo_entrada"] ?? undefined,
     criadaEm: com["criada_em"]!,
     atualizadoPor: autoria(
       com["atualizado_por_id"],

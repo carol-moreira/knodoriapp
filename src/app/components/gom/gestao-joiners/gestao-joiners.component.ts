@@ -27,6 +27,7 @@ import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { ModeracaoModalComponent } from "./moderacao-modal/moderacao-modal.component";
+import { PedidosEntradaComponent } from "./pedidos-entrada/pedidos-entrada.component";
 import { DevedoresComponent } from "./devedores/devedores.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
@@ -67,6 +68,7 @@ const PEDIDO_LABEL: Record<string, string> = Object.fromEntries(
     LinkPerfilComponent,
     IconDirective,
     DevedoresComponent,
+    PedidosEntradaComponent,
     AssinaturaComponent,
     ModeracaoModalComponent,
   ],

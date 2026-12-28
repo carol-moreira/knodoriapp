@@ -63,11 +63,12 @@ export class CobrancaWhatsappModalComponent {
   });
 
   protected readonly telefone = computed(() => {
-    const tel = this.devedor()?.telefone;
-    return tel ? telefoneWhatsApp(tel) : null;
+    // Só no privado de quem aceitou
+    const d = this.devedor();
+    return d?.whatsapp ? telefoneWhatsApp(d.telefone ?? "") : null;
   });
 
-  /** Fallback: abre o WhatsApp da própria GOM com a mensagem pronta. */
+  /** Abre o WhatsApp da própria GOM com a mensagem pronta. */
   protected readonly linkWhatsApp = computed(() => {
     const tel = this.telefone();
     return tel ? `https://wa.me/${tel}?text=${encodeURIComponent(this.mensagem())}` : null;

@@ -18,6 +18,7 @@ import { rotasComprovantes } from "./comprovantes";
 import { comunidadeDaJoiner, rotasComunidade, taxasDaComunidade } from "./comunidade";
 import { ErroHttp, corpo, erro, json, origemPermitida, type WorkerEnv } from "./http";
 import { calcularPreco, PricingInputSchema } from "./pricing-engine";
+import { rotasEntrada } from "./entrada";
 import { rotasEnvios } from "./envios";
 import { rotasFinanceiro } from "./financeiro";
 import { rotasItens } from "./itens";
@@ -26,6 +27,7 @@ import { rotasModeracao } from "./moderacao";
 import { rotasNotificacoes } from "./notificacoes";
 import { rotasPedidos } from "./pedidos";
 import { rotasPerfis } from "./perfis";
+import { enviarPushes, rotasPush } from "./push";
 import { rotasRepasses } from "./repasses";
 import { TODAS, despachar, rota, type Rota } from "./rotas";
 
@@ -56,10 +58,12 @@ const ROTAS: Rota[] = [
   ...rotasFinanceiro,
   ...rotasMensagens,
   ...rotasNotificacoes,
+  ...rotasEntrada,
+  ...rotasPush,
 ];
 
 export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv, exec: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     try {
@@ -67,11 +71,15 @@ export default {
       if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
 
       if (!origemPermitida(request, env, url)) return erro(403, "origem não permitida.");
-      return (
-        (await rotasAuth(request, env, url)) ??
+      const resposta =
+        (await rotasAuth(request, env, url, exec)) ??
         (await despachar(ROTAS, request, env, url)) ??
-        erro(404, "não encontrado.")
-      );
+        erro(404, "não encontrado.");
+      // A escrita pode ter criado notificações: manda os pushes sem segurar a resposta
+      if (request.method !== "GET" && resposta.ok) {
+        exec.waitUntil(enviarPushes(env).catch((e) => console.error("push", e)));
+      }
+      return resposta;
     } catch (error) {
       if (error instanceof ErroHttp) return erro(error.status, error.message);
       console.error(error);
@@ -81,6 +89,9 @@ export default {
 
   /** Cron Trigger (a cada minuto, ver wrangler.jsonc): lembretes que dependem do tempo. */
   async scheduled(_evento: ScheduledController, env: WorkerEnv): Promise<void> {
-    await Promise.all([abrirRodadas(env.DB), enviarAlertas(env.DB)]);
+    await Promise.allSettled([abrirRodadas(env.DB), enviarAlertas(env.DB)]).then((rs) =>
+      rs.forEach((r) => r.status === "rejected" && console.error("cron", r.reason)),
+    );
+    await enviarPushes(env, 5);
   },
 };

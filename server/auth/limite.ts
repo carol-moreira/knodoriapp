@@ -16,6 +16,12 @@ export const LIMITES = {
   senhaConta: { max: 5, janelaMin: 15 },
   /** Contas criadas pelo mesmo IP. */
   registroIp: { max: 10, janelaMin: 60 },
+  /** Links de recuperação de senha pedidos (ou tentados) pelo mesmo IP. */
+  esqueciIp: { max: 10, janelaMin: 60 },
+  /** E-mails de recuperação enviados para a mesma conta. */
+  esqueciConta: { max: 3, janelaMin: 60 },
+  /** Códigos de comunidade digitados pela mesma conta. */
+  entrada: { max: 10, janelaMin: 60 },
 } satisfies Record<string, Regra>;
 
 const inicioJanela = (regra: Regra) =>

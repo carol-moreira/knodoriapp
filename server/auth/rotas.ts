@@ -8,14 +8,17 @@
  *   PATCH /api/auth/onboarding       { nome, username, avatarUrl? }
  *   PATCH /api/auth/perfil           { nome?, username?, avatarUrl?, telefone?, faves?, wishlistUrl?, capaUrl? }
  *   POST  /api/auth/senha            { novaSenha, senhaAtual? }   → cria ou troca a senha
+ *   POST  /api/auth/senha/esqueci   ·  POST /api/auth/senha/redefinir  (recuperacao.ts)
  *   GET   /api/auth/google  ·  GET /api/auth/google/callback
  */
 
 import { z } from "zod";
+import { telefoneWhatsApp } from "../../src/app/lib/financeiro-types";
 import { linkHttp } from "../../src/app/lib/perfil";
 import { agoraIso, erro, ipDe, json, lerCorpo, type WorkerEnv } from "../http";
 import { conferirSenha, gastarTempoDeSenha, gerarHashSenha } from "./cripto";
 import { callbackGoogle, iniciarGoogle, usernameProvisorio } from "./google";
+import { esqueciSenha, redefinirSenha } from "./recuperacao";
 import { LIMITES, bloqueado, contar, tentar, zerar } from "./limite";
 import { cookieApagado, criarSessao, encerrarSessao, lerSessao, type SessaoAtual } from "./sessao";
 import {
@@ -90,6 +93,8 @@ const SenhaSchema = z.object({
   novaSenha: senhaNova,
   senhaAtual: z.string().min(1).max(200).optional(),
 });
+const EsqueciSchema = z.object({ email });
+const RedefinirSchema = z.object({ token: z.string().min(20).max(100), novaSenha: senhaNova });
 const OnboardingSchema = z.object({ nome, username, avatarUrl: avatarUrl.nullish() });
 const PerfilSchema = z
   .object({
@@ -97,6 +102,8 @@ const PerfilSchema = z
     username,
     avatarUrl: avatarUrl.nullable(),
     telefone: textoOpcional(30),
+    /** Aceita receber avisos de pagamento no WhatsApp. */
+    whatsappPagamentos: z.boolean(),
     faves: textoOpcional(1000),
     wishlistUrl: linkOpcional,
     capaUrl: capaUrl.nullable(),
@@ -282,6 +289,11 @@ async function salvarPerfil(request: Request, env: WorkerEnv, sessao: SessaoAtua
   );
   const comandos: D1PreparedStatement[] = [];
 
+  const { whatsappPagamentos, telefone = sessao.row.telefone } = corpo.data;
+  if (whatsappPagamentos && !telefoneWhatsApp(telefone ?? "")) {
+    return erro(400, "adicione seu WhatsApp com DDD no perfil antes de ativar.");
+  }
+
   if (username !== undefined) {
     const podeTrocar = `(username_trocado_em IS NULL OR username_trocado_em <= ?3)
       AND ${NAO_RESERVADO}`;
@@ -312,6 +324,16 @@ async function salvarPerfil(request: Request, env: WorkerEnv, sessao: SessaoAtua
         id,
         ...(username === undefined ? [] : [username]),
       ),
+    );
+  }
+
+  if (whatsappPagamentos !== undefined) {
+    // Guarda a data do primeiro aceite; desligar apaga
+    comandos.push(
+      env.DB.prepare(
+        `UPDATE users SET whatsapp_pagamentos_em =
+            CASE WHEN ?1 THEN COALESCE(whatsapp_pagamentos_em, ?2) END WHERE id = ?3`,
+      ).bind(whatsappPagamentos ? 1 : 0, agora, id),
     );
   }
 
@@ -362,6 +384,7 @@ export async function rotasAuth(
   request: Request,
   env: WorkerEnv,
   url: URL,
+  exec: ExecutionContext,
 ): Promise<Response | null> {
   const rota = `${request.method} ${url.pathname.replace(/\/+$/, "")}`;
 
@@ -374,6 +397,14 @@ export async function rotasAuth(
       return registrar(request, env, url);
     case "POST /api/auth/login":
       return entrar(request, env, url);
+    case "POST /api/auth/senha/esqueci": {
+      const c = await lerCorpo(request, EsqueciSchema);
+      return c.ok ? esqueciSenha(request, env, url, exec, c.data.email) : c.resposta;
+    }
+    case "POST /api/auth/senha/redefinir": {
+      const c = await lerCorpo(request, RedefinirSchema);
+      return c.ok ? redefinirSenha(request, env, c.data.token, c.data.novaSenha) : c.resposta;
+    }
   }
 
   if (!url.pathname.startsWith("/api/auth/")) return null;

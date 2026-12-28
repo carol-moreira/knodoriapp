@@ -9,6 +9,14 @@
     </div>
     @if (cobrancas.devedores().length > 0) {
       <span class="text-sm font-bold text-red-700">{{ brl(cobrancas.totalEmAberto()) }}</span>
+      <button
+        type="button"
+        (click)="disparando.set(true)"
+        class="flex w-full items-center justify-center gap-1.5 rounded-pill bg-lime-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-lime-700 sm:w-auto sm:py-1.5"
+      >
+        <svg [appIcon]="icons.Megaphone" class="h-3.5 w-3.5"></svg>
+        avisar várias
+      </button>
     }
   </div>
 
@@ -75,6 +83,7 @@
   </app-estado-lista>
 </section>
 
+<app-disparo-modal [open]="disparando()" (closed)="disparando.set(false)" />
 <app-cobranca-whatsapp-modal
   [open]="!!cobrandoId()"
   [devedor]="cobrando()"

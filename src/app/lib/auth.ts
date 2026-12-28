@@ -20,6 +20,8 @@ export interface AuthUser {
   temSenha: boolean;
   avatarUrl?: string;
   telefone?: string;
+  /** Aceitou receber avisos de pagamento no WhatsApp. */
+  whatsappPagamentos?: boolean;
   faves?: string;
   wishlistUrl?: string;
   /** Data (ISO) em que a próxima troca de @ será liberada; ausente se já pode trocar. */

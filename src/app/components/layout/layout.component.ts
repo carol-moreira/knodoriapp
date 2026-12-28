@@ -30,6 +30,7 @@ import type { UserRole } from "@/lib/auth";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { ClaimsService } from "@/services/claims.service";
+import { ComunidadeService } from "@/services/comunidade.service";
 import { EnviosService } from "@/services/envios.service";
 import { MensagensService } from "@/services/mensagens.service";
 import { ModeracaoService } from "@/services/moderacao.service";
@@ -43,7 +44,7 @@ import { CentralNotificacoesComponent } from "./central-notificacoes/central-not
 // Rotas que renderizam sem header/footer (tela cheia)
 // ---------------------------------------------------------------------------
 
-const FULL_PAGE_ROUTES = ["/login", "/onboarding"];
+const FULL_PAGE_ROUTES = ["/login", "/onboarding", "/esqueci-senha", "/redefinir-senha"];
 
 // ---------------------------------------------------------------------------
 // Nav items por role
@@ -138,6 +139,7 @@ export class LayoutComponent {
   private readonly claims = inject(ClaimsService);
   private readonly moderacao = inject(ModeracaoService);
   private readonly envios = inject(EnviosService);
+  private readonly comunidade = inject(ComunidadeService);
 
   protected readonly icons = { Bell, Ellipsis, Heart, Menu, MessageCircle, LogOut, User };
   protected readonly menuPosition = MENU_POSITION;
@@ -262,6 +264,8 @@ export class LayoutComponent {
         return this.envios.pendentesGom().length;
       case "JOINER /envios":
         return this.envios.pendentesJoiner().length;
+      case "GOM /membros":
+        return this.comunidade.pedidosEntrada().length;
       case "ADMIN /usuarios":
         return this.moderacao.pendentes().length;
       default:

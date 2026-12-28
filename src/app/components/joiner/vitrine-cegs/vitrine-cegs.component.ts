@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { Clock, Hand, Layers, MessagesSquare, Store } from "lucide-angular";
+import { EntrarComunidadeComponent } from "@/components/joiner/entrar-comunidade/entrar-comunidade.component";
 import { RodadaStatusComponent } from "@/components/claims/rodada-status/rodada-status.component";
 import { CLAIM_STATUS_META, ITEM_STATUS_META, type CegItem } from "@/lib/claims-types";
 import { AuthService } from "@/services/auth.service";
@@ -24,7 +25,7 @@ const FILTROS: { value: Filtro; label: string }[] = [
  */
 @Component({
   selector: "app-vitrine-cegs",
-  imports: [IconDirective, RouterLink, RodadaStatusComponent],
+  imports: [EntrarComunidadeComponent, IconDirective, RouterLink, RodadaStatusComponent],
   templateUrl: "./vitrine-cegs.component.html",
   styleUrl: "./vitrine-cegs.component.scss",
 })

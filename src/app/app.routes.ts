@@ -52,6 +52,20 @@ export const routes: Routes = [
     loadComponent: () => import("./pages/login/login.page").then((m) => m.LoginPage),
   },
   {
+    path: "esqueci-senha",
+    title: "recuperar senha · KNODORI",
+    data: { seo: seo("receba um link para criar uma nova senha.") },
+    loadComponent: () =>
+      import("./pages/esqueci-senha/esqueci-senha.page").then((m) => m.EsqueciSenhaPage),
+  },
+  {
+    path: "redefinir-senha",
+    title: "nova senha · KNODORI",
+    data: { seo: seo("crie uma nova senha para a sua conta.") },
+    loadComponent: () =>
+      import("./pages/redefinir-senha/redefinir-senha.page").then((m) => m.RedefinirSenhaPage),
+  },
+  {
     path: "onboarding",
     title: "configure seu perfil · KNODORI",
     data: { seo: seo("personalize seu perfil para começar.") },
@@ -71,7 +85,7 @@ export const routes: Routes = [
       {
         path: "preferencias",
         title: "preferências · KNODORI",
-        data: { seo: seo("aparência e senha da sua conta.") },
+        data: { seo: seo("aparência, avisos e senha da sua conta.") },
         loadComponent: () =>
           import("./pages/preferencias/preferencias.page").then((m) => m.PreferenciasPage),
       },

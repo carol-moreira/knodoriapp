@@ -1,0 +1,75 @@
+<section class="space-y-4 rounded-2xl border border-border bg-muted/20 p-4">
+  <div class="flex items-center gap-3">
+    <div class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10">
+      <svg [appIcon]="icons.BellRing" class="h-3.5 w-3.5 text-primary"></svg>
+    </div>
+    <div class="min-w-0 flex-1">
+      <h2 id="pref-push" class="text-sm font-semibold">notificações push</h2>
+      <p class="text-xs text-muted-foreground">{{ textoPush() }}</p>
+    </div>
+    @if (podePush()) {
+      <button
+        type="button"
+        role="switch"
+        [attr.aria-checked]="push.estado() === 'LIGADO'"
+        aria-labelledby="pref-push"
+        [disabled]="salvando()"
+        (click)="alternarPush()"
+        [class]="
+          'relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ' +
+          (push.estado() === 'LIGADO' ? 'bg-primary' : 'bg-foreground/25')
+        "
+      >
+        <span
+          [class]="
+            'absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition ' +
+            (push.estado() === 'LIGADO' ? 'translate-x-5' : '')
+          "
+        ></span>
+      </button>
+    }
+  </div>
+
+  @if (ehJoiner()) {
+    <div class="flex items-center gap-3 border-t border-border/60 pt-4">
+      <div class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10">
+        <svg [appIcon]="icons.MessageCircle" class="h-3.5 w-3.5 text-primary"></svg>
+      </div>
+      <div class="min-w-0 flex-1">
+        <h2 id="pref-whats" class="text-sm font-semibold">pagamentos no meu WhatsApp</h2>
+        <p class="text-xs text-muted-foreground">
+          @if (temTelefone()) {
+            aceito receber mensagens no privado, em {{ auth.user()?.telefone }}, quando um pagamento
+            for liberado. desligado, você é avisada só pelo app e pelos grupos.
+          } @else {
+            para ativar, adicione seu WhatsApp com DDD no
+            <a [routerLink]="meuPerfil()" class="font-semibold text-primary hover:underline"
+              >seu perfil</a
+            >.
+          }
+        </p>
+      </div>
+      @if (temTelefone() || auth.user()?.whatsappPagamentos) {
+        <button
+          type="button"
+          role="switch"
+          [attr.aria-checked]="!!auth.user()?.whatsappPagamentos"
+          aria-labelledby="pref-whats"
+          [disabled]="salvando()"
+          (click)="alternarWhatsApp()"
+          [class]="
+            'relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ' +
+            (auth.user()?.whatsappPagamentos ? 'bg-primary' : 'bg-foreground/25')
+          "
+        >
+          <span
+            [class]="
+              'absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition ' +
+              (auth.user()?.whatsappPagamentos ? 'translate-x-5' : '')
+            "
+          ></span>
+        </button>
+      }
+    </div>
+  }
+</section>

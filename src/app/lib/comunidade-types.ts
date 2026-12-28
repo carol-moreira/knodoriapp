@@ -20,7 +20,26 @@ export interface Comunidade {
   /** Conta da GOM dona — escopo de todos os dados da comunidade. */
   gomId: string;
   criadaEm: string; // ISO
+  /** Código que a GOM passa para quem quer entrar (só a equipe recebe). */
+  codigoEntrada?: string;
   atualizadoPor?: Autoria;
+}
+
+/** Pedido de entrada que a equipe precisa responder. */
+export interface PedidoEntrada {
+  id: string;
+  nome: string;
+  username: string;
+  avatarUrl?: string;
+  criadoEm: string; // ISO
+}
+
+/** Pedido de entrada visto pela joiner que o fez. */
+export interface MeuPedidoEntrada {
+  id: string;
+  comunidade: string;
+  status: "PENDENTE" | "RECUSADO";
+  criadoEm: string; // ISO
 }
 
 export interface MembroComunidade {

@@ -19,6 +19,8 @@ import { ITEM_META, type ItemKey, type SolicitacaoGOM } from "@/lib/gom-types";
 import { AuthService } from "@/services/auth.service";
 import { ExtratoService } from "@/services/extrato.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
+import { EntrarComunidadeComponent } from "@/components/joiner/entrar-comunidade/entrar-comunidade.component";
+import { ComunidadeService } from "@/services/comunidade.service";
 import { IconDirective } from "@/shared/icon.directive";
 
 /** Preferência "esconder valores" da tela inicial, lembrada entre visitas. */
@@ -66,7 +68,7 @@ function lerOcultarValores(): boolean {
 
 @Component({
   selector: "app-joiner-dashboard",
-  imports: [IconDirective, RouterLink],
+  imports: [EntrarComunidadeComponent, IconDirective, RouterLink],
   templateUrl: "./joiner-dashboard.component.html",
   styleUrl: "./joiner-dashboard.component.scss",
 })
@@ -74,6 +76,12 @@ export class JoinerDashboardComponent {
   protected readonly auth = inject(AuthService);
   private readonly pedidos = inject(PedidosMercariService);
   private readonly extrato = inject(ExtratoService);
+  private readonly comunidade = inject(ComunidadeService);
+
+  protected readonly semComunidade = computed(
+    () =>
+      this.comunidade.recursoMinhas.estado() === "pronto" && this.comunidade.minhas().length === 0,
+  );
 
   protected readonly icons = { ChevronRight, CreditCard, Eye, EyeOff, Gem, Package, Truck };
 

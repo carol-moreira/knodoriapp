@@ -9,3 +9,18 @@ APP_URL=http://localhost:4200
 # URI de redirecionamento autorizado: http://localhost:4200/api/auth/google/callback
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
+
+# As próximas são opcionais no dev. Passo a passo: docs/configuracao.md
+# E-mail (Resend). Sem elas, o link de recuperação de senha aparece no terminal do Worker.
+# RESEND_API_KEY=
+# EMAIL_REMETENTE=KNODORI <oi@seudominio.com.br>
+
+# Push: gere o par com `npm run vapid`
+# VAPID_PUBLIC_KEY=
+# VAPID_PRIVATE_KEY=
+# VAPID_SUBJECT=mailto:oi@seudominio.com.br
+
+# WhatsApp Cloud API (Meta). Sem elas, a GOM envia pelo próprio WhatsApp.
+# WHATSAPP_TOKEN=
+# WHATSAPP_PHONE_ID=
+# WHATSAPP_TEMPLATE=pagamento_liberado

@@ -2,15 +2,22 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { ArrowLeft, CheckCircle2, KeyRound } from "lucide-angular";
 import { AparenciaSettingsComponent } from "@/components/auth/aparencia-settings/aparencia-settings.component";
+import { AvisosSettingsComponent } from "@/components/auth/avisos-settings/avisos-settings.component";
 import { SenhaFormComponent } from "@/components/auth/senha-form/senha-form.component";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { IconDirective } from "@/shared/icon.directive";
 
-/** Rota "/preferencias" — aparência e senha, para todos os roles (link no próprio perfil). */
+/** Rota "/preferencias" — aparência, avisos e senha, para todos os roles (link no próprio perfil). */
 @Component({
   selector: "app-preferencias-page",
-  imports: [AparenciaSettingsComponent, IconDirective, RouterLink, SenhaFormComponent],
+  imports: [
+    AparenciaSettingsComponent,
+    AvisosSettingsComponent,
+    IconDirective,
+    RouterLink,
+    SenhaFormComponent,
+  ],
   templateUrl: "./preferencias.page.html",
   styleUrl: "./preferencias.page.scss",
 })

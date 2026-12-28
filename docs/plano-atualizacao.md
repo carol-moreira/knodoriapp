@@ -325,14 +325,22 @@ Situação: pendente · em andamento · concluída · bloqueada
 - Etapa 14: há um só aviso não lido por conversa (o novo substitui o anterior), e a central mostra as 300 notificações mais recentes.
 - Etapa 14: mensagens não entram na auditoria (a tabela não tem essa área); quem escreveu fica gravado na própria mensagem.
 
+### Depois do plano: entrada, senha, push e WhatsApp
+
+- Entrada: o código sozinho não dá acesso. A equipe (dona e admins) aprova cada pedido, e só a dona troca o código. Quem foi recusada pode pedir de novo.
+- Senha: o link vale 1 hora e uma vez; redefinir encerra todas as sessões da conta.
+- Push: vale por aparelho e termina junto com a sessão. O conteúdo é o mesmo da notificação do app.
+- WhatsApp: a joiner começa sem receber no privado e ativa em preferências. Quem não ativou recebe só a notificação do app, inclusive na cobrança individual.
+- WhatsApp: os grupos não aceitam envio automático; o app gera um texto sem nomes nem valores e a GOM escolhe o grupo.
+- Chat em grupo: já existia, um por CEG e só nos claims, para a equipe e as joiners da comunidade.
+
 ### Pendências para a Carol
 
-- Etapa 8: não existe tela para uma joiner entrar em uma comunidade. Só o banco (comunidade_joiners) faz esse vínculo, então uma conta nova não vê nenhuma CEG. É preciso decidir como será a entrada (convite, código ou a GOM adiciona).
 - Etapa 10: criar o bucket R2 'knodori-arquivos' antes do deploy (npx wrangler r2 bucket create knodori-arquivos). Sem ele o deploy falha, porque o wrangler.jsonc já declara o binding ARQUIVOS.
 - Etapa 10: o wrangler.jsonc passou a ter um Cron Trigger (a cada minuto), que é criado junto com o deploy.
-- Envio automático de cobrança pela WhatsApp Business API não existe; hoje a GOM envia pelo próprio WhatsApp.
-- Tempo real (Durable Object) e Web Push não foram feitos: chats e notificações usam consulta periódica.
-- Recuperar senha e confirmar e-mail ainda não existem: precisam de um provedor de e-mail.
+- E-mail, push e WhatsApp: criar as contas e cadastrar as chaves (docs/configuracao.md).
+- Tempo real (Durable Object) não foi feito: chats e notificações usam consulta periódica.
+- Confirmar o e-mail no cadastro ainda não existe (recuperar a senha confirma).
 - Fazer um login real com o Google e um aceite de convite de admin (não dá para testar sem uma pessoa).
 - Os arquivos src/environments/ não são mais usados e podem ser apagados (tirando também o fileReplacements do angular.json).
 - O banco ainda aceita comprovante de até 500 MB na checagem da tabela; quem limita a 25 MB é o servidor.

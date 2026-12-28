@@ -28,9 +28,24 @@ export interface Devedor {
   username: string;
   avatarUrl?: string;
   telefone?: string;
+  /** Aceitou receber avisos de pagamento no WhatsApp e tem um número válido. */
+  whatsapp: boolean;
   debitos: Debito[];
   total: number;
   ultimaCobranca?: Cobranca;
+}
+
+/** Joiners por chamada de POST /api/cobrancas/disparo (a tela divide em partes). */
+export const MAX_POR_DISPARO = 10;
+
+/**
+ * Como cada joiner foi avisada. APP: só a notificação. WHATSAPP: também no privado, pela API.
+ * MANUAL: aceitou o privado, mas a GOM precisa abrir a conversa. PULADA: nada foi enviado.
+ */
+export interface ResultadoDisparo {
+  joinerId: string;
+  canal: "APP" | "WHATSAPP" | "MANUAL" | "PULADA";
+  motivo?: string;
 }
 
 /** Totais da comunidade, somados dos registros pagos e em aberto. */
@@ -87,6 +102,15 @@ export function telefoneWhatsApp(telefone: string): string | null {
   const digitos = telefone.replace(/\D/g, "");
   if (digitos.length < 10) return null;
   return digitos.startsWith("55") && digitos.length >= 12 ? digitos : `55${digitos}`;
+}
+
+/** Aviso para os grupos do WhatsApp: sem nomes nem valores, que são de cada joiner. */
+export function mensagemGrupo(comunidade: string, link: string): string {
+  return (
+    `💸 *pagamento liberado* · ${comunidade}\n\n` +
+    `oi, pessoal! os pagamentos em aberto já estão no app. confira o seu extrato, faça o pix e ` +
+    `anexe o comprovante por lá:\n${link}\n\nqualquer dúvida é só chamar. obrigada! ✨`
+  );
 }
 
 /** Texto padrão da cobrança com os débitos selecionados. */

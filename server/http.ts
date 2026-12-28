@@ -16,6 +16,18 @@ export interface EnvAuth {
    * Em produção o Worker usa a própria origem da requisição.
    */
   APP_URL?: string;
+  /** E-mail (recuperação de senha): chave da Resend e remetente de um domínio verificado nela. */
+  RESEND_API_KEY?: string;
+  EMAIL_REMETENTE?: string;
+  /** Push: par de chaves (npm run vapid) e contato ("mailto:…" ou "https://…"). */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
+  /** WhatsApp Cloud API. Sem token, a GOM envia pelo próprio WhatsApp. */
+  WHATSAPP_TOKEN?: string;
+  WHATSAPP_PHONE_ID?: string;
+  WHATSAPP_TEMPLATE?: string;
+  WHATSAPP_API_VERSAO?: string;
 }
 
 export type WorkerEnv = Env & EnvAuth;

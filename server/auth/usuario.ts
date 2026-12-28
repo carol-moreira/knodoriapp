@@ -16,6 +16,7 @@ export interface UserRow {
   status: "ATIVO" | "SUSPENSO";
   avatar_url: string | null;
   telefone: string | null;
+  whatsapp_pagamentos_em: string | null;
   faves: string | null;
   wishlist_url: string | null;
   onboarding_ok: number;
@@ -25,7 +26,7 @@ export interface UserRow {
 }
 
 export const COLUNAS_USER =
-  "id, email, username, username_trocado_em, nome, role, status, avatar_url, telefone, faves, wishlist_url, " +
+  "id, email, username, username_trocado_em, nome, role, status, avatar_url, telefone, whatsapp_pagamentos_em, faves, wishlist_url, " +
   "onboarding_ok, password_hash, google_sub, email_verificado";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -71,6 +72,7 @@ export async function montarSessaoUsuaria(db: D1Database, row: UserRow): Promise
     temSenha: !!row.password_hash,
     ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),
     ...(row.telefone ? { telefone: row.telefone } : {}),
+    ...(row.whatsapp_pagamentos_em ? { whatsappPagamentos: true } : {}),
     ...(row.faves ? { faves: row.faves } : {}),
     ...(row.wishlist_url ? { wishlistUrl: row.wishlist_url } : {}),
     ...(liberadoEm ? { usernameLiberadoEm: liberadoEm } : {}),
