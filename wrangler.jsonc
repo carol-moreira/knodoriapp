@@ -27,7 +27,7 @@
 		}
 	],
 	// Comprovantes e imagens. No dev o wrangler simula o bucket em .wrangler/state.
-	// O bucket real precisa ser criado antes do deploy (ver docs/plano-atualizacao.md).
+	// O bucket real precisa ser criado antes do deploy (ver docs/como-testar.pdf, seção 3.1).
 	"r2_buckets": [
 		{
 			"binding": "ARQUIVOS",

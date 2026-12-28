@@ -150,6 +150,10 @@ interface GlobalUser {
 }
 ```
 
+### Tabelas reservadas (sem tela)
+
+Migration 0009 keeps the leftovers of the first database draft, unused by the app so far: `ceg_importacao` (purchase, import costs, dates and tracking of a CEG), `ceg_item_custos` (due dates, late fee, freight and import tax per item), `mercari_wishlist`, and the columns `pedidos_mercari.nome_item` / `imagem_url` and `comprovantes.valor_cents`. Use them when building those features.
+
 ### Design System
 
 Tailwind CSS v4 (via `@tailwindcss/postcss`, see `.postcssrc.json`) with OKLCH colors defined in [src/styles.css](src/styles.css). Most styling is Tailwind classes in templates; component `.scss` files only set the host `display` (`block` by default, `contents` for modal/dialog wrappers). Custom utilities in `@layer utilities`:
