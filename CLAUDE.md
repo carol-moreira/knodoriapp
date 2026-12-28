@@ -13,11 +13,11 @@ npm run build:dev    # Build de desenvolvimento (source maps, sem otimização)
 npm run preview      # Build de produção + wrangler dev servindo o resultado
 npm run deploy       # Build + wrangler deploy (Cloudflare Workers)
 npm run lint         # ESLint (typescript-eslint + angular-eslint, templates incluídos)
-npm run vapid        # Gera as chaves do push (uma vez só; ver docs/como-testar.pdf, anexo A)
+npm run vapid        # Gera as chaves do push (uma vez só; ver docs/guia-de-uso-e-testes.pdf, anexo A)
 npm run format       # Prettier (write mode; templates .html usam o parser "angular")
 ```
 
-No test runner is configured. There are no unit or integration tests in the project. The manual test script for every feature (dev and prod) is [docs/como-testar.pdf](docs/como-testar.pdf).
+No test runner is configured. There are no unit or integration tests in the project. The user guide and manual test script (dev and prod) is [docs/guia-de-uso-e-testes.pdf](docs/guia-de-uso-e-testes.pdf); the database, backup, security and LGPD notes are in [docs/banco-de-dados.pdf](docs/banco-de-dados.pdf).
 
 ## Architecture
 
@@ -64,7 +64,7 @@ Real login, run by the Worker ([server/auth/](server/auth/)); the browser never 
 
 Client: [AuthService](src/app/services/auth.service.ts) starts in `status: "loading"`, restores the session with `GET /api/auth/me`, and exposes `user`, `status`, `needsOnboarding`, `signInWithEmail`, `signUpWithEmail`, `signInWithGoogle` (full-page redirect), `completeOnboarding`, `salvarPerfil` (persists), `updateUser` (local only), `signOut`. [sessaoInterceptor](src/app/services/sessao.interceptor.ts) clears the session on any 401 outside `/api/auth/*`. Pure types/helpers (`AuthUser`, `UserRole`, `ROTA_INICIO`, `isValidEmail`, `getPasswordStrength`) live in [src/app/lib/auth.ts](src/app/lib/auth.ts). E-mail verification on sign-up is not built.
 
-**Recuperação de senha**: `/esqueci-senha` → `POST /api/auth/senha/esqueci` (same answer whether or not the account exists; the e-mail goes out in `waitUntil`) → link `/redefinir-senha#token=…` → `POST /api/auth/senha/redefinir` ([server/auth/recuperacao.ts](server/auth/recuperacao.ts)). `senha_tokens` stores only the SHA-256; single use, 1 hour; resetting ends every session and marks the e-mail as verified. E-mails go through Resend ([server/email.ts](server/email.ts)); with no key, only local dev works (link printed in the Worker's terminal). All external services are set up in [docs/como-testar.pdf](docs/como-testar.pdf) (annex A).
+**Recuperação de senha**: `/esqueci-senha` → `POST /api/auth/senha/esqueci` (same answer whether or not the account exists; the e-mail goes out in `waitUntil`) → link `/redefinir-senha#token=…` → `POST /api/auth/senha/redefinir` ([server/auth/recuperacao.ts](server/auth/recuperacao.ts)). `senha_tokens` stores only the SHA-256; single use, 1 hour; resetting ends every session and marks the e-mail as verified. E-mails go through Resend ([server/email.ts](server/email.ts)); with no key, only local dev works (link printed in the Worker's terminal). All external services are set up in [docs/guia-de-uso-e-testes.pdf](docs/guia-de-uso-e-testes.pdf) (annex A).
 
 ### Routing
 

@@ -10,7 +10,7 @@ APP_URL=http://localhost:4200
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
-# As próximas são opcionais no dev. Passo a passo: docs/como-testar.pdf, anexo A
+# As próximas são opcionais no dev. Passo a passo: docs/guia-de-uso-e-testes.pdf, anexo A
 # E-mail (Resend). Sem elas, o link de recuperação de senha aparece no terminal do Worker.
 # RESEND_API_KEY=
 # EMAIL_REMETENTE=KNODORI <oi@seudominio.com.br>
