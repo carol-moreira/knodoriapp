@@ -1,30 +1,12 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { AlertCircle, AtSign, CheckCircle2, Heart, Loader2, Upload } from "lucide-angular";
 import { DIAS_TROCA_USERNAME, type OnboardingData } from "@/lib/auth";
+import { AVATAR_PRESETS, type AvatarPreset } from "@/lib/avatar";
+import { lerImagem } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import { inputCls, labelCls } from "../auth-form.styles";
-
-// ---------------------------------------------------------------------------
-// Avatar presets
-// ---------------------------------------------------------------------------
-
-interface AvatarPreset {
-  id: string;
-  emoji: string;
-  bg: string; // classes Tailwind
-  ring: string; // classes Tailwind para o anel de seleção
-}
-
-const AVATAR_PRESETS: AvatarPreset[] = [
-  { id: "cherry", emoji: "🍒", bg: "bg-rose-100", ring: "ring-rose-400" },
-  { id: "star", emoji: "⭐", bg: "bg-amber-100", ring: "ring-amber-400" },
-  { id: "moon", emoji: "🌙", bg: "bg-indigo-100", ring: "ring-indigo-400" },
-  { id: "flower", emoji: "🌸", bg: "bg-pink-100", ring: "ring-pink-400" },
-  { id: "heart", emoji: "💖", bg: "bg-red-100", ring: "ring-red-400" },
-  { id: "crystal", emoji: "💎", bg: "bg-sky-100", ring: "ring-sky-400" },
-];
 
 @Component({
   selector: "app-onboarding-screen",
@@ -113,25 +95,16 @@ export class OnboardingScreenComponent {
     } ${this.isSelected(preset) ? `ring-2 ${preset.ring} scale-110 shadow-sm` : "ring-1 ring-border hover:scale-105"}`;
   }
 
-  protected handleFileChange(e: Event): void {
+  protected async handleFileChange(e: Event): Promise<void> {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      this.error.set("selecione uma imagem (JPG, PNG, WebP).");
-      return;
-    }
-    // O servidor aceita até ~700 KB (foto guardada no banco até o upload ir para o R2)
-    if (file.size > 700 * 1024) {
-      this.error.set("imagem muito grande. máximo 700 KB.");
-      return;
-    }
     this.error.set("");
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      this.uploadedAvatar.set(ev.target?.result as string);
+    try {
+      this.uploadedAvatar.set(await lerImagem(file));
       this.selectedPreset.set(null);
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      this.error.set((err as Error).message);
+    }
   }
 
   protected async handleSubmit(e: Event): Promise<void> {

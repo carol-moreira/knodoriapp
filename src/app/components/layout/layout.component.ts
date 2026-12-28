@@ -17,25 +17,26 @@ import {
   LogOut,
   Menu,
   MessageCircle,
-  Settings,
   Settings2,
   ShoppingBag,
   Store,
   Truck,
+  User,
   Users,
   type LucideIconData,
 } from "lucide-angular";
 import { filter, map } from "rxjs";
 import type { UserRole } from "@/lib/auth";
+import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { ClaimsService } from "@/services/claims.service";
 import { EnviosService } from "@/services/envios.service";
 import { MensagensService } from "@/services/mensagens.service";
 import { ModeracaoService } from "@/services/moderacao.service";
 import { NotificacoesService } from "@/services/notificacoes.service";
+import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
-import { ProfileSettingsModalComponent } from "../auth/profile-settings-modal/profile-settings-modal.component";
 import { CentralNotificacoesComponent } from "./central-notificacoes/central-notificacoes.component";
 
 // ---------------------------------------------------------------------------
@@ -96,15 +97,6 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   ],
 };
 
-const PRESET_EMOJIS: Record<string, string> = {
-  cherry: "🍒",
-  star: "⭐",
-  moon: "🌙",
-  flower: "🌸",
-  heart: "💖",
-  crystal: "💎",
-};
-
 /** Dropdown alinhado à direita do gatilho, 8px abaixo (align="end", sideOffset={8}). */
 const MENU_POSITION: ConnectedPosition[] = [
   { originX: "end", originY: "bottom", overlayX: "end", overlayY: "top", offsetY: 8 },
@@ -131,7 +123,7 @@ const NAV_PADDING = 8;
     CdkMenuTrigger,
     DialogComponent,
     IconDirective,
-    ProfileSettingsModalComponent,
+    AvatarComponent,
     CentralNotificacoesComponent,
   ],
   templateUrl: "./layout.component.html",
@@ -147,11 +139,10 @@ export class LayoutComponent {
   private readonly moderacao = inject(ModeracaoService);
   private readonly envios = inject(EnviosService);
 
-  protected readonly icons = { Bell, Ellipsis, Heart, Menu, MessageCircle, Settings, LogOut };
+  protected readonly icons = { Bell, Ellipsis, Heart, Menu, MessageCircle, LogOut, User };
   protected readonly menuPosition = MENU_POSITION;
   protected readonly navMaisPosition = NAV_MAIS_POSITION;
 
-  protected readonly profileOpen = signal(false);
   /** Sheet "mais" da barra inferior (celular). */
   protected readonly maisOpen = signal(false);
   /** Central de notificações. */
@@ -248,7 +239,10 @@ export class LayoutComponent {
   protected readonly tituloAtual = computed(() => {
     const item = this.nav().find((i) => this.isActive(i));
     if (item) return item.label;
-    return this.path() === this.mensagensRota() ? "mensagens" : "KNODORI";
+    const path = this.path();
+    if (path === this.mensagensRota()) return "mensagens";
+    if (path.startsWith("/perfil/")) return "perfil";
+    return path === "/preferencias" ? "preferências" : "KNODORI";
   });
 
   protected readonly mensagensRota = computed(() => {
@@ -256,16 +250,8 @@ export class LayoutComponent {
     return user && ROLES_COM_MENSAGENS.includes(user.role) ? ROTA_MENSAGENS : null;
   });
 
-  protected readonly avatar = computed(() => {
-    const user = this.auth.user();
-    if (!user) return null;
-    const avatarUrl = user.avatarUrl;
-    if (avatarUrl && avatarUrl.startsWith("data:"))
-      return { kind: "image" as const, src: avatarUrl };
-    const presetEmoji = avatarUrl ? PRESET_EMOJIS[avatarUrl] : null;
-    if (presetEmoji) return { kind: "emoji" as const, emoji: presetEmoji };
-    return { kind: "initials" as const, initials: user.nome.slice(0, 2).toUpperCase() };
-  });
+  /** Link do próprio perfil (sem o @). */
+  protected readonly meuPerfil = computed(() => rotaPerfil(this.auth.user()?.username ?? ""));
 
   /** Contador no item da navegação. Os caminhos são comuns aos roles: decide pelo role também. */
   protected badge(item: NavItem): number {

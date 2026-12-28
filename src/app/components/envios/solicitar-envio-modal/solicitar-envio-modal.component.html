@@ -1,7 +1,7 @@
 <app-dialog
   [open]="true"
   (openChange)="onOpenChange($event)"
-  contentClass="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-3xl border-t border-border bg-card shadow-2xl animate-in slide-in-from-bottom duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border"
+  contentClass="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-3xl border-t border-border bg-card shadow-2xl animate-in slide-in-from-bottom duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border"
 >
   <div class="flex items-center justify-between border-b border-border/60 px-5 py-4">
     <div class="flex items-center gap-2.5">
@@ -27,7 +27,9 @@
 
   <form
     id="form-envio"
-    class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 no-scrollbar"
+    tabindex="-1"
+    data-foco-inicial
+    class="outline-none min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 no-scrollbar"
     (submit)="$event.preventDefault(); enviar()"
   >
     <ul class="space-y-1 rounded-2xl bg-muted/50 p-3">

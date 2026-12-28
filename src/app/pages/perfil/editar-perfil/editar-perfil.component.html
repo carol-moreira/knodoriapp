@@ -1,0 +1,209 @@
+<app-dialog
+  [open]="true"
+  (openChange)="!$event && fechar()"
+  contentClass="fixed inset-0 z-50 flex flex-col bg-card pt-[env(safe-area-inset-top)] animate-in fade-in duration-150 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:overflow-hidden sm:rounded-3xl sm:border sm:border-border sm:shadow-2xl"
+>
+  <header class="flex shrink-0 items-center gap-3 border-b border-border/60 px-4 py-2.5">
+    <button
+      type="button"
+      aria-label="fechar"
+      (click)="fechar()"
+      class="grid h-10 w-10 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted"
+    >
+      <svg [appIcon]="icons.X" class="h-5 w-5"></svg>
+    </button>
+    <h2 class="min-w-0 flex-1 truncate text-base font-bold">editar perfil</h2>
+    <button
+      type="button"
+      (click)="salvar()"
+      [disabled]="!podeSalvar()"
+      class="h-10 rounded-2xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+    >
+      {{ salvando() ? "salvando…" : "salvar" }}
+    </button>
+  </header>
+
+  @if (erro()) {
+    <p
+      role="alert"
+      class="shrink-0 bg-destructive/10 px-5 py-2.5 text-xs font-medium text-destructive"
+    >
+      {{ erro() }}
+    </p>
+  }
+
+  <div
+    tabindex="-1"
+    data-foco-inicial
+    class="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(1.5rem+env(safe-area-inset-bottom))] outline-none"
+  >
+    <!-- Capa -->
+    <div class="relative h-32 bg-linear-to-br from-primary via-secondary to-accent sm:h-40">
+      @if (form().capaUrl; as capa) {
+        <img [src]="capa" alt="" referrerpolicy="no-referrer" class="h-full w-full object-cover" />
+      }
+      <div class="absolute inset-0 flex items-center justify-center gap-2">
+        <button
+          type="button"
+          aria-label="trocar capa"
+          (click)="capaInput.click()"
+          class="grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white transition hover:bg-black/70"
+        >
+          <svg [appIcon]="icons.ImagePlus" class="h-5 w-5"></svg>
+        </button>
+        @if (form().capaUrl) {
+          <button
+            type="button"
+            aria-label="remover capa"
+            (click)="mudar({ capaUrl: null })"
+            class="grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white transition hover:bg-black/70"
+          >
+            <svg [appIcon]="icons.Trash2" class="h-5 w-5"></svg>
+          </button>
+        }
+      </div>
+      <input
+        #capaInput
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        class="hidden"
+        (change)="escolher($event, 'capaUrl')"
+      />
+    </div>
+
+    <div class="space-y-5 px-5">
+      <!-- Foto -->
+      <div class="flex items-end gap-3">
+        <div class="relative -mt-10">
+          <app-avatar
+            [src]="form().avatarUrl"
+            [nome]="form().nome || '?'"
+            class="h-20 w-20 rounded-3xl text-2xl ring-4 ring-card"
+          />
+          <button
+            type="button"
+            aria-label="trocar foto"
+            (click)="avatarInput.click()"
+            class="absolute -bottom-1 -right-1 grid h-9 w-9 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground"
+          >
+            <svg [appIcon]="icons.Camera" class="h-4 w-4"></svg>
+          </button>
+          <input
+            #avatarInput
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            class="hidden"
+            (change)="escolher($event, 'avatarUrl')"
+          />
+        </div>
+        <div class="pb-1 text-[11px] text-muted-foreground">
+          <p>JPG, PNG, WebP ou GIF · até 700 KB</p>
+          @if (form().avatarUrl) {
+            <button
+              type="button"
+              (click)="mudar({ avatarUrl: null })"
+              class="font-semibold text-primary hover:underline"
+            >
+              remover foto
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="perfil-nome" class="text-xs font-semibold">nome</label>
+        <input
+          id="perfil-nome"
+          type="text"
+          maxlength="80"
+          autocomplete="name"
+          [value]="form().nome"
+          (input)="mudar({ nome: val($event) })"
+          [class]="INPUT_CLS"
+        />
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="perfil-username" class="text-xs font-semibold">&#64;usuário</label>
+        <input
+          id="perfil-username"
+          type="text"
+          maxlength="31"
+          autocapitalize="none"
+          spellcheck="false"
+          [value]="form().username"
+          (input)="onUsername($event)"
+          [disabled]="!!liberadoEm()"
+          aria-describedby="perfil-username-regra"
+          [class]="INPUT_CLS"
+        />
+        @if (usernameErro()) {
+          <p class="text-[11px] text-destructive">{{ usernameErro() }}</p>
+        }
+        <p id="perfil-username-regra" class="text-[11px] text-muted-foreground">
+          @if (liberadoEm(); as data) {
+            você trocou de &#64; há pouco. a próxima troca libera em {{ data }}.
+          } @else {
+            dá para trocar uma vez a cada {{ dias }} dias. o &#64; antigo continua reservado para
+            você.
+          }
+        </p>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="perfil-faves" class="text-xs font-semibold">faves (grupos &amp; idols)</label>
+        <textarea
+          id="perfil-faves"
+          rows="3"
+          maxlength="1000"
+          [value]="form().faves"
+          (input)="mudar({ faves: val($event) })"
+          placeholder="quais são seus faves? idols, grupos, artistas…"
+          [class]="INPUT_CLS + ' resize-none'"
+        ></textarea>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="perfil-wishlist" class="text-xs font-semibold">link da wishlist</label>
+        <input
+          id="perfil-wishlist"
+          type="url"
+          inputmode="url"
+          maxlength="500"
+          [value]="form().wishlistUrl"
+          (input)="mudar({ wishlistUrl: val($event) })"
+          placeholder="https://"
+          [class]="INPUT_CLS"
+        />
+        @if (wishlistErro()) {
+          <p class="text-[11px] text-destructive">{{ wishlistErro() }}</p>
+        }
+      </div>
+
+      <!-- Dados privados -->
+      <section class="space-y-4 rounded-2xl border border-border bg-muted/20 p-4">
+        <p class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <svg [appIcon]="icons.Lock" class="h-3.5 w-3.5 shrink-0"></svg>
+          telefone e e-mail não aparecem no seu perfil público.
+        </p>
+        <div class="space-y-1.5">
+          <label for="perfil-telefone" class="text-xs font-semibold">telefone (WhatsApp)</label>
+          <input
+            id="perfil-telefone"
+            type="tel"
+            maxlength="30"
+            autocomplete="tel"
+            [value]="form().telefone"
+            (input)="mudar({ telefone: val($event) })"
+            placeholder="(11) 90000-0000"
+            [class]="INPUT_CLS"
+          />
+        </div>
+        <div>
+          <p class="text-xs font-semibold">e-mail</p>
+          <p class="mt-1 text-sm text-muted-foreground wrap-anywhere">{{ email }}</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</app-dialog>

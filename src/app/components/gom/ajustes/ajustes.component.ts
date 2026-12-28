@@ -15,7 +15,7 @@ const ABAS: { value: Aba; label: string; icon: LucideIconData }[] = [
 
 /**
  * Rota "/ajustes" — comunidade (admins) e taxas.
- * Perfil e aparência ficam no modal de configurações de perfil (menu do avatar).
+ * Perfil fica em /perfil/:username; senha e aparência, em /preferencias.
  */
 @Component({
   selector: "app-ajustes",

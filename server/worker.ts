@@ -13,6 +13,7 @@ import { rotasAuth } from "./auth/rotas";
 import { rotasCegs } from "./cegs";
 import { ErroHttp, corpo, erro, json, origemPermitida, type WorkerEnv } from "./http";
 import { calcularPreco, PricingInputSchema } from "./pricing-engine";
+import { rotasPerfis } from "./perfis";
 import { TODAS, despachar, rota, type Rota } from "./rotas";
 
 // `Env` (bindings DB e ASSETS) vem de worker-configuration.d.ts, gerado por `npx wrangler types`;
@@ -24,6 +25,7 @@ const ROTAS: Rota[] = [
     json(await calcularPreco(await corpo(request, PricingInputSchema))),
   ),
   ...rotasCegs,
+  ...rotasPerfis,
 ];
 
 export default {

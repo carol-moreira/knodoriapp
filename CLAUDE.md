@@ -60,7 +60,7 @@ Real login, run by the Worker ([server/auth/](server/auth/)); the browser never 
 - Other routes: `GET /api/auth/me`, `POST /api/auth/logout`, `PATCH /api/auth/onboarding`, `PATCH /api/auth/perfil`. Every other `/api` route is declared with `rota(method, path, roles, handler)` in the table of its domain ([server/rotas.ts](server/rotas.ts)), listed in `ROTAS` in [worker.ts](server/worker.ts): `despachar()` answers 401/403 (`exigirRole`) before the handler, which gets `ctx.user` / `ctx.params` and must filter by owner or community (`comunidadeDaSessao(user)`), throwing `naoEncontrado()` (404) for someone else's record. Bodies go through `corpo(request, zodSchema)`; throw `ErroHttp(status, message)` for errors.
 - Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (secret), `APP_URL` (dev only: `http://localhost:4200`). See [.dev.vars.example](.dev.vars.example). Local test accounts: [seeds/contas-de-teste.sql](seeds/contas-de-teste.sql) (local only).
 
-Client: [AuthService](src/app/services/auth.service.ts) starts in `status: "loading"`, restores the session with `GET /api/auth/me`, and exposes `user`, `status`, `needsOnboarding`, `signInWithEmail`, `signUpWithEmail`, `signInWithGoogle` (full-page redirect), `completeOnboarding`, `salvarPerfil` (persists), `updateUser` (local only), `signOut`. [sessaoInterceptor](src/app/services/sessao.interceptor.ts) clears the session on any 401 outside `/api/auth/*`. Pure types/helpers (`AuthUser`, `UserRole`, `ROTA_INICIO`, `isValidEmail`, `getPasswordStrength`) live in [src/app/lib/auth.ts](src/app/lib/auth.ts). Password reset and e-mail verification are not built yet (they need an e-mail provider).
+Client: [AuthService](src/app/services/auth.service.ts) starts in `status: "loading"`, restores the session with `GET /api/auth/me`, and exposes `user`, `status`, `needsOnboarding`, `signInWithEmail`, `signUpWithEmail`, `signInWithGoogle` (full-page redirect), `completeOnboarding`, `salvarPerfil` (persists), `updateUser` (local only), `signOut`. [sessaoInterceptor](src/app/services/sessao.interceptor.ts) clears the session on any 401 outside `/api/auth/*`. Pure types/helpers (`AuthUser`, `UserRole`, `ROTA_INICIO`, `isValidEmail`, `getPasswordStrength`) live in [src/app/lib/auth.ts](src/app/lib/auth.ts). Password reset by e-mail and e-mail verification are not built yet (they need an e-mail provider).
 
 ### Routing
 
@@ -80,7 +80,7 @@ Routes are declared in [src/app/app.routes.ts](src/app/app.routes.ts) (Angular R
 | ADMIN | `/inicio`, `/metricas`, `/usuarios`, `/configuracoes`, `/sistema` (Super Admin) |
 | GOM | `/inicio`, `/cegs`, `/claims`, `/fila`, `/itens`, `/envios`, `/financeiro`, `/membros`, `/ajustes`, `/mensagens` |
 | JOINER | `/inicio`, `/vitrine`, `/claims`, `/compras`, `/envios`, `/cegs`, `/extrato`, `/mensagens` |
-| any logged-in | `/calculadora`, `/mercari` |
+| any logged-in | `/calculadora`, `/mercari`, `/perfil/:username`, `/preferencias` |
 
 ### State Management
 
@@ -88,7 +88,7 @@ Routes are declared in [src/app/app.routes.ts](src/app/app.routes.ts) (Angular R
 - **Mock data** — all data is mock arrays in `lib/*-types.ts` or component model files. Comments marked `// 🔌` flag exact integration points (swap for `HttpClient` calls in a service).
 - **Optimistic local state** — status changes use `signal.update()` + immediate array map. No rollback on error yet.
 - **Forms** — signals with `[value]` + `(input)` (controlled-input style). For `<input type="number">` use `[appNumberValue]` ([NumberValueDirective](src/app/shared/number-value.directive.ts)), which mirrors React's controlled number input semantics. For `<select>`, bind `[selected]` on each `<option>`.
-- **Dialogs** — [DialogComponent](src/app/shared/dialog.component.ts) (`<app-dialog [open] (openChange) contentClass overlayClass>`) replaces Radix Dialog: portal to `<body>` (CDK `DomPortalOutlet`), Esc / overlay click → `openChange(false)`, focus trap (`cdkTrapFocus`), focus restore, body scroll lock. Sync form fields with an `effect` on the `open`/entity inputs.
+- **Dialogs** — [DialogComponent](src/app/shared/dialog.component.ts) (`<app-dialog [open] (openChange) contentClass overlayClass>`) replaces Radix Dialog: portal to `<body>` (CDK `DomPortalOutlet`), Esc / overlay click → `openChange(false)`, focus moved into the dialog on open (mark an inner scroller with `tabindex="-1" data-foco-inicial`), focus trap (`cdkTrapFocus`), focus restore, body scroll lock. Use `dvh`, never `vh`, for heights. Sync form fields with an `effect` on the `open`/entity inputs.
   - Place modal elements **outside** `space-y-*` containers: in React a closed Radix dialog renders no DOM node, but an Angular host element would count as a child and shift the `:last-child` spacing.
 - **Dropdown** — the avatar menu uses Angular CDK Menu (`cdkMenuTriggerFor`, `cdkMenu`, `cdkMenuItem`). Requires `@angular/cdk/overlay-prebuilt.css` (already in `angular.json` styles).
 
@@ -161,9 +161,11 @@ Font stack: `SF Pro Rounded`, `Nunito`, `Quicksand`.
 
 The official icon/logo lives at `public/images/init/icon.png` (served at `/images/init/icon.png`); it is also the favicon, apple-touch-icon and og:image. It renders in the header and auth screen. If it fails to load, a Heart icon fallback is shown automatically.
 
-### Profile Settings
+### Perfil público & preferências
 
-[profile-settings-modal](src/app/components/auth/profile-settings-modal/profile-settings-modal.component.ts) — opened from the avatar dropdown in the header. Saves via `AuthService.updateUser()`. Fields: nome, username, telefone, faves (textarea), wishlistUrl, avatarUrl (base64 upload). It also hosts the appearance settings (`AparenciaSettingsComponent`: mode + color theme) for every role. GOM settings that aren't profile live on `/ajustes` ([ajustes](src/app/components/gom/ajustes/ajustes.component.ts), tabs via `?aba=`: comunidade & admins (default), taxas; the old `/gom/taxas` redirects there). The avatar menu only has "configurações de perfil" and "sair" — ajustes is reached through the nav.
+`/perfil/:username` (no `@`, [perfil.page](src/app/pages/perfil/perfil.page.ts)) shows the public profile from `GET /api/perfis/:username` ([server/perfis.ts](server/perfis.ts); type `PerfilPublico` in [perfil.ts](src/app/lib/perfil.ts)). The response never has e-mail, phone, role, status or purchases; suspended, un-onboarded and unknown accounts give the same 404, and an old @ returns the current profile. The owner edits in `EditarPerfilComponent` (full screen on phones; `canDeactivate` + confirm before discarding), saved by `AuthService.salvarPerfil()`. The cover lives in `perfil_capas` (not in `users`: D1 rows are limited to 2 MB). Appearance and password live in `/preferencias` (all roles). Onboarding has a mandatory password step for accounts without one (`AuthUser.temSenha`, `POST /api/auth/senha`, `SenhaFormComponent`).
+
+Always render people with the shared components: `<app-avatar [src] [nome] class="h-8 w-8 rounded-xl">` (photo, preset emoji or initials) and `<app-link-perfil [username]>` for an @ (never inside a button or another link).
 
 ### Deletions need confirmation
 

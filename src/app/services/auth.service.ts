@@ -12,7 +12,7 @@ interface SessaoResposta {
 /** Campos do perfil que a própria usuária edita (PATCH /api/auth/perfil). */
 export type PerfilEditavel = Partial<
   Pick<AuthUser, "nome" | "username" | "telefone" | "faves" | "wishlistUrl">
-> & { avatarUrl?: string | null };
+> & { avatarUrl?: string | null; capaUrl?: string | null };
 
 /** Mensagem do servidor ({ message }) ou um texto padrão. */
 export function mensagemDeErro(err: unknown, padrao: string): string {

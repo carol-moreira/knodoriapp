@@ -3,6 +3,7 @@ import { Router, type Route, type Routes } from "@angular/router";
 import type { UserRole } from "@/lib/auth";
 import { MOCK_API_KEYS, MOCK_CHART_DATA, MOCK_DB_STATUS, MOCK_LOGS } from "@/lib/admin-types";
 import { MOCK_JOINERS } from "@/lib/gom-types";
+import type { PerfilPage } from "./pages/perfil/perfil.page";
 import { paraRoles } from "./services/acesso.guard";
 import type { RouteSeo } from "./services/seo-title.strategy";
 
@@ -62,6 +63,20 @@ export const routes: Routes = [
   area(
     ["ADMIN", "GOM", "JOINER"],
     [
+      {
+        path: "perfil/:username",
+        title: "perfil · KNODORI",
+        data: { seo: seo("perfil na KNODORI.") },
+        canDeactivate: [(p: PerfilPage) => p.podeSair()],
+        loadComponent: () => import("./pages/perfil/perfil.page").then((m) => m.PerfilPage),
+      },
+      {
+        path: "preferencias",
+        title: "preferências · KNODORI",
+        data: { seo: seo("aparência e senha da sua conta.") },
+        loadComponent: () =>
+          import("./pages/preferencias/preferencias.page").then((m) => m.PreferenciasPage),
+      },
       {
         path: "calculadora",
         title: "calculadora · KNODORI",

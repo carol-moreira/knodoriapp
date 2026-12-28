@@ -1,0 +1,12 @@
+@if (foto(); as src) {
+  <!-- no-referrer: o Google recusa as fotos dele quando recebe a origem do app -->
+  <img
+    [src]="src"
+    alt=""
+    referrerpolicy="no-referrer"
+    class="h-full w-full object-cover"
+    (error)="falhou.set(src)"
+  />
+} @else {
+  {{ preset()?.emoji ?? iniciais() }}
+}

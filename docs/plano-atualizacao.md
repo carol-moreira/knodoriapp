@@ -259,8 +259,8 @@ Situação: pendente · em andamento · concluída · bloqueada
 | 0 · Preparação | concluída | 62dfb62, c7295df | Testado: lint, build, migrações locais, login por API dos 3 roles e das 2 comunidades. Backup do banco local feito antes. |
 | 1 · URLs e acesso | concluída | c30fdf4 | Testado no Chrome (build de produção + Worker local): 404 por role, tela certa por role, recarregar, troca de conta, URLs antigas com query, notificações, /api/pricing sem sessão. Não testado aqui: role alterado no servidor com o app aberto (conferido na etapa 7). |
 | 2 · Política de @ | concluída | 2a6053e | Testado pela API: segunda troca no prazo, 6 trocas simultâneas (só 1 passa), @ antigo reservado (perfil e onboarding), volta ao @ antigo, maiúsculas livres, onboarding não repete. |
-| 3 · Senha Google | pendente | | |
-| 4 · Perfil e scroll | pendente | | |
+| 3 · Senha Google | concluída | 634187f | Testado: API (senha simultânea, limite, sessões derrubadas), tela completa com conta só-Google simulada, e o callback do Google com o servidor do Google simulado (senha mantida ao voltar pelo Google; anulada se o e-mail nunca foi verificado). Não testado: login real com o Google, que exige uma pessoa. |
+| 4 · Perfil e scroll | concluída | feat: página de perfil | Testado: campos exatos da API, 404 iguais, wishlist/capa inválidas, edição em 360×640 e 1280×480, voltar com alterações, @ antigo, /perfil/ana.k no ng serve e no build, 10 combinações de tema. Não testado: iPhone/Safari real. |
 | 5 · Links de perfil | pendente | | |
 | 6 · Cerejas | pendente | | |
 | 7 · Admin | pendente | | |
@@ -281,5 +281,9 @@ Situação: pendente · em andamento · concluída · bloqueada
 - Etapa 1: um 403 da API faz o app reler a sessão; se o role mudou, a tela reage na hora.
 - Etapa 2: se o @ é recusado, nenhum outro campo enviado junto é salvo.
 - Etapa 2: `PATCH /api/auth/perfil` recusa contas que ainda não concluíram o onboarding.
+- Etapa 4: a causa do bug de scroll estava em três pontos: o foco não entrava no diálogo (teclado não rolava), o cabeçalho `sticky` não tinha z-index (a foto passava por cima) e `90vh` ignorava a barra do navegador no celular. Corrigido em `DialogComponent` e em todos os diálogos.
+- Etapa 4: aparência e senha ficam em `/preferencias`, porque `/configuracoes` já é a página do admin.
+- Etapa 4: wishlists antigas que eram só nome de arquivo foram apagadas pela migração 0005 (não abriam nada).
+- Etapa 4: a capa fica em tabela própria (`perfil_capas`), para não passar do limite de 2 MB por linha do D1.
 
 ### Pendências para a Carol

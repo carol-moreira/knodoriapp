@@ -6,12 +6,13 @@
  *   POST  /api/auth/logout                                        → encerra a sessão
  *   GET   /api/auth/me                                            → { user, needsOnboarding } | 401
  *   PATCH /api/auth/onboarding       { nome, username, avatarUrl? }
- *   PATCH /api/auth/perfil           { nome?, username?, avatarUrl?, telefone?, faves?, wishlistUrl? }
+ *   PATCH /api/auth/perfil           { nome?, username?, avatarUrl?, telefone?, faves?, wishlistUrl?, capaUrl? }
  *   POST  /api/auth/senha            { novaSenha, senhaAtual? }   → cria ou troca a senha
  *   GET   /api/auth/google  ·  GET /api/auth/google/callback
  */
 
 import { z } from "zod";
+import { linkHttp } from "../../src/app/lib/perfil";
 import { agoraIso, erro, ipDe, json, lerCorpo, type WorkerEnv } from "../http";
 import { conferirSenha, gastarTempoDeSenha, gerarHashSenha } from "./cripto";
 import { callbackGoogle, iniciarGoogle, usernameProvisorio } from "./google";
@@ -55,14 +56,25 @@ const username = z
 const MAX_AVATAR = 1_000_000;
 const avatarUrl = z
   .string()
-  .max(MAX_AVATAR, "a foto é grande demais. use uma imagem de até 700 KB.")
+  .max(MAX_AVATAR, "a imagem é grande demais. use uma de até 700 KB.")
   .refine(
     (v) =>
       /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v) ||
       /^https:\/\/[^\s"'<>]+$/.test(v) ||
       /^[a-z0-9_-]{1,40}$/.test(v), // id de avatar pronto (onboarding)
-    "foto de perfil inválida.",
+    "imagem inválida.",
   );
+
+/** A capa aceita as mesmas imagens do avatar, menos os avatares prontos. */
+const capaUrl = avatarUrl.refine((v) => !/^[a-z0-9_-]{1,40}$/.test(v), "imagem de capa inválida.");
+
+const linkOpcional = z
+  .string()
+  .trim()
+  .max(500, "máximo de 500 caracteres.")
+  .refine((v) => !v || linkHttp(v), "a wishlist precisa ser um link que começa com https://")
+  .transform((v) => v || null)
+  .nullable();
 
 const textoOpcional = (max: number) =>
   z
@@ -86,7 +98,8 @@ const PerfilSchema = z
     avatarUrl: avatarUrl.nullable(),
     telefone: textoOpcional(30),
     faves: textoOpcional(1000),
-    wishlistUrl: textoOpcional(500),
+    wishlistUrl: linkOpcional,
+    capaUrl: capaUrl.nullable(),
   })
   .partial();
 
@@ -299,6 +312,24 @@ async function salvarPerfil(request: Request, env: WorkerEnv, sessao: SessaoAtua
         id,
         ...(username === undefined ? [] : [username]),
       ),
+    );
+  }
+
+  const { capaUrl } = corpo.data;
+  if (capaUrl !== undefined) {
+    const dona = `SELECT id FROM users WHERE id = ?1 AND (?2 IS NULL OR username = ?2)`;
+    comandos.push(
+      capaUrl === null
+        ? env.DB.prepare(`DELETE FROM perfil_capas WHERE user_id = (${dona})`).bind(
+            id,
+            username ?? null,
+          )
+        : env.DB.prepare(
+            `INSERT INTO perfil_capas (user_id, imagem, atualizado_em)
+             SELECT id, ?3, ?4 FROM (${dona}) WHERE true
+             ON CONFLICT(user_id) DO UPDATE SET
+               imagem = excluded.imagem, atualizado_em = excluded.atualizado_em`,
+          ).bind(id, username ?? null, capaUrl, agora),
     );
   }
 

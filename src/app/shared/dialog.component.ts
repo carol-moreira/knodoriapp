@@ -4,8 +4,10 @@ import { DOCUMENT } from "@angular/common";
 import {
   Component,
   DestroyRef,
+  Injector,
   TemplateRef,
   ViewContainerRef,
+  afterNextRender,
   effect,
   inject,
   input,
@@ -28,7 +30,9 @@ const openStack: DialogComponent[] = [];
  * Comportamento equivalente ao Radix:
  *  - renderiza em portal no <body> (escapa de containing blocks como backdrop-blur);
  *  - Esc e clique no overlay emitem openChange(false);
- *  - foco preso dentro do conteúdo e devolvido ao elemento anterior ao fechar;
+ *  - o foco entra no diálogo ao abrir (senão o teclado não rola o conteúdo), fica preso nele e
+ *    volta ao elemento anterior ao fechar. Se quem rola é um elemento interno, marque-o com
+ *    `tabindex="-1" data-foco-inicial`;
  *  - scroll do <body> bloqueado enquanto aberto.
  */
 @Component({
@@ -47,6 +51,7 @@ export class DialogComponent {
   private readonly tpl = viewChild.required<TemplateRef<unknown>>("tpl");
   private readonly vcr = inject(ViewContainerRef);
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
 
   private outlet: DomPortalOutlet | null = null;
   private host: HTMLElement | null = null;
@@ -87,6 +92,16 @@ export class DialogComponent {
     }
     openStack.push(this);
     this.document.addEventListener("keydown", this.onKeydown);
+    afterNextRender({ write: () => this.focarConteudo() }, { injector: this.injector });
+  }
+
+  /** Leva o foco para dentro, a menos que algum campo do conteúdo já o tenha pedido. */
+  private focarConteudo(): void {
+    if (!this.host || this.host.contains(this.document.activeElement)) return;
+    const alvo =
+      this.host.querySelector<HTMLElement>("[data-foco-inicial]") ??
+      this.host.querySelector<HTMLElement>("[role=dialog]");
+    alvo?.focus({ preventScroll: true });
   }
 
   private detach(): void {
