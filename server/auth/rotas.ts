@@ -19,8 +19,10 @@ import { cookieApagado, criarSessao, encerrarSessao, lerSessao, type SessaoAtual
 import {
   buscarPorEmail,
   buscarPorId,
+  limiteTrocaUsername,
   montarSessaoUsuaria,
   registrarAcesso,
+  usernameLiberadoEm,
   vincularConvites,
 } from "./usuario";
 
@@ -168,20 +170,33 @@ async function entrar(request: Request, env: WorkerEnv, url: URL) {
   return respostaDaConta(env, row.id, [await criarSessao(request, env, url, row.id)]);
 }
 
+const MSG_USERNAME = "esse @ já está em uso. escolha outro.";
+
+/** O @ (parâmetro ?1) não é o antigo de outra conta (parâmetro ?2 = a própria). */
+const NAO_RESERVADO = `NOT EXISTS
+  (SELECT 1 FROM username_historico h WHERE h.de = ?1 AND h.user_id <> ?2)`;
+
 async function onboarding(request: Request, env: WorkerEnv, sessao: SessaoAtual) {
+  const jaFeito = () => erro(409, "seu perfil já foi configurado. edite pela página de perfil.");
+  if (sessao.row.onboarding_ok) return jaFeito();
+
   const corpo = await lerCorpo(request, OnboardingSchema);
   if (!corpo.ok) return corpo.resposta;
   const { nome, username, avatarUrl } = corpo.data;
   try {
-    await env.DB.prepare(
-      `UPDATE users SET nome = ?, username = ?, avatar_url = COALESCE(?, avatar_url),
-              onboarding_ok = 1, atualizado_em = ?
-        WHERE id = ?`,
+    const { meta } = await env.DB.prepare(
+      `UPDATE users SET username = ?1, nome = ?3, avatar_url = COALESCE(?4, avatar_url),
+              onboarding_ok = 1, atualizado_em = ?5
+        WHERE id = ?2 AND onboarding_ok = 0 AND ${NAO_RESERVADO}`,
     )
-      .bind(nome, username, avatarUrl ?? null, agoraIso(), sessao.user.id)
+      .bind(username, sessao.user.id, nome, avatarUrl ?? null, agoraIso())
       .run();
+    if (!meta.changes) {
+      const atual = await buscarPorId(env.DB, sessao.user.id);
+      return atual?.onboarding_ok ? jaFeito() : erro(409, MSG_USERNAME);
+    }
   } catch (e) {
-    if (violouUnico(e, "users.username")) return erro(409, "esse @ já está em uso. escolha outro.");
+    if (violouUnico(e, "users.username")) return erro(409, MSG_USERNAME);
     throw e;
   }
   return respostaDaConta(env, sessao.user.id);
@@ -189,36 +204,83 @@ async function onboarding(request: Request, env: WorkerEnv, sessao: SessaoAtual)
 
 const COLUNA_PERFIL = {
   nome: "nome",
-  username: "username",
   avatarUrl: "avatar_url",
   telefone: "telefone",
   faves: "faves",
   wishlistUrl: "wishlist_url",
 } as const;
 
+/**
+ * Salva os campos enviados numa transação só: se o @ for recusado, nada é gravado.
+ *
+ * Troca de @: a regra dos 30 dias e a reserva são conferidas dentro do próprio UPDATE, então
+ * requisições simultâneas não passam juntas. O mesmo @ (inclusive só mudando maiúsculas) não
+ * conta como troca.
+ */
 async function salvarPerfil(request: Request, env: WorkerEnv, sessao: SessaoAtual) {
+  if (!sessao.row.onboarding_ok) return erro(403, "conclua o seu cadastro primeiro.");
   const corpo = await lerCorpo(request, PerfilSchema);
   if (!corpo.ok) return corpo.resposta;
 
+  const id = sessao.user.id;
+  const agora = agoraIso();
+  const { username } = corpo.data;
   const campos = (Object.keys(COLUNA_PERFIL) as (keyof typeof COLUNA_PERFIL)[]).filter(
     (k) => corpo.data[k] !== undefined,
   );
+  const comandos: D1PreparedStatement[] = [];
+
+  if (username !== undefined) {
+    const podeTrocar = `(username_trocado_em IS NULL OR username_trocado_em <= ?3)
+      AND ${NAO_RESERVADO}`;
+    comandos.push(
+      env.DB.prepare(
+        `INSERT INTO username_historico (id, user_id, de, para, em)
+         SELECT ?4, id, username, ?1, ?5 FROM users
+          WHERE id = ?2 AND username <> ?1 AND ${podeTrocar}`,
+      ).bind(username, id, limiteTrocaUsername(), crypto.randomUUID(), agora),
+      env.DB.prepare(
+        `UPDATE users SET
+            username_trocado_em = CASE WHEN username = ?1 THEN username_trocado_em ELSE ?4 END,
+            username = ?1
+          WHERE id = ?2 AND (username = ?1 OR (${podeTrocar}))`,
+      ).bind(username, id, limiteTrocaUsername(), agora),
+    );
+  }
   if (campos.length) {
-    try {
-      await env.DB.prepare(
+    // Com troca de @ no mesmo pedido, só grava o resto se o @ foi aceito
+    const seUsername = username === undefined ? "" : " AND username = ?";
+    comandos.push(
+      env.DB.prepare(
         `UPDATE users SET ${campos.map((k) => `${COLUNA_PERFIL[k]} = ?`).join(", ")},
-                atualizado_em = ? WHERE id = ?`,
-      )
-        .bind(...campos.map((k) => corpo.data[k] ?? null), agoraIso(), sessao.user.id)
-        .run();
-    } catch (e) {
-      if (violouUnico(e, "users.username")) {
-        return erro(409, "esse @ já está em uso. escolha outro.");
+                atualizado_em = ? WHERE id = ?${seUsername}`,
+      ).bind(
+        ...campos.map((k) => corpo.data[k] ?? null),
+        agora,
+        id,
+        ...(username === undefined ? [] : [username]),
+      ),
+    );
+  }
+
+  if (comandos.length) {
+    try {
+      const resultados = await env.DB.batch(comandos);
+      if (username !== undefined && !resultados[1].meta.changes) {
+        const atual = await buscarPorId(env.DB, id);
+        const libera = atual && usernameLiberadoEm(atual);
+        if (!libera) return erro(409, MSG_USERNAME);
+        const data = new Date(libera).toLocaleDateString("pt-BR", {
+          timeZone: "America/Sao_Paulo",
+        });
+        return erro(409, `você já trocou de @ há pouco tempo. a próxima troca libera em ${data}.`);
       }
+    } catch (e) {
+      if (violouUnico(e, "users.username")) return erro(409, MSG_USERNAME);
       throw e;
     }
   }
-  return respostaDaConta(env, sessao.user.id);
+  return respostaDaConta(env, id);
 }
 
 // ---------------------------------------------------------------------------

@@ -7,6 +7,9 @@ import type { PapelComunidade } from "./comunidade-types";
 
 export type UserRole = "ADMIN" | "GOM" | "JOINER";
 
+/** Intervalo mínimo entre duas trocas de @ (a escolha no cadastro não conta). */
+export const DIAS_TROCA_USERNAME = 30;
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -17,6 +20,8 @@ export interface AuthUser {
   telefone?: string;
   faves?: string;
   wishlistUrl?: string;
+  /** Data (ISO) em que a próxima troca de @ será liberada; ausente se já pode trocar. */
+  usernameLiberadoEm?: string;
   // Só para role GOM — dona ou admin da comunidade
   /** Conta da GOM dona da comunidade (escopo dos dados). Igual a `id` para a dona. */
   gomId?: string;

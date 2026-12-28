@@ -52,7 +52,7 @@
               <svg [appIcon]="icons.Upload" class="h-3.5 w-3.5"></svg>
               {{ uploadedAvatar() ? "trocar foto" : "fazer upload" }}
             </button>
-            <p class="text-[10px] text-muted-foreground">JPG, PNG ou WebP · máx. 4 MB</p>
+            <p class="text-[10px] text-muted-foreground">JPG, PNG ou WebP · máx. 700 KB</p>
           </div>
           <input
             #fileInput
@@ -138,7 +138,7 @@
           </p>
         }
         <p class="text-[10px] text-muted-foreground">
-          letras, números, _ e . · não pode mudar depois (por enquanto)
+          letras, números, _ e . · depois, só dá para trocar uma vez a cada {{ diasTroca }} dias
         </p>
       </div>
 

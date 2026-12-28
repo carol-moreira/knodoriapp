@@ -2,7 +2,7 @@
  * Usuária autenticada: leitura do banco no formato AuthUser que o Angular usa.
  */
 
-import type { AuthUser, UserRole } from "../../src/app/lib/auth";
+import { DIAS_TROCA_USERNAME, type AuthUser, type UserRole } from "../../src/app/lib/auth";
 import type { PapelComunidade } from "../../src/app/lib/comunidade-types";
 
 /** Colunas de `users` que a autenticação lê. */
@@ -10,6 +10,7 @@ export interface UserRow {
   id: string;
   email: string;
   username: string;
+  username_trocado_em: string | null;
   nome: string;
   role: UserRole;
   status: "ATIVO" | "SUSPENSO";
@@ -24,8 +25,21 @@ export interface UserRow {
 }
 
 export const COLUNAS_USER =
-  "id, email, username, nome, role, status, avatar_url, telefone, faves, wishlist_url, " +
+  "id, email, username, username_trocado_em, nome, role, status, avatar_url, telefone, faves, wishlist_url, " +
   "onboarding_ok, password_hash, google_sub, email_verificado";
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+/** Trocas feitas depois deste instante ainda bloqueiam uma nova. */
+export const limiteTrocaUsername = () =>
+  new Date(Date.now() - DIAS_TROCA_USERNAME * DIA_MS).toISOString();
+
+/** Quando a próxima troca de @ será liberada; undefined se já pode trocar. */
+export function usernameLiberadoEm(row: Pick<UserRow, "username_trocado_em">): string | undefined {
+  if (!row.username_trocado_em) return undefined;
+  const libera = Date.parse(row.username_trocado_em) + DIAS_TROCA_USERNAME * DIA_MS;
+  return libera > Date.now() ? new Date(libera).toISOString() : undefined;
+}
 
 interface EquipeRow {
   papel: PapelComunidade;
@@ -47,6 +61,7 @@ export const buscarPorEmail = (db: D1Database, email: string) =>
 
 /** Monta o AuthUser (com comunidade e papel, para GOM) a partir da linha de `users`. */
 export async function montarSessaoUsuaria(db: D1Database, row: UserRow): Promise<SessaoUsuaria> {
+  const liberadoEm = usernameLiberadoEm(row);
   const user: AuthUser = {
     id: row.id,
     email: row.email,
@@ -57,6 +72,7 @@ export async function montarSessaoUsuaria(db: D1Database, row: UserRow): Promise
     ...(row.telefone ? { telefone: row.telefone } : {}),
     ...(row.faves ? { faves: row.faves } : {}),
     ...(row.wishlist_url ? { wishlistUrl: row.wishlist_url } : {}),
+    ...(liberadoEm ? { usernameLiberadoEm: liberadoEm } : {}),
   };
 
   if (row.role === "GOM") {

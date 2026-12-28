@@ -1,6 +1,6 @@
 import { Component, computed, inject, output, signal } from "@angular/core";
 import { AlertCircle, AtSign, CheckCircle2, Heart, Loader2, Upload } from "lucide-angular";
-import type { OnboardingData } from "@/lib/auth";
+import { DIAS_TROCA_USERNAME, type OnboardingData } from "@/lib/auth";
 import { AuthService } from "@/services/auth.service";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
@@ -42,6 +42,7 @@ export class OnboardingScreenComponent {
   protected readonly inputCls = inputCls;
   protected readonly val = inputValue;
   protected readonly presets = AVATAR_PRESETS;
+  protected readonly diasTroca = DIAS_TROCA_USERNAME;
 
   protected readonly nome = signal(this.auth.user()?.nome ?? "");
   protected readonly username = signal("");
