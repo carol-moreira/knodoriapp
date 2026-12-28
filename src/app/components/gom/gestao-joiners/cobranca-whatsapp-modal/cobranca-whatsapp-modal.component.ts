@@ -1,21 +1,25 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from "@angular/core";
 import { CheckCircle2, ExternalLink, Phone, Send, X } from "lucide-angular";
 import { AuthService } from "@/services/auth.service";
+import { CobrancasService } from "@/services/cobrancas.service";
 import {
-  CobrancasService,
   TIPO_DEBITO_META,
   brl,
   mensagemCobranca,
   telefoneWhatsApp,
   type Debito,
   type Devedor,
-} from "@/services/cobrancas.service";
+} from "@/lib/financeiro-types";
+import { erroDe } from "@/services/api.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { inputValue } from "@/shared/dom";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 import { IconDirective } from "@/shared/icon.directive";
 
-/** GOM escolhe o que cobrar (itens / frete / taxas) e envia a cobrança pelo WhatsApp. */
+/**
+ * GOM escolhe o que cobrar (itens / frete / taxas). A cobrança é registrada e a joiner é avisada
+ * no app; a mensagem abre pronta no WhatsApp da própria GOM.
+ */
 @Component({
   selector: "app-cobranca-whatsapp-modal",
   imports: [LinkPerfilComponent, DialogComponent, IconDirective],
@@ -70,7 +74,7 @@ export class CobrancaWhatsappModalComponent {
   });
 
   protected readonly podeEnviar = computed(
-    () => !!this.telefone() && this.debitosSelecionados().length > 0 && !!this.mensagem().trim(),
+    () => this.debitosSelecionados().length > 0 && !!this.mensagem().trim(),
   );
 
   protected readonly sending = signal(false);
@@ -94,33 +98,24 @@ export class CobrancaWhatsappModalComponent {
     }
   }
 
-  protected async enviar(): Promise<void> {
+  protected async registrar(): Promise<void> {
     const devedor = this.devedor();
-    if (!devedor || !this.podeEnviar()) return;
+    if (!devedor || !this.podeEnviar() || this.sending() || this.sent()) return;
     this.sending.set(true);
-    this.erro.set("");
-    try {
-      await this.cobrancas.enviarWhatsApp(devedor, this.debitosSelecionados(), this.mensagem());
-      this.sent.set(true);
-      setTimeout(() => this.onOpenChange(false), 1100);
-    } catch {
-      this.erro.set("não foi possível enviar pelo WhatsApp. tente abrir no seu WhatsApp.");
-    } finally {
-      this.sending.set(false);
-    }
+    const ids = this.debitosSelecionados().map((d) => d.id);
+    const erro = await erroDe(
+      this.cobrancas.registrar(devedor.joinerId, ids, this.mensagem().trim()),
+    );
+    this.sending.set(false);
+    this.erro.set(erro ?? "");
+    if (erro) return;
+    this.sent.set(true);
+    setTimeout(() => this.onOpenChange(false), 1100);
   }
 
-  /** Enviada manualmente pelo WhatsApp da GOM — só registra e avisa a joiner no app. */
-  protected registrarManual(): void {
-    const devedor = this.devedor();
-    if (!devedor || !this.podeEnviar()) return;
-    const debitos = this.debitosSelecionados();
-    const mensagem = this.mensagem();
-    // Depois do clique: o link precisa continuar no DOM para o navegador abrir o WhatsApp
-    setTimeout(() => {
-      this.cobrancas.registrar(devedor, debitos, mensagem);
-      this.onOpenChange(false);
-    });
+  /** Depois do clique: o link precisa continuar no DOM para o navegador abrir o WhatsApp. */
+  protected registrarComWhatsApp(): void {
+    setTimeout(() => void this.registrar());
   }
 
   protected fmtDate(iso: string): string {

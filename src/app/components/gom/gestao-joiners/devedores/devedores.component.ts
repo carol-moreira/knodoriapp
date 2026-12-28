@@ -1,11 +1,8 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { CheckCircle2, CircleAlert, Clock, Send } from "lucide-angular";
-import {
-  CobrancasService,
-  TIPO_DEBITO_META,
-  brl,
-  type Devedor,
-} from "@/services/cobrancas.service";
+import { TIPO_DEBITO_META, brl, type Devedor } from "@/lib/financeiro-types";
+import { CobrancasService } from "@/services/cobrancas.service";
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { CobrancaWhatsappModalComponent } from "../cobranca-whatsapp-modal/cobranca-whatsapp-modal.component";
@@ -21,6 +18,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
     IconDirective,
     CobrancaWhatsappModalComponent,
     AssinaturaComponent,
+    EstadoListaComponent,
   ],
   templateUrl: "./devedores.component.html",
   styleUrl: "./devedores.component.scss",

@@ -80,10 +80,15 @@ export class PedidosMercariService {
     });
   }
 
-  /** Muda a etapa. "compra confirmada" passa por `confirmarCompra`. */
-  async alterarStatus(id: string, status: MercariStatus, comprovante?: File): Promise<void> {
+  /** Muda a etapa (`mensagem` = comunicado no aviso de pago). "compra confirmada" passa por `confirmarCompra`. */
+  async alterarStatus(
+    id: string,
+    status: MercariStatus,
+    comprovante?: File,
+    mensagem?: string,
+  ): Promise<void> {
     if (comprovante) await this.enviarComprovante(id, comprovante);
-    await this.api.post(`/api/pedidos/${id}/status`, { status });
+    await this.api.post(`/api/pedidos/${id}/status`, { status, mensagem });
   }
 
   /** Confirma a compra com os proofs e coloca o pedido na caixa ("NOVA" abre a próxima). */

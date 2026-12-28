@@ -17,7 +17,7 @@ import {
 } from "lucide-angular";
 import { ITEM_META, type ItemKey, type SolicitacaoGOM } from "@/lib/gom-types";
 import { AuthService } from "@/services/auth.service";
-import { CegsService } from "@/services/cegs.service";
+import { ExtratoService } from "@/services/extrato.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { IconDirective } from "@/shared/icon.directive";
 
@@ -73,7 +73,7 @@ function lerOcultarValores(): boolean {
 export class JoinerDashboardComponent {
   protected readonly auth = inject(AuthService);
   private readonly pedidos = inject(PedidosMercariService);
-  private readonly cegs = inject(CegsService);
+  private readonly extrato = inject(ExtratoService);
 
   protected readonly icons = { ChevronRight, CreditCard, Eye, EyeOff, Gem, Package, Truck };
 
@@ -96,17 +96,9 @@ export class JoinerDashboardComponent {
 
   protected readonly metricCards = computed<MetricCard[]>(() => {
     const pedidos = this.meusPedidos();
-    const userId = this.auth.user()?.id ?? "";
     const ativos = pedidos.filter((s) => s.status !== "ENVIO_LIBERADO").length;
     const aguardando = this.pagamentosAguardando().length;
     const finalizados = pedidos.length - ativos;
-    // Pedidos + frete/taxas de cada caixa em que a joiner tem itens
-    const caixas = new Set(pedidos.map((s) => s.cegId).filter((id): id is string => !!id));
-    const fretes = [...caixas].reduce(
-      (t, id) => t + (this.cegs.porId(id)?.cobranca?.porJoiner[userId] ?? 0),
-      0,
-    );
-    const total = pedidos.reduce((t, s) => t + s.valorBrl, 0) + fretes;
 
     return [
       {
@@ -142,7 +134,7 @@ export class JoinerDashboardComponent {
       {
         icon: TrendingUp,
         label: "total movimentado",
-        value: brl(total),
+        value: brl(this.extrato.totalPago()),
         money: true,
         to: "/extrato",
         accent: "neutral",

@@ -279,8 +279,8 @@ Situação: pendente · em andamento · concluída · bloqueada
 | 9 · CEGs e itens              | concluída | 2969d2b          | Testado: 88 checagens de API (401/403/404 nas 2 comunidades, códigos únicos com criações simultâneas, mesmo item do banco disputado por 3 CEGs, pagamentos simultâneos) e fluxo na tela com persistência.                                                                                                      |
 | 10 · Comprovantes e claims    | concluída | 2969d2b          | Testado: 58 checagens de API (corrida de claims de 3 joiners, decisões simultâneas, privacidade, tipo e tamanho de arquivo, download por outra joiner e outra GOM, cron) e fluxo ao vivo com GOM no computador e joiner no celular. Não testado: bucket R2 real.                                               |
 | 11 · Mercari e repasses       | concluída | eb04a54          | Testado: 115 checagens de API (401/403/404 nas 2 comunidades, preço forjado, link e arquivo inválidos, caixas/fechamentos/cobranças/repasses simultâneos, rateio no centavo) e o fluxo na tela (calculadora no celular, fila, compra com proof, repasse). Não testado: bucket R2 real.                         |
-| 12 · Envios                   | concluída | (este)           | Testado: 80 checagens de API (401/403/404 nas 2 comunidades, todas as transições fora de ordem, pedidos e avaliações simultâneos, retirada, cancelamento) e o ciclo inteiro na tela, com joiner no celular e GOM no computador. Não testado: bucket R2 real.                                                   |
-| 13 · Financeiro               | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
+| 12 · Envios                   | concluída | 5255cb2          | Testado: 80 checagens de API (401/403/404 nas 2 comunidades, todas as transições fora de ordem, pedidos e avaliações simultâneos, retirada, cancelamento) e o ciclo inteiro na tela, com joiner no celular e GOM no computador. Não testado: bucket R2 real.                                                   |
+| 13 · Financeiro               | concluída | (este commit)    | Testado: 30 checagens de API (401/403/404, duas comunidades, débito de outra joiner, cobrança dupla simultânea, totais iguais aos do banco) e na tela: extrato no celular, cobrança e liberação de pagamento com comunicado no computador. Não testado: abrir o WhatsApp de verdade (só o link foi conferido). |
 | 14 · Mensagens e notificações | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
 | 15 · Revisão final            | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
 
@@ -316,6 +316,10 @@ Situação: pendente · em andamento · concluída · bloqueada
 - Etapa 11: 'minhas CEGs' inclui também as CEGs em que a joiner tem claim confirmado (as notificações já levavam para lá).
 - Etapa 12: item com repasse em análise não aparece como pronto para envio, e cada envio leva itens de uma comunidade só.
 - Etapa 12: cancelar apaga o envio (os itens voltam para prontos) e o cancelamento fica na auditoria, com quem fez.
+- Etapa 13: o envio falso pela API do WhatsApp saiu. A GOM abre a mensagem pronta no próprio WhatsApp, e a cobrança fica registrada e avisada no app.
+- Etapa 13: o "lucro estimado" (12% inventados) e as parcelas de cartão fictícias do extrato saíram; as telas só mostram valores somados dos registros.
+- Etapa 13: a mesma joiner não pode ser cobrada duas vezes no mesmo minuto (evita clique duplo e duas pessoas da equipe ao mesmo tempo).
+- Etapa 13: o texto do comunicado de "liberar pagamento" vira o aviso de pagamento confirmado.
 
 ### Pendências para a Carol
 
@@ -323,3 +327,4 @@ Situação: pendente · em andamento · concluída · bloqueada
 - Etapa 8: não existe tela para uma joiner entrar em uma comunidade. Só o banco (comunidade_joiners) faz esse vínculo, então uma conta nova não vê nenhuma CEG. É preciso decidir como será a entrada (convite, código ou a GOM adiciona).
 - Etapa 10: criar o bucket R2 'knodori-arquivos' antes do deploy (npx wrangler r2 bucket create knodori-arquivos). Sem ele o deploy falha, porque o wrangler.jsonc já declara o binding ARQUIVOS.
 - Etapa 10: o wrangler.jsonc passou a ter um Cron Trigger (a cada minuto), que é criado junto com o deploy.
+- Envio automático de cobrança pela WhatsApp Business API não existe; hoje a GOM envia pelo próprio WhatsApp.

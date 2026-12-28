@@ -251,22 +251,26 @@ const condicaoPedido = (id: string, status: MercariStatus, exigeComprovante: boo
 const avisoPagamento = (
   db: D1Database,
   p: { joiner_id: string; valor_brl_cents: number; resumo: string },
+  comunicado?: string,
 ) =>
   notificar(db, p.joiner_id, {
     tipo: "PAGAMENTO_CONFIRMADO",
     titulo: "pagamento confirmado ✓",
-    mensagem: `a GOM conferiu o pagamento de ${p.resumo} (${brl(p.valor_brl_cents)}).`,
+    mensagem:
+      comunicado ?? `a GOM conferiu o pagamento de ${p.resumo} (${brl(p.valor_brl_cents)}).`,
     link: "/compras",
   });
 
 const StatusSchema = z.object({
   status: z.enum(["PENDENTE", "AGUARDANDO_PAGAMENTO", "PAGO", "PEDIDO_FEITO", "NA_WAREHOUSE"]),
+  /** Comunicado da GOM: substitui o texto do aviso de pagamento confirmado. */
+  mensagem: z.string().trim().min(1).max(1000).optional(),
 });
 
 /** Etapas alteradas pedido a pedido. "compra confirmada" e as da caixa têm rotas próprias. */
 async function mudarStatus(ctx: Ctx) {
   const { db, user, request } = ctx;
-  const { status } = await corpo(request, StatusSchema);
+  const { status, mensagem } = await corpo(request, StatusSchema);
   const p = await pedidoDaEquipe(ctx);
   if (p.status === status) return json({ ok: true });
   if (etapaMercari(p.status) > etapaMercari("NA_WAREHOUSE")) {
@@ -299,7 +303,7 @@ async function mudarStatus(ctx: Ctx) {
         `mudou o pedido de ${p.j_username} (${p.resumo}) para “${MERCARI_STATUS_META[status].label}”`,
         p.id,
       ),
-      ...(pagou ? [avisoPagamento(db, p)] : []),
+      ...(pagou ? [avisoPagamento(db, p, mensagem)] : []),
       ...(avancou && status === "PEDIDO_FEITO"
         ? [
             notificar(db, p.joiner_id, {

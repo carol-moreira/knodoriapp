@@ -1,8 +1,9 @@
-<app-resumo-financeiro
-  [solicitacoes]="solicitacoes()"
-  [cegsAbertas]="3"
-  (liberarPagamento)="comunicandoId.set($event)"
-/>
+<app-estado-lista [de]="[pedidos.recurso, financeiro.recursoResumo]"
+  ><app-resumo-financeiro
+    [solicitacoes]="solicitacoes()"
+    [totais]="financeiro.resumo()"
+    (liberarPagamento)="comunicandoId.set($event)"
+/></app-estado-lista>
 <app-comunicado-modal
   [open]="!!comunicandoId()"
   [solicitacao]="comunicandoSol()"
