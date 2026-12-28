@@ -1,4 +1,4 @@
-import { Component, computed, inject, output, signal } from "@angular/core";
+import { Component, computed, inject, signal } from "@angular/core";
 import { AlertCircle, AtSign, CheckCircle2, Heart, Loader2, Upload } from "lucide-angular";
 import { DIAS_TROCA_USERNAME, type OnboardingData } from "@/lib/auth";
 import { AuthService } from "@/services/auth.service";
@@ -33,8 +33,6 @@ const AVATAR_PRESETS: AvatarPreset[] = [
   styleUrl: "./onboarding-screen.component.scss",
 })
 export class OnboardingScreenComponent {
-  readonly complete = output<void>();
-
   private readonly auth = inject(AuthService);
 
   protected readonly icons = { AlertCircle, AtSign, CheckCircle2, Heart, Loader2, Upload };
@@ -153,7 +151,6 @@ export class OnboardingScreenComponent {
 
     try {
       await this.auth.completeOnboarding(data);
-      this.complete.emit();
     } catch (err) {
       this.error.set(err instanceof Error ? err.message : "erro ao salvar perfil.");
     } finally {

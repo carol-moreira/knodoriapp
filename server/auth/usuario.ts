@@ -68,6 +68,7 @@ export async function montarSessaoUsuaria(db: D1Database, row: UserRow): Promise
     username: row.onboarding_ok ? row.username : "",
     nome: row.nome,
     role: row.role,
+    temSenha: !!row.password_hash,
     ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),
     ...(row.telefone ? { telefone: row.telefone } : {}),
     ...(row.faves ? { faves: row.faves } : {}),
@@ -92,7 +93,8 @@ export async function montarSessaoUsuaria(db: D1Database, row: UserRow): Promise
     }
   }
 
-  return { user, needsOnboarding: !row.onboarding_ok };
+  // Perfil por configurar ou conta sem senha (entrou só com o Google): falta uma etapa
+  return { user, needsOnboarding: !row.onboarding_ok || !row.password_hash };
 }
 
 /**

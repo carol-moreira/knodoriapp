@@ -7,6 +7,7 @@
  *   GET   /api/auth/me                                            → { user, needsOnboarding } | 401
  *   PATCH /api/auth/onboarding       { nome, username, avatarUrl? }
  *   PATCH /api/auth/perfil           { nome?, username?, avatarUrl?, telefone?, faves?, wishlistUrl? }
+ *   POST  /api/auth/senha            { novaSenha, senhaAtual? }   → cria ou troca a senha
  *   GET   /api/auth/google  ·  GET /api/auth/google/callback
  */
 
@@ -14,7 +15,7 @@ import { z } from "zod";
 import { agoraIso, erro, ipDe, json, lerCorpo, type WorkerEnv } from "../http";
 import { conferirSenha, gastarTempoDeSenha, gerarHashSenha } from "./cripto";
 import { callbackGoogle, iniciarGoogle, usernameProvisorio } from "./google";
-import { LIMITES, bloqueado, contar, zerar } from "./limite";
+import { LIMITES, bloqueado, contar, tentar, zerar } from "./limite";
 import { cookieApagado, criarSessao, encerrarSessao, lerSessao, type SessaoAtual } from "./sessao";
 import {
   buscarPorEmail,
@@ -73,6 +74,10 @@ const textoOpcional = (max: number) =>
 
 const CredenciaisSchema = z.object({ email, password: z.string().min(1).max(200) });
 const RegistroSchema = z.object({ email, password: senhaNova });
+const SenhaSchema = z.object({
+  novaSenha: senhaNova,
+  senhaAtual: z.string().min(1).max(200).optional(),
+});
 const OnboardingSchema = z.object({ nome, username, avatarUrl: avatarUrl.nullish() });
 const PerfilSchema = z
   .object({
@@ -202,6 +207,40 @@ async function onboarding(request: Request, env: WorkerEnv, sessao: SessaoAtual)
   return respostaDaConta(env, sessao.user.id);
 }
 
+/**
+ * Cria a senha (conta que só tinha o Google) ou troca a existente, que precisa ser informada.
+ * O UPDATE exige o hash lido no início: se a senha mudou no meio do caminho, nada é gravado.
+ * As outras sessões da conta caem; a atual continua.
+ */
+async function salvarSenha(request: Request, env: WorkerEnv, sessao: SessaoAtual) {
+  const corpo = await lerCorpo(request, SenhaSchema);
+  if (!corpo.ok) return corpo.resposta;
+  const { novaSenha, senhaAtual } = corpo.data;
+  const id = sessao.user.id;
+  const hashAtual = sessao.row.password_hash;
+
+  if (hashAtual) {
+    if (!senhaAtual) return erro(400, "informe a senha atual.");
+    const chave = `senha:${id}`;
+    if (!(await tentar(env.DB, chave, LIMITES.senhaConta))) return erro(429, MSG_LIMITE);
+    if (!(await conferirSenha(senhaAtual, hashAtual))) return erro(400, "senha atual incorreta.");
+    await zerar(env.DB, chave);
+  }
+
+  const novoHash = await gerarHashSenha(novaSenha);
+  const [gravou] = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE users SET password_hash = ?, atualizado_em = ? WHERE id = ? AND password_hash IS ?`,
+    ).bind(novoHash, agoraIso(), id, hashAtual),
+    env.DB.prepare(
+      `DELETE FROM sessoes WHERE user_id = ?1 AND id <> ?2
+          AND EXISTS (SELECT 1 FROM users WHERE id = ?1 AND password_hash = ?3)`,
+    ).bind(id, sessao.sessaoId, novoHash),
+  ]);
+  if (!gravou.meta.changes) return erro(409, "a senha acabou de ser alterada. tente de novo.");
+  return respostaDaConta(env, id);
+}
+
 const COLUNA_PERFIL = {
   nome: "nome",
   avatarUrl: "avatar_url",
@@ -326,6 +365,8 @@ export async function rotasAuth(
     }
     case "PATCH /api/auth/onboarding":
       return onboarding(request, env, sessao);
+    case "POST /api/auth/senha":
+      return salvarSenha(request, env, sessao);
     case "PATCH /api/auth/perfil":
       return salvarPerfil(request, env, sessao);
   }

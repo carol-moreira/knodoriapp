@@ -258,7 +258,7 @@ Situação: pendente · em andamento · concluída · bloqueada
 |---|---|---|---|
 | 0 · Preparação | concluída | 62dfb62, c7295df | Testado: lint, build, migrações locais, login por API dos 3 roles e das 2 comunidades. Backup do banco local feito antes. |
 | 1 · URLs e acesso | concluída | c30fdf4 | Testado no Chrome (build de produção + Worker local): 404 por role, tela certa por role, recarregar, troca de conta, URLs antigas com query, notificações, /api/pricing sem sessão. Não testado aqui: role alterado no servidor com o app aberto (conferido na etapa 7). |
-| 2 · Política de @ | concluída | feat: política de troca de @ | Testado pela API: segunda troca no prazo, 6 trocas simultâneas (só 1 passa), @ antigo reservado (perfil e onboarding), volta ao @ antigo, maiúsculas livres, onboarding não repete. |
+| 2 · Política de @ | concluída | 2a6053e | Testado pela API: segunda troca no prazo, 6 trocas simultâneas (só 1 passa), @ antigo reservado (perfil e onboarding), volta ao @ antigo, maiúsculas livres, onboarding não repete. |
 | 3 · Senha Google | pendente | | |
 | 4 · Perfil e scroll | pendente | | |
 | 5 · Links de perfil | pendente | | |

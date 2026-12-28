@@ -1,5 +1,27 @@
 @if (auth.status() === "loading" || !auth.user()) {
   <app-spinner variant="screen" />
-} @else {
-  <app-onboarding-screen (complete)="handleComplete()" />
+} @else if (!auth.user()?.username) {
+  <app-onboarding-screen />
+} @else if (!auth.user()?.temSenha) {
+  <!-- Contas que só entraram com o Google: a mesma conta passa a entrar por e-mail + senha -->
+  <div class="flex min-h-dvh items-center justify-center bg-background px-4 py-12">
+    <div class="w-full max-w-md">
+      <div class="mb-8 text-center">
+        <h1 class="text-2xl font-bold tracking-tight">crie sua senha</h1>
+        <p class="mt-2 text-sm text-muted-foreground">
+          assim você entra pelo google ou com {{ auth.user()?.email }} e a senha.
+        </p>
+      </div>
+      <div class="cozy-card p-6">
+        <app-senha-form />
+      </div>
+      <button
+        type="button"
+        (click)="sair()"
+        class="mt-4 w-full text-center text-xs text-muted-foreground hover:underline"
+      >
+        sair
+      </button>
+    </div>
+  </div>
 }

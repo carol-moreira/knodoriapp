@@ -42,6 +42,9 @@ export class AuthService {
   readonly needsOnboarding = this._needsOnboarding.asReadonly();
   readonly isAuthenticated = computed(() => this._status() === "authenticated" && !!this._user());
 
+  /** Id da conta com o cadastro completo (a API só libera dados para ela); null nos outros casos. */
+  readonly contaId = computed(() => (this._needsOnboarding() ? null : (this._user()?.id ?? null)));
+
   /** Resolve quando a sessão inicial foi lida (o status saiu de "loading"). */
   readonly pronta: Promise<void> = this.restaurarSessao();
 
@@ -91,6 +94,19 @@ export class AuthService {
       );
     } catch (err) {
       throw new Error(mensagemDeErro(err, "erro ao salvar perfil. tente novamente."));
+    }
+  }
+
+  /** Cria a senha (conta só com Google) ou troca a existente, que exige a atual. */
+  async salvarSenha(novaSenha: string, senhaAtual?: string): Promise<void> {
+    try {
+      this.aplicar(
+        await firstValueFrom(
+          this.http.post<SessaoResposta>("/api/auth/senha", { novaSenha, senhaAtual }),
+        ),
+      );
+    } catch (err) {
+      throw new Error(mensagemDeErro(err, "erro ao salvar a senha. tente novamente."));
     }
   }
 

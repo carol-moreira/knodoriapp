@@ -13,8 +13,6 @@ export class CegsService {
   private readonly assinatura = inject(AssinaturaService);
   private readonly comunidade = inject(ComunidadeService);
   private readonly auth = inject(AuthService);
-  /** Só o id: editar o perfil não deve recarregar a lista. */
-  private readonly userId = computed(() => this.auth.user()?.id ?? null);
 
   private readonly _cegs = signal<CegGOM[]>([]);
   readonly cegs = this._cegs.asReadonly();
@@ -23,7 +21,7 @@ export class CegsService {
     // Recarrega as CEGs quando a conta logada muda. O servidor escolhe quais CEGs a sessão
     // pode ver (GOM: a própria comunidade; joiner: as comunidades em que participa).
     effect(() => {
-      const userId = this.userId();
+      const userId = this.auth.contaId();
       if (!userId) {
         this._cegs.set([]);
         return;

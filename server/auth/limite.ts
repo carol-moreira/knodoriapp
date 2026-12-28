@@ -12,6 +12,8 @@ export const LIMITES = {
   loginEmail: { max: 5, janelaMin: 15 },
   /** Senha errada vinda do mesmo IP (vários e-mails). */
   loginIp: { max: 20, janelaMin: 15 },
+  /** Senha atual errada na própria conta (trocar senha, ações de admin). */
+  senhaConta: { max: 5, janelaMin: 15 },
   /** Contas criadas pelo mesmo IP. */
   registroIp: { max: 10, janelaMin: 60 },
 } satisfies Record<string, Regra>;
@@ -40,6 +42,19 @@ export async function contar(db: D1Database, chave: string, regra: Regra): Promi
     )
     .bind(chave, new Date().toISOString(), limite)
     .run();
+}
+
+/**
+ * Conta a tentativa ANTES de conferir a senha e diz se ela ainda cabe no limite: tentativas
+ * simultâneas não passam juntas. Chame `zerar` quando a senha estiver certa.
+ */
+export async function tentar(db: D1Database, chave: string, regra: Regra): Promise<boolean> {
+  await contar(db, chave, regra);
+  const row = await db
+    .prepare(`SELECT falhas FROM tentativas_login WHERE chave = ?`)
+    .bind(chave)
+    .first<{ falhas: number }>();
+  return !!row && row.falhas <= regra.max;
 }
 
 export async function zerar(db: D1Database, chave: string): Promise<void> {

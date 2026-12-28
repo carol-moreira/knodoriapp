@@ -16,6 +16,8 @@ export interface AuthUser {
   username: string;
   nome: string;
   role: UserRole;
+  /** False para quem só entrou com o Google e ainda não criou a senha. */
+  temSenha: boolean;
   avatarUrl?: string;
   telefone?: string;
   faves?: string;
@@ -46,6 +48,10 @@ export const ROTA_INICIO = "/inicio";
 export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
+
+/** Regra da senha nova (servidor e telas): 8 a 200 caracteres, com letras e números. */
+export const senhaAceita = (p: string) =>
+  p.length >= 8 && p.length <= 200 && /[A-Za-z]/.test(p) && /[0-9]/.test(p);
 
 /** Calcula a força da senha (0–4). */
 export function getPasswordStrength(password: string): {
