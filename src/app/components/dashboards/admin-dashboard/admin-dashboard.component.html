@@ -9,224 +9,79 @@
   </header>
 
   <!-- ── 1. GOMs ativas ──────────────────────────────────────────────── -->
-  <app-painel-section
-    [icon]="icons.ShieldCheck"
-    title="GOMs ativos"
-    [count]="gomsAtivas.length"
-    href="/usuarios"
-    linkLabel="gerenciar usuários"
-    iconColor="text-primary"
-    iconBg="bg-primary/10"
-  >
-    <div class="divide-y divide-border/50">
-      @for (gom of gomsAtivas; track gom.id) {
-        <div class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-          <div class="flex items-center gap-3 min-w-0">
-            <app-avatar [nome]="gom.nome" class="h-9 w-9 rounded-xl text-xs" />
-            <div class="min-w-0">
-              <p class="text-sm font-semibold truncate">{{ gom.nome }}</p>
-              <p class="text-xs text-muted-foreground">
-                <app-link-perfil [username]="gom.username" />
-              </p>
+  <app-estado-lista [de]="usuarios.recurso">
+    <app-painel-section
+      emptyLabel="nenhuma GOM ativa."
+      [icon]="icons.ShieldCheck"
+      title="GOMs ativos"
+      [count]="gomsAtivas().length"
+      href="/usuarios"
+      linkLabel="gerenciar usuários"
+      iconColor="text-primary"
+      iconBg="bg-primary/10"
+    >
+      <div class="divide-y divide-border/50">
+        @for (gom of gomsAtivas(); track gom.id) {
+          <div class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+            <div class="flex items-center gap-3 min-w-0">
+              <app-avatar
+                [src]="gom.avatarUrl"
+                [nome]="gom.nome"
+                class="h-9 w-9 rounded-xl text-xs"
+              />
+              <div class="min-w-0">
+                <p class="text-sm font-semibold truncate">{{ gom.nome }}</p>
+                <p class="text-xs text-muted-foreground">
+                  <app-link-perfil [username]="gom.username" />
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <div class="text-right">
+                <p class="text-xs font-semibold">
+                  {{ gom.totalCegs }} CEG{{ gom.totalCegs !== 1 ? "s" : "" }}
+                </p>
+                <p class="text-[10px] text-muted-foreground">ativas</p>
+              </div>
+              <div class="text-right hidden sm:block">
+                <p class="text-[10px] text-muted-foreground">último acesso</p>
+                <p class="text-xs font-medium">{{ fmtDate(gom.ultimaAtividade) }}</p>
+              </div>
+              <span
+                class="cozy-pill text-[10px] font-semibold bg-lime-50 text-lime-700 ring-1 ring-lime-200"
+              >
+                ativa
+              </span>
             </div>
           </div>
-          <div class="flex items-center gap-3 shrink-0">
-            <div class="text-right">
-              <p class="text-xs font-semibold">
-                {{ gom.totalCegs }} CEG{{ gom.totalCegs !== 1 ? "s" : "" }}
-              </p>
-              <p class="text-[10px] text-muted-foreground">ativas</p>
-            </div>
-            <div class="text-right hidden sm:block">
-              <p class="text-[10px] text-muted-foreground">último acesso</p>
-              <p class="text-xs font-medium">{{ fmtDate(gom.ultimaAtividade) }}</p>
-            </div>
-            <span
-              class="cozy-pill text-[10px] font-semibold bg-lime-50 text-lime-700 ring-1 ring-lime-200"
-            >
-              ativa
-            </span>
-          </div>
-        </div>
-      }
-    </div>
-  </app-painel-section>
+        }
+      </div>
+    </app-painel-section>
+  </app-estado-lista>
 
   <!-- ── 2. Suportes solicitados ──────────────────────────────────────── -->
   <app-painel-section
     [icon]="icons.MessageSquare"
     title="suportes solicitados"
-    [count]="ticketsAbertos()"
+    [count]="0"
     countLabel="em aberto"
     href="/usuarios"
-    linkLabel="ver todos"
+    linkLabel="ver usuários"
     iconColor="text-blue-500"
     iconBg="bg-blue-50"
-    [alert]="ticketsAbertos() > 0"
-  >
-    <div class="divide-y divide-border/50">
-      @for (ticket of tickets(); track ticket.id) {
-        <div class="py-3 first:pt-0 last:pb-0 space-y-2">
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <p class="text-sm font-semibold truncate">{{ ticket.assunto }}</p>
-                <span [class]="'cozy-pill text-[10px] ' + PRIORIDADE_META[ticket.prioridade].badge">
-                  {{ PRIORIDADE_META[ticket.prioridade].label }}
-                </span>
-              </div>
-              <p class="mt-0.5 text-xs text-muted-foreground">
-                {{ ticket.autorNome }} <app-link-perfil [username]="ticket.autorUsername" /> ·
-                {{ fmtDateTime(ticket.dataCriacao) }}
-              </p>
-              @if (ticket.status !== "RESOLVIDO") {
-                <p class="mt-1 text-xs text-muted-foreground line-clamp-1 italic">
-                  "{{ ticket.mensagem }}"
-                </p>
-              }
-            </div>
-            <span
-              [class]="
-                'cozy-pill shrink-0 text-[10px] font-semibold ' +
-                TICKET_STATUS_META[ticket.status].badge
-              "
-            >
-              <svg
-                [appIcon]="TICKET_STATUS_META[ticket.status].icon"
-                class="mr-0.5 inline h-2.5 w-2.5"
-              ></svg
-              >{{ TICKET_STATUS_META[ticket.status].label }}
-            </span>
-          </div>
-
-          <!-- Ações -->
-          @if (ticket.status !== "RESOLVIDO") {
-            <div class="flex gap-2">
-              @if (ticket.status === "ABERTO") {
-                <button
-                  type="button"
-                  (click)="handleTicketStatus(ticket.id, 'EM_ATENDIMENTO')"
-                  class="rounded-pill bg-blue-100 px-3 py-1.5 text-[11px] font-semibold text-blue-800 transition hover:bg-blue-200"
-                >
-                  iniciar atendimento
-                </button>
-              }
-              @if (ticket.status === "EM_ATENDIMENTO") {
-                <button
-                  type="button"
-                  (click)="handleTicketStatus(ticket.id, 'RESOLVIDO')"
-                  class="rounded-pill bg-lime-100 px-3 py-1.5 text-[11px] font-semibold text-lime-800 transition hover:bg-lime-200"
-                >
-                  marcar como resolvido
-                </button>
-              }
-              <button
-                type="button"
-                (click)="handleTicketStatus(ticket.id, 'RESOLVIDO')"
-                class="rounded-pill border border-border px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:bg-muted"
-              >
-                fechar
-              </button>
-            </div>
-          }
-        </div>
-      }
-    </div>
-  </app-painel-section>
+    emptyLabel="nenhum pedido de suporte."
+  />
 
   <!-- ── 3. Acessos GOM a liberar ────────────────────────────────────── -->
   <app-painel-section
     [icon]="icons.UserPlus"
     title="acessos GOM a liberar"
-    [count]="pendentes()"
+    [count]="0"
     countLabel="pendentes"
     href="/usuarios"
     linkLabel="ver usuários"
     iconColor="text-violet-600"
     iconBg="bg-violet-50"
-    [alert]="pendentes() > 0"
     emptyLabel="nenhuma solicitação de acesso pendente."
-  >
-    <div class="divide-y divide-border/50">
-      @for (sol of solicitacoes(); track sol.id) {
-        <div
-          [class]="
-            'py-4 first:pt-0 last:pb-0 space-y-3 ' + (sol.status !== 'PENDENTE' ? 'opacity-50' : '')
-          "
-        >
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0 flex-1 space-y-0.5">
-              <div class="flex items-center gap-2">
-                <p class="text-sm font-semibold">{{ sol.nome }}</p>
-                <span class="text-xs text-muted-foreground"
-                  ><app-link-perfil [username]="sol.username"
-                /></span>
-              </div>
-              <p class="text-xs text-muted-foreground">
-                {{ sol.email }} · {{ fmtDate(sol.dataSolicitacao) }}
-              </p>
-            </div>
-
-            <!-- Badge do status final -->
-            @switch (sol.status) {
-              @case ("APROVADO") {
-                <span
-                  class="cozy-pill shrink-0 text-[10px] font-semibold bg-lime-50 text-lime-700 ring-1 ring-lime-200"
-                >
-                  <svg [appIcon]="icons.CheckCircle2" class="mr-0.5 inline h-2.5 w-2.5"></svg
-                  >aprovado
-                </span>
-              }
-              @case ("REJEITADO") {
-                <span
-                  class="cozy-pill shrink-0 text-[10px] font-semibold bg-red-50 text-red-700 ring-1 ring-red-200"
-                >
-                  <svg [appIcon]="icons.XCircle" class="mr-0.5 inline h-2.5 w-2.5"></svg>rejeitado
-                </span>
-              }
-              @case ("PENDENTE") {
-                <span
-                  class="cozy-pill shrink-0 text-[10px] font-semibold bg-amber-50 text-amber-700 ring-1 ring-amber-200"
-                >
-                  <svg [appIcon]="icons.Clock" class="mr-0.5 inline h-2.5 w-2.5"></svg>pendente
-                </span>
-              }
-            }
-          </div>
-
-          <!-- Justificativa -->
-          <div class="rounded-xl border border-border/60 bg-muted/30 px-3 py-2">
-            <p
-              class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1"
-            >
-              justificativa
-            </p>
-            <p class="text-xs text-foreground/80 line-clamp-2">{{ sol.justificativa }}</p>
-          </div>
-
-          <!-- Ações (só quando pendente) -->
-          @if (sol.status === "PENDENTE") {
-            <div class="flex gap-2">
-              <button
-                type="button"
-                (click)="handleAprovacao(sol.id, 'APROVADO')"
-                class="flex items-center gap-1.5 rounded-pill bg-lime-600 px-4 py-2 text-[11px] font-bold text-white transition hover:bg-lime-700"
-              >
-                <svg [appIcon]="icons.CheckCircle2" class="h-3.5 w-3.5"></svg>
-                aprovar acesso GOM
-              </button>
-              <button
-                type="button"
-                (click)="handleAprovacao(sol.id, 'REJEITADO')"
-                class="flex items-center gap-1.5 rounded-pill border border-red-200 bg-red-50 px-4 py-2 text-[11px] font-bold text-red-700 transition hover:bg-red-100"
-              >
-                <svg [appIcon]="icons.XCircle" class="h-3.5 w-3.5"></svg>
-                rejeitar
-              </button>
-            </div>
-          }
-        </div>
-      }
-    </div>
-  </app-painel-section>
+  />
 </div>

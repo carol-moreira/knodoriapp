@@ -273,8 +273,8 @@ Situação: pendente · em andamento · concluída · bloqueada
 | 3 · Senha Google              | concluída | 634187f          | Testado: API (senha simultânea, limite, sessões derrubadas), tela completa com conta só-Google simulada, e o callback do Google com o servidor do Google simulado (senha mantida ao voltar pelo Google; anulada se o e-mail nunca foi verificado). Não testado: login real com o Google, que exige uma pessoa. |
 | 4 · Perfil e scroll           | concluída | b076225          | Testado: campos exatos da API, 404 iguais, wishlist/capa inválidas, edição em 360×640 e 1280×480, voltar com alterações, @ antigo, /perfil/ana.k no ng serve e no build, 10 combinações de tema. Não testado: iPhone/Safari real.                                                                              |
 | 5 · Links de perfil           | concluída | 68a610c | Testado: link abre o perfil no chat e na fila de claims, mensagens, membros, envios, repasses/CEGs, fila mercari, assinatura, usuários do admin e super admin; nenhum link dentro de botão ou de outro link; foto https no header. |
-| 6 · Cerejas                   | concluída | refactor: remove as cerejas | Testado: busca vazia em src, server e seeds; migração troca o id salvo cherry por heart; dist sem cerejas; lint e build. |
-| 7 · Admin                     | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
+| 6 · Cerejas                   | concluída | b0f0a1b | Testado: busca vazia em src, server e seeds; migração troca o id salvo cherry por heart; dist sem cerejas; lint e build. |
+| 7 · Admin                     | concluída | (este) | Testado: 401/403/404 em todas as rotas, pedido e decisão simultâneos (só um vale), banimento derruba a sessão, senha errada e limite na troca de role, telas do admin; role mudado e sessão revogada com o app aberto (pendência da etapa 1). |
 | 8 · Comunidade                | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
 | 9 · CEGs e itens              | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
 | 10 · Comprovantes e claims    | pendente  |                  |                                                                                                                                                                                                                                                                                                                |
@@ -296,5 +296,11 @@ Situação: pendente · em andamento · concluída · bloqueada
 - Etapa 4: aparência e senha ficam em `/preferencias`, porque `/configuracoes` já é a página do admin.
 - Etapa 4: wishlists antigas que eram só nome de arquivo foram apagadas pela migração 0005 (não abriam nada).
 - Etapa 4: a capa fica em tabela própria (`perfil_capas`), para não passar do limite de 2 MB por linha do D1.
+- Etapa 7: ao virar GOM, quem não tem equipe ganha uma comunidade própria como dona; ao deixar de ser GOM, admin de comunidade sai da equipe e a comunidade de uma dona é mantida.
+- Etapa 7: contas de admin não podem ser rebaixadas, suspensas nem editadas por outra admin pela API.
+- Etapa 7: chaves de API ficaram só para consulta (rótulo e prefixo). O botão de regenerar saiu, porque nada no app usa essas chaves ainda.
+- Etapa 7: suporte, pedidos de acesso GOM e logs não têm tabela nem origem: as seções ficam vazias.
 
 ### Pendências para a Carol
+
+- Etapa 7: avisos gravados pelo servidor (moderação) só aparecem no sino quando a etapa 14 migrar as notificações.

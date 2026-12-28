@@ -79,7 +79,7 @@
       </button>
       <button
         type="submit"
-        [disabled]="faltam() > 0"
+        [disabled]="faltam() > 0 || enviando()"
         class="h-11 flex-1 rounded-2xl bg-destructive text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
       >
         enviar solicitação

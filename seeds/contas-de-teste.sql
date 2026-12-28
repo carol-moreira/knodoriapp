@@ -56,3 +56,12 @@ INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES
 
 INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, loja, moeda)
 VALUES ('ceg_s1', 'CEG-001', 'com_02', 'twice with you-th', 'jyp shop', 'KRW');
+
+-- Administração: uma chave de API (só o prefixo aparece na tela) e um pedido de moderação
+INSERT OR IGNORE INTO api_keys (id, label, key_hash, key_prefix, ultimo_uso)
+VALUES ('key_teste_01', 'webhook de rastreio', 'hash-de-teste-sem-chave-real', 'knd_test', NULL);
+INSERT OR IGNORE INTO moderacao_solicitacoes
+  (id, tipo, joiner_id, comunidade_id, motivo, solicitado_por_id)
+VALUES
+  ('mod_teste_01', 'REMOCAO', 'j5', 'com_02',
+   'não responde às cobranças de frete há dois meses, mesmo depois de vários avisos.', 'usr_gom_02');

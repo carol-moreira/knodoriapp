@@ -2,6 +2,7 @@ import { Component, inject } from "@angular/core";
 import { Router } from "@angular/router";
 import { LayoutComponent } from "./components/layout/layout.component";
 import { ComprovanteDialogComponent } from "./shared/comprovante/comprovante-dialog.component";
+import { AvisosComponent } from "./shared/avisos/avisos.component";
 import { ConfirmDialogComponent } from "./shared/confirm-dialog/confirm-dialog.component";
 import { AlertasService } from "./services/alertas.service";
 import { AppErrorService } from "./services/app-error.service";
@@ -9,7 +10,7 @@ import { ThemeService } from "./services/theme.service";
 
 @Component({
   selector: "app-root",
-  imports: [LayoutComponent, ConfirmDialogComponent, ComprovanteDialogComponent],
+  imports: [LayoutComponent, ConfirmDialogComponent, ComprovanteDialogComponent, AvisosComponent],
   templateUrl: "./app.html",
   styleUrl: "./app.scss",
 })

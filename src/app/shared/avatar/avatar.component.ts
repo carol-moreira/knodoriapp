@@ -26,7 +26,9 @@ export class AvatarComponent {
 
   protected readonly foto = computed(() => {
     const src = this.src();
-    return src && /^(data:image\/|https:)/.test(src) && src !== this.falhou() ? src : null;
+    return src && /^(data:image\/|https:|\/api\/avatares\/)/.test(src) && src !== this.falhou()
+      ? src
+      : null;
   });
   protected readonly preset = computed(() => AVATAR_PRESETS.find((p) => p.id === this.src()));
   protected readonly iniciais = computed(() => iniciais(this.nome()));

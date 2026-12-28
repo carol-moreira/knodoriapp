@@ -1,7 +1,6 @@
 import { inject } from "@angular/core";
 import { Router, type Route, type Routes } from "@angular/router";
 import type { UserRole } from "@/lib/auth";
-import { MOCK_API_KEYS, MOCK_CHART_DATA, MOCK_DB_STATUS, MOCK_LOGS } from "@/lib/admin-types";
 import { MOCK_JOINERS } from "@/lib/gom-types";
 import type { PerfilPage } from "./pages/perfil/perfil.page";
 import { paraRoles } from "./services/acesso.guard";
@@ -138,7 +137,7 @@ export const routes: Routes = [
       {
         path: "metricas",
         title: "métricas · KNODORI",
-        data: { seo: seo("métricas globais de faturamento e engajamento."), data: MOCK_CHART_DATA },
+        data: { seo: seo("métricas globais de faturamento e engajamento.") },
         loadComponent: () =>
           import("./components/admin/metricas-globais/metricas-globais.component").then(
             (m) => m.MetricasGlobaisComponent,
@@ -160,9 +159,6 @@ export const routes: Routes = [
         title: "configurações · KNODORI",
         data: {
           seo: seo("status do banco de dados, logs e chaves de API."),
-          logs: MOCK_LOGS,
-          dbStatus: MOCK_DB_STATUS,
-          apiKeys: MOCK_API_KEYS,
         },
         loadComponent: () =>
           import("./components/admin/configuracoes-core/configuracoes-core.component").then(

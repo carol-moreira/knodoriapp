@@ -1,10 +1,11 @@
-import { Component, computed, effect, input, output, signal } from "@angular/core";
+import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
 import { CheckCircle2, X } from "lucide-angular";
 import type { GlobalUser } from "@/lib/admin-types";
+import { UsuariosService } from "@/services/usuarios.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
-import { DIALOG_CONTENT_CLS, DIALOG_OVERLAY_CLS, type UserEdit } from "../controle-usuarios.model";
+import { DIALOG_CONTENT_CLS, DIALOG_OVERLAY_CLS } from "../controle-usuarios.model";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** Modal de edição de nome/e-mail do usuário. */
@@ -17,7 +18,8 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 export class EditUserDialogComponent {
   readonly user = input.required<GlobalUser | null>();
   readonly closed = output<void>();
-  readonly saved = output<UserEdit>();
+
+  private readonly usuarios = inject(UsuariosService);
 
   protected readonly icons = { CheckCircle2, X };
   protected readonly overlayCls = DIALOG_OVERLAY_CLS;
@@ -26,7 +28,8 @@ export class EditUserDialogComponent {
 
   protected readonly nome = signal("");
   protected readonly email = signal("");
-  protected readonly isSaved = signal(false);
+  protected readonly salvando = signal(false);
+  protected readonly erro = signal("");
   protected readonly open = computed(() => !!this.user());
 
   constructor() {
@@ -35,26 +38,27 @@ export class EditUserDialogComponent {
       if (user) {
         this.nome.set(user.nome);
         this.email.set(user.email);
-        this.isSaved.set(false);
+        this.erro.set("");
       }
     });
   }
 
   protected onOpenChange(open: boolean): void {
-    if (!open) {
-      this.closed.emit();
-      this.isSaved.set(false);
-    }
+    if (!open) this.closed.emit();
   }
 
-  protected handleSave(): void {
+  protected async handleSave(): Promise<void> {
     const user = this.user();
-    if (!user) return;
-    this.saved.emit({ id: user.id, dados: { nome: this.nome(), email: this.email() } });
-    this.isSaved.set(true);
-    setTimeout(() => {
-      this.isSaved.set(false);
+    if (!user || this.salvando()) return;
+    this.salvando.set(true);
+    this.erro.set("");
+    try {
+      await this.usuarios.editar(user.id, { nome: this.nome(), email: this.email() });
       this.closed.emit();
-    }, 800);
+    } catch (e) {
+      this.erro.set(e instanceof Error ? e.message : "não deu para salvar.");
+    } finally {
+      this.salvando.set(false);
+    }
   }
 }

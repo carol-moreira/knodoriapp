@@ -1,43 +1,47 @@
-import { Injectable, signal } from "@angular/core";
-import { MOCK_USERS, type GlobalUser, type UserStatus } from "@/lib/admin-types";
+import { Injectable, inject } from "@angular/core";
+import type { GlobalUser, UserStatus } from "@/lib/admin-types";
 import type { UserRole } from "@/lib/auth";
+import { ApiService } from "./api.service";
 
-/**
- * Usuários da plataforma (visão do admin). Fonte única do status da conta: o login bloqueia
- * contas SUSPENSO e as solicitações de banimento aprovadas mudam o status aqui.
- * Sem dependências — o AuthService injeta este service.
- */
+/** Usuários da plataforma (visão do admin). O status e o role valem no servidor. */
 @Injectable({ providedIn: "root" })
 export class UsuariosService {
-  // 🔌 GET /api/admin/users
-  private readonly _usuarios = signal<GlobalUser[]>(MOCK_USERS);
-  readonly usuarios = this._usuarios.asReadonly();
+  private readonly api = inject(ApiService);
 
-  /** 🔌 o vínculo real é por id; o mock casa pelo @ (ids diferentes entre os mocks). */
-  porUsername(username: string): GlobalUser | undefined {
-    return this._usuarios().find((u) => u.username === username);
+  readonly recurso = this.api.recurso<GlobalUser[]>("/api/admin/usuarios", [], {
+    roles: ["ADMIN"],
+  });
+  readonly usuarios = this.recurso.valor;
+
+  alterarStatus(id: string, status: UserStatus): Promise<void> {
+    return this.aplicar(
+      this.api.post<GlobalUser>(`/api/admin/usuarios/${encodeURIComponent(id)}/status`, { status }),
+    );
   }
 
-  suspenso(username: string): boolean {
-    return this.porUsername(username)?.status === "SUSPENSO";
+  /** Exige a senha da própria admin, conferida no servidor. */
+  alterarRole(id: string, role: UserRole, senha: string): Promise<void> {
+    return this.aplicar(
+      this.api.post<GlobalUser>(`/api/admin/usuarios/${encodeURIComponent(id)}/role`, {
+        role,
+        senha,
+      }),
+    );
   }
 
-  alterarStatus(id: string, status: UserStatus): void {
-    // 🔌 POST /api/admin/users/:id/status
-    this.patch(id, { status });
+  editar(id: string, dados: Pick<GlobalUser, "nome" | "email">): Promise<void> {
+    return this.aplicar(
+      this.api.patch<GlobalUser>(`/api/admin/usuarios/${encodeURIComponent(id)}`, dados),
+    );
   }
 
-  alterarRole(id: string, role: UserRole): void {
-    // 🔌 PATCH /api/admin/users/:id/role
-    this.patch(id, { role });
+  /** CEGs ligadas à pessoa (GOM: da comunidade; joiner: em que tem itens). */
+  cegsDe(id: string): Promise<{ id: string; nome: string; status: string }[]> {
+    return this.api.get(`/api/admin/usuarios/${encodeURIComponent(id)}/cegs`);
   }
 
-  editar(id: string, dados: Partial<Pick<GlobalUser, "nome" | "username" | "email">>): void {
-    // 🔌 PATCH /api/admin/users/:id
-    this.patch(id, dados);
-  }
-
-  private patch(id: string, patch: Partial<GlobalUser>): void {
-    this._usuarios.update((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u)));
+  private async aplicar(pedido: Promise<GlobalUser>): Promise<void> {
+    const novo = await pedido;
+    this.recurso.ajustar((us) => us.map((u) => (u.id === novo.id ? novo : u)));
   }
 }

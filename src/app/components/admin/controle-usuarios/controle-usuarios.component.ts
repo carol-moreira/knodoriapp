@@ -3,8 +3,10 @@ import { Lock, Pencil, Search, Shield, ShieldOff, Users } from "lucide-angular";
 import type { GlobalUser } from "@/lib/admin-types";
 import type { UserRole } from "@/lib/auth";
 import { UsuariosService } from "@/services/usuarios.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import {
@@ -13,7 +15,6 @@ import {
   STATUS_META,
   fmtDate,
   type PendingRoleChange,
-  type UserEdit,
 } from "./controle-usuarios.model";
 import { SolicitacoesModeracaoComponent } from "../solicitacoes-moderacao/solicitacoes-moderacao.component";
 import { EditUserDialogComponent } from "./edit-user-dialog/edit-user-dialog.component";
@@ -26,6 +27,7 @@ type RoleFilter = UserRole | "TODOS";
   selector: "app-controle-usuarios",
   imports: [
     AvatarComponent,
+    EstadoListaComponent,
     LinkPerfilComponent,
     IconDirective,
     EditUserDialogComponent,
@@ -37,7 +39,8 @@ type RoleFilter = UserRole | "TODOS";
 })
 export class ControleUsuariosComponent {
   private readonly confirm = inject(ConfirmService);
-  private readonly usuarios = inject(UsuariosService);
+  private readonly avisos = inject(AvisosService);
+  protected readonly usuarios = inject(UsuariosService);
 
   protected readonly icons = { Lock, Pencil, Search, Shield, ShieldOff, Users };
   protected readonly ROLE_META = ROLE_META;
@@ -91,7 +94,7 @@ export class ControleUsuariosComponent {
     }`;
   }
 
-  /** Protege Admin de auto-banimento na UI. */
+  /** Contas de admin não mudam de cargo nem de status por aqui (o servidor também recusa). */
   protected isSelf(user: GlobalUser): boolean {
     return user.role === "ADMIN";
   }
@@ -109,11 +112,9 @@ export class ControleUsuariosComponent {
       });
       if (!ok) return;
     }
-    this.usuarios.alterarStatus(user.id, user.status === "ATIVO" ? "SUSPENSO" : "ATIVO");
-  }
-
-  private changeRole(id: string, role: UserRole): void {
-    this.usuarios.alterarRole(id, role);
+    await this.avisos.tentar(
+      this.usuarios.alterarStatus(user.id, user.status === "ATIVO" ? "SUSPENSO" : "ATIVO"),
+    );
   }
 
   /**
@@ -132,15 +133,5 @@ export class ControleUsuariosComponent {
         newRole,
       });
     }
-  }
-
-  protected confirmRoleChange(change: PendingRoleChange): void {
-    this.changeRole(change.userId, change.newRole);
-    this.pendingRoleChange.set(null);
-  }
-
-  protected saveEdit({ id, dados }: UserEdit): void {
-    this.usuarios.editar(id, dados);
-    this.editTarget.set(null);
   }
 }

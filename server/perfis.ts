@@ -45,4 +45,27 @@ async function ver({ db, user, params }: Ctx) {
   return json(perfil);
 }
 
-export const rotasPerfis = [rota("GET", "/api/perfis/:username", TODAS, ver)];
+/** GET /api/avatares/:id — foto enviada, usada nas listas (ver avatarSql em comum.ts). */
+async function avatar({ db, params }: Ctx) {
+  const row = await db
+    .prepare(`SELECT avatar_url FROM users WHERE id = ?`)
+    .bind(params["id"])
+    .first<{ avatar_url: string | null }>();
+  const m = /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(row?.avatar_url ?? "");
+  if (!m) throw naoEncontrado();
+  return new Response(
+    Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)),
+    {
+      headers: {
+        "content-type": m[1],
+        "cache-control": "private, max-age=300",
+        "x-content-type-options": "nosniff",
+      },
+    },
+  );
+}
+
+export const rotasPerfis = [
+  rota("GET", "/api/perfis/:username", TODAS, ver),
+  rota("GET", "/api/avatares/:id", TODAS, avatar),
+];

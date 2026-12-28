@@ -52,10 +52,11 @@
     <button
       type="button"
       (click)="handleConfirm()"
+      [disabled]="salvando()"
       class="flex items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
     >
       <svg [appIcon]="icons.CheckCircle2" class="h-4 w-4"></svg>
-      confirmar
+      {{ salvando() ? "confirmando…" : "confirmar" }}
     </button>
   </div>
 </app-dialog>

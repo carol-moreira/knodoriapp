@@ -1,19 +1,29 @@
-<div class="space-y-5">
-  <!-- KPI summary -->
-  <div class="grid gap-3 sm:grid-cols-3">
-    @for (kpi of kpis(); track kpi.label) {
-      <div class="cozy-card flex items-center gap-4 p-4">
-        <div [class]="iconClass(kpi)">
-          <svg [appIcon]="kpi.icon" class="h-5 w-5"></svg>
-        </div>
-        <div class="min-w-0">
-          <p class="text-xs text-muted-foreground">{{ kpi.label }}</p>
-          <p class="text-lg font-bold leading-tight">{{ kpi.value }}</p>
-          <p [class]="trendClass(kpi)">{{ trendText(kpi) }}</p>
-        </div>
+<app-estado-lista [de]="recurso">
+  <div class="space-y-5">
+    <!-- Totais dos últimos 6 meses com movimento -->
+    @if (data().length === 0) {
+      <p class="cozy-card py-14 text-center text-sm text-muted-foreground">
+        ainda não há pedidos para calcular as métricas.
+      </p>
+    } @else {
+      <div class="grid gap-3 sm:grid-cols-3">
+        @for (kpi of kpis(); track kpi.label) {
+          <div class="cozy-card flex items-center gap-4 p-4">
+            <div [class]="iconClass(kpi)">
+              <svg [appIcon]="kpi.icon" class="h-5 w-5"></svg>
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs text-muted-foreground">{{ kpi.label }}</p>
+              <p class="text-lg font-bold leading-tight">{{ kpi.value }}</p>
+              @if (kpi.trend !== null) {
+                <p [class]="trendClass(kpi.trend)">{{ trendText(kpi.trend) }}</p>
+              }
+            </div>
+          </div>
+        }
       </div>
     }
-  </div>
 
-  <!-- Gráficos removidos na migração (aguardando definição da biblioteca) -->
-</div>
+    <!-- Gráficos removidos na migração (aguardando definição da biblioteca) -->
+  </div>
+</app-estado-lista>

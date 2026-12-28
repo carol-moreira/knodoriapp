@@ -1,5 +1,6 @@
-import { Component, computed, effect, input, output, signal } from "@angular/core";
+import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
 import { CheckCircle2, X } from "lucide-angular";
+import { UsuariosService } from "@/services/usuarios.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
@@ -19,8 +20,9 @@ import {
 })
 export class RoleChangeDialogComponent {
   readonly pending = input.required<PendingRoleChange | null>();
-  readonly confirmed = output<PendingRoleChange>();
-  readonly cancelled = output<void>();
+  readonly closed = output<void>();
+
+  private readonly usuarios = inject(UsuariosService);
 
   protected readonly icons = { CheckCircle2, X };
   protected readonly ROLE_META = ROLE_META;
@@ -29,6 +31,7 @@ export class RoleChangeDialogComponent {
 
   protected readonly senha = signal("");
   protected readonly erro = signal("");
+  protected readonly salvando = signal(false);
   protected readonly open = computed(() => !!this.pending());
 
   constructor() {
@@ -41,7 +44,7 @@ export class RoleChangeDialogComponent {
   }
 
   protected onOpenChange(open: boolean): void {
-    if (!open) this.cancelled.emit();
+    if (!open) this.closed.emit();
   }
 
   protected onSenhaInput(e: Event): void {
@@ -49,14 +52,21 @@ export class RoleChangeDialogComponent {
     this.erro.set("");
   }
 
-  protected handleConfirm(): void {
+  protected async handleConfirm(): Promise<void> {
     const pending = this.pending();
-    if (!pending) return;
+    if (!pending || this.salvando()) return;
     if (!this.senha().trim()) {
       this.erro.set("digite sua senha de administrador.");
       return;
     }
-    // 🔌 Validar hash da senha via POST /api/admin/verify-password antes de aplicar
-    this.confirmed.emit(pending);
+    this.salvando.set(true);
+    try {
+      await this.usuarios.alterarRole(pending.userId, pending.newRole, this.senha());
+      this.closed.emit();
+    } catch (e) {
+      this.erro.set(e instanceof Error ? e.message : "não deu para alterar o cargo.");
+    } finally {
+      this.salvando.set(false);
+    }
   }
 }

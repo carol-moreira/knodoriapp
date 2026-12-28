@@ -9,10 +9,12 @@
  * dentro do handler, nunca no escopo do módulo.
  */
 
+import { rotasAdmin } from "./admin";
 import { rotasAuth } from "./auth/rotas";
 import { rotasCegs } from "./cegs";
 import { ErroHttp, corpo, erro, json, origemPermitida, type WorkerEnv } from "./http";
 import { calcularPreco, PricingInputSchema } from "./pricing-engine";
+import { rotasModeracao } from "./moderacao";
 import { rotasPerfis } from "./perfis";
 import { TODAS, despachar, rota, type Rota } from "./rotas";
 
@@ -26,6 +28,8 @@ const ROTAS: Rota[] = [
   ),
   ...rotasCegs,
   ...rotasPerfis,
+  ...rotasAdmin,
+  ...rotasModeracao,
 ];
 
 export default {

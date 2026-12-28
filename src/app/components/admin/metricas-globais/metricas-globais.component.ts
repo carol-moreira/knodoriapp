@@ -1,6 +1,8 @@
-import { Component, computed, input } from "@angular/core";
+import { Component, computed, inject } from "@angular/core";
 import { Activity, ShoppingBag, TrendingUp, type LucideIconData } from "lucide-angular";
-import { MOCK_CHART_DATA, type ChartPoint } from "@/lib/admin-types";
+import type { PontoMetrica } from "@/lib/admin-types";
+import { ApiService } from "@/services/api.service";
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { IconDirective } from "@/shared/icon.directive";
 
 // ---------------------------------------------------------------------------
@@ -17,7 +19,8 @@ interface Kpi {
   icon: LucideIconData;
   label: string;
   value: string;
-  trend: number;
+  /** Variação sobre o mês anterior; null sem base de comparação. */
+  trend: number | null;
   color: KpiColor;
 }
 
@@ -31,19 +34,24 @@ function brl(v: number) {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-function pct(current?: number, previous?: number): number {
-  if (!previous || !current) return 0;
+function pct(current?: number, previous?: number): number | null {
+  if (!previous || current === undefined) return null;
   return ((current - previous) / previous) * 100;
 }
 
 @Component({
   selector: "app-metricas-globais",
-  imports: [IconDirective],
+  imports: [IconDirective, EstadoListaComponent],
   templateUrl: "./metricas-globais.component.html",
   styleUrl: "./metricas-globais.component.scss",
 })
 export class MetricasGlobaisComponent {
-  readonly data = input<ChartPoint[]>(MOCK_CHART_DATA);
+  protected readonly recurso = inject(ApiService).recurso<PontoMetrica[]>(
+    "/api/admin/metricas",
+    [],
+    { roles: ["ADMIN"] },
+  );
+  protected readonly data = this.recurso.valor;
 
   protected readonly kpis = computed<Kpi[]>(() => {
     const data = this.data();
@@ -85,11 +93,11 @@ export class MetricasGlobaisComponent {
     return `grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-muted/60 ${ICON_CLS[kpi.color]}`;
   }
 
-  protected trendClass(kpi: Kpi): string {
-    return `text-[10px] font-semibold ${kpi.trend >= 0 ? "text-lime-600" : "text-red-500"}`;
+  protected trendClass(trend: number): string {
+    return `text-[10px] font-semibold ${trend >= 0 ? "text-lime-600" : "text-red-500"}`;
   }
 
-  protected trendText(kpi: Kpi): string {
-    return `${kpi.trend >= 0 ? "▲" : "▼"} ${Math.abs(kpi.trend).toFixed(1)}% vs. mês anterior`;
+  protected trendText(trend: number): string {
+    return `${trend >= 0 ? "▲" : "▼"} ${Math.abs(trend).toFixed(1)}% vs. mês anterior`;
   }
 }

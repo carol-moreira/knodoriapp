@@ -25,11 +25,6 @@ export interface PendingRoleChange {
   newRole: UserRole;
 }
 
-export interface UserEdit {
-  id: string;
-  dados: { nome: string; email: string };
-}
-
 export const DIALOG_OVERLAY_CLS =
   "fixed inset-0 z-40 bg-black/30 backdrop-blur-sm animate-in fade-in duration-150";
 

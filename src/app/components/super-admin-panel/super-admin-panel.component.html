@@ -23,11 +23,12 @@
         </p>
         <h1 class="mt-1 text-3xl font-bold tracking-tight">gerenciamento global</h1>
       </div>
-      <button
+      <a
+        routerLink="/usuarios"
         class="inline-flex items-center gap-2 rounded-2xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-md transition hover:opacity-90"
       >
         <svg [appIcon]="icons.Plus" class="h-4 w-4"></svg> registrar nova GOM
-      </button>
+      </a>
     </header>
 
     <!-- Cards de métricas -->
@@ -73,91 +74,99 @@
     </div>
 
     <!-- DataTable -->
-    <div class="cozy-card overflow-hidden p-0">
-      <table class="w-full text-sm">
-        <thead class="bg-primary text-xs uppercase tracking-wider text-primary-foreground">
-          <tr>
-            <th class="px-6 py-4 text-left font-semibold">usuário</th>
-            <th class="px-4 py-4 text-left font-semibold">função</th>
-            <th class="px-4 py-4 text-left font-semibold">status</th>
-            <th class="px-4 py-4 text-left font-semibold">cadastro</th>
-            <th class="px-4 py-4 text-left font-semibold">última atividade</th>
-            <th class="px-4 py-4 text-right font-semibold">ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (u of filtered(); track u.id) {
-            <tr class="border-t border-border/60 transition hover:bg-primary/5">
-              <td class="px-6 py-4">
-                <div class="flex items-center gap-3">
-                  <app-avatar [nome]="u.nome" class="h-9 w-9 rounded-full text-xs" />
-                  <div>
-                    <div class="font-semibold text-foreground">{{ u.nome }}</div>
-                    <div class="text-xs text-muted-foreground">
-                      <app-link-perfil [username]="'@' + u.username" />
+    <app-estado-lista [de]="usuarios.recurso">
+      <div class="cozy-card overflow-x-auto p-0">
+        <table class="w-full text-sm">
+          <thead class="bg-primary text-xs uppercase tracking-wider text-primary-foreground">
+            <tr>
+              <th class="px-6 py-4 text-left font-semibold">usuário</th>
+              <th class="px-4 py-4 text-left font-semibold">função</th>
+              <th class="px-4 py-4 text-left font-semibold">status</th>
+              <th class="px-4 py-4 text-left font-semibold">cadastro</th>
+              <th class="px-4 py-4 text-left font-semibold">última atividade</th>
+              <th class="px-4 py-4 text-right font-semibold">ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of filtered(); track u.id) {
+              <tr class="border-t border-border/60 transition hover:bg-primary/5">
+                <td class="px-6 py-4">
+                  <div class="flex items-center gap-3">
+                    <app-avatar
+                      [src]="u.avatarUrl"
+                      [nome]="u.nome"
+                      class="h-9 w-9 rounded-full text-xs"
+                    />
+                    <div>
+                      <div class="font-semibold text-foreground">{{ u.nome }}</div>
+                      <div class="text-xs text-muted-foreground">
+                        <app-link-perfil [username]="u.username" />
+                      </div>
                     </div>
                   </div>
-                </div>
-              </td>
-              <td class="px-4 py-4">
-                <span
-                  [class]="
-                    'cozy-pill ring-1 ' +
-                    (u.role === 'GOM'
-                      ? 'bg-primary/10 text-primary ring-primary/30'
-                      : 'bg-muted text-foreground/70 ring-border')
-                  "
-                >
-                  {{ u.role }}
-                </span>
-              </td>
-              <td class="px-4 py-4">
-                <span
-                  [class]="
-                    'cozy-pill ring-1 ' +
-                    (u.status === 'ATIVO'
-                      ? 'bg-lime-100 text-lime-700 ring-lime-200'
-                      : 'bg-neutral-200 text-neutral-700 ring-neutral-300')
-                  "
-                >
-                  {{ u.status === "ATIVO" ? "● ativo" : "● suspenso" }}
-                </span>
-              </td>
-              <td class="px-4 py-4 text-muted-foreground">{{ u.cadastro }}</td>
-              <td class="px-4 py-4 text-muted-foreground">{{ u.ultimaAtividade }}</td>
-              <td class="px-4 py-4">
-                <div class="flex justify-end gap-2">
-                  <button
-                    (click)="selected.set(u)"
-                    class="inline-flex items-center gap-1.5 rounded-pill bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary ring-1 ring-primary/30 hover:bg-primary/20"
-                  >
-                    <svg [appIcon]="icons.Eye" class="h-3.5 w-3.5"></svg> ver CEGs
-                  </button>
-                  <button
-                    (click)="toggleStatus(u.id)"
+                </td>
+                <td class="px-4 py-4">
+                  <span
                     [class]="
-                      'inline-flex items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-semibold ring-1 ' +
-                      (u.status === 'ATIVO'
-                        ? 'bg-neutral-100 text-neutral-700 ring-neutral-300 hover:bg-neutral-200'
-                        : 'bg-lime-50 text-lime-700 ring-lime-200 hover:bg-lime-100')
+                      'cozy-pill ring-1 ' +
+                      (u.role === 'GOM'
+                        ? 'bg-primary/10 text-primary ring-primary/30'
+                        : 'bg-muted text-foreground/70 ring-border')
                     "
                   >
-                    @if (u.status === "ATIVO") {
-                      <svg [appIcon]="icons.Ban" class="h-3.5 w-3.5"></svg> suspender
-                    } @else {
-                      <svg [appIcon]="icons.RotateCcw" class="h-3.5 w-3.5"></svg> reativar
-                    }
-                  </button>
-                </div>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-      @if (filtered().length === 0) {
-        <div class="p-10 text-center text-sm text-muted-foreground">nenhum usuário encontrado</div>
-      }
-    </div>
+                    {{ u.role }}
+                  </span>
+                </td>
+                <td class="px-4 py-4">
+                  <span
+                    [class]="
+                      'cozy-pill ring-1 ' +
+                      (u.status === 'ATIVO'
+                        ? 'bg-lime-100 text-lime-700 ring-lime-200'
+                        : 'bg-neutral-200 text-neutral-700 ring-neutral-300')
+                    "
+                  >
+                    {{ u.status === "ATIVO" ? "● ativo" : "● suspenso" }}
+                  </span>
+                </td>
+                <td class="px-4 py-4 text-muted-foreground">{{ fmtDate(u.cadastro) }}</td>
+                <td class="px-4 py-4 text-muted-foreground">{{ fmtDate(u.ultimaAtividade) }}</td>
+                <td class="px-4 py-4">
+                  <div class="flex justify-end gap-2">
+                    <button
+                      (click)="verCegs(u)"
+                      class="inline-flex items-center gap-1.5 rounded-pill bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary ring-1 ring-primary/30 hover:bg-primary/20"
+                    >
+                      <svg [appIcon]="icons.Eye" class="h-3.5 w-3.5"></svg> ver CEGs
+                    </button>
+                    <button
+                      (click)="toggleStatus(u)"
+                      [class]="
+                        'inline-flex items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-semibold ring-1 ' +
+                        (u.status === 'ATIVO'
+                          ? 'bg-neutral-100 text-neutral-700 ring-neutral-300 hover:bg-neutral-200'
+                          : 'bg-lime-50 text-lime-700 ring-lime-200 hover:bg-lime-100')
+                      "
+                    >
+                      @if (u.status === "ATIVO") {
+                        <svg [appIcon]="icons.Ban" class="h-3.5 w-3.5"></svg> suspender
+                      } @else {
+                        <svg [appIcon]="icons.RotateCcw" class="h-3.5 w-3.5"></svg> reativar
+                      }
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (filtered().length === 0) {
+          <div class="p-10 text-center text-sm text-muted-foreground">
+            nenhum usuário encontrado
+          </div>
+        }
+      </div>
+    </app-estado-lista>
   </section>
 
   <!-- Modal Ver CEGs -->
@@ -169,11 +178,15 @@
       <div class="cozy-card w-full max-w-lg p-6" (click)="$event.stopPropagation()">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <app-avatar [nome]="sel.nome" class="h-9 w-9 rounded-full text-xs" />
+            <app-avatar
+              [src]="sel.avatarUrl"
+              [nome]="sel.nome"
+              class="h-9 w-9 rounded-full text-xs"
+            />
             <div>
               <div class="text-sm font-bold">{{ sel.nome }}</div>
               <div class="text-xs text-muted-foreground">
-                <app-link-perfil [username]="'@' + sel.username" /> · {{ sel.role }}
+                <app-link-perfil [username]="sel.username" /> · {{ sel.role }}
               </div>
             </div>
           </div>
@@ -188,15 +201,16 @@
           CEGs associadas
         </h3>
         <ul class="mt-2 divide-y divide-border">
-          @if (sel.cegs.length === 0) {
-            <li class="py-6 text-center text-sm text-muted-foreground">nenhuma CEG vinculada.</li>
-          }
-          @for (c of sel.cegs; track c.id) {
+          @for (c of cegs() ?? []; track c.id) {
             <li class="flex items-center justify-between py-3">
               <span class="text-sm font-medium">{{ c.nome }}</span>
               <span class="cozy-pill bg-primary/10 text-primary ring-1 ring-primary/30">{{
                 c.status
               }}</span>
+            </li>
+          } @empty {
+            <li class="py-6 text-center text-sm text-muted-foreground">
+              {{ cegs() ? "nenhuma CEG vinculada." : "carregando…" }}
             </li>
           }
         </ul>

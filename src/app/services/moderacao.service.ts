@@ -1,32 +1,21 @@
-import { Injectable, computed, inject, signal } from "@angular/core";
-import {
-  MOCK_MODERACAO,
-  MOTIVO_MIN,
-  TIPO_MODERACAO_META,
-  type SolicitacaoModeracao,
-  type TipoModeracao,
-} from "@/lib/moderacao-types";
-import { AssinaturaService } from "./assinatura.service";
-import { AuthService } from "./auth.service";
-import { ComunidadeService } from "./comunidade.service";
-import { NotificacoesService } from "./notificacoes.service";
+import { Injectable, computed, inject } from "@angular/core";
+import type { SolicitacaoModeracao, TipoModeracao } from "@/lib/moderacao-types";
+import { ApiService } from "./api.service";
 import { UsuariosService } from "./usuarios.service";
 
 /** Solicitações de remoção/banimento de joiners: a GOM pede, o admin decide. */
 @Injectable({ providedIn: "root" })
 export class ModeracaoService {
-  private readonly auth = inject(AuthService);
-  private readonly assinatura = inject(AssinaturaService);
-  private readonly comunidade = inject(ComunidadeService);
-  private readonly notificacoes = inject(NotificacoesService);
+  private readonly api = inject(ApiService);
   private readonly usuarios = inject(UsuariosService);
 
-  private readonly _solicitacoes = signal<SolicitacaoModeracao[]>(MOCK_MODERACAO);
+  readonly recurso = this.api.recurso<SolicitacaoModeracao[]>("/api/moderacao", [], {
+    roles: ["ADMIN", "GOM"],
+    intervaloMs: 60_000,
+  });
 
-  /** Mais recentes primeiro. */
-  readonly solicitacoes = computed(() =>
-    [...this._solicitacoes()].sort((a, b) => b.solicitadoPor.em.localeCompare(a.solicitadoPor.em)),
-  );
+  /** Mais recentes primeiro (ordem do servidor). */
+  readonly solicitacoes = this.recurso.valor;
 
   /** Fila do admin (badge da navegação). */
   readonly pendentes = computed(() => this.solicitacoes().filter((s) => s.status === "PENDENTE"));
@@ -38,120 +27,26 @@ export class ModeracaoService {
     );
   }
 
-  /** GOM solicita. Retorna uma mensagem de erro, ou null se enviou. */
-  solicitar(
-    tipo: TipoModeracao,
-    joiner: { id: string; nome: string; username: string },
-    motivo: string,
-  ): string | null {
-    const user = this.auth.user();
-    const justificativa = motivo.trim();
-    if (!user || user.role !== "GOM" || !user.comunidadeId) return "só a GOM pode solicitar.";
-    if (justificativa.length < MOTIVO_MIN) {
-      return `explique o motivo (mínimo de ${MOTIVO_MIN} caracteres).`;
-    }
-    if (this.ultimaDoJoiner(joiner.id, user.comunidadeId)?.status === "PENDENTE") {
-      return "já existe uma solicitação em análise para esta joiner.";
-    }
-
-    const meta = TIPO_MODERACAO_META[tipo];
-    const solicitadoPor = this.assinatura.assinar(
-      "MODERACAO",
-      `solicitou ${meta.label} de ${joiner.username}: ${justificativa}`,
-    );
-    if (!solicitadoPor) return "sessão expirada.";
-
-    // 🔌 POST /api/gom/moderacao { tipo, joinerId, motivo }
-    this._solicitacoes.update((prev) => [
-      {
-        id: `mod_${Date.now()}`,
-        tipo,
-        joinerId: joiner.id,
-        joinerNome: joiner.nome,
-        joinerUsername: joiner.username,
-        comunidadeId: user.comunidadeId!,
-        comunidadeNome: user.comunidadeNome ?? "comunidade",
-        motivo: justificativa,
-        status: "PENDENTE",
-        solicitadoPor,
-      },
-      ...prev,
-    ]);
-    this.notificacoes.enviar(
-      "ADMIN",
-      "MODERACAO",
-      `pedido de ${meta.label} 🛡️`,
-      `${solicitadoPor.username} (${user.comunidadeNome}) pediu ${meta.label} de ${joiner.username}.`,
-      "/usuarios",
-    );
-    return null;
+  async solicitar(tipo: TipoModeracao, joinerId: string, motivo: string): Promise<void> {
+    await this.api.post("/api/moderacao", { tipo, joinerId, motivo });
+    await this.recurso.recarregar();
   }
 
-  /** Admin aprova: aplica a remoção / o banimento. */
-  aprovar(id: string, resposta = ""): void {
-    const s = this._solicitacoes().find((x) => x.id === id);
-    if (!s || s.status !== "PENDENTE") return;
-    const meta = TIPO_MODERACAO_META[s.tipo];
-    const decididoPor = this.assinatura.assinar(
-      "MODERACAO",
-      `aprovou ${meta.label} de ${s.joinerUsername} (${s.comunidadeNome})`,
-    );
-
-    // 🔌 POST /api/admin/moderacao/:id/aprovar — transação: status da conta + participação
-    if (s.tipo === "BANIMENTO") {
-      const conta = this.usuarios.porUsername(s.joinerUsername);
-      if (conta) this.usuarios.alterarStatus(conta.id, "SUSPENSO");
-    }
-    this.comunidade.removerJoiner(s.joinerId, s.comunidadeId);
-    this.decidir(id, "APROVADA", decididoPor, resposta);
-
-    this.notificacoes.enviar(
-      "GOM",
-      "MODERACAO",
-      `${meta.label} aprovada`,
-      `o admin aprovou a ${meta.label} de ${s.joinerUsername}.${resposta.trim() ? ` “${resposta.trim()}”` : ""}`,
-      "/membros",
-    );
-    if (s.tipo === "REMOCAO") {
-      this.notificacoes.enviar(
-        s.joinerId,
-        "MODERACAO",
-        `você saiu da comunidade ${s.comunidadeNome}`,
-        "a GOM e o admin removeram sua participação. as CEGs dessa comunidade não aparecem mais pra você.",
-        "/inicio",
-      );
-    }
+  /** Admin aprova: o servidor aplica a remoção / o banimento. */
+  aprovar(id: string, resposta = ""): Promise<void> {
+    return this.decidir(id, "aprovar", resposta);
   }
 
-  recusar(id: string, resposta = ""): void {
-    const s = this._solicitacoes().find((x) => x.id === id);
-    if (!s || s.status !== "PENDENTE") return;
-    const meta = TIPO_MODERACAO_META[s.tipo];
-    const decididoPor = this.assinatura.assinar(
-      "MODERACAO",
-      `recusou ${meta.label} de ${s.joinerUsername} (${s.comunidadeNome})`,
-    );
-    // 🔌 POST /api/admin/moderacao/:id/recusar { resposta }
-    this.decidir(id, "RECUSADA", decididoPor, resposta);
-    this.notificacoes.enviar(
-      "GOM",
-      "MODERACAO",
-      `${meta.label} recusada`,
-      `o admin recusou a ${meta.label} de ${s.joinerUsername}.${resposta.trim() ? ` “${resposta.trim()}”` : ""}`,
-      "/membros",
-    );
+  recusar(id: string, resposta = ""): Promise<void> {
+    return this.decidir(id, "recusar", resposta);
   }
 
-  private decidir(
-    id: string,
-    status: "APROVADA" | "RECUSADA",
-    decididoPor: SolicitacaoModeracao["decididoPor"],
-    resposta: string,
-  ): void {
-    this._solicitacoes.update((prev) =>
-      prev.map((x) =>
-        x.id === id ? { ...x, status, decididoPor, resposta: resposta.trim() || undefined } : x,
-      ),
-    );
+  private async decidir(id: string, acao: "aprovar" | "recusar", resposta: string): Promise<void> {
+    try {
+      await this.api.post(`/api/moderacao/${encodeURIComponent(id)}/${acao}`, { resposta });
+    } finally {
+      // Mesmo com erro (ex.: outro admin já decidiu), a lista volta a bater com o servidor
+      await Promise.all([this.recurso.recarregar(), this.usuarios.recurso.recarregar()]);
+    }
   }
 }
