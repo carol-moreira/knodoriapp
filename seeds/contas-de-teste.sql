@@ -3,10 +3,15 @@
 --
 --   npx wrangler d1 execute knodori-db --local --file seeds/contas-de-teste.sql
 --
--- Rode depois de seeds/dados-de-teste.sql. Senha das três contas: knodori123
---   gom@knodori.app   → GOM (dona da comunidade Knodori)
---   bia@exemplo.com   → JOINER
---   admin@knodori.app → ADMIN
+-- Rode depois de seeds/dados-de-teste.sql. Senha de todas: knodori123
+-- Pode ser rodado mais de uma vez.
+--   admin@knodori.app   → ADMIN
+--   gom@knodori.app     → GOM, dona da comunidade Knodori (com_01)
+--   lia@knodori.app     → GOM, admin da comunidade Knodori
+--   sakura@exemplo.com  → GOM, dona da comunidade Sakura CEGs (com_02)
+--   bia@exemplo.com     → JOINER da Knodori
+--   ana@exemplo.com     → JOINER da Knodori
+--   anak@exemplo.com    → JOINER da Sakura CEGs (@ com ponto)
 -- =====================================================================
 
 INSERT OR IGNORE INTO users (id, email, username, nome, role)
@@ -26,3 +31,28 @@ UPDATE users SET password_hash =
   'pbkdf2_sha256$100000$T5xAU+ISOi7hbxcQx+QQ3Q==$MVKAhCp/zkkIgs3VhjTHfg6lkaQwdNlQW0Ih5BQWZQA=',
   onboarding_ok = 1, email_verificado = 1
 WHERE id = 'usr_admin_01';
+
+-- Demais contas: mesma senha (hash igual ao da admin, só para teste local)
+INSERT OR IGNORE INTO users (id, email, username, nome, role, telefone) VALUES
+ ('adm_lia',    'lia@knodori.app',    '@liapark',   'Lia Park',    'GOM',    NULL),
+ ('usr_gom_02', 'sakura@exemplo.com', '@gomsakura', 'Sakura Lima', 'GOM',    NULL),
+ ('j2',         'ana@exemplo.com',    '@bunbun',    'Ana Reis',    'JOINER', '(21) 99123-4567'),
+ ('j5',         'anak@exemplo.com',   '@ana.k',     'Ana Kim',     'JOINER', '(41) 97777-0000');
+
+UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE id = 'usr_admin_01'),
+  onboarding_ok = 1, email_verificado = 1
+WHERE id IN ('adm_lia', 'usr_gom_02', 'j2', 'j5') AND password_hash IS NULL;
+
+INSERT OR IGNORE INTO comunidades (id, nome, instagram, gom_id)
+VALUES ('com_02', 'Sakura CEGs', '@gomsakura', 'usr_gom_02');
+
+INSERT OR IGNORE INTO comunidade_membros
+ (id, comunidade_id, user_id, email, nome, username, papel, status, adicionado_por_id) VALUES
+ ('adm_lia',    'com_01', 'adm_lia',    'lia@knodori.app',    'Lia Park',    '@liapark',   'ADMIN', 'ATIVO', 'usr_gom_01'),
+ ('usr_gom_02', 'com_02', 'usr_gom_02', 'sakura@exemplo.com', 'Sakura Lima', '@gomsakura', 'DONA',  'ATIVO', NULL);
+
+INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES
+ ('com_01', 'j2'), ('com_02', 'j5');
+
+INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, loja, moeda)
+VALUES ('ceg_s1', 'CEG-001', 'com_02', 'twice with you-th', 'jyp shop', 'KRW');
