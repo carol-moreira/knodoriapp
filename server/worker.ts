@@ -17,6 +17,7 @@ import { rotasComprovantes } from "./comprovantes";
 import { comunidadeDaJoiner, rotasComunidade, taxasDaComunidade } from "./comunidade";
 import { ErroHttp, corpo, erro, json, origemPermitida, type WorkerEnv } from "./http";
 import { calcularPreco, PricingInputSchema } from "./pricing-engine";
+import { rotasEnvios } from "./envios";
 import { rotasItens } from "./itens";
 import { rotasModeracao } from "./moderacao";
 import { rotasPedidos } from "./pedidos";
@@ -47,6 +48,7 @@ const ROTAS: Rota[] = [
   ...rotasComprovantes,
   ...rotasPedidos,
   ...rotasRepasses,
+  ...rotasEnvios,
 ];
 
 export default {

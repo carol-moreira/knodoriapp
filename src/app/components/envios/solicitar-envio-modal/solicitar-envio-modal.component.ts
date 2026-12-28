@@ -9,7 +9,6 @@ import {
   type ItemEnvio,
   type ModalidadeEnvio,
 } from "@/lib/envios-types";
-import { AuthService } from "@/services/auth.service";
 import { EnviosService } from "@/services/envios.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
@@ -29,7 +28,6 @@ export class SolicitarEnvioModalComponent {
   /** Envio criado. */
   readonly enviado = output<void>();
 
-  private readonly auth = inject(AuthService);
   private readonly envios = inject(EnviosService);
 
   protected readonly icons = { Home, MapPin, Package, Send, X };
@@ -42,17 +40,18 @@ export class SolicitarEnvioModalComponent {
   protected readonly modalidade = signal<ModalidadeEnvio>("PAC");
   /** Começa com o último endereço usado pela joiner. */
   protected readonly end = signal<Endereco>({
-    ...(this.envios.ultimoEndereco(this.auth.user()?.id ?? "") ?? ENDERECO_VAZIO),
+    ...(this.envios.ultimoEndereco() ?? ENDERECO_VAZIO),
   });
   protected readonly observacao = signal("");
   protected readonly erro = signal("");
+  protected readonly enviando = signal(false);
 
   protected readonly podeEnviar = computed(
     () => this.modalidade() === "RETIRADA" || enderecoValido(this.end()),
   );
 
   protected onOpenChange(open: boolean): void {
-    if (!open) this.closed.emit();
+    if (!open && !this.enviando()) this.closed.emit();
   }
 
   protected field(k: keyof Endereco, e: Event): void {
@@ -67,13 +66,16 @@ export class SolicitarEnvioModalComponent {
     if (input.value !== cep) input.value = cep;
   }
 
-  protected enviar(): void {
-    const erro = this.envios.solicitar({
+  protected async enviar(): Promise<void> {
+    if (this.enviando()) return;
+    this.enviando.set(true);
+    const erro = await this.envios.solicitar({
       itens: this.itens(),
       modalidade: this.modalidade(),
       endereco: this.end(),
       observacao: this.observacao(),
     });
+    this.enviando.set(false);
     this.erro.set(erro ?? "");
     if (!erro) {
       this.enviado.emit();

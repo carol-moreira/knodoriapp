@@ -70,3 +70,13 @@ INSERT OR IGNORE INTO caixa_cobranca_joiners (ceg_id, joiner_id, valor_cents, pa
 
 INSERT OR IGNORE INTO repasses (id, ceg_id, pedido_id, item_descricao, valor_cents, remetente_id, destinatario_id, observacao, status, data_solicitacao) VALUES
  ('rep_e1', 'ceg_x2', 'req_e4', '2× postcard', 6380, 'j3', 'j1', 'já combinamos o pix entre a gente', 'PENDENTE', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'));
+
+-- ── Envios nacionais ──────────────────────────────────────────────────
+INSERT OR IGNORE INTO envios (id, comunidade_id, joiner_id, joiner_nome, joiner_username, joiner_telefone, modalidade, cep, rua, numero, complemento, bairro, cidade, estado, frete_cents, prazo_pagamento, status, criado_em) VALUES
+ ('env_e1', 'com_01', 'j2', 'Ana Reis', '@bunbun', '(21) 99123-4567', 'PAC', '20040002', 'rua de exemplo', '100', 'apto 1', 'centro', 'rio de janeiro', 'RJ', 2490, strftime('%Y-%m-%dT%H:%M:%fZ','now','+2 days'), 'COTACAO_ENVIADA', strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 days'));
+INSERT OR IGNORE INTO envio_itens (envio_id, origem, ref_id, descricao, ceg_nome) VALUES
+ ('env_e1', 'MERCARI', 'req_e6', '1× photocard', 'caixa mercari 1');
+INSERT OR IGNORE INTO envio_eventos (id, envio_id, status, nota, por_id, em) VALUES
+ ('eve_e1', 'env_e1', 'PENDENTE', NULL, 'j2', strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 days')),
+ ('eve_e2', 'env_e1', 'EMBALADO', NULL, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days')),
+ ('eve_e3', 'env_e1', 'COTACAO_ENVIADA', 'frete R$ 24,90', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'));

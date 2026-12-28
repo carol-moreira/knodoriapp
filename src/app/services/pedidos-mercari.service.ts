@@ -128,9 +128,4 @@ export class PedidosMercariService {
   liberarEnvio(cegId: string): Promise<void> {
     return this.api.post(`/api/caixas/${cegId}/liberar-envio`);
   }
-
-  /** 🔌 ajuste local, até os envios saírem da memória. */
-  registrarRastreio(ids: string[], rastreio: string): void {
-    this.recurso.ajustar((prev) => prev.map((s) => (ids.includes(s.id) ? { ...s, rastreio } : s)));
-  }
 }

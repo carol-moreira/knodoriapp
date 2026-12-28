@@ -175,11 +175,11 @@
       <button
         type="submit"
         form="form-envio"
-        [disabled]="!podeEnviar()"
+        [disabled]="!podeEnviar() || enviando()"
         class="flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
       >
         <svg [appIcon]="icons.Send" class="h-4 w-4"></svg>
-        solicitar envio
+        {{ enviando() ? "enviando…" : "solicitar envio" }}
       </button>
     </div>
   </div>

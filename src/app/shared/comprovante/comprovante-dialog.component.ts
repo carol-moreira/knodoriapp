@@ -21,7 +21,7 @@ export class ComprovanteDialogComponent {
   protected readonly fmtTamanho = fmtTamanho;
 
   protected readonly arquivo = signal<File | null>(null);
-  /** URL da prévia — vira a URL do comprovante ao confirmar. */
+  /** URL da prévia. */
   protected readonly preview = signal<string | null>(null);
   protected readonly erro = signal("");
   protected readonly arrastando = signal(false);
@@ -64,17 +64,9 @@ export class ComprovanteDialogComponent {
   protected confirmar(): void {
     const pedido = this.comprovantes.pedido();
     const arquivo = this.arquivo();
-    const url = this.preview();
     if (!pedido) return;
-    if (arquivo && url) {
-      const comprovante = this.comprovantes.anexar(arquivo, url);
-      if (!comprovante) {
-        this.erro.set("não deu para anexar o comprovante. tente de novo.");
-        return;
-      }
-      // A URL agora pertence ao comprovante — não revogar no reset
-      this.preview.set(null);
-      this.comprovantes.responder({ comprovante, arquivo });
+    if (arquivo) {
+      this.comprovantes.responder({ arquivo });
       return;
     }
     if (pedido.existentes?.length) {
