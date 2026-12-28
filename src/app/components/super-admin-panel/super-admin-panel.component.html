@@ -1,4 +1,4 @@
-<div class="grid gap-6 lg:grid-cols-[260px,1fr]">
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
   <!-- Sidebar -->
   <aside class="cozy-card h-fit p-4 lg:sticky lg:top-24">
     <div class="mb-4 px-2">
@@ -120,7 +120,7 @@
                 <td class="px-4 py-4">
                   <span
                     [class]="
-                      'cozy-pill ring-1 ' +
+                      'cozy-pill whitespace-nowrap ring-1 ' +
                       (u.status === 'ATIVO'
                         ? 'bg-lime-100 text-lime-700 ring-lime-200'
                         : 'bg-neutral-200 text-neutral-700 ring-neutral-300')
