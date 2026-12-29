@@ -3,10 +3,12 @@ import {
   ElementRef,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
-  output,
+  signal,
+  untracked,
   viewChild,
 } from "@angular/core";
 import { Hand, Lock, MessagesSquare, SendHorizontal, Sparkles, Timer } from "lucide-angular";
@@ -20,6 +22,10 @@ import {
 import { ClaimsService } from "@/services/claims.service";
 import { IconDirective } from "@/shared/icon.directive";
 import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
+
+/** Consulta do chat aberto. 🔌 tempo real: Durable Object (docs/claims.md). */
+const INTERVALO_CHAT_MS = 4000;
 
 interface LinhaChat {
   mensagem: ClaimMensagem;
@@ -33,7 +39,7 @@ interface LinhaChat {
  */
 @Component({
   selector: "app-claim-chat",
-  imports: [IconDirective],
+  imports: [LinkPerfilComponent, IconDirective],
   templateUrl: "./claim-chat.component.html",
   styleUrl: "./claim-chat.component.scss",
 })
@@ -43,8 +49,8 @@ export class ClaimChatComponent {
   /** Joiner: mostra os atalhos de itens e o feedback do parse. */
   readonly modoJoiner = input(false);
 
-  /** Mensagem enviada — o pai mostra o resultado (claims criados / ignorados). */
-  readonly enviado = output<string>();
+  /** Envia a mensagem; false = não foi enviada, e o texto continua no campo. */
+  readonly enviar = input.required<(texto: string) => Promise<boolean>>();
 
   protected readonly claimsService = inject(ClaimsService);
 
@@ -64,11 +70,20 @@ export class ClaimChatComponent {
     this.itens().filter((i) => i.status !== "CONFIRMADO"),
   );
 
+  /** Mensagens da sala (null = carregando). */
+  protected readonly mensagens = linkedSignal<ClaimMensagem[] | null>(() => {
+    this.cegId();
+    return null;
+  });
+  protected readonly falhou = signal(false);
+  protected readonly enviando = signal(false);
+  private busca = 0;
+
   private readonly scroller = viewChild<ElementRef<HTMLElement>>("scroller");
 
   protected readonly linhas = computed<LinhaChat[]>(() => {
     const itens = new Map(this.itens().map((i) => [i.id, i] as const));
-    return this.claimsService.mensagensDa(this.cegId()).map((m) => ({
+    return (this.mensagens() ?? []).map((m) => ({
       mensagem: m,
       minha: m.autorId === this.meuId(),
       claims: (m.claimIds ?? [])
@@ -83,11 +98,37 @@ export class ClaimChatComponent {
   });
 
   constructor() {
+    // Ao abrir a sala, a cada escrita e a cada poucos segundos com a aba visível
+    effect((onCleanup) => {
+      const cegId = this.cegId();
+      this.claimsService.versao();
+      untracked(() => void this.carregar(cegId));
+      const t = setInterval(() => {
+        if (document.hidden) return;
+        void this.carregar(cegId);
+        void this.claimsService.recurso.recarregar();
+      }, INTERVALO_CHAT_MS);
+      onCleanup(() => clearInterval(t));
+    });
+    // Só rola quando chega mensagem (não a cada consulta)
+    const ultima = computed(() => this.mensagens()?.at(-1)?.id);
     afterRenderEffect(() => {
-      this.linhas();
+      ultima();
       const el = this.scroller()?.nativeElement;
       if (el) el.scrollTop = el.scrollHeight;
     });
+  }
+
+  private async carregar(cegId: string): Promise<void> {
+    const n = ++this.busca;
+    try {
+      const lista = await this.claimsService.mensagens(cegId);
+      if (n !== this.busca) return;
+      this.mensagens.set(lista);
+      this.falhou.set(false);
+    } catch {
+      if (n === this.busca) this.falhou.set(true);
+    }
   }
 
   /** Acrescenta o código do item ao rascunho. */
@@ -99,15 +140,18 @@ export class ClaimChatComponent {
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
-      this.submit();
+      void this.submit();
     }
   }
 
-  protected submit(): void {
+  protected async submit(): Promise<void> {
     const texto = this.texto().trim();
-    if (!texto) return;
-    this.enviado.emit(texto);
-    this.texto.set("");
+    if (!texto || this.enviando()) return;
+    const cegId = this.cegId();
+    this.enviando.set(true);
+    const ok = await this.enviar()(texto);
+    this.enviando.set(false);
+    if (ok && this.cegId() === cegId) this.texto.set("");
   }
 
   protected placeholder(): string {

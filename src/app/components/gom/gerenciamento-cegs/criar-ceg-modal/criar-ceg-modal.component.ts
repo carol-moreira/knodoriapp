@@ -1,9 +1,6 @@
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
 import { CalendarClock, Hand, Layers, Plus, Trash2, X } from "lucide-angular";
-import { AuthService } from "@/services/auth.service";
 import { CegsService } from "@/services/cegs.service";
-import { ClaimsService } from "@/services/claims.service";
-import { ComunidadeService } from "@/services/comunidade.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
@@ -16,7 +13,6 @@ import {
   LOJAS,
   MOEDAS,
   brl,
-  type CegGOM,
   type CegStatus,
   type Moeda,
 } from "../cegs.model";
@@ -44,13 +40,10 @@ const linhaVazia = (key: number): LinhaItem => ({ key, codigo: "", nome: "", val
 export class CriarCegModalComponent {
   readonly open = input.required<boolean>();
   readonly closed = output<void>();
-  /** CEG criada (já com itens e agenda). */
-  readonly saved = output<CegGOM>();
+  /** Id da CEG criada (já com itens e agenda). */
+  readonly saved = output<string>();
 
-  private readonly auth = inject(AuthService);
   private readonly cegs = inject(CegsService);
-  private readonly claims = inject(ClaimsService);
-  private readonly comunidade = inject(ComunidadeService);
   private readonly confirm = inject(ConfirmService);
 
   protected readonly icons = { CalendarClock, Hand, Layers, Plus, Trash2, X };
@@ -82,6 +75,7 @@ export class CriarCegModalComponent {
   protected readonly avisoMinutos = signal(15);
 
   protected readonly erro = signal("");
+  protected readonly salvando = signal(false);
 
   /** Linhas preenchidas (as totalmente vazias são ignoradas). */
   private readonly itensPreenchidos = computed(() =>
@@ -166,36 +160,35 @@ export class CriarCegModalComponent {
     return null;
   }
 
-  protected salvar(): void {
-    const erro = this.validar();
-    this.erro.set(erro ?? "");
-    if (erro) return;
+  protected async salvar(): Promise<void> {
+    if (this.salvando()) return;
+    const invalido = this.validar();
+    this.erro.set(invalido ?? "");
+    if (invalido) return;
 
-    const nova: Omit<CegGOM, "codigo"> = {
-      id: `ceg_${Date.now()}`,
-      comunidadeId: this.auth.user()?.comunidadeId ?? this.comunidade.comunidade().id,
-      nome: this.nome().trim(),
-      loja: this.loja(),
-      prazo: this.prazo(),
-      moeda: this.moeda(),
-      status: this.status(),
-      qtdJoiners: 0,
-      qtdItens: 0,
-    };
-    // 🔌 POST /api/gom/cegs { ...ceg, itens, agenda } — uma transação só no servidor
-    const ceg = this.cegs.criar(nova);
-    for (const i of this.itensPreenchidos()) {
-      this.claims.adicionarItem(ceg.id, { codigo: i.codigo, nome: i.nome, valor: i.valor });
+    this.salvando.set(true);
+    try {
+      const id = await this.cegs.criar({
+        nome: this.nome().trim(),
+        loja: this.loja(),
+        prazo: this.prazo(),
+        moeda: this.moeda(),
+        status: this.status(),
+        itens: this.itensPreenchidos().map(({ codigo, nome, valor }) => ({ codigo, nome, valor })),
+        agenda: this.agendar()
+          ? {
+              abreEm: new Date(this.abreEm()).toISOString(),
+              avisoMinutos: this.avisoMinutos(),
+              fechaEm: this.fechaEm() ? new Date(this.fechaEm()).toISOString() : undefined,
+            }
+          : undefined,
+      });
+      this.saved.emit(id);
+      this.closed.emit();
+    } catch (e) {
+      this.erro.set((e as Error).message);
+    } finally {
+      this.salvando.set(false);
     }
-    if (this.agendar()) {
-      this.claims.agendar(
-        ceg.id,
-        new Date(this.abreEm()).toISOString(),
-        this.avisoMinutos(),
-        this.fechaEm() ? new Date(this.fechaEm()).toISOString() : undefined,
-      );
-    }
-    this.saved.emit(this.cegs.porId(ceg.id) ?? ceg);
-    this.closed.emit();
   }
 }

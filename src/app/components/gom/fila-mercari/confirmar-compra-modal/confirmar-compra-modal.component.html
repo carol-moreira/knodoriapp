@@ -1,13 +1,16 @@
 <app-dialog
   [open]="open()"
   (openChange)="onOpenChange($event)"
-  contentClass="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 cozy-card shadow-2xl animate-in zoom-in-95 fade-in duration-150 max-h-[90vh] overflow-y-auto no-scrollbar"
+  contentClass="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 cozy-card shadow-2xl animate-in zoom-in-95 fade-in duration-150 max-h-[90dvh] overflow-y-auto no-scrollbar"
 >
   <div class="flex items-center justify-between border-b border-border/60 px-6 py-4">
     <div>
       <h2 class="text-sm font-bold">confirmar compra</h2>
       <p class="text-[11px] text-muted-foreground">
-        {{ solicitacao()?.joinerUsername }} · {{ resumo() }}
+        @if (solicitacao(); as x) {
+          <app-link-perfil [username]="x.joinerUsername" />
+        }
+        · {{ resumo() }}
       </p>
     </div>
     <button
@@ -26,7 +29,7 @@
       <div class="grid grid-cols-3 gap-2">
         @for (p of proofs(); track $index) {
           <div class="group relative aspect-square overflow-hidden rounded-xl border border-border">
-            <img [src]="p" [alt]="'proof ' + ($index + 1)" class="h-full w-full object-cover" />
+            <img [src]="p.url" [alt]="'proof ' + ($index + 1)" class="h-full w-full object-cover" />
             <button
               type="button"
               (click)="remover($index)"
@@ -44,7 +47,7 @@
           <span class="text-[10px] font-medium">anexar</span>
           <input
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             multiple
             class="sr-only"
             (change)="handleFiles($event)"
@@ -84,11 +87,11 @@
       <button
         type="button"
         (click)="handleConfirm()"
-        [disabled]="proofs().length === 0"
+        [disabled]="proofs().length === 0 || enviando()"
         class="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
       >
         <svg [appIcon]="icons.CheckCircle2" class="h-4 w-4"></svg>
-        confirmar compra
+        {{ enviando() ? "enviando…" : "confirmar compra" }}
       </button>
     </div>
   </div>

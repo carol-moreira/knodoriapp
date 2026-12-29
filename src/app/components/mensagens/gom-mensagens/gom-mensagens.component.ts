@@ -1,110 +1,98 @@
-import { Component, computed, effect, inject, signal } from "@angular/core";
+import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
 import { ArrowLeft, Link2, MessageCircle, Search, SquarePen } from "lucide-angular";
-import { MOCK_JOINERS } from "@/lib/gom-types";
-import type { Conversa, Mensagem } from "@/lib/mensagens-types";
-import { AuthService } from "@/services/auth.service";
+import type { Conversa, NovaMensagem } from "@/lib/mensagens-types";
+import { ComunidadeService } from "@/services/comunidade.service";
 import { MensagensService } from "@/services/mensagens.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
+import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconDirective } from "@/shared/icon.directive";
-import { ChatThreadComponent, type NovaMensagem } from "../chat-thread/chat-thread.component";
+import { ChatThreadComponent } from "../chat-thread/chat-thread.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
-interface ItemConversa {
-  conversa: Conversa;
-  ultima: Mensagem | undefined;
-  naoLidas: number;
-}
-
-/** Rota "/gom/mensagens" — caixa de entrada da GOM com todas as joiners. */
+/** Rota "/mensagens" — caixa de entrada da GOM com todas as joiners. */
 @Component({
   selector: "app-gom-mensagens",
-  imports: [IconDirective, ChatThreadComponent],
+  imports: [
+    EstadoListaComponent,
+    AvatarComponent,
+    LinkPerfilComponent,
+    IconDirective,
+    ChatThreadComponent,
+  ],
   templateUrl: "./gom-mensagens.component.html",
   styleUrl: "./gom-mensagens.component.scss",
 })
 export class GomMensagensComponent {
-  protected readonly auth = inject(AuthService);
-  private readonly mensagensService = inject(MensagensService);
+  /** Query param `?com=` — joiner da conversa (link das notificações). */
+  readonly com = input<string | undefined>();
+
+  private readonly comunidade = inject(ComunidadeService);
   private readonly pedidosService = inject(PedidosMercariService);
+  private readonly avisos = inject(AvisosService);
+  protected readonly mensagensService = inject(MensagensService);
 
   protected readonly icons = { ArrowLeft, Link2, MessageCircle, Search, SquarePen };
 
   protected readonly busca = signal("");
-  protected readonly selecionadaId = signal<string | null>(null);
+  protected readonly selecionadaId = linkedSignal<string | null>(() => this.com() ?? null);
 
-  protected readonly conversas = computed<ItemConversa[]>(() => {
+  protected readonly conversas = computed<Conversa[]>(() => {
     const termo = this.busca().trim().toLowerCase();
     return this.mensagensService
-      .minhasConversas()
+      .conversas()
       .filter(
         (c) =>
           !termo ||
-          c.joinerNome.toLowerCase().includes(termo) ||
-          c.joinerUsername.toLowerCase().includes(termo),
-      )
-      .map((conversa) => ({
-        conversa,
-        ultima: this.mensagensService.ultimaMensagem(conversa.id),
-        naoLidas: this.mensagensService.naoLidasDa(conversa.id),
-      }))
-      .sort((a, b) => (b.ultima?.data ?? "").localeCompare(a.ultima?.data ?? ""));
+          c.nome.toLowerCase().includes(termo) ||
+          c.username.toLowerCase().includes(termo),
+      );
   });
 
-  /** Joiners da GOM que ainda não têm conversa (para iniciar uma). */
+  /** Joiners da comunidade que ainda não têm conversa (para iniciar uma). */
   protected readonly semConversa = computed(() => {
-    const comConversa = new Set(this.mensagensService.minhasConversas().map((c) => c.joinerId));
-    return MOCK_JOINERS.filter((j) => !comConversa.has(j.id));
+    const comConversa = new Set(this.mensagensService.conversas().map((c) => c.id));
+    return this.comunidade.joiners().filter((j) => !comConversa.has(j.id));
   });
 
-  protected readonly selecionada = computed(
-    () =>
-      this.mensagensService.minhasConversas().find((c) => c.id === this.selecionadaId()) ?? null,
-  );
-
-  protected readonly mensagens = computed(() => {
-    const c = this.selecionada();
-    return c ? this.mensagensService.daConversa(c.id) : [];
+  /** Conversa aberta; com quem ainda não tem mensagens, ela nasce no primeiro envio. */
+  protected readonly selecionada = computed<Conversa | null>(() => {
+    const id = this.selecionadaId();
+    if (!id) return null;
+    const existente = this.mensagensService.conversas().find((c) => c.id === id);
+    if (existente) return existente;
+    const j = this.comunidade.joiner(id);
+    return j
+      ? {
+          id: j.id,
+          nome: j.nome,
+          username: j.username,
+          avatarUrl: j.avatarUrl,
+          ativa: true,
+          naoLidas: 0,
+        }
+      : null;
   });
+
+  private readonly abertaId = computed(() => this.selecionada()?.id ?? null);
+  protected readonly aberta = this.mensagensService.acompanhar(this.abertaId);
 
   /** Pedidos da joiner da conversa aberta (para vincular às mensagens). */
   protected readonly pedidosDaJoiner = computed(() => {
-    const c = this.selecionada();
-    return c ? this.pedidosService.solicitacoes().filter((s) => s.joinerId === c.joinerId) : [];
+    const id = this.abertaId();
+    return this.pedidosService.solicitacoes().filter((s) => s.joinerId === id);
   });
 
-  constructor() {
-    effect(() => {
-      this.mensagens();
-      const c = this.selecionada();
-      if (c) this.mensagensService.marcarLidas(c.id);
-    });
-  }
+  protected readonly enviar = async (nova: NovaMensagem): Promise<boolean> => {
+    const id = this.abertaId();
+    return !!id && this.avisos.tentar(this.mensagensService.enviar(id, nova, this.aberta));
+  };
 
-  protected iniciarConversa(joinerId: string): void {
-    const joiner = MOCK_JOINERS.find((j) => j.id === joinerId);
-    if (!joiner) return;
-    const conversa = this.mensagensService.abrirConversa(joiner);
-    this.selecionadaId.set(conversa.id);
-  }
-
-  protected enviar(nova: NovaMensagem): void {
-    const c = this.selecionada();
-    if (c) this.mensagensService.enviar(c.id, nova);
-  }
-
-  protected iniciais(nome: string): string {
-    return nome
-      .split(" ")
-      .slice(0, 2)
-      .map((p) => p[0])
-      .join("")
-      .toUpperCase();
-  }
-
-  protected previa(item: ItemConversa): string {
-    const m = item.ultima;
+  protected previa(c: Conversa): string {
+    const m = c.ultima;
     if (!m) return "nenhuma mensagem ainda";
-    const conteudo = m.texto || `📷 ${m.imagens?.length === 1 ? "imagem" : "imagens"}`;
-    return (m.autorId === item.conversa.gomId ? "você: " : "") + conteudo;
+    return (m.minha ? "você: " : "") + (m.texto || `📷 ${m.imagens === 1 ? "imagem" : "imagens"}`);
   }
 
   protected fmtQuando(iso: string): string {
@@ -115,10 +103,10 @@ export class GomMensagensComponent {
       : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
   }
 
-  protected itemClass(item: ItemConversa): string {
+  protected itemClass(c: Conversa): string {
     return (
       "flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition " +
-      (item.conversa.id === this.selecionadaId() ? "bg-primary/10" : "hover:bg-muted/60")
+      (c.id === this.selecionadaId() ? "bg-primary/10" : "hover:bg-muted/60")
     );
   }
 }

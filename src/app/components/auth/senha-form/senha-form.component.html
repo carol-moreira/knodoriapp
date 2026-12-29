@@ -1,0 +1,49 @@
+<form (submit)="salvar($event)" class="space-y-4" novalidate>
+  <!-- Para o gerenciador de senhas associar a senha à conta -->
+  <input type="email" [value]="email" autocomplete="username" readonly hidden />
+
+  @if (temSenha) {
+    <div class="space-y-1.5">
+      <label [class]="labelCls" for="senha-atual">senha atual</label>
+      <input
+        id="senha-atual"
+        type="password"
+        [value]="atual()"
+        (input)="atual.set(val($event))"
+        autocomplete="current-password"
+        [class]="inputCls(enviou() && !atual())"
+      />
+    </div>
+  }
+
+  <app-nova-senha-campos
+    [rotulo]="temSenha ? 'nova senha' : 'senha'"
+    [(senha)]="nova"
+    (validaChange)="novaOk.set($event)"
+    [mostrarErros]="enviou()"
+  />
+
+  @if (erro()) {
+    <div
+      role="alert"
+      class="flex items-center gap-2 rounded-xl bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive"
+    >
+      <svg [appIcon]="icons.AlertCircle" class="h-4 w-4 shrink-0"></svg>
+      {{ erro() }}
+    </div>
+  }
+
+  <button
+    type="submit"
+    [disabled]="!podeSalvar()"
+    class="w-full rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+  >
+    @if (salvando()) {
+      <span class="flex items-center justify-center gap-2">
+        <svg [appIcon]="icons.Loader2" class="h-4 w-4 animate-spin"></svg> salvando…
+      </span>
+    } @else {
+      {{ temSenha ? "alterar senha" : "criar senha" }}
+    }
+  </button>
+</form>

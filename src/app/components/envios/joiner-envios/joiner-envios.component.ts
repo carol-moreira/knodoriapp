@@ -4,6 +4,7 @@ import type { EnvioNacional } from "@/lib/envios-types";
 import { EnviosService } from "@/services/envios.service";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { inputValue } from "@/shared/dom";
 import { IconDirective } from "@/shared/icon.directive";
 import { EnvioCardComponent } from "../envio-card/envio-card.component";
@@ -11,10 +12,10 @@ import { SolicitarEnvioModalComponent } from "../solicitar-envio-modal/solicitar
 
 type Aba = "ATIVOS" | "CONCLUIDOS";
 
-/** Rota "/joiner/envios" — itens prontos para envio + os envios nacionais da joiner. */
+/** Rota "/envios" — itens prontos para envio + os envios nacionais da joiner. */
 @Component({
   selector: "app-joiner-envios",
-  imports: [IconDirective, EnvioCardComponent, SolicitarEnvioModalComponent],
+  imports: [EstadoListaComponent, IconDirective, EnvioCardComponent, SolicitarEnvioModalComponent],
   templateUrl: "./joiner-envios.component.html",
   styleUrl: "./joiner-envios.component.scss",
 })
@@ -33,8 +34,11 @@ export class JoinerEnviosComponent {
   /** refIds selecionados (por padrão: todos os prontos, ou só o pedido que veio na URL). */
   protected readonly selecionados = linkedSignal<ReadonlySet<string>>(() => {
     const pedido = this.pedido();
-    const prontos = this.envios.prontos().map((i) => i.refId);
-    return new Set(pedido && prontos.includes(pedido) ? [pedido] : prontos);
+    const prontos = this.envios.prontos();
+    if (pedido && prontos.some((i) => i.refId === pedido)) return new Set([pedido]);
+    // Cada envio leva itens de uma comunidade só
+    const comunidade = prontos[0]?.comunidadeId;
+    return new Set(prontos.filter((i) => i.comunidadeId === comunidade).map((i) => i.refId));
   });
   protected readonly itensSelecionados = computed(() =>
     this.envios.prontos().filter((i) => this.selecionados().has(i.refId)),
@@ -46,11 +50,12 @@ export class JoinerEnviosComponent {
   /** Feedback sendo escrito, por envio. */
   protected readonly notas = signal<Partial<Record<string, number>>>({});
   protected readonly textos = signal<Partial<Record<string, string>>>({});
+  protected readonly agindo = signal<string | null>(null);
   protected readonly erros = signal<Partial<Record<string, string>>>({});
 
   protected readonly lista = computed(() =>
     this.envios
-      .meus()
+      .todos()
       // Entregue sem feedback continua "em andamento" (falta a avaliação dela)
       .filter((e) => (this.aba() === "ATIVOS") === (e.status !== "FEEDBACK_FEITO")),
   );
@@ -75,16 +80,31 @@ export class JoinerEnviosComponent {
       mensagem: "faça o pix para a GOM e anexe o comprovante — ela confere e posta o pacote.",
       valor: e.frete,
     });
-    if (!r?.comprovante) return;
-    const erro = this.envios.pagarFrete(e.id, r.comprovante);
-    this.erros.update((x) => ({ ...x, [e.id]: erro ?? undefined }));
-    if (!erro) this.aviso.set("comprovante enviado! a GOM confere e te avisa quando postar.");
+    const arquivo = r?.arquivo;
+    if (!arquivo) return;
+    if (await this.agir(e.id, () => this.envios.pagarFrete(e.id, arquivo)))
+      this.aviso.set("comprovante enviado! a GOM confere e te avisa quando postar.");
   }
 
-  protected enviarFeedback(e: EnvioNacional): void {
-    const erro = this.envios.darFeedback(e.id, this.notas()[e.id] ?? 0, this.textos()[e.id] ?? "");
-    this.erros.update((x) => ({ ...x, [e.id]: erro ?? undefined }));
-    if (!erro) this.aviso.set("obrigada pelo feedback! 💖");
+  /** Espera a ação do envio e mostra o erro no card. Um clique por vez. */
+  private async agir(id: string, acao: () => Promise<string | null>): Promise<boolean> {
+    if (this.agindo()) return false;
+    this.agindo.set(id);
+    const erro = await acao();
+    this.agindo.set(null);
+    this.erros.update((x) => ({ ...x, [id]: erro ?? undefined }));
+    return !erro;
+  }
+
+  protected async enviarFeedback(e: EnvioNacional): Promise<void> {
+    const nota = this.notas()[e.id] ?? 0;
+    const texto = this.textos()[e.id] ?? "";
+    if (await this.agir(e.id, () => this.envios.darFeedback(e.id, nota, texto)))
+      this.aviso.set("obrigada pelo feedback! 💖");
+  }
+
+  protected recebi(id: string): void {
+    void this.agir(id, () => this.envios.marcarEntregue(id));
   }
 
   protected setNota(id: string, nota: number): void {
@@ -102,7 +122,7 @@ export class JoinerEnviosComponent {
       confirmar: "cancelar envio",
       cancelar: "voltar",
     });
-    if (ok) this.envios.cancelar(id);
+    if (ok) await this.agir(id, () => this.envios.cancelar(id));
   }
 
   protected brl(v: number): string {

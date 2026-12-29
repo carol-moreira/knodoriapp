@@ -26,6 +26,7 @@ import {
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { IconDirective } from "@/shared/icon.directive";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /**
  * Card de um envio nacional (GOM e joiner): status, itens, endereço, rastreio e as etapas
@@ -33,7 +34,7 @@ import { IconDirective } from "@/shared/icon.directive";
  */
 @Component({
   selector: "app-envio-card",
-  imports: [IconDirective, AssinaturaComponent, ComprovanteChipComponent],
+  imports: [LinkPerfilComponent, IconDirective, AssinaturaComponent, ComprovanteChipComponent],
   templateUrl: "./envio-card.component.html",
   styleUrl: "./envio-card.component.scss",
 })

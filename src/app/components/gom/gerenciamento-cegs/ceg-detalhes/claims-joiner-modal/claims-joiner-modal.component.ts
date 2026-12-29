@@ -2,17 +2,25 @@ import { Component, computed, inject, input, linkedSignal, output } from "@angul
 import { PackageX, Pencil, Phone, ShieldAlert, X } from "lucide-angular";
 import { CLAIM_STATUS_META, type CegItem, type PagamentoItem } from "@/lib/claims-types";
 import { ClaimsService } from "@/services/claims.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { brl } from "../../cegs.model";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** Claims da CEG vistos joiner a joiner, um por um, com totais e pagamento. */
 @Component({
   selector: "app-claims-joiner-modal",
-  imports: [DialogComponent, IconDirective, AssinaturaComponent, ComprovanteChipComponent],
+  imports: [
+    LinkPerfilComponent,
+    DialogComponent,
+    IconDirective,
+    AssinaturaComponent,
+    ComprovanteChipComponent,
+  ],
   templateUrl: "./claims-joiner-modal.component.html",
   styleUrl: "./claims-joiner-modal.component.scss",
 })
@@ -28,6 +36,7 @@ export class ClaimsJoinerModalComponent {
 
   protected readonly claims = inject(ClaimsService);
   private readonly comprovantes = inject(ComprovanteService);
+  private readonly avisos = inject(AvisosService);
 
   protected readonly icons = { PackageX, Pencil, Phone, ShieldAlert, X };
   protected readonly CLAIM_META = CLAIM_STATUS_META;
@@ -80,7 +89,7 @@ export class ClaimsJoinerModalComponent {
     // Controlado: o select só muda junto com o estado (o comprovante pode ser cancelado)
     select.value = item.pagamento ?? "PENDENTE";
     if (pagamento !== "PAGO") {
-      this.claims.marcarPagamento(item.id, pagamento);
+      await this.avisos.tentar(this.claims.marcarPagamento(item.id, pagamento));
       return;
     }
     const r = await this.comprovantes.pedir({
@@ -92,7 +101,7 @@ export class ClaimsJoinerModalComponent {
       existentes: item.comprovantes,
       confirmar: "marcar como pago",
     });
-    if (r) this.claims.marcarPagamento(item.id, "PAGO", r.comprovante);
+    if (r) await this.avisos.tentar(this.claims.marcarPagamento(item.id, "PAGO", r.arquivo));
   }
 
   protected fmtDataHora(iso: string): string {

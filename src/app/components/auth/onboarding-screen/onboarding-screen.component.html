@@ -52,7 +52,7 @@
               <svg [appIcon]="icons.Upload" class="h-3.5 w-3.5"></svg>
               {{ uploadedAvatar() ? "trocar foto" : "fazer upload" }}
             </button>
-            <p class="text-[10px] text-muted-foreground">JPG, PNG ou WebP · máx. 4 MB</p>
+            <p class="text-[10px] text-muted-foreground">JPG, PNG ou WebP · máx. 700 KB</p>
           </div>
           <input
             #fileInput
@@ -66,7 +66,7 @@
         <!-- Grid de avatares preset -->
         <div class="space-y-1.5">
           <p class="text-[10px] text-muted-foreground">ou escolha um avatar</p>
-          <div class="grid grid-cols-6 gap-2">
+          <div class="grid grid-cols-5 gap-2">
             @for (preset of presets; track preset.id) {
               <button type="button" (click)="selectPreset(preset.id)" [class]="presetClass(preset)">
                 <span class="text-xl leading-none">{{ preset.emoji }}</span>
@@ -138,8 +138,66 @@
           </p>
         }
         <p class="text-[10px] text-muted-foreground">
-          letras, números, _ e . · não pode mudar depois (por enquanto)
+          letras, números, _ e . · depois, só dá para trocar uma vez a cada {{ diasTroca }} dias
         </p>
+      </div>
+
+      <!-- Joiner ou GOM -->
+      <div class="space-y-3">
+        <p id="perfil-tipo" [class]="labelCls">como você vai usar a KNODORI?</p>
+        <div role="radiogroup" aria-labelledby="perfil-tipo" class="grid grid-cols-2 gap-2">
+          @for (p of perfis; track p.titulo) {
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="ehGom() === p.gom"
+              (click)="ehGom.set(p.gom)"
+              [class]="
+                'rounded-2xl border p-3 text-left transition ' +
+                (ehGom() === p.gom
+                  ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                  : 'border-border hover:bg-muted')
+              "
+            >
+              <span class="block text-sm font-semibold">{{ p.titulo }}</span>
+              <span class="block text-xs text-muted-foreground">{{ p.texto }}</span>
+            </button>
+          }
+        </div>
+        @if (ehGom()) {
+          <div class="space-y-3">
+            <input
+              [value]="comunidade()"
+              (input)="comunidade.set(val($event))"
+              placeholder="nome da comunidade *"
+              aria-label="nome da comunidade"
+              maxlength="80"
+              [class]="inputCls(false)"
+            />
+            <input
+              [value]="instagram()"
+              (input)="instagram.set(val($event))"
+              placeholder="instagram da comunidade"
+              aria-label="instagram da comunidade"
+              autocapitalize="none"
+              maxlength="60"
+              [class]="inputCls(false)"
+            />
+            <textarea
+              rows="2"
+              maxlength="500"
+              [value]="mensagem()"
+              (input)="mensagem.set(val($event))"
+              placeholder="conte um pouco sobre as suas CEGs (opcional)"
+              aria-label="sobre a comunidade"
+              [class]="inputCls(false) + ' resize-none'"
+            ></textarea>
+            <p class="text-xs text-muted-foreground">
+              a equipe da KNODORI confere o pedido antes de abrir a comunidade. você recebe um aviso
+              no app quando for aprovada.
+            </p>
+          </div>
+        }
       </div>
 
       <!-- Erro global -->
@@ -163,7 +221,7 @@
             <svg [appIcon]="icons.Loader2" class="h-4 w-4 animate-spin"></svg> configurando…
           </span>
         } @else {
-          entrar na plataforma 🍒
+          entrar na plataforma 💖
         }
       </button>
     </form>

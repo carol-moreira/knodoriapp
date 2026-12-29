@@ -1,7 +1,7 @@
 <app-dialog
   [open]="open()"
   (openChange)="onOpenChange($event)"
-  contentClass="fixed left-1/2 top-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 cozy-card shadow-2xl animate-in zoom-in-95 fade-in duration-150 max-h-[90vh] overflow-y-auto no-scrollbar"
+  contentClass="fixed left-1/2 top-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 cozy-card shadow-2xl animate-in zoom-in-95 fade-in duration-150 max-h-[90dvh] overflow-y-auto no-scrollbar"
 >
   <!-- Header -->
   <div class="flex items-center justify-between border-b border-border/60 px-6 py-4">
@@ -10,9 +10,11 @@
         <svg [appIcon]="icons.Send" class="h-4 w-4 text-lime-600"></svg>
       </div>
       <div>
-        <h2 class="text-sm font-bold">cobrar pelo WhatsApp</h2>
+        <h2 class="text-sm font-bold">cobrar pagamento</h2>
         <p class="text-[11px] text-muted-foreground">
-          {{ devedor() ? devedor()!.nome + " · " + devedor()!.username : "" }}
+          @if (devedor(); as d) {
+            {{ d.nome }} · <app-link-perfil [username]="d.username" />
+          }
         </p>
       </div>
     </div>
@@ -30,7 +32,7 @@
   @if (devedor(); as d) {
     <div class="space-y-5 px-6 py-5">
       <!-- Telefone -->
-      @if (d.telefone) {
+      @if (d.whatsapp) {
         <p class="flex items-center gap-1.5 text-xs text-muted-foreground">
           <svg [appIcon]="icons.Phone" class="h-3.5 w-3.5"></svg>
           WhatsApp: <span class="font-semibold text-foreground">{{ d.telefone }}</span>
@@ -39,7 +41,8 @@
         <p
           class="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700 ring-1 ring-amber-200"
         >
-          essa joiner não tem WhatsApp cadastrado. peça para ela preencher o telefone no perfil.
+          essa joiner não ativou os avisos no privado. a cobrança vai só pelo app (ela pode ativar o
+          WhatsApp em preferências).
         </p>
       }
 
@@ -104,36 +107,39 @@
 
       <!-- Ações -->
       <div class="space-y-2">
-        <button
-          type="button"
-          (click)="enviar()"
-          [disabled]="sending() || sent() || !podeEnviar()"
-          class="flex w-full items-center justify-center gap-2 rounded-2xl bg-lime-600 py-2.5 text-sm font-semibold text-white transition hover:bg-lime-700 disabled:opacity-60"
-        >
-          @if (sent()) {
-            <svg [appIcon]="icons.CheckCircle2" class="h-4 w-4"></svg>
-            cobrança enviada!
-          } @else if (sending()) {
-            enviando…
-          } @else {
-            <svg [appIcon]="icons.Send" class="h-4 w-4"></svg>
-            enviar cobrança de {{ brl(total()) }}
-          }
-        </button>
-        @if (linkWhatsApp(); as link) {
-          <a
-            [href]="link"
-            target="_blank"
-            rel="noreferrer"
-            (click)="registrarManual()"
-            [class]="
-              'flex w-full items-center justify-center gap-1.5 rounded-2xl border border-border py-2.5 text-xs font-medium text-muted-foreground transition hover:text-foreground ' +
-              (podeEnviar() && !sending() && !sent() ? '' : 'pointer-events-none opacity-50')
-            "
+        @if (sent()) {
+          <p
+            role="status"
+            class="flex w-full items-center justify-center gap-2 rounded-2xl bg-lime-600 py-2.5 text-sm font-semibold text-white"
           >
-            <svg [appIcon]="icons.ExternalLink" class="h-3.5 w-3.5"></svg>
-            prefiro abrir no meu WhatsApp
-          </a>
+            <svg [appIcon]="icons.CheckCircle2" class="h-4 w-4"></svg>
+            cobrança registrada!
+          </p>
+        } @else {
+          @if (linkWhatsApp(); as link) {
+            <a
+              [href]="link"
+              target="_blank"
+              rel="noreferrer"
+              (click)="registrarComWhatsApp()"
+              [class]="
+                'flex w-full items-center justify-center gap-2 rounded-2xl bg-lime-600 py-2.5 text-sm font-semibold text-white transition hover:bg-lime-700 ' +
+                (podeEnviar() && !sending() ? '' : 'pointer-events-none opacity-60')
+              "
+            >
+              <svg [appIcon]="icons.ExternalLink" class="h-4 w-4"></svg>
+              cobrar {{ brl(total()) }} no meu WhatsApp
+            </a>
+          }
+          <button
+            type="button"
+            (click)="registrar()"
+            [disabled]="sending() || !podeEnviar()"
+            class="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-border py-2.5 text-xs font-medium text-muted-foreground transition hover:text-foreground disabled:opacity-50"
+          >
+            <svg [appIcon]="icons.Send" class="h-3.5 w-3.5"></svg>
+            {{ sending() ? "registrando…" : "avisar só pelo app" }}
+          </button>
         }
       </div>
     </div>

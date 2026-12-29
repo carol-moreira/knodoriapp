@@ -1,31 +1,33 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
 } from "@angular/core";
 import { ImagePlus, Link2, MessageCircle, SendHorizontal, X } from "lucide-angular";
 import { ImageLightboxComponent } from "@/components/joiner/minhas-compras/image-lightbox/image-lightbox.component";
 import { MERCARI_STATUS_META, type SolicitacaoGOM } from "@/lib/gom-types";
-import { resumoItens, type Mensagem } from "@/lib/mensagens-types";
+import {
+  MAX_IMAGENS_MENSAGEM,
+  MAX_IMAGEM_BYTES,
+  MAX_TEXTO_MENSAGEM,
+  TIPOS_IMAGEM,
+  resumoItens,
+  type Mensagem,
+  type NovaMensagem,
+} from "@/lib/mensagens-types";
 import { IconDirective } from "@/shared/icon.directive";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
-
-const MAX_IMAGENS = 4;
-const MAX_IMAGEM_BYTES = 4 * 1024 * 1024;
-
-export interface NovaMensagem {
-  texto: string;
-  pedidoId?: string;
-  imagens?: string[];
-}
 
 interface LinhaMensagem {
   mensagem: Mensagem;
@@ -47,20 +49,28 @@ export class ChatThreadComponent {
 
   /** Trocar de conversa limpa o rascunho e o pedido vinculado. */
   readonly conversaId = input.required<string>();
-  readonly mensagens = input.required<Mensagem[]>();
-  readonly meuId = input.required<string>();
+  /** null = carregando. */
+  readonly mensagens = input.required<Mensagem[] | null>();
+  readonly falhou = input(false);
+  /** Conversa encerrada (a joiner saiu da comunidade): sem campo de envio. */
+  readonly soLeitura = input(false);
   /** Pedidos da joiner da conversa — podem ser vinculados às mensagens. */
   readonly pedidos = input<SolicitacaoGOM[]>([]);
   /** Pedido já selecionado ao abrir (ex.: vindo do card em minhas compras). */
   readonly pedidoInicial = input<string | null>(null);
   readonly placeholder = input("escreva uma mensagem…");
 
-  readonly enviar = output<NovaMensagem>();
+  /** Envia e devolve se deu certo; se falhar, o rascunho continua no campo. */
+  readonly enviar = input.required<(nova: NovaMensagem) => Promise<boolean>>();
+  readonly tentarDeNovo = output<void>();
 
   protected readonly icons = { ImagePlus, Link2, MessageCircle, SendHorizontal, X };
   protected readonly STATUS_META = MERCARI_STATUS_META;
   protected readonly resumoItens = resumoItens;
-  protected readonly MAX_IMAGENS = MAX_IMAGENS;
+  protected readonly MAX_IMAGENS = MAX_IMAGENS_MENSAGEM;
+  protected readonly MAX_TEXTO = MAX_TEXTO_MENSAGEM;
+  protected readonly ACEITA = TIPOS_IMAGEM.join(",");
+  protected readonly enviando = signal(false);
 
   protected readonly texto = linkedSignal(() => {
     this.conversaId();
@@ -70,8 +80,8 @@ export class ChatThreadComponent {
     this.conversaId();
     return this.pedidoInicial();
   });
-  /** Imagens anexadas ao rascunho (data URLs). */
-  protected readonly anexos = linkedSignal<string[]>(() => {
+  /** Imagens anexadas ao rascunho, com o endereço local da prévia. */
+  protected readonly anexos = linkedSignal<{ arquivo: File; url: string }[]>(() => {
     this.conversaId();
     return [];
   });
@@ -100,43 +110,79 @@ export class ChatThreadComponent {
 
   protected readonly linhas = computed<LinhaMensagem[]>(() => {
     let diaAnterior = "";
-    return this.mensagens().map((m) => {
+    return (this.mensagens() ?? []).map((m) => {
       const dia = fmtDia(m.data);
       const novoDia = dia !== diaAnterior;
       diaAnterior = dia;
       return {
         mensagem: m,
-        minha: m.autorId === this.meuId(),
+        minha: m.minha,
         pedido: m.pedidoId ? this.pedidosPorId().get(m.pedidoId) : undefined,
         dia: novoDia ? dia : null,
       };
     });
   });
 
+  /** A pessoa está no fim da conversa? Se subiu para ler, mensagem nova não puxa a tela. */
+  private noFim = true;
+
   constructor() {
-    // Mantém a conversa rolada até a última mensagem
+    const ultima = computed(() => this.mensagens()?.at(-1));
+    const ultimaId = computed(() => ultima()?.id);
     afterRenderEffect(() => {
-      this.mensagens();
-      const el = this.scroller()?.nativeElement;
-      if (el) el.scrollTop = el.scrollHeight;
+      this.conversaId();
+      this.noFim = true;
     });
+    afterRenderEffect(() => {
+      ultimaId();
+      if (this.noFim || untracked(ultima)?.minha) this.rolarParaOFim();
+    });
+    // Libera as prévias trocadas ou removidas, e as que sobraram ao sair da tela
+    effect((onCleanup) => {
+      const urls = this.anexos().map((a) => a.url);
+      onCleanup(() => {
+        const atuais = new Set(this.destruido ? [] : untracked(this.anexos).map((a) => a.url));
+        for (const u of urls) if (!atuais.has(u)) URL.revokeObjectURL(u);
+      });
+    });
+    inject(DestroyRef).onDestroy(() => (this.destruido = true));
+  }
+
+  private destruido = false;
+
+  protected onScroll(el: HTMLElement): void {
+    this.noFim = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  }
+
+  /** A imagem cresce depois de carregar: acompanha se a pessoa estava no fim. */
+  protected onImagemCarregada(): void {
+    if (this.noFim) this.rolarParaOFim();
+  }
+
+  private rolarParaOFim(): void {
+    const el = this.scroller()?.nativeElement;
+    if (el) el.scrollTop = el.scrollHeight;
   }
 
   protected onKeydown(event: KeyboardEvent): void {
     // Enter envia; Shift+Enter quebra a linha
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
-      this.submit();
+      void this.submit();
     }
   }
 
-  protected submit(): void {
-    if (!this.podeEnviar()) return;
-    this.enviar.emit({
+  protected async submit(): Promise<void> {
+    if (!this.podeEnviar() || this.enviando()) return;
+    const conversa = this.conversaId();
+    this.enviando.set(true);
+    const ok = await this.enviar()({
       texto: this.texto().trim(),
       pedidoId: this.pedidoId() ?? undefined,
-      imagens: this.anexos(),
+      imagens: this.anexos().map((a) => a.arquivo),
     });
+    this.enviando.set(false);
+    if (!ok || this.conversaId() !== conversa) return;
     this.texto.set("");
     this.pedidoId.set(null);
     this.anexos.set([]);
@@ -149,12 +195,12 @@ export class ChatThreadComponent {
     input.value = "";
     this.erro.set("");
 
-    const vagas = MAX_IMAGENS - this.anexos().length;
+    const vagas = this.MAX_IMAGENS - this.anexos().length;
     if (files.length > vagas) {
-      this.erro.set(`máximo de ${MAX_IMAGENS} imagens por mensagem.`);
+      this.erro.set(`máximo de ${this.MAX_IMAGENS} imagens por mensagem.`);
     }
     for (const file of files.slice(0, Math.max(vagas, 0))) {
-      if (!file.type.startsWith("image/")) {
+      if (!TIPOS_IMAGEM.includes(file.type)) {
         this.erro.set("selecione apenas imagens (JPG, PNG, WebP).");
         continue;
       }
@@ -162,10 +208,8 @@ export class ChatThreadComponent {
         this.erro.set(`${file.name} é muito grande. máximo 4 MB por imagem.`);
         continue;
       }
-      // 🔌 em produção: upload para o storage e enviar só a URL
-      const reader = new FileReader();
-      reader.onload = (ev) => this.anexos.update((a) => [...a, ev.target?.result as string]);
-      reader.readAsDataURL(file);
+      const url = URL.createObjectURL(file);
+      this.anexos.update((a) => [...a, { arquivo: file, url }]);
     }
   }
 

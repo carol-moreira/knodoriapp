@@ -6,11 +6,12 @@ import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS } from "../../gerenciamento-cegs/cegs.model";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** GOM solicita remoção ou banimento de uma joiner — com motivo obrigatório, para o admin. */
 @Component({
   selector: "app-moderacao-modal",
-  imports: [DialogComponent, IconDirective],
+  imports: [LinkPerfilComponent, DialogComponent, IconDirective],
   templateUrl: "./moderacao-modal.component.html",
   styleUrl: "./moderacao-modal.component.scss",
 })
@@ -33,6 +34,7 @@ export class ModeracaoModalComponent {
   protected readonly tipo = signal<TipoModeracao>("REMOCAO");
   protected readonly motivo = signal("");
   protected readonly erro = signal("");
+  protected readonly enviando = signal(false);
 
   protected readonly faltam = computed(() => Math.max(0, MOTIVO_MIN - this.motivo().trim().length));
 
@@ -40,10 +42,18 @@ export class ModeracaoModalComponent {
     if (!open) this.closed.emit();
   }
 
-  protected enviar(): void {
-    const erro = this.moderacao.solicitar(this.tipo(), this.joiner(), this.motivo());
-    this.erro.set(erro ?? "");
-    if (!erro) this.closed.emit();
+  protected async enviar(): Promise<void> {
+    if (this.enviando()) return;
+    this.enviando.set(true);
+    this.erro.set("");
+    try {
+      await this.moderacao.solicitar(this.tipo(), this.joiner().id, this.motivo());
+      this.closed.emit();
+    } catch (e) {
+      this.erro.set(e instanceof Error ? e.message : "não deu para enviar.");
+    } finally {
+      this.enviando.set(false);
+    }
   }
 
   protected tipoClass(t: TipoModeracao): string {

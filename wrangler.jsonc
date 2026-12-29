@@ -26,4 +26,18 @@
 			"database_id": "70ed3430-ac87-4727-9549-5702acdb7c2e"
 		}
 	],
+	// Comprovantes e imagens. No dev o wrangler simula o bucket em .wrangler/state.
+	// O bucket real precisa ser criado antes do deploy (ver docs/guia-de-uso-e-testes.pdf, seção 6.1).
+	"r2_buckets": [
+		{
+			"binding": "ARQUIVOS",
+			"bucket_name": "knodori-arquivos"
+		}
+	],
+	// Lembretes que dependem do tempo (abertura de claims, prazos, pacotes parados)
+	"triggers": {
+		"crons": [
+			"* * * * *"
+		]
+	},
 }

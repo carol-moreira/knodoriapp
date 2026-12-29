@@ -28,7 +28,10 @@ import {
 import type { Comprovante } from "@/lib/comprovante";
 import { MERCARI_STATUS_META } from "@/lib/gom-types";
 import { resumoItens } from "@/lib/mensagens-types";
-import { CEG_POST_META, CegPostsService } from "@/services/ceg-posts.service";
+import { CEG_POST_META } from "@/lib/ceg-posts-types";
+import { erroDe } from "@/services/api.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { CegPostsService } from "@/services/ceg-posts.service";
 import { BancoItensService } from "@/services/banco-itens.service";
 import { ClaimsService } from "@/services/claims.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
@@ -52,6 +55,7 @@ import {
   type Repasse,
 } from "../cegs.model";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 export const AVISO_OPCOES = [0, 5, 15, 30, 60];
 
@@ -62,6 +66,7 @@ export const AVISO_OPCOES = [0, 5, 15, 30, 60];
 @Component({
   selector: "app-ceg-detalhes",
   imports: [
+    LinkPerfilComponent,
     IconDirective,
     RouterLink,
     RodadaStatusComponent,
@@ -85,6 +90,7 @@ export class CegDetalhesComponent {
 
   protected readonly claims = inject(ClaimsService);
   private readonly confirm = inject(ConfirmService);
+  private readonly avisos = inject(AvisosService);
   private readonly comprovantes = inject(ComprovanteService);
   private readonly posts = inject(CegPostsService);
   private readonly pedidos = inject(PedidosMercariService);
@@ -194,7 +200,11 @@ export class CegDetalhesComponent {
       existentes: l.comprovantes,
       confirmar: "confirmar pagamento",
     });
-    if (r) this.pedidos.confirmarPagamentoCaixa(this.ceg().id, l.joinerId, r.comprovante);
+    if (r) {
+      await this.avisos.tentar(
+        this.pedidos.confirmarPagamentoCaixa(this.ceg().id, l.joinerId, r.arquivo),
+      );
+    }
   }
 
   protected readonly agenda = computed(() => this.claims.agendaDa(this.ceg().id));
@@ -224,16 +234,21 @@ export class CegDetalhesComponent {
   });
 
   constructor() {
-    // Preenche o formulário com a agenda salva
+    // Preenche o formulário com a agenda salva. A consulta periódica devolve um objeto novo com
+    // os mesmos valores: só preenche de novo se algo mudou, para não desfazer a edição.
+    const salva = computed(() => this.agenda(), {
+      equal: (a, b) =>
+        a?.abreEm === b?.abreEm && a?.fechaEm === b?.fechaEm && a?.avisoMinutos === b?.avisoMinutos,
+    });
     effect(() => {
-      const agenda = this.agenda();
+      const agenda = salva();
       this.abreEm.set(agenda ? toLocalInput(agenda.abreEm) : "");
       this.fechaEm.set(agenda?.fechaEm ? toLocalInput(agenda.fechaEm) : "");
       this.avisoMinutos.set(agenda?.avisoMinutos ?? 15);
     });
   }
 
-  protected salvarAgenda(): void {
+  protected async salvarAgenda(): Promise<void> {
     this.agendaErro.set("");
     this.agendaSalva.set(false);
     const abre = this.abreEm() ? new Date(this.abreEm()) : null;
@@ -246,13 +261,20 @@ export class CegDetalhesComponent {
       this.agendaErro.set("o encerramento precisa ser depois da abertura.");
       return;
     }
-    this.claims.agendar(
-      this.ceg().id,
-      abre.toISOString(),
-      this.avisoMinutos(),
-      fecha?.toISOString(),
+    const erro = await erroDe(
+      this.claims.agendar(
+        this.ceg().id,
+        abre.toISOString(),
+        this.avisoMinutos(),
+        fecha?.toISOString(),
+      ),
     );
-    this.agendaSalva.set(true);
+    this.agendaErro.set(erro ?? "");
+    this.agendaSalva.set(!erro);
+  }
+
+  protected async encerrar(): Promise<void> {
+    await this.avisos.tentar(this.claims.encerrar(this.ceg().id));
   }
 
   /** Código do item no banco (ITM-…), se ele veio de lá. */
@@ -268,7 +290,7 @@ export class CegDetalhesComponent {
         ? `${item.nome} sai do inventário da CEG e ${banco} volta livre para o banco de itens.`
         : `${item.nome} sai do inventário da CEG.`,
     });
-    if (ok) this.claims.removerItem(item.id);
+    if (ok) await this.avisos.tentar(this.claims.removerItem(item.id));
   }
 
   /** "pago" pede o comprovante: o que a joiner enviou (para conferir) ou um anexado agora. */
@@ -278,7 +300,7 @@ export class CegDetalhesComponent {
     // Controlado: o select só muda junto com o estado (o comprovante pode ser cancelado)
     select.value = item.pagamento ?? "PENDENTE";
     if (pagamento !== "PAGO") {
-      this.claims.marcarPagamento(item.id, pagamento);
+      await this.avisos.tentar(this.claims.marcarPagamento(item.id, pagamento));
       return;
     }
     const r = await this.comprovantes.pedir({
@@ -290,7 +312,7 @@ export class CegDetalhesComponent {
       existentes: item.comprovantes,
       confirmar: "marcar como pago",
     });
-    if (r) this.claims.marcarPagamento(item.id, "PAGO", r.comprovante);
+    if (r) await this.avisos.tentar(this.claims.marcarPagamento(item.id, "PAGO", r.arquivo));
   }
 
   protected fmtDataHora(iso: string): string {

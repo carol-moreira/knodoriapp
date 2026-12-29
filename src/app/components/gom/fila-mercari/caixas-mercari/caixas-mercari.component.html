@@ -64,6 +64,7 @@
                   <button
                     type="button"
                     (click)="executar(c.id, 'fechar')"
+                    [disabled]="enviando()"
                     class="rounded-pill bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground transition hover:opacity-90"
                   >
                     sim, fechar
@@ -132,7 +133,7 @@
                     <button
                       type="button"
                       (click)="cobrar(c.id)"
-                      [disabled]="freteTotal() <= 0 && taxaPorJoiner() <= 0"
+                      [disabled]="(freteTotal() <= 0 && taxaPorJoiner() <= 0) || enviando()"
                       class="rounded-pill bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
                     >
                       enviar cobrança
@@ -173,6 +174,7 @@
                   <button
                     type="button"
                     (click)="executar(c.id, 'chegou')"
+                    [disabled]="enviando()"
                     class="rounded-pill bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground transition hover:opacity-90"
                   >
                     sim, chegou
@@ -203,6 +205,7 @@
                   <button
                     type="button"
                     (click)="executar(c.id, 'liberar')"
+                    [disabled]="enviando()"
                     class="rounded-pill bg-lime-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-lime-700"
                   >
                     sim, liberar

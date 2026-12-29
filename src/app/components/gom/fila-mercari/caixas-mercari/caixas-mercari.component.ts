@@ -5,6 +5,7 @@ import { NumberValueDirective } from "@/shared/number-value.directive";
 import { CegsService } from "@/services/cegs.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { CEG_STATUS_META, brl, type CegGOM } from "../../gerenciamento-cegs/cegs.model";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 
 /** Etapas da caixa, derivadas do status da CEG + cobrança. */
@@ -21,6 +22,7 @@ type Acao = "fechar" | "chegou" | "liberar";
 export class CaixasMercariComponent {
   private readonly cegsService = inject(CegsService);
   protected readonly pedidos = inject(PedidosMercariService);
+  private readonly avisos = inject(AvisosService);
 
   protected readonly icons = { Boxes, CheckCircle2, Lock, Truck, Wallet, Warehouse };
   protected readonly CEG_STATUS_META = CEG_STATUS_META;
@@ -35,6 +37,7 @@ export class CaixasMercariComponent {
   );
 
   protected readonly confirmando = signal<{ cegId: string; acao: Acao } | null>(null);
+  protected readonly enviando = signal(false);
   protected readonly cobrandoId = signal<string | null>(null);
   protected readonly freteTotal = signal(0);
   protected readonly taxaPorJoiner = signal(0);
@@ -67,10 +70,16 @@ export class CaixasMercariComponent {
     return c?.cegId === cegId && c.acao === acao;
   }
 
-  protected executar(cegId: string, acao: Acao): void {
-    if (acao === "fechar") this.pedidos.fecharCaixa(cegId);
-    if (acao === "chegou") this.pedidos.caixaChegou(cegId);
-    if (acao === "liberar") this.pedidos.liberarEnvio(cegId);
+  protected async executar(cegId: string, acao: Acao): Promise<void> {
+    if (this.enviando()) return;
+    this.enviando.set(true);
+    const acoes = {
+      fechar: () => this.pedidos.fecharCaixa(cegId),
+      chegou: () => this.pedidos.caixaChegou(cegId),
+      liberar: () => this.pedidos.liberarEnvio(cegId),
+    };
+    await this.avisos.tentar(acoes[acao]());
+    this.enviando.set(false);
     this.confirmando.set(null);
   }
 
@@ -86,11 +95,13 @@ export class CaixasMercariComponent {
     return this.freteTotal() / n + this.taxaPorJoiner();
   }
 
-  protected cobrar(cegId: string): void {
+  protected async cobrar(cegId: string): Promise<void> {
     const frete = this.freteTotal();
     const taxa = this.taxaPorJoiner();
-    if (frete <= 0 && taxa <= 0) return;
-    this.pedidos.cobrarFreteTaxas(cegId, frete, taxa);
-    this.cobrandoId.set(null);
+    if ((frete <= 0 && taxa <= 0) || this.enviando()) return;
+    this.enviando.set(true);
+    const ok = await this.avisos.tentar(this.pedidos.cobrarFreteTaxas(cegId, frete, taxa));
+    this.enviando.set(false);
+    if (ok) this.cobrandoId.set(null);
   }
 }

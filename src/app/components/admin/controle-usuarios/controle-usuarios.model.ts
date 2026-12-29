@@ -25,25 +25,11 @@ export interface PendingRoleChange {
   newRole: UserRole;
 }
 
-export interface UserEdit {
-  id: string;
-  dados: { nome: string; email: string };
-}
-
 export const DIALOG_OVERLAY_CLS =
   "fixed inset-0 z-40 bg-black/30 backdrop-blur-sm animate-in fade-in duration-150";
 
 export const DIALOG_CONTENT_CLS =
   "fixed left-1/2 top-1/2 z-50 w-full max-w-sm -translate-x-1/2 -translate-y-1/2 cozy-card p-6 shadow-2xl animate-in zoom-in-95 fade-in duration-150";
-
-export function iniciais(nome: string) {
-  return nome
-    .split(" ")
-    .slice(0, 2)
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase();
-}
 
 export function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString("pt-BR", {

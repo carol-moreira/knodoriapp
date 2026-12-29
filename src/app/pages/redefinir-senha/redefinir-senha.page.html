@@ -1,0 +1,54 @@
+<div class="flex min-h-dvh items-center justify-center bg-background px-6 py-12">
+  <div class="w-full max-w-md space-y-6">
+    @if (pronta()) {
+      <div role="status" class="space-y-3">
+        <svg [appIcon]="icons.CheckCircle2" class="h-8 w-8 text-lime-600"></svg>
+        <h1 class="text-2xl font-bold tracking-tight">senha alterada!</h1>
+        <p class="text-sm text-muted-foreground">
+          saímos da sua conta em todos os aparelhos. entre com a nova senha.
+        </p>
+        <a
+          routerLink="/login"
+          class="block w-full rounded-2xl bg-primary py-3.5 text-center text-sm font-bold text-primary-foreground transition hover:opacity-90"
+          >entrar</a
+        >
+      </div>
+    } @else if (!token) {
+      <div class="space-y-3">
+        <h1 class="text-2xl font-bold tracking-tight">link incompleto</h1>
+        <p class="text-sm text-muted-foreground">abra o link do e-mail de novo ou peça outro.</p>
+        <a routerLink="/esqueci-senha" class="text-sm font-semibold text-primary hover:underline"
+          >pedir um novo link</a
+        >
+      </div>
+    } @else {
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">criar nova senha</h1>
+        <p class="mt-1 text-sm text-muted-foreground">
+          escolha uma senha que você não usa em outro site.
+        </p>
+      </div>
+      <form (submit)="salvar($event)" class="space-y-4" novalidate>
+        <app-nova-senha-campos
+          rotulo="nova senha"
+          [(senha)]="senha"
+          (validaChange)="valida.set($event)"
+          [mostrarErros]="enviou()"
+        />
+        @if (erro()) {
+          <p role="alert" class="text-xs font-medium text-destructive">
+            {{ erro() }}
+            <a routerLink="/esqueci-senha" class="underline">pedir um novo link</a>
+          </p>
+        }
+        <button
+          type="submit"
+          [disabled]="!podeSalvar()"
+          class="w-full rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground shadow-sm transition hover:opacity-90 disabled:opacity-50"
+        >
+          {{ salvando() ? "salvando…" : "salvar nova senha" }}
+        </button>
+      </form>
+    }
+  </div>
+</div>

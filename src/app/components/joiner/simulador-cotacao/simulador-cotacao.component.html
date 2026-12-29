@@ -194,9 +194,7 @@
                   >
                     <span>
                       {{
-                        o.formaPagamento === "pix"
-                          ? "PIX · à vista"
-                          : "cartão " + o.parcelas + "× · " + taxa(o) + "%"
+                        o.formaPagamento === "pix" ? "PIX · à vista" : "cartão " + o.parcelas + "×"
                       }}
                     </span>
                     <div class="flex items-center gap-2">

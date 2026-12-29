@@ -1,5 +1,7 @@
 import { Component, computed, inject, input, output, signal } from "@angular/core";
 import { CheckCircle2, CreditCard, Plus, X } from "lucide-angular";
+import { CegsService } from "@/services/cegs.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { AutofocusDirective } from "@/shared/autofocus.directive";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
@@ -7,15 +9,17 @@ import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import { REPASSE_META, brl, fmtDate, type CegGOM, type Repasse } from "../cegs.model";
-
-export interface RepasseUpdate {
-  cegId: string;
-  updated: Repasse;
-}
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 @Component({
   selector: "app-repasses-modal",
-  imports: [DialogComponent, IconDirective, AutofocusDirective, ComprovanteChipComponent],
+  imports: [
+    LinkPerfilComponent,
+    DialogComponent,
+    IconDirective,
+    AutofocusDirective,
+    ComprovanteChipComponent,
+  ],
   templateUrl: "./repasses-modal.component.html",
   styleUrl: "./repasses-modal.component.scss",
 })
@@ -24,8 +28,9 @@ export class RepassesModalComponent {
   readonly ceg = input.required<CegGOM | null>();
   readonly repasses = input.required<Repasse[]>();
   readonly closed = output<void>();
-  readonly updated = output<RepasseUpdate>();
 
+  private readonly cegs = inject(CegsService);
+  private readonly avisos = inject(AvisosService);
   private readonly comprovantes = inject(ComprovanteService);
 
   protected readonly icons = { CheckCircle2, CreditCard, Plus, X };
@@ -89,20 +94,10 @@ export class RepassesModalComponent {
       valor: pago,
       confirmar: "registrar pagamento",
     });
-    if (!r?.comprovante) return;
-    const novoPago = Math.min(rep.valorPago + pago, rep.valorTotal);
-    const novoStatus: Repasse["status"] =
-      novoPago >= rep.valorTotal ? "PAGO" : novoPago > 0 ? "PARCIAL" : "PENDENTE";
-    this.updated.emit({
-      cegId: ceg.id,
-      updated: {
-        ...rep,
-        valorPago: novoPago,
-        status: novoStatus,
-        comprovantes: [...(rep.comprovantes ?? []), r.comprovante],
-      },
-    });
-    this.registrandoId.set(null);
-    this.valor.set("");
+    if (!r?.arquivo) return;
+    if (await this.avisos.tentar(this.cegs.registrarPagamento(rep.id, pago, r.arquivo))) {
+      this.registrandoId.set(null);
+      this.valor.set("");
+    }
   }
 }

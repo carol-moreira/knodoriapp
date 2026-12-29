@@ -1,4 +1,4 @@
-import { provideHttpClient, withFetch } from "@angular/common/http";
+import { provideHttpClient, withFetch, withInterceptors } from "@angular/common/http";
 import {
   ErrorHandler,
   provideZonelessChangeDetection,
@@ -13,11 +13,12 @@ import {
 import { routes } from "./app.routes";
 import { AppErrorHandler } from "./services/app-error.service";
 import { SeoTitleStrategy } from "./services/seo-title.strategy";
+import { sessaoInterceptor } from "./services/sessao.interceptor";
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
-    provideHttpClient(withFetch()),
+    provideHttpClient(withFetch(), withInterceptors([sessaoInterceptor])),
     provideRouter(
       routes,
       // Inputs dos componentes de rota recebem os valores de `data` (mocks) e params

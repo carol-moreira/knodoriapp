@@ -10,6 +10,7 @@ import {
 } from "@angular/core";
 import { PackageX, Phone, ShieldAlert, Trash2, Undo2, X } from "lucide-angular";
 import { CLAIM_STATUS_META, ITEM_STATUS_META, type CegItem } from "@/lib/claims-types";
+import { erroDe } from "@/services/api.service";
 import { ClaimsService } from "@/services/claims.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
@@ -18,6 +19,7 @@ import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS, brl } from "../../cegs.model";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /**
  * Cadastro/edição de um item da CEG: código, nome, valor, avaria e abandono. Na edição mostra
@@ -25,7 +27,13 @@ import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
  */
 @Component({
   selector: "app-item-modal",
-  imports: [DialogComponent, IconDirective, NumberValueDirective, AssinaturaComponent],
+  imports: [
+    LinkPerfilComponent,
+    DialogComponent,
+    IconDirective,
+    NumberValueDirective,
+    AssinaturaComponent,
+  ],
   templateUrl: "./item-modal.component.html",
   styleUrl: "./item-modal.component.scss",
 })
@@ -53,6 +61,7 @@ export class ItemModalComponent {
   protected readonly avariaNota = signal("");
   protected readonly abandonado = signal(false);
   protected readonly erro = signal("");
+  protected readonly salvando = signal(false);
 
   /** Item atual (sempre lido do service, para refletir mudanças de status). */
   protected readonly item = computed<CegItem | undefined>(() => {
@@ -91,21 +100,29 @@ export class ItemModalComponent {
     if (!open) this.closed.emit();
   }
 
-  protected salvar(): void {
+  protected async salvar(): Promise<void> {
+    if (await this.gravar()) this.closed.emit();
+  }
+
+  /** false = não salvou (o erro aparece no formulário). */
+  private async gravar(): Promise<boolean> {
+    if (this.salvando()) return false;
     const dados = {
       codigo: this.codigo(),
       nome: this.nome(),
-      valor: this.valor(),
+      valor: this.valor() || 0,
       avaria: this.avaria(),
       avariaNota: this.avariaNota(),
       abandonado: this.abandonado(),
     };
     const id = this.itemId();
-    const erro = id
-      ? this.claims.atualizarItem(id, dados)
-      : this.claims.adicionarItem(this.cegId(), dados);
+    this.salvando.set(true);
+    const erro = await erroDe(
+      id ? this.claims.atualizarItem(id, dados) : this.claims.adicionarItem(this.cegId(), dados),
+    );
+    this.salvando.set(false);
     this.erro.set(erro ?? "");
-    if (!erro) this.closed.emit();
+    return !erro;
   }
 
   protected async remover(): Promise<void> {
@@ -118,16 +135,18 @@ export class ItemModalComponent {
         : `${item.nome} sai do inventário da CEG.`,
     });
     if (!ok) return;
-    this.claims.removerItem(item.id);
-    this.closed.emit();
+    const erro = await erroDe(this.claims.removerItem(item.id));
+    this.erro.set(erro ?? "");
+    if (!erro) this.closed.emit();
   }
 
   /** Salva as alterações e devolve o item abandonado ao estoque. */
-  protected liberar(): void {
+  protected async liberar(): Promise<void> {
     const id = this.itemId();
-    if (!id) return;
-    this.salvar();
-    if (!this.erro()) this.claims.liberarItem(id);
+    if (!id || !(await this.gravar())) return;
+    const erro = await erroDe(this.claims.liberarItem(id));
+    this.erro.set(erro ?? "");
+    if (!erro) this.closed.emit();
   }
 
   protected fmtDataHora(iso: string): string {

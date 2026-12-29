@@ -9,8 +9,25 @@
  */
 
 import { z } from "zod";
-import { CONFIG_TAXAS_DEFAULT, type ConfigTaxasGOM, type ItemKey } from "../src/app/lib/gom-types";
+import type { ConfigTaxasGOM, ItemKey } from "../src/app/lib/gom-types";
 import type { PricingResult, InstallmentOption } from "../src/app/lib/pricing";
+
+/** Taxas de uma comunidade que ainda não salvou as suas (Ajustes › taxas). */
+export const CONFIG_TAXAS_DEFAULT: ConfigTaxasGOM = {
+  spreadWise: 2.5,
+  taxaIdrBrl: 0.000286,
+  fatorIdrJpy: 123,
+  acrescimoBaseJpy: 200,
+  markupItens: {
+    photocard: 2.5,
+    postcard: 2.5,
+    adesivo: 2.5,
+    pequeno: 8.0,
+    pelucia_pequena: 10.0,
+    album: 15.0,
+    grande: 25.0,
+  },
+};
 
 // ---------------------------------------------------------------------------
 // Tabela de taxas de cartão — NUNCA exposta ao client
@@ -39,30 +56,18 @@ export const PricingInputSchema = z.object({
     .positive("valorJpy deve ser positivo")
     .max(9_999_999, "valorJpy excessivamente alto"),
   itens: z.record(z.string(), z.number().int().min(0).max(99)).optional().default({}),
-  gomId: z.string().optional(),
+  /** Só para joiner em mais de uma comunidade; a da GOM vem da sessão. */
+  comunidadeId: z.string().max(100).optional(),
 });
 
 export type PricingRequest = z.infer<typeof PricingInputSchema>;
 
 // ---------------------------------------------------------------------------
-// Handler (antes era a server function calcularPrecoFn do TanStack Start)
+// Cálculo com as taxas da comunidade (comunidade.ts)
 // ---------------------------------------------------------------------------
 
-export async function calcularPreco(data: PricingRequest): Promise<PricingResult> {
-  // 🔌 Buscar config específica da GOM no banco:
-  // const config = data.gomId
-  //   ? (await db.query.gomConfigs.findFirst({
-  //       where: eq(gomConfigs.gomId, data.gomId),
-  //     })) ?? CONFIG_TAXAS_DEFAULT
-  //   : CONFIG_TAXAS_DEFAULT;
-  const config: ConfigTaxasGOM = CONFIG_TAXAS_DEFAULT;
-
-  return pricingEngine(
-    data.valorJpy,
-    (data.itens ?? {}) as Partial<Record<ItemKey, number>>,
-    config,
-  );
-}
+export const calcularPreco = (data: PricingRequest, config: ConfigTaxasGOM): PricingResult =>
+  pricingEngine(data.valorJpy, data.itens as Partial<Record<ItemKey, number>>, config);
 
 // ---------------------------------------------------------------------------
 // Motor de precificação
@@ -125,7 +130,6 @@ function buildInstallments(baseCents: number): InstallmentOption[] {
     formaPagamento: "pix",
     totalCents: baseCents,
     parcelaCents: baseCents,
-    taxaPercent: 0,
     economiaVsPix: 0,
   });
 
@@ -145,7 +149,6 @@ function buildInstallments(baseCents: number): InstallmentOption[] {
       formaPagamento: "cartao",
       totalCents,
       parcelaCents,
-      taxaPercent: parseFloat((taxa * 100).toFixed(2)),
       economiaVsPix: baseCents - totalCents, // negativo = mais caro que PIX
     });
   }

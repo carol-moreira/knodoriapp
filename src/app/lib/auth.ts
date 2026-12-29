@@ -3,9 +3,12 @@
 // O estado da sessão vive em AuthService (src/app/services/auth.service.ts).
 // ---------------------------------------------------------------------------
 
-import type { PapelComunidade } from "./comunidade-types";
+import type { DadosCadastroComunidade, PapelComunidade } from "./comunidade-types";
 
 export type UserRole = "ADMIN" | "GOM" | "JOINER";
+
+/** Intervalo mínimo entre duas trocas de @ (a escolha no cadastro não conta). */
+export const DIAS_TROCA_USERNAME = 30;
 
 export interface AuthUser {
   id: string;
@@ -13,10 +16,16 @@ export interface AuthUser {
   username: string;
   nome: string;
   role: UserRole;
+  /** False para quem só entrou com o Google e ainda não criou a senha. */
+  temSenha: boolean;
   avatarUrl?: string;
   telefone?: string;
+  /** Aceitou receber avisos de pagamento no WhatsApp. */
+  whatsappPagamentos?: boolean;
   faves?: string;
   wishlistUrl?: string;
+  /** Data (ISO) em que a próxima troca de @ será liberada; ausente se já pode trocar. */
+  usernameLiberadoEm?: string;
   // Só para role GOM — dona ou admin da comunidade
   /** Conta da GOM dona da comunidade (escopo dos dados). Igual a `id` para a dona. */
   gomId?: string;
@@ -29,25 +38,24 @@ export interface OnboardingData {
   nome: string;
   username: string;
   avatarUrl?: string;
+  /** Só para GOM: pede o cadastro da comunidade junto com o perfil. */
+  comunidade?: DadosCadastroComunidade;
 }
 
 // Estados possíveis da sessão
 export type AuthStatus = "loading" | "unauthenticated" | "authenticated";
 
-/** Retorna o path do dashboard raiz para cada role. */
-export function dashboardForRole(role: UserRole): string {
-  const map: Record<UserRole, string> = {
-    ADMIN: "/admin",
-    GOM: "/gom",
-    JOINER: "/joiner",
-  };
-  return map[role];
-}
+/** Página inicial de quem entrou. O caminho é o mesmo para todos; o role escolhe a tela. */
+export const ROTA_INICIO = "/inicio";
 
 /** Validação básica de e-mail. */
 export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
+
+/** Regra da senha nova (servidor e telas): 8 a 200 caracteres, com letras e números. */
+export const senhaAceita = (p: string) =>
+  p.length >= 8 && p.length <= 200 && /[A-Za-z]/.test(p) && /[0-9]/.test(p);
 
 /** Calcula a força da senha (0–4). */
 export function getPasswordStrength(password: string): {

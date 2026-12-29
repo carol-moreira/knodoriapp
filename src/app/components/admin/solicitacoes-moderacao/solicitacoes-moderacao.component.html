@@ -14,52 +14,58 @@
     </p>
   </div>
 
-  @for (s of moderacao.pendentes(); track s.id) {
-    <article class="space-y-3 rounded-2xl border border-border/60 p-4">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span [class]="'cozy-pill text-[10px] font-semibold ' + TIPO[s.tipo].badge">
-          {{ TIPO[s.tipo].label }}
-        </span>
-        <span class="text-sm font-semibold">{{ s.joinerNome }}</span>
-        <span class="text-xs text-muted-foreground">{{ s.joinerUsername }}</span>
-        <span class="text-xs text-muted-foreground">· {{ s.comunidadeNome }}</span>
-      </div>
-      <blockquote class="rounded-xl bg-muted/50 px-3 py-2 text-sm">“{{ s.motivo }}”</blockquote>
-      <p class="text-[10px] text-muted-foreground">
-        <app-assinatura [por]="s.solicitadoPor" acao="solicitado por" />
+  <app-estado-lista [de]="moderacao.recurso">
+    @for (s of moderacao.pendentes(); track s.id) {
+      <article class="space-y-3 rounded-2xl border border-border/60 p-4">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span [class]="'cozy-pill text-[10px] font-semibold ' + TIPO[s.tipo].badge">
+            {{ TIPO[s.tipo].label }}
+          </span>
+          <span class="text-sm font-semibold">{{ s.joinerNome }}</span>
+          <span class="text-xs text-muted-foreground"
+            ><app-link-perfil [username]="s.joinerUsername"
+          /></span>
+          <span class="text-xs text-muted-foreground">· {{ s.comunidadeNome }}</span>
+        </div>
+        <blockquote class="rounded-xl bg-muted/50 px-3 py-2 text-sm">“{{ s.motivo }}”</blockquote>
+        <p class="text-[10px] text-muted-foreground">
+          <app-assinatura [por]="s.solicitadoPor" acao="solicitado por" />
+        </p>
+        <textarea
+          rows="2"
+          [value]="respostas()[s.id] ?? ''"
+          (input)="setResposta(s.id, $any($event.target).value)"
+          placeholder="resposta para a GOM (opcional)"
+          aria-label="resposta para a GOM"
+          class="w-full resize-none rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm outline-none transition placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
+        ></textarea>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            (click)="recusar(s)"
+            [disabled]="enviando() === s.id"
+            class="h-10 flex-1 rounded-2xl border border-border text-xs font-medium text-muted-foreground transition hover:text-foreground"
+          >
+            recusar
+          </button>
+          <button
+            type="button"
+            (click)="aprovar(s)"
+            [disabled]="enviando() === s.id"
+            class="h-10 flex-1 rounded-2xl bg-destructive text-xs font-semibold text-white transition hover:opacity-90"
+          >
+            aprovar {{ TIPO[s.tipo].label }}
+          </button>
+        </div>
+      </article>
+    } @empty {
+      <p
+        class="rounded-2xl border border-dashed border-border py-6 text-center text-xs text-muted-foreground"
+      >
+        nenhuma solicitação pendente.
       </p>
-      <textarea
-        rows="2"
-        [value]="respostas()[s.id] ?? ''"
-        (input)="setResposta(s.id, $any($event.target).value)"
-        placeholder="resposta para a GOM (opcional)"
-        aria-label="resposta para a GOM"
-        class="w-full resize-none rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm outline-none transition placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
-      ></textarea>
-      <div class="flex gap-2">
-        <button
-          type="button"
-          (click)="recusar(s)"
-          class="h-10 flex-1 rounded-2xl border border-border text-xs font-medium text-muted-foreground transition hover:text-foreground"
-        >
-          recusar
-        </button>
-        <button
-          type="button"
-          (click)="aprovar(s)"
-          class="h-10 flex-1 rounded-2xl bg-destructive text-xs font-semibold text-white transition hover:opacity-90"
-        >
-          aprovar {{ TIPO[s.tipo].label }}
-        </button>
-      </div>
-    </article>
-  } @empty {
-    <p
-      class="rounded-2xl border border-dashed border-border py-6 text-center text-xs text-muted-foreground"
-    >
-      nenhuma solicitação pendente.
-    </p>
-  }
+    }
+  </app-estado-lista>
 
   @if (decididas().length > 0) {
     <div class="space-y-2 border-t border-border/60 pt-3">
@@ -69,7 +75,11 @@
           <span [class]="'cozy-pill text-[10px] font-semibold ' + STATUS[s.status].badge">
             {{ STATUS[s.status].label }}
           </span>
-          <span>{{ TIPO[s.tipo].label }} de {{ s.joinerUsername }} ({{ s.comunidadeNome }})</span>
+          <span
+            >{{ TIPO[s.tipo].label }} de <app-link-perfil [username]="s.joinerUsername" /> ({{
+              s.comunidadeNome
+            }})</span
+          >
           @if (s.decididoPor; as por) {
             <span class="text-[10px] text-muted-foreground">
               <app-assinatura [por]="por" acao="decidido por" />

@@ -1,4 +1,5 @@
 import { Component, computed, inject, output, signal } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-angular";
 import { isValidEmail } from "@/lib/auth";
 import { AuthService } from "@/services/auth.service";
@@ -8,7 +9,7 @@ import { inputCls, labelCls } from "../auth-form.styles";
 
 @Component({
   selector: "app-login-form",
-  imports: [IconDirective],
+  imports: [IconDirective, RouterLink],
   templateUrl: "./login-form.component.html",
   styleUrl: "./login-form.component.scss",
 })
@@ -43,11 +44,6 @@ export class LoginFormComponent {
 
   protected touch(field: "email" | "password"): void {
     this.touched.update((t) => ({ ...t, [field]: true }));
-  }
-
-  protected forgotPassword(): void {
-    // 🔌 Implementar fluxo de recuperação de senha
-    alert("função de recuperação em breve ♡");
   }
 
   protected async handleSubmit(e: Event): Promise<void> {

@@ -7,6 +7,8 @@ import { ITEM_META } from "@/lib/gom-types";
 import { BancoItensService } from "@/services/banco-itens.service";
 import { CegsService } from "@/services/cegs.service";
 import { ClaimsService } from "@/services/claims.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { IconDirective } from "@/shared/icon.directive";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
@@ -31,6 +33,7 @@ interface Linha {
 @Component({
   selector: "app-banco-itens",
   imports: [
+    EstadoListaComponent,
     IconDirective,
     RouterLink,
     AssinaturaComponent,
@@ -45,6 +48,8 @@ export class BancoItensComponent {
   private readonly claims = inject(ClaimsService);
   private readonly cegs = inject(CegsService);
   private readonly confirm = inject(ConfirmService);
+  private readonly avisos = inject(AvisosService);
+  protected readonly recursos = [this.banco.recurso, this.claims.recurso];
 
   protected readonly icons = { Boxes, Link2, Pencil, Plus, Search, Trash2, Unlink };
   protected readonly ITEM_META = ITEM_META;
@@ -122,7 +127,7 @@ export class BancoItensComponent {
       mensagem: `o #${l.cegItem.codigo} sai do inventário de ${l.ceg?.nome ?? "CEG"} e o item volta livre para o banco.`,
       confirmar: "tirar da CEG",
     });
-    if (ok) this.claims.removerItem(l.cegItem.id);
+    if (ok) await this.avisos.tentar(this.claims.removerItem(l.cegItem.id));
   }
 
   protected async excluir(l: Linha): Promise<void> {
@@ -131,6 +136,6 @@ export class BancoItensComponent {
       titulo: `excluir ${l.item.codigo}?`,
       mensagem: `${l.item.nome} sai do banco de itens.`,
     });
-    if (ok) this.banco.remover(l.item.id);
+    if (ok) await this.avisos.tentar(this.banco.remover(l.item.id));
   }
 }

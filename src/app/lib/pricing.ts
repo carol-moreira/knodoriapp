@@ -15,7 +15,7 @@ export type { ItemKey };
 export interface PricingInput {
   valorJpy: number; // Iene — inteiro positivo
   itens?: Record<string, number>; // tipo de item → quantidade (keys: ItemKey, sem undefined values)
-  gomId?: string; // para buscar config específica da GOM
+  comunidadeId?: string; // joiner em mais de uma comunidade
 }
 
 // ---------------------------------------------------------------------------
@@ -28,7 +28,6 @@ export interface InstallmentOption {
   formaPagamento: "pix" | "cartao";
   totalCents: number; // total exato em centavos (inteiro)
   parcelaCents: number; // floor(total / parcelas); os primeiros (total % parcelas) são +1 centavo
-  taxaPercent: number; // 0 para PIX; taxa do cartão para cartão
   economiaVsPix: number; // centavos economizados vs PIX (negativo = mais caro que PIX)
 }
 

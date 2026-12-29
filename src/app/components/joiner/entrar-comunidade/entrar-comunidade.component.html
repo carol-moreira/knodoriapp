@@ -1,0 +1,63 @@
+@if (semComunidade() || aberto() || comunidade.meusPedidos().length > 0) {
+  <section class="cozy-card space-y-3 p-5">
+    <div>
+      <h2 class="flex items-center gap-1.5 text-sm font-semibold">
+        <svg [appIcon]="icons.KeyRound" class="h-4 w-4 text-primary"></svg>
+        entrar em uma comunidade
+      </h2>
+      <p class="mt-0.5 text-xs text-muted-foreground">
+        peça o código para a GOM e digite aqui. ela aprova o seu pedido em seguida.
+      </p>
+    </div>
+    <form class="flex gap-2" (submit)="$event.preventDefault(); pedir()">
+      <input
+        [value]="codigo()"
+        (input)="codigo.set(val($event)); erro.set('')"
+        placeholder="código da comunidade"
+        aria-label="código da comunidade"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        maxlength="40"
+        class="h-11 min-w-0 flex-1 rounded-xl border border-border bg-muted/40 px-3 text-sm uppercase tracking-widest outline-none transition placeholder:normal-case placeholder:tracking-normal focus:border-primary focus:ring-2 focus:ring-primary/20"
+      />
+      <button
+        type="submit"
+        [disabled]="!codigo().trim() || enviando()"
+        class="h-11 shrink-0 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+      >
+        {{ enviando() ? "enviando…" : "pedir entrada" }}
+      </button>
+    </form>
+    @if (erro()) {
+      <p role="alert" class="text-xs font-medium text-destructive">{{ erro() }}</p>
+    }
+    @for (p of comunidade.meusPedidos(); track p.id) {
+      <div class="flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2 text-xs">
+        <svg [appIcon]="icons.Clock" class="h-3.5 w-3.5 shrink-0 text-muted-foreground"></svg>
+        <p class="min-w-0 flex-1">
+          <span class="font-semibold">{{ p.comunidade }}</span>
+          {{ p.status === "PENDENTE" ? "· esperando a aprovação da GOM" : "· pedido recusado" }}
+        </p>
+        @if (p.status === "PENDENTE") {
+          <button
+            type="button"
+            (click)="cancelar(p.id, p.comunidade)"
+            class="shrink-0 font-medium text-muted-foreground hover:text-destructive hover:underline"
+          >
+            cancelar
+          </button>
+        }
+      </div>
+    }
+  </section>
+} @else if (comunidade.recursoMinhas.estado() === "pronto") {
+  <button
+    type="button"
+    (click)="aberto.set(true)"
+    class="flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+  >
+    <svg [appIcon]="icons.KeyRound" class="h-3.5 w-3.5"></svg>
+    entrar em outra comunidade
+  </button>
+}

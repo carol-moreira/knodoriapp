@@ -89,6 +89,19 @@ export interface EnvioNacional {
   feedback?: FeedbackEnvio;
 }
 
+/** Item que já pode ser enviado, com a comunidade que está com ele. */
+export interface ItemPronto extends ItemEnvio {
+  comunidadeId: string;
+}
+
+/** Resposta de GET /api/envios. Para a GOM, `prontos` e `aCaminho` vêm vazios. */
+export interface DadosEnvios {
+  envios: EnvioNacional[];
+  prontos: ItemPronto[];
+  /** Claims confirmados da joiner que ainda não chegaram (ou não foram pagos). */
+  aCaminho: number;
+}
+
 // ---------------------------------------------------------------------------
 // Metadados de UI
 // ---------------------------------------------------------------------------
@@ -259,135 +272,3 @@ export function formatarEndereco(e: Endereco): string {
 export function linkRastreio(codigo: string): string {
   return `https://rastreamento.correios.com.br/app/index.php?objetos=${encodeURIComponent(codigo)}`;
 }
-
-// ---------------------------------------------------------------------------
-// Mocks — 🔌 substituir por GET /api/gom/envios e /api/joiner/envios
-// ---------------------------------------------------------------------------
-
-const DONA = { id: "usr_gom_01", nome: "Knodori", username: "@knodori_gom" };
-const LIA = { id: "adm_lia", nome: "Lia Park", username: "@liapark" };
-const ANA = { id: "j2", nome: "Ana Reis", username: "@bunbun" };
-const MARINA = { id: "j3", nome: "Marina Souza", username: "@cherrymari" };
-
-const BIA = { id: "j1", nome: "Bia Costa", username: "@miniheart" };
-
-export const MOCK_ENVIOS: EnvioNacional[] = [
-  {
-    id: "env_01",
-    comunidadeId: "com_01",
-    joinerId: "j2",
-    joinerNome: "Ana Reis",
-    joinerUsername: "@bunbun",
-    joinerTelefone: "(21) 99123-4567",
-    itens: [
-      {
-        origem: "MERCARI",
-        refId: "req_15",
-        descricao: "pedido mercari req_15",
-        cegNome: "caixa mercari 1",
-      },
-    ],
-    endereco: {
-      cep: "22041001",
-      rua: "rua barata ribeiro",
-      numero: "502",
-      complemento: "bloco 2, apto 801",
-      bairro: "copacabana",
-      cidade: "rio de janeiro",
-      estado: "RJ",
-    },
-    modalidade: "PAC",
-    frete: 24.9,
-    prazoPagamento: "2026-05-24T18:40:00Z",
-    status: "COTACAO_ENVIADA",
-    eventos: [
-      { status: "PENDENTE", por: { ...ANA, em: "2026-05-21T13:10:00Z" } },
-      { status: "EMBALADO", por: { ...LIA, em: "2026-05-21T17:00:00Z" } },
-      {
-        status: "COTACAO_ENVIADA",
-        por: { ...LIA, em: "2026-05-21T18:40:00Z" },
-        nota: "frete R$ 24,90",
-      },
-    ],
-  },
-  {
-    id: "env_02",
-    comunidadeId: "com_01",
-    joinerId: "j3",
-    joinerNome: "Marina Souza",
-    joinerUsername: "@cherrymari",
-    joinerTelefone: "(31) 98888-1122",
-    itens: [
-      {
-        origem: "CLAIM",
-        refId: "it_52",
-        descricao: "#B2 photobook idol power",
-        cegNome: "Idol Power CEG",
-      },
-    ],
-    endereco: {
-      cep: "30140071",
-      rua: "av. afonso pena",
-      numero: "1500",
-      complemento: "",
-      bairro: "centro",
-      cidade: "belo horizonte",
-      estado: "MG",
-    },
-    modalidade: "SEDEX",
-    frete: 31.5,
-    rastreio: "AA123456785BR",
-    status: "A_CAMINHO",
-    eventos: [
-      { status: "PENDENTE", por: { ...MARINA, em: "2026-05-12T10:00:00Z" } },
-      { status: "EMBALADO", por: { ...DONA, em: "2026-05-12T14:00:00Z" } },
-      {
-        status: "COTACAO_ENVIADA",
-        por: { ...DONA, em: "2026-05-12T15:20:00Z" },
-        nota: "frete R$ 31,50",
-      },
-      { status: "FRETE_PAGO", por: { ...DONA, em: "2026-05-13T09:05:00Z" } },
-      {
-        status: "A_CAMINHO",
-        por: { ...LIA, em: "2026-05-14T16:45:00Z" },
-        nota: "rastreio AA123456785BR",
-      },
-    ],
-  },
-  {
-    id: "env_03",
-    comunidadeId: "com_01",
-    joinerId: "j1",
-    joinerNome: "Bia Costa",
-    joinerUsername: "@miniheart",
-    joinerTelefone: "(11) 98765-4321",
-    itens: [
-      {
-        origem: "MERCARI",
-        refId: "req_14",
-        descricao: "pedido mercari req_14",
-        cegNome: "caixa mercari 1",
-      },
-    ],
-    endereco: {
-      cep: "01310100",
-      rua: "av. paulista",
-      numero: "1234",
-      complemento: "apto 12",
-      bairro: "bela vista",
-      cidade: "são paulo",
-      estado: "SP",
-    },
-    modalidade: "SEDEX",
-    status: "AGUARDANDO",
-    eventos: [
-      { status: "PENDENTE", por: { ...BIA, em: "2026-06-10T09:00:00Z" } },
-      { status: "EMBALADO", por: { ...DONA, em: "2026-06-11T15:00:00Z" } },
-      {
-        status: "AGUARDANDO",
-        por: { ...DONA, em: "2026-06-12T16:30:00Z" },
-        nota: "o CEP não bate com o endereço — confirme o número do prédio pelo chat.",
-      },
-    ],
-  },
-];

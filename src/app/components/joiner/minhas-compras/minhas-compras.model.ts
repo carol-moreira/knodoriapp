@@ -55,9 +55,6 @@ export interface CobrancaDaJoiner {
   comprovantes: Comprovante[];
 }
 
-// 🔌 em produção a GOM vem do vínculo da joiner; mock com a GOM única
-const GOM_USERNAME = "@knodori_gom";
-
 export function toPedidoJoiner(s: SolicitacaoGOM, cobranca?: CobrancaDaJoiner): PedidoJoiner {
   return {
     id: s.id,
@@ -71,7 +68,7 @@ export function toPedidoJoiner(s: SolicitacaoGOM, cobranca?: CobrancaDaJoiner): 
     parcelas: s.parcelas,
     status: s.status,
     dataSolicitacao: s.dataSolicitacao,
-    gomUsername: GOM_USERNAME,
+    gomUsername: s.gomUsername ?? "",
     rastreio: s.rastreio,
     pagamentoConfirmado: etapaMercari(s.status) >= etapaMercari("PAGO"),
     envioLiberado: s.status === "ENVIO_LIBERADO",
