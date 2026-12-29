@@ -124,7 +124,7 @@ export class ComunidadeAjustesComponent {
   protected async remover(id: string, nome: string): Promise<void> {
     const ok = await this.confirm.confirmar({
       titulo: `remover ${nome}?`,
-      mensagem: "ela perde o acesso à comunidade na hora.",
+      mensagem: "a pessoa perde o acesso à comunidade na hora.",
       confirmar: "remover",
       icone: "people-delete-one",
     });

@@ -554,7 +554,7 @@ async function entregue(ctx: Ctx) {
 }
 
 const MotivoSchema = z.object({
-  motivo: z.string().trim().min(5, "explique o motivo para a joiner.").max(500),
+  motivo: z.string().trim().min(5, "explique o motivo da pausa.").max(500),
 });
 
 async function aguardar(ctx: Ctx) {
@@ -635,7 +635,7 @@ async function cancelar(ctx: Ctx) {
     throw new ErroHttp(
       409,
       daJoiner
-        ? "a GOM já começou a preparar este envio. fale com ela para cancelar."
+        ? "a equipe já começou a preparar este envio. fale com a equipe para cancelar."
         : "este envio já foi postado.",
     );
   }

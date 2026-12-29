@@ -88,7 +88,7 @@ export class SolicitarRepasseModalComponent {
           this.destinatario.set(joiner);
           this.naoEncontrada.set(!joiner);
         } catch {
-          if (atual) this.erro.set("não deu para procurar a joiner. tente de novo.");
+          if (atual) this.erro.set("não deu para fazer a busca. tente de novo.");
         }
       }, 400);
       onCleanup(() => {
@@ -127,7 +127,7 @@ export class SolicitarRepasseModalComponent {
   protected async anexarComprovante(): Promise<void> {
     const r = await this.comprovantes.pedir({
       titulo: "comprovante do repasse",
-      mensagem: "anexe o pix que a joiner que vai receber o item fez para você.",
+      mensagem: "anexe o pix que você recebeu de quem vai ficar com o item.",
       valor: this.pedidoSelecionado()?.valorBrl,
       confirmar: "anexar",
     });
@@ -160,7 +160,7 @@ export class SolicitarRepasseModalComponent {
       this.closed.emit();
       this.avisos.sucesso({
         titulo: "repasse solicitado",
-        mensagem: "a GOM confere e te avisa.",
+        mensagem: "a equipe confere e te avisa.",
         icone: "transfer",
       });
     } catch (err) {

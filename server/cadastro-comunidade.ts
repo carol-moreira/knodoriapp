@@ -240,7 +240,7 @@ const decidir = (aprovar: boolean) =>
                 tipo: "MODERACAO",
                 titulo: `a ${s.nome} está no ar`,
                 mensagem:
-                  "sua comunidade foi aprovada. confira as taxas e passe o código de entrada para as suas joiners.",
+                  "sua comunidade foi aprovada. confira as taxas e passe o código de entrada para quem vai participar.",
                 link: "/ajustes",
               },
               "GOM",

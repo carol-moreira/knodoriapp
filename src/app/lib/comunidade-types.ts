@@ -94,12 +94,12 @@ export interface MembroComunidade {
 }
 
 export const PAPEL_META: Record<PapelComunidade, { label: string; badge: string }> = {
-  DONA: { label: "dona", badge: "bg-primary/10 text-primary ring-1 ring-primary/30" },
+  DONA: { label: "responsável", badge: "bg-primary/10 text-primary ring-1 ring-primary/30" },
   ADMIN: { label: "admin", badge: "bg-sky-50 text-sky-700 ring-1 ring-sky-200" },
 };
 
 export const STATUS_MEMBRO_META: Record<StatusMembro, { label: string; badge: string }> = {
-  ATIVO: { label: "ativo", badge: "bg-lime-50 text-lime-700 ring-1 ring-lime-200" },
+  ATIVO: { label: "com acesso", badge: "bg-lime-50 text-lime-700 ring-1 ring-lime-200" },
   CONVIDADO: {
     label: "aguardando 1º login",
     badge: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",

@@ -140,7 +140,7 @@ async function prazoDoFrete(db: D1Database): Promise<void> {
       notificar(db, e.joiner_id, {
         tipo: "PRAZO_PAGAMENTO",
         titulo: e.vencido ? "prazo do frete vencido" : "o prazo do frete vence em breve",
-        mensagem: `frete de ${brl(e.frete_cents ?? 0)} — pague e anexe o comprovante em envios${e.vencido ? " ou fale com a GOM" : ""}.`,
+        mensagem: `frete de ${brl(e.frete_cents ?? 0)} — pague e anexe o comprovante em envios${e.vencido ? " ou fale com a equipe" : ""}.`,
         link: "/envios",
       }),
     );

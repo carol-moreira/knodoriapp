@@ -50,7 +50,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   ADMIN: [
     { to: "/inicio", label: "dashboard", curto: "início", icon: "all-application", exact: true },
     { to: "/metricas", label: "métricas", icon: "chart-histogram-two" },
-    { to: "/usuarios", label: "usuários", icon: "peoples" },
+    { to: "/usuarios", label: "contas", icon: "peoples" },
     { to: "/configuracoes", label: "configurações", curto: "config.", icon: "setting-two" },
   ],
   GOM: [

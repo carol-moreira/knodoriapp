@@ -445,7 +445,7 @@ async function editarItem(ctx: Ctx) {
               notificar(db, item.joiner_id, {
                 tipo: "CLAIM_ITEM",
                 titulo: "item com avaria",
-                mensagem: `o ${d.codigo} (${d.nome}) chegou com avaria${d.avariaNota ? `: ${d.avariaNota}` : "."} fale com a GOM pelo chat.`,
+                mensagem: `o ${d.codigo} (${d.nome}) chegou com avaria${d.avariaNota ? `: ${d.avariaNota}` : "."} fale com a equipe pelo chat.`,
                 link: "/claims",
               }),
             ]
@@ -661,7 +661,7 @@ async function encerrar(ctx: Ctx) {
           `UPDATE ceg_schedules SET fecha_em = ?, por_id = ?, atualizado_em = ? WHERE ceg_id = ?`,
         )
         .bind(agora, user.id, agora, ceg.id),
-      mensagemSistema(db, ceg.id, "rodada de claims encerrada. obrigada!"),
+      mensagemSistema(db, ceg.id, "rodada de claims encerrada. valeu por participar!"),
       auditar(db, user, "CLAIM", `encerrou a rodada de claims de ${ceg.nome}`, ceg.id),
     ],
   );

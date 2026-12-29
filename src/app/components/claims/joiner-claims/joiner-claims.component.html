@@ -9,7 +9,7 @@
   >
     <div class="border-b border-border/60 px-4 py-3.5">
       <h1 class="text-sm font-semibold">claims</h1>
-      <p class="text-[11px] text-muted-foreground">rodadas das CEGs da sua GOM</p>
+      <p class="text-[11px] text-muted-foreground">rodadas das CEGs da sua comunidade</p>
     </div>
     <div class="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2 no-scrollbar">
       @for (r of rodadas(); track r.ceg.id) {
@@ -146,7 +146,7 @@
                 {{ brl(m.item?.valor ?? 0) }}
                 @if (m.claim.status === "PENDENTE") {
                   ·
-                  {{ m.posicao === 1 ? "você é a primeira da fila" : m.posicao + "º na fila" }}
+                  {{ m.posicao === 1 ? "seu claim é o próximo da fila" : m.posicao + "º na fila" }}
                 } @else if (m.claim.status === "CONFIRMADO") {
                   · pagamento {{ m.item?.pagamento === "PAGO" ? "confirmado" : "pendente" }}
                 } @else if (m.claim.motivo) {
@@ -166,7 +166,7 @@
                 @if (item.pagamento === "PENDENTE") {
                   @if (item.comprovantes?.length) {
                     <p class="text-[11px] font-medium text-sky-700">
-                      comprovante enviado · a GOM está conferindo
+                      comprovante enviado · a equipe está conferindo
                     </p>
                   }
                   <button

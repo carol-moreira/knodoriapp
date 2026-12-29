@@ -116,7 +116,7 @@ export class VitrineCegsComponent {
       titulo: `dar claim no #${item.codigo}?`,
       mensagem: `${item.nome} · ${brl(item.valor)}${
         fila > 0 ? ` — você entra na fila em ${fila + 1}º lugar.` : ""
-      } a GOM confirma em seguida.`,
+      } a equipe confirma em seguida.`,
       confirmar: "dar claim",
       icone: "five-five",
     });
@@ -127,7 +127,7 @@ export class VitrineCegsComponent {
       const r = await enviar();
       ok = r.claims > 0;
       texto = ok
-        ? `claim do #${item.codigo} enviado — aguardando a GOM.`
+        ? `claim do #${item.codigo} enviado — aguardando a equipe.`
         : `#${item.codigo}: ${r.ignorados[0]?.motivo ?? "não foi possível dar claim"}.`;
     } catch (e) {
       texto = (e as Error).message;
@@ -136,7 +136,7 @@ export class VitrineCegsComponent {
     if (ok) {
       this.avisos.sucesso({
         titulo: "claim enviado",
-        mensagem: "agora é só esperar a GOM confirmar.",
+        mensagem: "agora é só esperar a confirmação.",
         icone: "five-five",
       });
     }

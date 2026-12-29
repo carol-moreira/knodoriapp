@@ -178,7 +178,7 @@ export class CegDetalhesComponent {
     const r = await this.comprovantes.pedir({
       titulo: `frete + taxas de ${l.username}`,
       mensagem: l.comprovantes.length
-        ? "confira o comprovante que a joiner enviou."
+        ? "confira o comprovante recebido."
         : "anexe o comprovante do pagamento que você recebeu.",
       valor: l.valor,
       existentes: l.comprovantes,
@@ -289,7 +289,7 @@ export class CegDetalhesComponent {
     const r = await this.comprovantes.pedir({
       titulo: `pagamento do #${item.codigo}`,
       mensagem: item.comprovantes?.length
-        ? "confira o comprovante que a joiner enviou antes de marcar como pago."
+        ? "confira o comprovante recebido antes de marcar como pago."
         : "anexe o comprovante do pagamento que você recebeu.",
       valor: item.valor,
       existentes: item.comprovantes,

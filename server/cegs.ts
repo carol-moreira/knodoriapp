@@ -245,7 +245,7 @@ async function criar({ db, user, request }: Ctx) {
 
 /** Status da CEG que valem aviso às joiners. */
 const AVISO_STATUS: Partial<Record<CegStatus, string>> = {
-  EM_COMPRA: "a GOM está fazendo as compras",
+  EM_COMPRA: "a equipe está fazendo as compras",
   TRANSITO: "saiu para o Brasil",
   CHEGOU_BR: "chegou no Brasil",
   FINALIZADA: "foi finalizada",

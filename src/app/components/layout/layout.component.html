@@ -217,7 +217,8 @@
                     <p class="text-[10px] text-muted-foreground truncate">{{ user.username }}</p>
                     @if (user.comunidadeNome) {
                       <p class="mt-1 text-[10px] font-medium text-primary truncate">
-                        {{ user.comunidadeNome }} · {{ user.papel === "DONA" ? "dona" : "admin" }}
+                        {{ user.comunidadeNome }} ·
+                        {{ user.papel === "DONA" ? "responsável" : "admin" }}
                       </p>
                     }
                   </div>

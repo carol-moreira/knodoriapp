@@ -218,7 +218,7 @@ async function confirmar(ctx: Ctx) {
                   AND ${PAGO_NA_CAIXA} AND ${FORA_DE_ENVIO} AND ${DESTINATARIA_OK})`,
       binds: [r.pedido_id, r.remetente_id, r.destinatario_id, r.id],
     },
-    "este repasse já foi confirmado, ou o item ou a joiner mudou de situação.",
+    "este repasse já foi confirmado, ou o item ou a conta de destino mudou de situação.",
     [
       db
         .prepare(

@@ -15,7 +15,7 @@ function buildDefaultMensagem(s: SolicitacaoGOM): string {
     .filter(([, q]) => q > 0)
     .map(([k, q]) => `${q}× ${ITEM_META[k]?.label ?? k}`)
     .join(", ");
-  return `olá, ${s.joinerNome}!\n\nseu pedido (${itens}) no valor de ${brl(s.valorBrl)} via ${pagamento} foi liberado!\n\nobrigada pela confiança. 𑄝੭\n— KNODORI`;
+  return `olá, ${s.joinerNome}!\n\nseu pedido (${itens}) no valor de ${brl(s.valorBrl)} via ${pagamento} foi liberado!\n\nagradecemos a confiança. 𑄝੭\n— KNODORI`;
 }
 
 export interface ComunicadoConfirm {

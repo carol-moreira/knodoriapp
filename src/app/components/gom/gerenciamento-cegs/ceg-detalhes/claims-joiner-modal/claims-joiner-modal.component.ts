@@ -92,7 +92,7 @@ export class ClaimsJoinerModalComponent {
     const r = await this.comprovantes.pedir({
       titulo: `pagamento do #${item.codigo}`,
       mensagem: item.comprovantes?.length
-        ? "confira o comprovante que a joiner enviou antes de marcar como pago."
+        ? "confira o comprovante recebido antes de marcar como pago."
         : "anexe o comprovante do pagamento que você recebeu.",
       valor: item.valor,
       existentes: item.comprovantes,

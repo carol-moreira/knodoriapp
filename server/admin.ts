@@ -102,7 +102,7 @@ async function alterarStatus(ctx: Ctx) {
 
 const RoleSchema = z.object({
   role: z.enum(["ADMIN", "GOM", "JOINER"]),
-  senha: z.string().min(1, "digite sua senha de administrador.").max(200),
+  senha: z.string().min(1, "digite sua senha de admin.").max(200),
 });
 
 /**

@@ -11,7 +11,7 @@
       </div>
       <div>
         <h2 class="text-sm font-bold">solicitar repasse</h2>
-        <p class="text-[11px] text-muted-foreground">repasse sua claim para outra joiner</p>
+        <p class="text-[11px] text-muted-foreground">repasse seu claim para outra pessoa</p>
       </div>
     </div>
     <button
@@ -71,9 +71,7 @@
 
     <!-- 3. Destinatária -->
     <div class="space-y-1.5">
-      <label for="repasse-username" class="text-xs font-semibold">
-        @ da joiner que vai receber
-      </label>
+      <label for="repasse-username" class="text-xs font-semibold"> @ de quem vai receber </label>
       <input
         id="repasse-username"
         type="text"
@@ -92,7 +90,7 @@
         </p>
       } @else if (naoEncontrada()) {
         <p class="text-[11px] font-medium text-destructive">
-          nenhuma joiner da sua comunidade com esse @.
+          ninguém na sua comunidade com esse @.
         </p>
       }
     </div>
@@ -109,12 +107,12 @@
         class="mt-0.5 h-4 w-4 shrink-0 accent-primary"
       />
       <span class="text-xs text-muted-foreground">
-        confirmo que já paguei este item à GOM e que vou receber o valor
+        confirmo que já paguei este item à comunidade e que vou receber o valor
         @if (pedidoSelecionado(); as p) {
           (<strong class="text-foreground">{{ brl(p.valorBrl) }}</strong
           >)
         }
-        diretamente da joiner que vai receber o repasse.
+        diretamente de quem vai receber o repasse.
       </span>
     </label>
 
@@ -155,7 +153,7 @@
     }
 
     <p class="text-[11px] text-muted-foreground">
-      a GOM será notificada. o item só muda de dona depois que ela confirmar o repasse.
+      a equipe vai receber o pedido. o item só muda de conta depois que o repasse for confirmado.
     </p>
 
     <div class="flex gap-2">

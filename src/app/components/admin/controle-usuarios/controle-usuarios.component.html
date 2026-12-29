@@ -23,7 +23,7 @@
     >
       @for (r of roleFilters; track r) {
         <button type="button" (click)="filtroRole.set(r)" [class]="filterClass(r)">
-          {{ r === "TODOS" ? "todos" : r }}
+          {{ r === "TODOS" ? "todas" : r }}
           <span [class]="filterCountClass(r)">{{ contadores()[r] }}</span>
         </button>
       }
@@ -35,7 +35,7 @@
     @if (filtrados().length === 0) {
       <div class="cozy-card flex flex-col items-center gap-2 py-14 text-center">
         <svg appIconeSolido="peoples" class="h-8 w-8 text-muted-foreground/40"></svg>
-        <p class="text-sm text-muted-foreground">nenhum usuário encontrado.</p>
+        <p class="text-sm text-muted-foreground">nenhuma conta encontrada.</p>
       </div>
     } @else {
       <div class="cozy-card overflow-hidden p-0">
@@ -43,7 +43,7 @@
           <table class="w-full text-sm">
             <thead class="bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
-                <th class="px-5 py-3.5 text-left font-semibold">usuário</th>
+                <th class="px-5 py-3.5 text-left font-semibold">conta</th>
                 <th class="px-4 py-3.5 text-left font-semibold hidden sm:table-cell">e-mail</th>
                 <th class="px-4 py-3.5 text-left font-semibold">cargo</th>
                 <th class="px-4 py-3.5 text-left font-semibold">status</th>
@@ -123,7 +123,7 @@
                       <button
                         type="button"
                         (click)="editTarget.set(u)"
-                        title="editar usuário"
+                        title="editar conta"
                         class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted hover:text-foreground"
                       >
                         <svg appIconeSolido="write" class="h-3.5 w-3.5"></svg>
@@ -133,7 +133,7 @@
                         <button
                           type="button"
                           (click)="toggleStatus(u)"
-                          [title]="u.status === 'ATIVO' ? 'banir usuário' : 'reativar usuário'"
+                          [title]="u.status === 'ATIVO' ? 'banir conta' : 'reativar conta'"
                           [class]="
                             'rounded-lg p-1.5 transition ' +
                             (u.status === 'ATIVO'
@@ -159,7 +159,7 @@
   </app-estado-lista>
 
   <p class="text-xs text-muted-foreground">
-    {{ filtrados().length }} de {{ lista().length }} usuários
+    {{ filtrados().length }} de {{ lista().length }} contas
   </p>
 </div>
 

@@ -73,7 +73,7 @@ export class FilaRepassesComponent {
     this.enviando.set(true);
     await this.avisos.tentar(this.repasses.confirmar(id), {
       titulo: "repasse confirmado",
-      mensagem: "o item já está com a nova dona.",
+      mensagem: "o item já está na conta de quem recebeu.",
       icone: "transfer",
     });
     this.enviando.set(false);

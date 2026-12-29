@@ -351,7 +351,7 @@
         <p class="text-[11px] font-medium text-destructive">{{ agendaErro() }}</p>
       } @else if (agendaSalva()) {
         <p class="text-[11px] text-muted-foreground">
-          agenda salva — as joiners recebem o aviso prévio e o aviso de abertura.
+          agenda salva — joiners recebem o aviso prévio e o aviso de abertura.
         </p>
       }
       @if (agenda()?.por; as por) {
@@ -589,7 +589,7 @@
                       <button
                         type="button"
                         (click)="joinerModal.set({ joinerId: d.joinerId })"
-                        title="ver claims desta joiner"
+                        title="ver claims desta pessoa"
                         class="text-left hover:underline"
                       >
                         <span class="block font-semibold">{{ d.joinerNome }}</span>

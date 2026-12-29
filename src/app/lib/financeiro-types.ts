@@ -109,7 +109,7 @@ export function mensagemGrupo(comunidade: string, link: string): string {
   return (
     `*pagamento liberado* · ${comunidade}\n\n` +
     `oi, pessoal! os pagamentos em aberto já estão no app. confira o seu extrato, faça o pix e ` +
-    `anexe o comprovante por lá:\n${link}\n\nqualquer dúvida é só chamar. obrigada!`
+    `anexe o comprovante por lá:\n${link}\n\nqualquer dúvida é só chamar. valeu!`
   );
 }
 
@@ -123,7 +123,7 @@ export function mensagemCobranca(devedor: Devedor, debitos: Debito[], gomUsernam
     `passando pra lembrar ${debitos.length > 1 ? "dos pagamentos pendentes" : "do pagamento pendente"} na KNODORI:\n\n` +
     `${linhas}\n\n` +
     `total: ${brl(total)}\n\n` +
-    `qualquer dúvida é só me chamar por aqui ou pelo app. obrigada!\n` +
+    `qualquer dúvida é só me chamar por aqui ou pelo app. valeu!\n` +
     `— ${gomUsername}`
   );
 }

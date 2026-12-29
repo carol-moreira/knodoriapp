@@ -177,7 +177,7 @@ const IMPEDIMENTOS: { se: string; texto: string }[] = [
   {
     se: `EXISTS (SELECT 1 FROM comunidades WHERE gom_id = ?1)`,
     texto:
-      "você é dona de uma comunidade, com registros de outras pessoas. peça o encerramento pelo contato da política de privacidade.",
+      "sua conta é responsável por uma comunidade, com registros de outras pessoas. peça o encerramento pelo contato da política de privacidade.",
   },
   {
     se: `EXISTS (SELECT 1 FROM vw_debitos WHERE joiner_id = ?1)`,
@@ -187,7 +187,7 @@ const IMPEDIMENTOS: { se: string; texto: string }[] = [
     se: `EXISTS (SELECT 1 FROM pedidos_mercari p WHERE p.joiner_id = ?1 AND p.status = 'PENDENTE'
            AND EXISTS (SELECT 1 FROM comprovantes k
                         WHERE k.contexto = 'PEDIDO_MERCARI' AND k.ref_id = p.id))`,
-    texto: "há um comprovante esperando a conferência da GOM.",
+    texto: "há um comprovante esperando a conferência da equipe.",
   },
   {
     se: `(EXISTS (SELECT 1 FROM pedidos_mercari p WHERE p.joiner_id = ?1
@@ -206,7 +206,7 @@ const IMPEDIMENTOS: { se: string; texto: string }[] = [
   {
     se: `EXISTS (SELECT 1 FROM repasses WHERE status = 'PENDENTE'
            AND (remetente_id = ?1 OR destinatario_id = ?1))`,
-    texto: "há um repasse esperando a confirmação da GOM.",
+    texto: "há um repasse esperando a confirmação da equipe.",
   },
   {
     se: `EXISTS (SELECT 1 FROM moderacao_solicitacoes WHERE joiner_id = ?1 AND status = 'PENDENTE')`,

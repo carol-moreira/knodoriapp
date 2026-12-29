@@ -6,7 +6,7 @@
         <div>
           <h3 class="text-sm font-semibold">comunidade</h3>
           <p class="mt-0.5 text-xs text-muted-foreground">
-            a conta da GOM e as admins cadastradas acessam os mesmos dados.
+            quem criou a comunidade e admins com cadastro acessam os mesmos dados.
           </p>
           @if (comunidade().atualizadoPor; as por) {
             <p class="mt-0.5 text-[10px] text-muted-foreground">
@@ -64,7 +64,7 @@
           código de entrada
         </h3>
         <p class="mt-0.5 text-xs text-muted-foreground">
-          passe para a joiner que quer entrar. ela digita no app e o pedido aparece em joiners para
+          passe para quem quer entrar. a pessoa digita no app e o pedido aparece em joiners para
           você aprovar.
         </p>
       </div>
@@ -100,7 +100,7 @@
           admins da comunidade ({{ membros().length }})
         </h3>
         <p class="mt-0.5 text-xs text-muted-foreground">
-          cada admin entra com o Google, no próprio e-mail, e já cai como GOM da
+          cada admin entra com o Google, no próprio e-mail, e já entra como GOM na
           {{ comunidade().nome }}.
         </p>
       </div>
@@ -124,7 +124,7 @@
               </p>
               @if (m.adicionadoPor; as por) {
                 <p class="text-[10px] text-muted-foreground">
-                  <app-assinatura [por]="por" acao="adicionada por" />
+                  <app-assinatura [por]="por" acao="acesso dado por" />
                 </p>
               }
             </div>
@@ -165,7 +165,7 @@
               [value]="nome()"
               (input)="nome.set(val($event))"
               placeholder="nome"
-              aria-label="nome da admin"
+              aria-label="nome de admin"
               [class]="INPUT_CLS"
             />
             <input
@@ -173,14 +173,14 @@
               [value]="email()"
               (input)="email.set(val($event))"
               placeholder="email@exemplo.com"
-              aria-label="e-mail de login da admin"
+              aria-label="e-mail de login de admin"
               [class]="INPUT_CLS"
             />
             <input
               [value]="username()"
               (input)="username.set(val($event))"
               placeholder="@usuario"
-              aria-label="@ da admin"
+              aria-label="@ de admin"
               [class]="INPUT_CLS"
             />
           </div>
@@ -189,12 +189,13 @@
           } @else if (convidada()) {
             <p class="flex items-center gap-1 text-[11px] text-lime-700">
               <svg appIconeSolido="mail" class="h-3 w-3"></svg>
-              {{ convidada() }} cadastrada — ela precisa entrar com o Google usando esse e-mail.
+              {{ convidada() }} já tem cadastro — agora é só entrar com o Google usando esse e-mail.
             </p>
           }
           <div class="flex items-center justify-between gap-3">
             <p class="text-[11px] text-muted-foreground">
-              admins gerenciam CEGs, fila, claims e mensagens. só a dona cadastra admins.
+              admins gerenciam CEGs, fila, claims e mensagens. só quem criou a comunidade cadastra
+              admins.
             </p>
             <button
               type="submit"
@@ -208,7 +209,7 @@
       } @else {
         <p class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <svg appIconeSolido="protect" class="h-3.5 w-3.5"></svg>
-          só a dona da comunidade pode cadastrar ou remover admins.
+          só quem criou a comunidade pode cadastrar ou remover admins.
         </p>
       }
     </section>

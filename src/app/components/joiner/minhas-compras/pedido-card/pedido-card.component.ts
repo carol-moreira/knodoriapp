@@ -57,7 +57,7 @@ export class PedidoCardComponent {
     const p = this.pedido();
     const r = await this.comprovantes.pedir({
       titulo: "pagar pedido mercari",
-      mensagem: `${this.resumoItens()} — faça o pix para a GOM e anexe o comprovante.`,
+      mensagem: `${this.resumoItens()} — faça o pix para a comunidade e anexe o comprovante.`,
       valor: p.valorBrl,
     });
     if (r?.arquivo)
@@ -69,7 +69,7 @@ export class PedidoCardComponent {
     const p = this.pedido();
     const r = await this.comprovantes.pedir({
       titulo: `frete + taxas da ${p.cegNome}`,
-      mensagem: "faça o pix para a GOM e anexe o comprovante — ela confere e confirma.",
+      mensagem: "faça o pix para a comunidade e anexe o comprovante — a equipe confere e confirma.",
       valor: p.cobrancaCaixa,
     });
     if (r?.arquivo) {

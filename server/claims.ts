@@ -457,7 +457,7 @@ async function confirmar(ctx: Ctx) {
                   'claim não confirmado', ?, '/claims'
              FROM claims WHERE item_id = ? AND status = 'PENDENTE' AND id <> ?`,
         )
-        .bind(`o ${c.rotulo} foi confirmado para outra joiner da fila. :(`, c.item_id, c.id),
+        .bind(`o ${c.rotulo} foi confirmado para outra pessoa da fila. :(`, c.item_id, c.id),
       db
         .prepare(
           `UPDATE claims SET status = 'REJEITADO', motivo = 'item confirmado para outra joiner',

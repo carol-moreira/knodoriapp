@@ -53,7 +53,7 @@ export class RoleChangeDialogComponent {
     const pending = this.pending();
     if (!pending || this.salvando()) return;
     if (!this.senha().trim()) {
-      this.erro.set("digite sua senha de administrador.");
+      this.erro.set("digite sua senha de admin.");
       return;
     }
     this.salvando.set(true);

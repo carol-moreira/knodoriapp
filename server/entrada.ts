@@ -58,7 +58,7 @@ async function pedir({ db, user, request }: Ctx) {
     )
     .bind(codigo, user.id)
     .first<{ id: string; nome: string; participa: number }>();
-  if (!c) throw new ErroHttp(404, "código não encontrado. confira com a GOM.");
+  if (!c) throw new ErroHttp(404, "código não encontrado. confira com a equipe da comunidade.");
   if (c.participa) throw new ErroHttp(409, `você já participa da ${c.nome}.`);
   const id = novoId("ent");
   try {
@@ -76,7 +76,7 @@ async function pedir({ db, user, request }: Ctx) {
     ]);
   } catch (e) {
     if (violouUnique(e)) {
-      throw new ErroHttp(409, "seu pedido já foi enviado. agora é só esperar a GOM.");
+      throw new ErroHttp(409, "seu pedido já foi enviado. agora é só esperar a aprovação.");
     }
     throw e;
   }
@@ -175,13 +175,13 @@ const decidir = (aprovar: boolean) =>
             ? {
                 tipo: "MODERACAO",
                 titulo: `você entrou na ${p.comunidade}`,
-                mensagem: "a GOM aprovou seu pedido. as CEGs da comunidade já estão na vitrine.",
+                mensagem: "seu pedido foi aprovado. as CEGs da comunidade já estão na vitrine.",
                 link: "/vitrine",
               }
             : {
                 tipo: "MODERACAO",
                 titulo: "pedido de entrada recusado",
-                mensagem: `a GOM da ${p.comunidade} não aprovou sua entrada. fale com ela se achar que foi engano.`,
+                mensagem: `a equipe da ${p.comunidade} não aprovou sua entrada. se achar que foi engano, fale com a equipe.`,
                 link: "/vitrine",
               },
         ),

@@ -257,7 +257,7 @@ const avisoPagamento = (
     tipo: "PAGAMENTO_CONFIRMADO",
     titulo: "pagamento confirmado",
     mensagem:
-      comunicado ?? `a GOM conferiu o pagamento de ${p.resumo} (${brl(p.valor_brl_cents)}).`,
+      comunicado ?? `a equipe conferiu o pagamento de ${p.resumo} (${brl(p.valor_brl_cents)}).`,
     link: "/compras",
   });
 
@@ -309,7 +309,7 @@ async function mudarStatus(ctx: Ctx) {
             notificar(db, p.joiner_id, {
               tipo: "PEDIDO_STATUS",
               titulo: "pedido feito",
-              mensagem: `a GOM fez a compra de ${p.resumo} com a proxy. assim que a compra for confirmada você recebe o proof.`,
+              mensagem: `a equipe fez a compra de ${p.resumo} com a proxy. assim que a compra for confirmada você recebe o proof.`,
               link: "/compras",
             }),
           ]
@@ -574,12 +574,12 @@ async function chegou(ctx: Ctx) {
     "cobre o frete e as taxas antes de marcar a chegada.",
     [
       ...moverCaixa(ctx, c.id, "CHEGOU_BR", "CHEGOU_GOM"),
-      auditar(db, user, "CAIXA", `marcou que a ${c.nome} chegou na GOM`, c.id),
+      auditar(db, user, "CAIXA", `marcou que a ${c.nome} chegou na comunidade`, c.id),
       notificarJoinersDaCeg(db, c.id, {
         tipo: "CEG_STATUS",
         titulo: `${c.nome} chegou no Brasil`,
         mensagem:
-          "a caixa passou pela alfândega e está com a GOM. o envio nacional é liberado em breve.",
+          "a caixa passou pela alfândega e está com a equipe. o envio nacional é liberado em breve.",
         link: "/cegs",
       }),
     ],
@@ -593,14 +593,14 @@ async function liberarEnvio(ctx: Ctx) {
   await transacao(
     db,
     { sql: `EXISTS (SELECT 1 FROM cegs WHERE id = ? AND status = 'CHEGOU_BR')`, binds: [c.id] },
-    "a caixa ainda não chegou na GOM.",
+    "a caixa ainda não chegou na comunidade.",
     [
       ...moverCaixa(ctx, c.id, "FINALIZADA", "ENVIO_LIBERADO"),
       auditar(db, user, "CAIXA", `liberou o envio nacional da ${c.nome}`, c.id),
       notificarJoinersDaCeg(db, c.id, {
         tipo: "CEG_STATUS",
         titulo: "envio nacional liberado",
-        mensagem: `seus itens da ${c.nome} chegaram na GOM! já pode solicitar o envio nacional em minhas compras.`,
+        mensagem: `seus itens da ${c.nome} chegaram na comunidade! já pode solicitar o envio nacional em minhas compras.`,
         link: "/envios",
       }),
     ],

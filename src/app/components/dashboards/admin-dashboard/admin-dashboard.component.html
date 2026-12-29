@@ -11,12 +11,12 @@
   <!-- ── 1. GOMs ativas ──────────────────────────────────────────────── -->
   <app-estado-lista [de]="usuarios.recurso">
     <app-painel-section
-      emptyLabel="nenhuma GOM ativa."
+      emptyLabel="nenhuma conta GOM ativa."
       icon="protect"
-      title="GOMs ativos"
+      title="contas GOM ativas"
       [count]="gomsAtivas().length"
       href="/usuarios"
-      linkLabel="gerenciar usuários"
+      linkLabel="gerenciar contas"
       iconColor="text-primary"
       iconBg="bg-primary/10"
     >
@@ -66,7 +66,7 @@
     [count]="0"
     countLabel="em aberto"
     href="/usuarios"
-    linkLabel="ver usuários"
+    linkLabel="ver contas"
     iconColor="text-blue-500"
     iconBg="bg-blue-50"
     emptyLabel="nenhum pedido de suporte."

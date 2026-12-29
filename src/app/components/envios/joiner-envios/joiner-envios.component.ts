@@ -78,7 +78,7 @@ export class JoinerEnviosComponent {
     this.aba.set("ATIVOS");
     this.avisos.sucesso({
       titulo: "envio solicitado",
-      mensagem: "a GOM te avisa o valor do frete.",
+      mensagem: "a equipe te avisa o valor do frete.",
       icone: "box",
     });
   }
@@ -87,7 +87,8 @@ export class JoinerEnviosComponent {
   protected async pagarFrete(e: EnvioNacional): Promise<void> {
     const r = await this.comprovantes.pedir({
       titulo: "pagar frete do envio",
-      mensagem: "faça o pix para a GOM e anexe o comprovante — ela confere e posta o pacote.",
+      mensagem:
+        "faça o pix para a comunidade e anexe o comprovante — a equipe confere e posta o pacote.",
       valor: e.frete,
     });
     const arquivo = r?.arquivo;
@@ -110,7 +111,7 @@ export class JoinerEnviosComponent {
     const nota = this.notas()[e.id] ?? 0;
     const texto = this.textos()[e.id] ?? "";
     if (await this.agir(e.id, () => this.envios.darFeedback(e.id, nota, texto)))
-      this.avisos.sucesso({ titulo: "obrigada pelo feedback!", icone: "like" });
+      this.avisos.sucesso({ titulo: "valeu pelo feedback!", icone: "like" });
   }
 
   protected async recebi(id: string): Promise<void> {

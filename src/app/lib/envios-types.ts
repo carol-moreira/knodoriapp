@@ -109,7 +109,7 @@ export interface DadosEnvios {
 export const MODALIDADE_META: Record<ModalidadeEnvio, { label: string; descricao: string }> = {
   PAC: { label: "PAC", descricao: "mais barato, 5–12 dias úteis" },
   SEDEX: { label: "SEDEX", descricao: "mais rápido, 1–4 dias úteis" },
-  RETIRADA: { label: "retirada em mãos", descricao: "combine com a GOM — sem frete" },
+  RETIRADA: { label: "retirada em mãos", descricao: "combine com a equipe — sem frete" },
 };
 
 /** Todos os status, na ordem oficial (filtros e listagens). */
@@ -142,12 +142,12 @@ export const STATUS_ENVIO_META: Record<
   PENDENTE: {
     label: "pendente",
     badge: "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
-    descricao: "pedido recebido — a GOM vai separar e embalar.",
+    descricao: "pedido recebido — a equipe vai separar e embalar.",
   },
   EMBALADO: {
     label: "embalado",
     badge: "bg-violet-50 text-violet-700 ring-1 ring-violet-200",
-    descricao: "itens embalados — a GOM vai cotar o frete.",
+    descricao: "itens embalados — a equipe vai cotar o frete.",
   },
   AGUARDANDO: {
     label: "aguardando",
@@ -165,7 +165,7 @@ export const STATUS_ENVIO_META: Record<
     descricao: "pagamento conferido — o pacote vai ser postado.",
   },
   A_CAMINHO: {
-    label: "a caminho do destinatário",
+    label: "a caminho da entrega",
     badge: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
     descricao: "postado — acompanhe pelo rastreio.",
   },

@@ -21,7 +21,7 @@ const DIAS_INADIMPLENCIA = 15;
 /** Ações exclusivas da dona: a admin da comunidade recebe 403. */
 export function comunidadeDaDona(user: AuthUser): string {
   const id = comunidadeDaSessao(user);
-  if (user.papel !== "DONA") throw new ErroHttp(403, "só a dona da comunidade pode fazer isso.");
+  if (user.papel !== "DONA") throw new ErroHttp(403, "só quem criou a comunidade pode fazer isso.");
   return id;
 }
 
@@ -157,7 +157,7 @@ const AdminSchema = z.object({
     .trim()
     .max(40)
     .transform(arroba)
-    .refine((s) => s.length > 1, "informe o @ da admin."),
+    .refine((s) => s.length > 1, "informe o @ de admin."),
 });
 
 /** O convite só vira acesso quando ela entra com esse e-mail comprovado (vincularConvites). */
@@ -200,7 +200,7 @@ async function removerAdmin({ db, user, params }: Ctx) {
     db.prepare(`DELETE FROM comunidade_membros WHERE id = ?`).bind(m.id),
     db.prepare(`UPDATE users SET role = 'JOINER' WHERE id = ? AND role = 'GOM'`).bind(m.user_id),
     db.prepare(`DELETE FROM sessoes WHERE user_id = ?`).bind(m.user_id),
-    auditar(db, user, "COMUNIDADE", `removeu ${m.nome} das admins`, m.id),
+    auditar(db, user, "COMUNIDADE", `removeu ${m.nome} da equipe de admins`, m.id),
   ]);
   return json({ ok: true });
 }

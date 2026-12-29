@@ -91,7 +91,8 @@ export class JoinerClaimsComponent {
   protected async enviarComprovante(item: CegItem): Promise<void> {
     const r = await this.comprovantes.pedir({
       titulo: `pagar #${item.codigo} ${item.nome}`,
-      mensagem: "faça o pix para a GOM e anexe o comprovante — ela confere e confirma o pagamento.",
+      mensagem:
+        "faça o pix para a comunidade e anexe o comprovante — a equipe confere e confirma o pagamento.",
       valor: item.valor,
     });
     if (!r?.arquivo) return;
@@ -132,7 +133,7 @@ function feedbackDe(
   const partes: string[] = [];
   if (r.claims > 0) {
     partes.push(
-      `${r.claims} claim${r.claims > 1 ? "s" : ""} enviado${r.claims > 1 ? "s" : ""} — aguardando a GOM.`,
+      `${r.claims} claim${r.claims > 1 ? "s" : ""} enviado${r.claims > 1 ? "s" : ""} — aguardando a equipe da comunidade.`,
     );
   }
   for (const { codigo, motivo } of r.ignorados) partes.push(`#${codigo}: ${motivo}.`);

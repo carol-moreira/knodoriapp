@@ -8,9 +8,7 @@
   >
     <div>
       <h2 class="text-sm font-bold">novidades — {{ ceg()?.nome }}</h2>
-      <p class="text-[11px] text-muted-foreground">
-        postagens visíveis para todas as joiners da CEG
-      </p>
+      <p class="text-[11px] text-muted-foreground">postagens visíveis para joiners da CEG</p>
     </div>
     <button
       type="button"
@@ -54,7 +52,7 @@
         <p class="text-[11px] text-muted-foreground">
           @if (participantes() > 0) {
             {{ participantes() }} joiner{{ participantes() !== 1 ? "s" : "" }}
-            {{ participantes() !== 1 ? "serão notificadas" : "será notificada" }}
+            {{ participantes() !== 1 ? "vão receber o aviso" : "vai receber o aviso" }}
           } @else {
             ainda não há joiners com itens nesta CEG
           }

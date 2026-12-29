@@ -56,7 +56,7 @@ export class CobrancaWhatsappModalComponent {
     const devedor = this.devedor();
     const debitos = this.debitosSelecionados();
     if (!devedor || debitos.length === 0) return "";
-    return mensagemCobranca(devedor, debitos, this.auth.user()?.username ?? "sua GOM");
+    return mensagemCobranca(devedor, debitos, this.auth.user()?.username ?? "equipe da comunidade");
   });
 
   protected readonly telefone = computed(() => {

@@ -115,7 +115,7 @@ export class GomClaimsComponent {
     this.decidindoId.set(id);
     await this.avisos.tentar(this.claims.confirmar(id), {
       titulo: "claim confirmado",
-      mensagem: "a joiner já foi avisada.",
+      mensagem: "o aviso já foi enviado.",
       icone: "five-five",
     });
     this.decidindoId.set(null);

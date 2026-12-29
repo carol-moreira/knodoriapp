@@ -147,7 +147,7 @@ async function cobrar({ db, user, request }: Ctx) {
   await transacao(
     db,
     cobradaHaPouco(comunidadeId, d.joinerId),
-    "você acabou de cobrar esta joiner. espere um minuto.",
+    "você acabou de enviar uma cobrança para esta conta. espere um minuto.",
     [
       db
         .prepare(
@@ -221,36 +221,41 @@ async function disparar({ db, env, user, request }: Ctx) {
     const telefone = j.aceite ? telefoneWhatsApp(j.telefone ?? "") : null;
     const id = novoId("cob");
     try {
-      await transacao(db, cobradaHaPouco(comunidadeId, j.id), "avisada há menos de um minuto.", [
-        db
-          .prepare(
-            `INSERT INTO cobrancas (id, comunidade_id, joiner_id, valor_cents, mensagem, data, por_id, canal)
+      await transacao(
+        db,
+        cobradaHaPouco(comunidadeId, j.id),
+        "recebeu um aviso há menos de um minuto.",
+        [
+          db
+            .prepare(
+              `INSERT INTO cobrancas (id, comunidade_id, joiner_id, valor_cents, mensagem, data, por_id, canal)
                VALUES (?,?,?,?,?,?,?,?)`,
-          )
-          .bind(
-            id,
-            comunidadeId,
-            j.id,
-            total,
-            "pagamento liberado",
-            agoraIso(),
-            user.id,
-            telefone ? "WHATSAPP_MANUAL" : "APP",
-          ),
-        db
-          .prepare(
-            `INSERT INTO cobranca_debitos (cobranca_id, debito_id)
+            )
+            .bind(
+              id,
+              comunidadeId,
+              j.id,
+              total,
+              "pagamento liberado",
+              agoraIso(),
+              user.id,
+              telefone ? "WHATSAPP_MANUAL" : "APP",
+            ),
+          db
+            .prepare(
+              `INSERT INTO cobranca_debitos (cobranca_id, debito_id)
                SELECT ?, value FROM json_each(?)`,
-          )
-          .bind(id, JSON.stringify(dela.map((d) => d.id))),
-        auditar(db, user, "COBRANCA", `avisou ${j.username}: ${brl(total)} liberado`, id),
-        notificar(db, j.id, {
-          tipo: "COBRANCA",
-          titulo: "pagamento liberado",
-          mensagem: `${comunidade!.nome}: ${brl(total)} em aberto. confira os itens e anexe o comprovante.`,
-          link: "/extrato",
-        }),
-      ]);
+            )
+            .bind(id, JSON.stringify(dela.map((d) => d.id))),
+          auditar(db, user, "COBRANCA", `avisou ${j.username}: ${brl(total)} liberado`, id),
+          notificar(db, j.id, {
+            tipo: "COBRANCA",
+            titulo: "pagamento liberado",
+            mensagem: `${comunidade!.nome}: ${brl(total)} em aberto. confira os itens e anexe o comprovante.`,
+            link: "/extrato",
+          }),
+        ],
+      );
     } catch (e) {
       if (e instanceof ErroHttp) return { joinerId: j.id, canal: "PULADA", motivo: e.message };
       throw e;

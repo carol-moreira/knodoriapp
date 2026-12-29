@@ -46,13 +46,13 @@ export class DisparoModalComponent {
     {
       titulo: "no privado do WhatsApp + app",
       icon: "message" as const,
-      vazio: "nenhuma joiner com pagamento em aberto aceitou o privado.",
+      vazio: "ninguém com pagamento em aberto aceitou o privado.",
       lista: this.devedores().filter((d) => d.whatsapp),
     },
     {
       titulo: "só pelo app",
       icon: "iphone" as const,
-      vazio: "todas aceitaram o privado.",
+      vazio: "todo mundo aceitou o privado.",
       lista: this.devedores().filter((d) => !d.whatsapp),
     },
   ]);
@@ -131,7 +131,11 @@ export class DisparoModalComponent {
 
   private linkDe(d: Devedor): string | null {
     const tel = telefoneWhatsApp(d.telefone ?? "");
-    const texto = mensagemCobranca(d, d.debitos, this.auth.user()?.username ?? "sua GOM");
+    const texto = mensagemCobranca(
+      d,
+      d.debitos,
+      this.auth.user()?.username ?? "equipe da comunidade",
+    );
     return tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto)}` : null;
   }
 

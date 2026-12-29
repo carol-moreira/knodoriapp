@@ -159,7 +159,7 @@ export class JoinerDashboardComponent {
     {
       icon: "message",
       label: "mensagens",
-      desc: "fale com a sua GOM",
+      desc: "fale com a equipe",
       to: "/mensagens",
     },
     { icon: "file-text", label: "extrato", desc: "histórico e pendências", to: "/extrato" },

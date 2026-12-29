@@ -2,7 +2,7 @@
   <div class="w-full max-w-sm">
     <!-- Header -->
     <div class="mb-8">
-      <h1 class="text-3xl font-bold tracking-tight">bem-vinda!</h1>
+      <h1 class="text-3xl font-bold tracking-tight">oie, sinta-se em casa &lt;3</h1>
       <p class="mt-2 text-sm text-muted-foreground">
         configure seu perfil para começar. você pode editar isso depois.
       </p>
@@ -82,7 +82,7 @@
           [value]="nome()"
           (input)="nome.set(val($event))"
           (blur)="touch('nome')"
-          placeholder="como você quer ser chamada?"
+          placeholder="como podemos te chamar?"
           maxlength="40"
           [class]="inputCls(!!nomeError())"
         />
@@ -192,8 +192,8 @@
               [class]="inputCls(false) + ' resize-none'"
             ></textarea>
             <p class="text-xs text-muted-foreground">
-              a equipe da KNODORI confere o pedido antes de abrir a comunidade. você recebe um aviso
-              no app quando for aprovada.
+              a equipe da KNODORI confere o pedido antes de abrir a comunidade. o aviso da aprovação
+              chega no app.
             </p>
           </div>
         }

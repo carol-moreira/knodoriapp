@@ -24,7 +24,7 @@ type Filtro = "A_FAZER" | "TODOS" | StatusEnvio;
 
 /** Rota "/envios" — envios nacionais da comunidade: embalar, cotar, conferir, postar, entregar. */
 /** Cada passo avisa a joiner. */
-const AVISADA = "a joiner já foi avisada.";
+const AVISADA = "o aviso já foi enviado.";
 const SUCESSO = {
   embalado: { titulo: "pacote embalado", mensagem: AVISADA, icone: "gift" },
   cotacao: { titulo: "cotação enviada", mensagem: AVISADA, icone: "bill" },
@@ -154,7 +154,7 @@ export class GomEnviosComponent {
     const r = await this.comprovantes.pedir({
       titulo: `frete de ${e.joinerUsername}`,
       mensagem: e.comprovantes?.length
-        ? "confira o comprovante que a joiner enviou antes de confirmar."
+        ? "confira o comprovante recebido antes de confirmar."
         : "anexe o comprovante do pagamento que você recebeu.",
       valor: e.frete,
       existentes: e.comprovantes,
@@ -180,7 +180,7 @@ export class GomEnviosComponent {
     const ok = await this.confirm.confirmar({
       titulo: `cancelar o envio de ${e.joinerNome}?`,
       mensagem:
-        "o pedido de envio é apagado, os itens voltam para “prontos para envio” e a joiner é avisada.",
+        "o pedido de envio é apagado, os itens voltam para “prontos para envio” e quem pediu recebe um aviso.",
       confirmar: "cancelar envio",
       icone: "forbid",
       cancelar: "voltar",

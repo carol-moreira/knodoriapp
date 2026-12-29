@@ -41,7 +41,7 @@ const antiga = (path: string, nova: string): Route => ({
 const TITULO_LEGAL = {
   termos: "termos de uso",
   privacidade: "política de privacidade",
-  "termo-gom": "termo da GOM",
+  "termo-gom": "termo para GOMs",
 };
 
 export const routes: Routes = [
@@ -157,9 +157,9 @@ export const routes: Routes = [
       },
       {
         path: "usuarios",
-        title: "usuários · KNODORI",
+        title: "contas · KNODORI",
         data: {
-          seo: seo("controle global de usuários, roles, banimentos e pedidos das GOMs."),
+          seo: seo("controle global de contas, roles, banimentos e pedidos das comunidades."),
         },
         loadComponent: () =>
           import("./components/admin/controle-usuarios/controle-usuarios.component").then(
@@ -187,7 +187,7 @@ export const routes: Routes = [
       {
         path: "inicio",
         title: "painel GOM · KNODORI",
-        data: { seo: seo("painel da GOM: CEGs, pedidos mercari e suas joiners.") },
+        data: { seo: seo("painel para GOMs: CEGs, pedidos mercari e joiners da comunidade.") },
         loadComponent: () =>
           import("./components/dashboards/gom-dashboard/gom-dashboard.component").then(
             (m) => m.GomDashboardComponent,
@@ -245,7 +245,9 @@ export const routes: Routes = [
       {
         path: "mensagens",
         title: "mensagens · KNODORI",
-        data: { seo: seo("converse com suas joiners sobre pedidos, pagamentos e caixas.") },
+        data: {
+          seo: seo("converse com joiners da comunidade sobre pedidos, pagamentos e caixas."),
+        },
         loadComponent: () =>
           import("./components/mensagens/gom-mensagens/gom-mensagens.component").then(
             (m) => m.GomMensagensComponent,
@@ -333,7 +335,7 @@ export const routes: Routes = [
       {
         path: "mensagens",
         title: "mensagens · KNODORI",
-        data: { seo: seo("fale com a sua GOM sobre pedidos, pagamentos e caixas.") },
+        data: { seo: seo("fale com a equipe da comunidade sobre pedidos, pagamentos e caixas.") },
         loadComponent: () =>
           import("./components/mensagens/joiner-mensagens/joiner-mensagens.component").then(
             (m) => m.JoinerMensagensComponent,
