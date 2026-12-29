@@ -67,6 +67,12 @@
             }
           </div>
         </div>
+        @if (erroImagem()) {
+          <p role="alert" class="flex items-center gap-1 text-xs text-destructive">
+            <svg appIconeSolido="attention" class="h-3 w-3"></svg>
+            {{ erroImagem() }}
+          </p>
+        }
       </div>
 
       <!-- Nome de exibição -->

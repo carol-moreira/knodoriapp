@@ -42,6 +42,8 @@ export class OnboardingScreenComponent {
   protected readonly aceito = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal("");
+  /** Erro da imagem escolhida: aparece junto dos avatares, longe do erro de salvar. */
+  protected readonly erroImagem = signal("");
   protected readonly touched = signal({ nome: false, username: false });
 
   // Validações
@@ -96,6 +98,7 @@ export class OnboardingScreenComponent {
 
   protected selectPreset(id: string): void {
     this.selectedPreset.set(id);
+    this.erroImagem.set("");
     this.uploadedAvatar.set(null);
   }
 
@@ -110,14 +113,17 @@ export class OnboardingScreenComponent {
   }
 
   protected async handleFileChange(e: Event): Promise<void> {
-    const file = (e.target as HTMLInputElement).files?.[0];
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    // Sem isto, escolher o mesmo arquivo de novo não dispara o evento
+    input.value = "";
     if (!file) return;
-    this.error.set("");
     try {
       this.uploadedAvatar.set(await lerImagem(file));
       this.selectedPreset.set(null);
+      this.erroImagem.set("");
     } catch (err) {
-      this.error.set((err as Error).message);
+      this.erroImagem.set((err as Error).message);
     }
   }
 
