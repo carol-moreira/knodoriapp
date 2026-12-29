@@ -119,6 +119,22 @@ export const routes: Routes = [
     ],
   ),
 
+  // ── GOM e joiner ─────────────────────────────────────────────────────────
+  area(
+    ["GOM", "JOINER"],
+    [
+      {
+        path: "feedbacks",
+        title: "feedbacks · KNODORI",
+        data: { seo: seo("como chegaram os itens da comunidade.") },
+        loadComponent: () =>
+          import("./components/feedbacks/galeria-feedbacks/galeria-feedbacks.component").then(
+            (m) => m.GaleriaFeedbacksComponent,
+          ),
+      },
+    ],
+  ),
+
   // ── ADMIN ────────────────────────────────────────────────────────────────
   area(
     ["ADMIN"],

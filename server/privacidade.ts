@@ -11,6 +11,7 @@ import { conferirSenha } from "./auth/cripto";
 import { LIMITES, tentar, zerar } from "./auth/limite";
 import { cookieApagado, type SessaoAtual } from "./auth/sessao";
 import { auditar, transacao } from "./comum";
+import { chavesDe } from "./feedbacks";
 import { ErroHttp, agoraIso, corpo, json, type WorkerEnv } from "./http";
 
 // ── Aceite ──────────────────────────────────────────────────────────────────
@@ -108,10 +109,15 @@ const PARTES: Record<string, string> = {
   envios: `SELECT e.modalidade, e.joiner_nome AS nome, e.joiner_telefone AS telefone, e.cep, e.rua,
              e.numero, e.complemento, e.bairro, e.cidade, e.estado, e.observacao,
              e.frete_cents AS frete_centavos, e.rastreio, e.status, e.criado_em,
-             (SELECT json_group_array(i.descricao) FROM envio_itens i WHERE i.envio_id = e.id) AS itens,
-             f.nota AS avaliacao, f.texto AS comentario
-             FROM envios e LEFT JOIN envio_feedbacks f ON f.envio_id = e.id
-            WHERE e.joiner_id = ?1 ORDER BY e.criado_em`,
+             (SELECT json_group_array(i.descricao) FROM envio_itens i WHERE i.envio_id = e.id) AS itens
+             FROM envios e WHERE e.joiner_id = ?1 ORDER BY e.criado_em`,
+  feedbacks: `SELECT CASE f.tipo WHEN 'ITEM' THEN 'item' WHEN 'ENVIO' THEN 'envio'
+                       ELSE 'imagem incluída pela equipe' END AS sobre,
+             c.nome AS comunidade, f.descricao AS item, f.nota AS estrelas, f.texto AS comentario,
+             CASE WHEN f.r2_key IS NOT NULL THEN '/api/feedbacks/' || f.id || '/foto' END AS foto,
+             f.em, f.editado_em, f.oculto_em
+             FROM feedbacks f JOIN comunidades c ON c.id = f.comunidade_id
+            WHERE f.por_id = ?1 ORDER BY f.em`,
   mensagens_diretas_enviadas: `SELECT m.texto, m.data,
              (SELECT json_group_array('/api/mensagens/imagens/' || i.id) FROM mensagem_imagens i
                WHERE i.mensagem_id = m.id) AS imagens
@@ -299,9 +305,11 @@ export async function excluirConta(
     { sql: `NOT (${IMPEDIMENTOS.map((i) => i.se).join(" OR ")})`, binds: [id] },
     "sua conta tem pendências. resolva antes de excluir.",
     [
-      // Primeiro comando: o resultado traz as imagens a apagar do R2
+      // Os dois primeiros comandos devolvem as imagens a apagar do R2
       da(`DELETE FROM mensagem_imagens WHERE mensagem_id IN
             (SELECT id FROM mensagens WHERE autor_id = ?1) RETURNING r2_key`),
+      // As imagens incluídas como equipe são da comunidade e ficam, sem o nome da pessoa
+      da(`DELETE FROM feedbacks WHERE por_id = ?1 AND tipo <> 'EQUIPE' RETURNING r2_key`),
       da(`UPDATE mensagens SET texto = '[mensagem apagada]' WHERE autor_id = ?1`),
       // Claims ainda na fila são retirados, e o item sem fila volta a ficar disponível
       db
@@ -332,7 +340,6 @@ export async function excluirConta(
                  joiner_telefone = NULL, cep = CASE WHEN cep IS NULL THEN NULL ELSE '' END,
                  rua = NULL, numero = NULL, complemento = NULL, bairro = NULL, cidade = NULL,
                  estado = NULL, observacao = NULL WHERE joiner_id = ?1`),
-      da(`UPDATE envio_feedbacks SET texto = NULL WHERE por_id = ?1`),
       da(`UPDATE repasses SET observacao = NULL WHERE remetente_id = ?1`),
       da(`UPDATE cobrancas SET mensagem = '' WHERE joiner_id = ?1`),
       da(`UPDATE comprovantes SET nome = 'comprovante.' ||
@@ -380,7 +387,7 @@ export async function excluirConta(
     ],
   );
 
-  const imagens = (resultados[0].results as { r2_key: string }[]).map((i) => i.r2_key);
+  const imagens = [...chavesDe(resultados[0]), ...chavesDe(resultados[1])];
   for (let i = 0; i < imagens.length; i += 1000) {
     // A conta já foi excluída: uma falha aqui fica no log, para apagar à mão
     await env.ARQUIVOS.delete(imagens.slice(i, i + 1000)).catch((e) =>

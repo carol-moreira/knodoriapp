@@ -12,6 +12,7 @@ import {
 } from "@/lib/envios-types";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
+import { EstrelasComponent } from "@/shared/estrelas/estrelas.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
@@ -26,6 +27,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
     IconeSolidoDirective,
     AssinaturaComponent,
     ComprovanteChipComponent,
+    EstrelasComponent,
   ],
   templateUrl: "./envio-card.component.html",
   styleUrl: "./envio-card.component.scss",
@@ -55,7 +57,6 @@ export class EnvioCardComponent {
     const e = this.envio();
     return this.etapas().indexOf(e.status === "AGUARDANDO" ? etapaAntesDeAguardar(e) : e.status);
   });
-  protected readonly estrelas = [1, 2, 3, 4, 5];
 
   protected readonly whatsapp = computed(() => {
     const tel = this.envio().joinerTelefone?.replace(/\D/g, "");

@@ -8,6 +8,8 @@ import { AuthService } from "@/services/auth.service";
 import { CegsService } from "@/services/cegs.service";
 import { EnviosService } from "@/services/envios.service";
 import { rotuloEtapa } from "@/lib/envios-types";
+import type { ItemParaAvaliar } from "@/lib/feedbacks-types";
+import { FeedbackModalComponent } from "../../feedbacks/feedback-modal/feedback-modal.component";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { toPedidoJoiner, type PedidoJoiner } from "./minhas-compras.model";
 import { PedidoCardComponent } from "./pedido-card/pedido-card.component";
@@ -17,6 +19,7 @@ import { SolicitarRepasseModalComponent } from "./solicitar-repasse-modal/solici
   selector: "app-minhas-compras",
   imports: [
     EstadoListaComponent,
+    FeedbackModalComponent,
     IconeSolidoDirective,
     PedidoCardComponent,
     SolicitarRepasseModalComponent,
@@ -29,7 +32,7 @@ export class MinhasComprasComponent {
   private readonly cegs = inject(CegsService);
   protected readonly fila = inject(PedidosMercariService);
   private readonly router = inject(Router);
-  private readonly envios = inject(EnviosService);
+  protected readonly envios = inject(EnviosService);
 
   /** Pedidos da joiner logada na fila Mercari da GOM (um repasse confirmado muda a dona). */
   protected readonly pedidos = computed<PedidoJoiner[]>(() => {
@@ -57,6 +60,17 @@ export class MinhasComprasComponent {
   protected readonly repassePedido = signal<PedidoJoiner | null>(null);
 
   protected readonly ativos = this.pedidos;
+
+  /** Itens de CEG e avulsos já entregues, sem feedback (os do mercari têm o botão no card). */
+  protected readonly outrosEntregues = computed(() =>
+    this.envios.esperandoFeedback().filter((i) => i.origem === "CLAIM"),
+  );
+  protected readonly avaliando = signal<ItemParaAvaliar[] | null>(null);
+
+  protected avaliar(refId: string): void {
+    const item = this.envios.itemEnviado(refId);
+    if (item) this.avaliando.set([item]);
+  }
 
   /** Etapa do envio nacional do pedido, se já foi pedido. */
   protected envioEtapa(pedidoId: string): string | null {

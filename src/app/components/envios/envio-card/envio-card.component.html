@@ -73,6 +73,9 @@
         <li class="flex items-center gap-2 text-xs">
           <svg appIconeSolido="box" class="h-3 w-3 shrink-0 text-muted-foreground"></svg>
           <span class="min-w-0 flex-1 truncate">{{ i.descricao }}</span>
+          @if (i.nota) {
+            <app-estrelas [nota]="i.nota" class="shrink-0 text-primary" />
+          }
           <span class="shrink-0 text-[10px] text-muted-foreground">{{ i.cegNome }}</span>
         </li>
       }
@@ -148,17 +151,7 @@
 
     @if (envio().feedback; as f) {
       <div class="space-y-1 rounded-2xl bg-primary/5 p-3 text-xs">
-        <p
-          class="flex items-center gap-0.5 text-primary"
-          [attr.aria-label]="f.nota + ' de 5 estrelas'"
-        >
-          @for (n of estrelas; track n) {
-            <svg
-              appIconeSolido="star"
-              [class]="'h-3.5 w-3.5 ' + (n <= f.nota ? '' : 'opacity-25')"
-            ></svg>
-          }
-        </p>
+        <app-estrelas [nota]="f.nota" class="text-primary" />
         @if (f.texto) {
           <p>“{{ f.texto }}”</p>
         }

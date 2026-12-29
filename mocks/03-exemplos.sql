@@ -80,6 +80,38 @@ INSERT OR IGNORE INTO envio_eventos (id, envio_id, status, nota, por_id, em) VAL
  ('eve_e2', 'env_e1', 'EMBALADO', NULL, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days')),
  ('eve_e3', 'env_e1', 'COTACAO_ENVIADA', 'frete R$ 24,90', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'));
 
+-- ── Entregues: um pacote esperando feedback (Bia) e outro já avaliado (Ana) ──
+INSERT OR IGNORE INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria, atualizado_por_id, atualizado_em) VALUES
+ ('bi_it_e42', 'ITM-0090', 'com_01', 'pc wonyoung lucky draw', 4600, 'photocard', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-40 days'));
+INSERT OR IGNORE INTO ceg_items (id, ceg_id, codigo, banco_id, nome, valor_cents) VALUES
+ ('it_e42', 'ceg_e4', 'A2', 'bi_it_e42', 'pc wonyoung lucky draw', 4600);
+INSERT OR IGNORE INTO claim_mensagens (id, ceg_id, autor_id, autor_username, texto, data, tipo) VALUES
+ ('msg_e42', 'ceg_e4', 'j1', '@miniheart', 'A2', strftime('%Y-%m-%dT%H:%M:%fZ','now','-40 days'), 'CLAIM');
+INSERT OR IGNORE INTO claims (id, ceg_id, item_id, mensagem_id, joiner_id, joiner_nome, joiner_username, criado_em, seq, status, decidido_em, decidido_por_id) VALUES
+ ('clm_e42', 'ceg_e4', 'it_e42', 'msg_e42', 'j1', 'Bia Costa', '@miniheart', strftime('%Y-%m-%dT%H:%M:%fZ','now','-40 days'), 2, 'CONFIRMADO', strftime('%Y-%m-%dT%H:%M:%fZ','now','-39 days'), 'usr_gom_01');
+UPDATE ceg_items SET status = 'CONFIRMADO', claim_id = 'clm_e42', pagamento = 'PAGO'
+ WHERE id = 'it_e42' AND status = 'DISPONIVEL';
+INSERT OR IGNORE INTO pedidos_mercari (id, comunidade_id, joiner_id, link_mercari, valor_jpy, valor_brl_cents, forma_pagamento, parcelas, status, data_solicitacao, ceg_id, atualizado_por_id, atualizado_em) VALUES
+ ('req_e7', 'com_01', 'j1', 'https://jp.mercari.com/item/m10000000007', 1800, 7650, 'pix', 1, 'ENVIO_LIBERADO', strftime('%Y-%m-%dT%H:%M:%fZ','now','-62 days'), 'ceg_x1', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-20 days')),
+ ('req_e8', 'com_01', 'j2', 'https://jp.mercari.com/item/m10000000008', 3100, 12900, 'pix', 1, 'ENVIO_LIBERADO', strftime('%Y-%m-%dT%H:%M:%fZ','now','-61 days'), 'ceg_x1', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-20 days'));
+INSERT OR IGNORE INTO pedido_mercari_itens (pedido_id, item_key, quantidade) VALUES
+ ('req_e7','postcard',2), ('req_e8','album',1);
+INSERT OR IGNORE INTO envios (id, comunidade_id, joiner_id, joiner_nome, joiner_username, modalidade, status, criado_em) VALUES
+ ('env_e2', 'com_01', 'j1', 'Bia Costa', '@miniheart', 'RETIRADA', 'ENTREGUE', strftime('%Y-%m-%dT%H:%M:%fZ','now','-10 days')),
+ ('env_e3', 'com_01', 'j2', 'Ana Reis', '@bunbun', 'RETIRADA', 'FEEDBACK_FEITO', strftime('%Y-%m-%dT%H:%M:%fZ','now','-12 days'));
+INSERT OR IGNORE INTO envio_itens (envio_id, origem, ref_id, descricao, ceg_nome) VALUES
+ ('env_e2', 'CLAIM', 'it_e42', '#A2 pc wonyoung lucky draw', 'haul golden hour'),
+ ('env_e2', 'MERCARI', 'req_e7', '2× postcard', 'caixa mercari 1'),
+ ('env_e3', 'MERCARI', 'req_e8', '1× álbum', 'caixa mercari 1');
+INSERT OR IGNORE INTO envio_eventos (id, envio_id, status, por_id, em) VALUES
+ ('eve_e21', 'env_e2', 'PENDENTE', 'j1', strftime('%Y-%m-%dT%H:%M:%fZ','now','-10 days')),
+ ('eve_e22', 'env_e2', 'ENTREGUE', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-6 days')),
+ ('eve_e31', 'env_e3', 'PENDENTE', 'j2', strftime('%Y-%m-%dT%H:%M:%fZ','now','-12 days')),
+ ('eve_e32', 'env_e3', 'ENTREGUE', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-8 days')),
+ ('eve_e33', 'env_e3', 'FEEDBACK_FEITO', 'j2', strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days'));
+INSERT OR IGNORE INTO feedbacks (id, comunidade_id, tipo, envio_id, origem, ref_id, descricao, nota, texto, por_id, em) VALUES
+ ('fb_e1', 'com_01', 'ITEM', 'env_e3', 'MERCARI', 'req_e8', '1× álbum · caixa mercari 1', 5, 'chegou super bem embalado, obrigada!', 'j2', strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days'));
+
 -- ── Mensagens ─────────────────────────────────────────────────────────
 INSERT OR IGNORE INTO conversas (id, joiner_id, gom_id) VALUES
  ('conv_e1', 'j1', 'usr_gom_01'), ('conv_e2', 'j2', 'usr_gom_01');

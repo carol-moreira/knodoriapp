@@ -12,7 +12,7 @@
  *   5. FRETE_PAGO       — a GOM conferiu o comprovante
  *   6. A_CAMINHO        — postado com rastreio (retirada: pronto para retirar)
  *   7. ENTREGUE
- *   8. FEEDBACK_FEITO   — a joiner avaliou o recebimento
+ *   8. FEEDBACK_FEITO   — a joiner deu feedback de pelo menos um item do pacote
  * Retirada em mãos não tem frete: embalado → a caminho (pronto para retirada).
  * Cancelar (antes de "a caminho") apaga o pedido de envio e devolve os itens para "prontos".
  */
@@ -48,6 +48,10 @@ export interface ItemEnvio {
   descricao: string;
   /** CEG / caixa mercari de onde o item veio. */
   cegNome: string;
+  /** Estrelas do feedback do item, se já tem. */
+  nota?: number;
+  /** Entregue e ainda sem feedback de quem comprou. */
+  esperaFeedback?: boolean;
 }
 
 /** Cada mudança de etapa, assinada por quem fez. */
@@ -58,6 +62,7 @@ export interface EventoEnvio {
   nota?: string;
 }
 
+/** Avaliação antiga, do pacote inteiro. Hoje cada item tem a sua (lib/feedbacks-types.ts). */
 export interface FeedbackEnvio {
   /** 1 a 5. */
   nota: number;
@@ -177,7 +182,7 @@ export const STATUS_ENVIO_META: Record<
   FEEDBACK_FEITO: {
     label: "feedback feito",
     badge: "bg-primary/10 text-primary ring-1 ring-primary/30",
-    descricao: "envio concluído com avaliação.",
+    descricao: "envio concluído com feedback.",
   },
 };
 

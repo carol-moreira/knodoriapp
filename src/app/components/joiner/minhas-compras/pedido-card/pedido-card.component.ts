@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import type { ItemEnvio } from "@/lib/envios-types";
 import { COMPROVANTE_ENVIADO } from "@/lib/sucesso";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
@@ -7,6 +8,7 @@ import { RepassesService } from "@/services/repasses.service";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
+import { EstrelasComponent } from "@/shared/estrelas/estrelas.component";
 import { ImageLightboxComponent } from "../image-lightbox/image-lightbox.component";
 import {
   BAR_COLOR,
@@ -30,6 +32,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
     ImageLightboxComponent,
     RouterLink,
     ComprovanteChipComponent,
+    EstrelasComponent,
   ],
   templateUrl: "./pedido-card.component.html",
   styleUrl: "./pedido-card.component.scss",
@@ -38,8 +41,11 @@ export class PedidoCardComponent {
   readonly pedido = input.required<PedidoJoiner>();
   /** Etapa do envio nacional em que o pedido está (null = ainda não pedido). */
   readonly envioEtapa = input<string | null>(null);
+  /** O item no envio nacional, com a situação do feedback. */
+  readonly itemEnviado = input<ItemEnvio>();
   readonly solicitarRepasse = output<void>();
   readonly solicitarEnvio = output<void>();
+  readonly darFeedback = output<void>();
   protected readonly steps = STEPS;
   protected readonly ITEM_LABELS = ITEM_LABELS;
   protected readonly STATUS_BADGE = STATUS_BADGE;

@@ -88,6 +88,11 @@ const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64",
 );
+/** Foto 8 × 4 com GPS, aparelho e orientação no EXIF. */
+const JPEG_COM_GPS = Buffer.from(
+  "/9j/4AAQSkZJRgABAQAAAQABAAD/4QCuRXhpZgAATU0AKgAAAAgAAwEPAAIAAAANAAAAMgESAAMAAAABAAYAAIglAAQAAAABAAAAQAAAAABTRUdSRURPUEhPTkUAAAAEAAEAAgAAAAJTAAAAAAIABQAAAAMAAAB2AAMAAgAAAAJXAAAAAAQABQAAAAMAAACOAAAAAAAAABcAAAABAAAAIQAAAAEAAAABAAAAAQAAAC4AAAABAAAAJgAAAAEAAAACAAAAAf/bAEMAGxIUFxQRGxcWFx4cGyAoQisoJSUoUTo9MEJgVWVkX1VdW2p4mYFqcZBzW12FtYaQnqOrratngLzJuqbHmairpP/bAEMBHB4eKCMoTisrTqRuXW6kpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpP/AABEIAAQACAMBIgACEQEDEQH/xAAVAAEBAAAAAAAAAAAAAAAAAAAABP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAVAQEBAAAAAAAAAAAAAAAAAAAEBv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIAA1I//2Q==",
+  "base64",
+);
 const formulario = (campos = {}, arquivos = 1) => {
   const f = new FormData();
   for (const [k, v] of Object.entries(campos)) f.set(k, String(v));
@@ -223,9 +228,9 @@ async function claims() {
   await passo("CEG criada com itens e rodada aberta", async () => {
     const { id } = await c.gom.post("/api/cegs", {
       nome: "CEG teste",
-      loja: "loja",
       prazo: "2099-12-31",
-      moeda: "KRW",
+      origem: "INTER",
+      pais: "KR",
       status: "ABERTA",
       itens: [
         { codigo: "A1", nome: "Felix", valor: 50.1 },
@@ -306,7 +311,7 @@ async function claims() {
     await c.j1.post(`/api/cegs/${f.ceg}/mensagens`, { texto: "A2" }, 409);
     await c.gom.api("PATCH", `/api/cegs/${f.ceg}`, { status: "CHEGOU_BR" });
     const ceg = (await c.gom.get("/api/cegs")).find((x) => x.id === f.ceg);
-    igual(ceg.loja, "loja", "loja depois de mudar só o status");
+    igual(ceg.moeda, "KRW", "moeda da origem depois de mudar só o status");
     await c.gom.api("PATCH", `/api/cegs/${f.ceg}`, {}, 400);
   });
 }
@@ -435,9 +440,87 @@ async function envios() {
     await c.gom.post(`${e}/pagamento`);
     await c.gom.post(`${e}/postar`, { rastreio: "AA123456785BR" });
     await c.j1.post(`${e}/entregue`);
-    await c.j1.post(`${e}/feedback`, { nota: 5, texto: "tudo certo" });
-    const final = (await c.gom.get("/api/envios")).envios.find((x) => x.id === id);
-    igual(final.status, "FEEDBACK_FEITO", "etapa final do envio");
+    f.entregues = prontos;
+    f.envio = id;
+  });
+  await passo("feedback só de item entregue, só de quem comprou, um por item", async () => {
+    const [a, b] = f.entregues.map(({ origem, refId }) => ({ origem, refId }));
+    const etapa = async () =>
+      (await c.gom.get("/api/envios")).envios.find((x) => x.id === f.envio).status;
+    const [pendente] = (await c.j2.get("/api/envios")).prontos;
+    const naoEntregue = { origem: pendente.origem, refId: pendente.refId, nota: 5 };
+    await c.j2.post("/api/feedbacks", formulario(naoEntregue, 0), 404);
+    await c.j2.post("/api/feedbacks", formulario({ ...a, nota: 1 }, 0), 404);
+    await c.j1.post("/api/feedbacks", formulario({ ...a, nota: 6 }, 0), 400);
+    await c.gom.post("/api/feedbacks", formulario({ ...a, nota: 5 }, 0), 403);
+    igual(await etapa(), "ENTREGUE", "envio sem feedback");
+    const cliques = await Promise.allSettled(
+      [5, 4].map((nota) =>
+        c.j1.post("/api/feedbacks", formulario({ ...a, nota, texto: "tudo certo" }, 0)),
+      ),
+    );
+    igual(cliques.filter((x) => x.status === "fulfilled").length, 1, "feedbacks aceitos");
+    igual(await etapa(), "FEEDBACK_FEITO", "envio depois do primeiro feedback");
+    const comFoto = formulario({ ...b, nota: 3 }, 0);
+    comFoto.append("arquivo", new Blob([JPEG_COM_GPS]), "foto.jpg");
+    f.fb = (await c.j1.post("/api/feedbacks", comFoto)).id;
+    const itens = (await c.j1.get("/api/envios")).envios.find((x) => x.id === f.envio).itens;
+    exigir(!itens.some((i) => i.esperaFeedback), "ainda há item esperando feedback");
+    igual((await c.j1.get("/api/feedbacks")).resumo.total, 2, "total de feedbacks");
+    const avisos = (await c.gom.get("/api/notificacoes")).filter((n) => n.linkUrl === "/feedbacks");
+    igual(avisos.length, 2, "avisos de feedback para a equipe");
+  });
+  await passo("foto do feedback: sem metadados, conferida pelo conteúdo e trocada", async () => {
+    const lida = Buffer.from(await c.j2.get(`/api/feedbacks/${f.fb}/foto`));
+    exigir(!lida.includes("SEGREDOPHONE"), "a foto guardada ainda tem os metadados");
+    exigir(lida.length > 200, "a foto voltou vazia");
+    const editar = (dados, arquivo, esperado) => {
+      const form = formulario(dados, 0);
+      if (arquivo) form.append("arquivo", new Blob([arquivo]), "x.png");
+      return c.j1.api("PUT", `/api/feedbacks/${f.fb}`, form, esperado);
+    };
+    await editar({ nota: 3 }, Buffer.from("<svg onload=alert(1)>"), 400);
+    await editar({ nota: 3 }, Buffer.concat([PNG, Buffer.alloc(4 * 1024 * 1024)]), 413);
+    await editar({ nota: 3, removerFoto: 1 });
+    await c.j1.get(`/api/feedbacks/${f.fb}/foto`, 404);
+    await editar({ nota: 2, texto: "mudei de ideia" }, PNG);
+    await c.j2.api("PUT", `/api/feedbacks/${f.fb}`, formulario({ nota: 5 }, 0), 404);
+    await c.j2.api("DELETE", `/api/feedbacks/${f.fb}`, undefined, 404);
+    await c.gom.api("DELETE", `/api/feedbacks/${f.fb}`, undefined, 404);
+  });
+  await passo("equipe inclui imagens e oculta; média, filtros e páginas", async () => {
+    await c.j1.post("/api/feedbacks/imagens", formulario(), 403);
+    await c.gom.post("/api/feedbacks/imagens", formulario({}, 0), 400);
+    await c.gom.post("/api/feedbacks/imagens", formulario({}, 2));
+    const ver = (q = "", conta = c.j2) => conta.get(`/api/feedbacks${q}`);
+    const tudo = await ver();
+    igual(tudo.feedbacks.length, 4, "itens na galeria");
+    igual(tudo.resumo.total, 2, "as imagens da equipe não contam");
+    igual((await ver("?estrelas=2")).feedbacks.length, 1, "filtro de 2 estrelas");
+    igual((await ver("?foto=1")).feedbacks.length, 3, "filtro com foto");
+    const ids = [];
+    for (let cursor = ""; cursor !== null;) {
+      const p = await ver(`?limite=1&antes=${encodeURIComponent(cursor)}`);
+      ids.push(...p.feedbacks.map((x) => x.id));
+      cursor = p.proximo;
+    }
+    igual(ids.join(), tudo.feedbacks.map((x) => x.id).join(), "páginas x lista inteira");
+
+    await c.j1.post(`/api/feedbacks/${f.fb}/ocultar`, {}, 403);
+    await c.gom.post(`/api/feedbacks/${f.fb}/ocultar`);
+    await c.gom.post(`/api/feedbacks/${f.fb}/ocultar`, {}, 409);
+    igual((await ver()).resumo.total, 1, "total sem o oculto");
+    await c.j2.get(`/api/feedbacks/${f.fb}/foto`, 404);
+    exigir(
+      (await ver("", c.j1)).feedbacks.find((x) => x.id === f.fb)?.oculto,
+      "sumiu para quem fez",
+    );
+    igual((await ver("?ocultos=1", c.gom)).feedbacks[0]?.id, f.fb, "ocultos da equipe");
+    await c.gom.post(`/api/feedbacks/${f.fb}/mostrar`);
+    const daEquipe = tudo.feedbacks.filter((x) => x.tipo === "EQUIPE");
+    await c.gom.post(`/api/feedbacks/${daEquipe[0].id}/ocultar`, {}, 404);
+    await c.gom.api("DELETE", `/api/feedbacks/${daEquipe[0].id}`);
+    igual((await ver()).feedbacks.length, 3, "galeria depois de excluir a imagem");
   });
   await passo("envio cancelado devolve os itens", async () => {
     const { prontos } = await c.j2.get("/api/envios");
@@ -464,17 +547,38 @@ async function envios() {
     igual(fretes, 11001 + 2590, "fretes esperados (centavos)");
     exigir((await c.gom.get(`/api/comunidade/joiners/${c.j1.id}/historico`)).length > 0, "vazio");
   });
+  await passo("item avulso: do claim na vitrine ao feedback", async () => {
+    const { id } = await c.gom.post("/api/banco-itens", { nome: "Avulso", valor: 15 });
+    await c.j2.post(`/api/vitrine/avulsos/${id}/claims`);
+    const dados = await c.gom.get("/api/claims");
+    const item = dados.itens.find((i) => i.bancoId === id).id;
+    await c.gom.post(`/api/claims/${dados.claims.find((x) => x.itemId === item).id}/confirmar`);
+    await c.j2.post(`/api/comprovantes/CEG_ITEM/${item}`, formulario());
+    await c.gom.post(`/api/itens/${item}/pagamento`, { pagamento: "PAGO" });
+    const pedido = { itens: [{ origem: "CLAIM", refId: item }], modalidade: "RETIRADA" };
+    const envio = `/api/envios/${(await c.j2.post("/api/envios", pedido)).id}`;
+    const feedback = () => formulario({ origem: "CLAIM", refId: item, nota: 4 }, 0);
+    await c.gom.post(`${envio}/embalar`);
+    await c.gom.post(`${envio}/postar`);
+    await c.j2.post("/api/feedbacks", feedback(), 409);
+    await c.gom.post(`${envio}/entregue`);
+    await c.j2.api(
+      "DELETE",
+      `/api/feedbacks/${(await c.j2.post("/api/feedbacks", feedback())).id}`,
+    );
+  });
 }
 
 async function bancoDeItens() {
   await passo("banco de itens: cadastrar, atrelar, tirar e excluir", async () => {
     const item = await c.gom.post("/api/banco-itens", { nome: "PC banco", valor: 30 });
-    igual(item.codigo, "ITM-0001", "código do primeiro item");
+    exigir(/^ITM-\d{4}$/.test(item.codigo), `código do item: ${item.codigo}`);
     await c.gom.api("PATCH", `/api/banco-itens/${item.id}`, { nome: "PC banco 2", valor: 31 });
     const { id } = await c.gom.post("/api/cegs", {
       nome: "CEG banco",
       prazo: "2099-12-31",
-      moeda: "KRW",
+      origem: "INTER",
+      pais: "KR",
       status: "ABERTA",
     });
     const vinculo = [{ bancoId: item.id, codigo: "B1", valor: 35 }];
@@ -487,7 +591,10 @@ async function bancoDeItens() {
     const noCeg = (await c.gom.get("/api/claims")).itens.find((i) => i.bancoId === item.id);
     await c.gom.api("DELETE", `/api/itens/${noCeg.id}`);
     await c.gom.api("DELETE", `/api/banco-itens/${item.id}`);
-    igual((await c.gom.get("/api/banco-itens")).length, 0, "itens no banco");
+    exigir(
+      !(await c.gom.get("/api/banco-itens")).some((i) => i.id === item.id),
+      "o item excluído continua no banco",
+    );
   });
 }
 
@@ -629,7 +736,9 @@ async function acesso() {
     await outraGom.post(`/api/pedidos/${f.p1}/status`, { status: "PAGO" }, 404);
     await outraGom.get(`/api/comunidade/joiners/${c.j1.id}/historico`, 404);
     await outraJoiner.get(`/api/cegs/${f.ceg}/mensagens`, 404);
+    await outraGom.post(`/api/feedbacks/${f.fb}/ocultar`, {}, 404);
     for (const conta of [outraGom, outraJoiner]) {
+      await conta.get(`/api/feedbacks/${f.fb}/foto`, 404);
       const visiveis = await conta.get("/api/cegs");
       exigir(!visiveis.some((x) => x.id === f.ceg), "CEG de outra comunidade apareceu na lista");
     }
@@ -644,6 +753,15 @@ async function acesso() {
     igual((await c.j1.get("/api/notificacoes")).length, 0, "notificações depois de limpar");
     await c.j1.post("/api/auth/logout");
     await c.j1.get("/api/auth/me", 401);
+  });
+  await passo("feedbacks saem na cópia dos dados e somem com a conta", async () => {
+    c.j1 = await entrar(c.j1.email, SENHA);
+    const { feedbacks } = await c.j1.get("/api/auth/dados");
+    igual(feedbacks.length, 2, "feedbacks na cópia dos dados");
+    await c.j1.get(feedbacks.find((x) => x.foto).foto);
+    await c.j1.post("/api/auth/excluir", { senha: SENHA });
+    igual((await c.gom.get("/api/feedbacks")).resumo.total, 0, "feedbacks depois da exclusão");
+    await c.gom.get(`/api/feedbacks/${f.fb}/foto`, 404);
   });
 }
 

@@ -1,0 +1,96 @@
+<app-dialog
+  [open]="true"
+  (openChange)="onOpenChange($event)"
+  contentClass="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-3xl border-t border-border bg-card shadow-2xl animate-in slide-in-from-bottom duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border"
+>
+  <div class="flex items-center justify-between gap-2 border-b border-border/60 px-5 py-4">
+    <div class="flex min-w-0 items-center gap-2.5">
+      <div class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary/10">
+        <svg appIconeSolido="add-pic" class="h-4 w-4 text-primary"></svg>
+      </div>
+      <div class="min-w-0">
+        <h2 class="text-sm font-bold">incluir imagens</h2>
+        <p class="truncate text-[11px] text-muted-foreground">
+          aparecem como “adicionado pela equipe”
+        </p>
+      </div>
+    </div>
+    <button
+      type="button"
+      (click)="onOpenChange(false)"
+      aria-label="fechar"
+      class="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted"
+    >
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
+    </button>
+  </div>
+
+  <div
+    tabindex="-1"
+    data-foco-inicial
+    class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 outline-none no-scrollbar"
+  >
+    <div
+      class="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+    >
+      <svg appIconeSolido="caution" class="mt-0.5 h-3.5 w-3.5 shrink-0"></svg>
+      <p class="min-w-0 flex-1">
+        antes de enviar, cubra nome, telefone e endereço que apareçam no print. toda a comunidade vê
+        a imagem.
+      </p>
+    </div>
+
+    @if (imagens().length) {
+      <ul class="grid grid-cols-3 gap-2">
+        @for (i of imagens(); track i.url; let n = $index) {
+          <li
+            class="relative aspect-square overflow-hidden rounded-2xl border border-border bg-muted"
+          >
+            <img [src]="i.url" [alt]="'imagem ' + (n + 1)" class="h-full w-full object-cover" />
+            <button
+              type="button"
+              (click)="tirar(i.url)"
+              [disabled]="enviando()"
+              [attr.aria-label]="'excluir a imagem ' + (n + 1)"
+              class="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-circulo bg-black/60 text-white transition hover:bg-black/80"
+            >
+              <svg appIconeSolido="delete" class="h-3.5 w-3.5"></svg>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+    @if (imagens().length < MAX) {
+      <label
+        class="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:bg-muted/50 has-focus-visible:ring-2 has-focus-visible:ring-primary"
+      >
+        <svg appIconeSolido="add-pic" class="h-4 w-4"></svg>
+        {{ imagens().length ? "adicionar mais" : "escolher imagens" }}
+        <input
+          type="file"
+          multiple
+          class="sr-only"
+          [accept]="ACEITA"
+          [disabled]="enviando()"
+          (change)="escolher($event)"
+        />
+      </label>
+    }
+  </div>
+
+  <div
+    class="space-y-2 border-t border-border/60 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+  >
+    @if (erro()) {
+      <p role="alert" class="text-[11px] font-medium text-destructive">{{ erro() }}</p>
+    }
+    <button
+      type="button"
+      (click)="enviar()"
+      [disabled]="imagens().length === 0 || enviando()"
+      class="h-11 w-full rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
+    >
+      {{ enviando() ? "enviando…" : "enviar (" + imagens().length + ")" }}
+    </button>
+  </div>
+</app-dialog>

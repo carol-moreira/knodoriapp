@@ -23,6 +23,7 @@ import { limparTentativas } from "./auth/limite";
 import { rotasCadastroComunidade } from "./cadastro-comunidade";
 import { rotasEntrada } from "./entrada";
 import { rotasEnvios } from "./envios";
+import { rotasFeedbacks } from "./feedbacks";
 import { rotasFinanceiro } from "./financeiro";
 import { rotasItens } from "./itens";
 import { rotasMensagens } from "./mensagens";
@@ -59,6 +60,7 @@ const ROTAS: Rota[] = [
   ...rotasPedidos,
   ...rotasRepasses,
   ...rotasEnvios,
+  ...rotasFeedbacks,
   ...rotasFinanceiro,
   ...rotasMensagens,
   ...rotasNotificacoes,

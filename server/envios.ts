@@ -1,4 +1,4 @@
-/** Envios nacionais: pedido da joiner, etapas da GOM, pendências, entrega e avaliação. */
+/** Envios nacionais: pedido da joiner, etapas da GOM, pendências, e entrega. O feedback de cada item fica em feedbacks.ts. */
 
 import { z } from "zod";
 import {
@@ -31,6 +31,7 @@ import {
   violouUnique,
 } from "./comum";
 import { itensJson, resumoDosItens } from "./comunidade";
+import { ESPERA_FEEDBACK } from "./feedbacks";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
@@ -119,7 +120,14 @@ async function listar({ db, user }: Ctx) {
       ref_id: string;
       descricao: string;
       ceg_nome: string;
-    }>(`SELECT * FROM envio_itens WHERE envio_id IN (${v.sql}) ORDER BY rowid`),
+      nota: number | null;
+      espera: number;
+    }>(
+      `SELECT i.*, f.nota, ${ESPERA_FEEDBACK} AS espera
+         FROM envio_itens i JOIN envios e ON e.id = i.envio_id
+         LEFT JOIN feedbacks f ON f.tipo = 'ITEM' AND f.origem = i.origem AND f.ref_id = i.ref_id
+        WHERE i.envio_id IN (${v.sql}) ORDER BY i.rowid`,
+    ),
     de<{
       envio_id: string;
       status: StatusEnvio;
@@ -141,8 +149,9 @@ async function listar({ db, user }: Ctx) {
       username: string;
       em: string;
     }>(
-      `SELECT f.*, u.nome, u.username FROM envio_feedbacks f JOIN users u ON u.id = f.por_id
-        WHERE f.envio_id IN (${v.sql})`,
+      `SELECT f.envio_id, f.nota, f.texto, f.por_id, f.em, u.nome, u.username
+         FROM feedbacks f JOIN users u ON u.id = f.por_id
+        WHERE f.tipo = 'ENVIO' AND f.envio_id IN (${v.sql})`,
     ),
     comprovantesPorRef(db, "ENVIO", v),
     joiner ? prontosDa(db, user.id) : [],
@@ -197,6 +206,8 @@ async function listar({ db, user }: Ctx) {
       refId: i.ref_id,
       descricao: i.descricao,
       cegNome: i.ceg_nome,
+      nota: i.nota ?? undefined,
+      esperaFeedback: !!i.espera,
     });
   }
   for (const e of eventos.results) {
@@ -592,36 +603,6 @@ async function retomar(ctx: Ctx) {
   });
 }
 
-const FeedbackSchema = z.object({
-  nota: z.number().int().min(1, "escolha de 1 a 5 estrelas.").max(5),
-  texto: texto(1000).optional().default(""),
-});
-
-async function avaliar(ctx: Ctx) {
-  const { db, user, request } = ctx;
-  const f = await corpo(request, FeedbackSchema);
-  const e = await envioDaSessao(ctx);
-  const erro = "este envio ainda não foi entregue, ou já foi avaliado.";
-  exigirEtapa(e, "ENTREGUE", erro);
-  return avancar(ctx, e, {
-    para: "FEEDBACK_FEITO",
-    nota: `nota ${f.nota} de 5${f.texto ? ` — ${f.texto}` : ""}`,
-    erro,
-    extras: [
-      db
-        .prepare(
-          `INSERT INTO envio_feedbacks (envio_id, nota, texto, por_id, em) VALUES (?,?,?,?,?)`,
-        )
-        .bind(e.id, f.nota, f.texto || null, user.id, agoraIso()),
-    ],
-    aviso: [
-      "PACOTE_STATUS",
-      `feedback do envio: ${f.nota} de 5`,
-      `${user.username} avaliou o pacote${f.texto ? `: “${f.texto}”` : "."}`,
-    ],
-  });
-}
-
 /**
  * Cancela (joiner: só enquanto pendente; GOM: até o frete pago ou durante uma pendência).
  * O envio é apagado e os itens voltam a ficar prontos; o registro fica na auditoria.
@@ -671,5 +652,4 @@ export const rotasEnvios = [
   rota("POST", "/api/envios/:id/entregue", ["GOM", "JOINER"], entregue),
   rota("POST", "/api/envios/:id/aguardando", ["GOM"], aguardar),
   rota("POST", "/api/envios/:id/retomar", ["GOM"], retomar),
-  rota("POST", "/api/envios/:id/feedback", ["JOINER"], avaliar),
 ];

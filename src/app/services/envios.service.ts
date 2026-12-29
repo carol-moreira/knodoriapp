@@ -4,6 +4,7 @@ import type {
   Endereco,
   EnvioNacional,
   ItemEnvio,
+  ItemPronto,
   ModalidadeEnvio,
 } from "@/lib/envios-types";
 import { ApiService, erroDe } from "./api.service";
@@ -52,12 +53,30 @@ export class EnviosService {
     ),
   );
 
-  /** O que espera a joiner (badge): frete para pagar e entrega para avaliar. */
+  /** O que espera a joiner (badge): frete para pagar e entrega ainda sem nenhum feedback. */
   readonly pendentesJoiner = computed(() =>
     this.todos().filter(
-      (e) => (e.status === "COTACAO_ENVIADA" && !e.comprovantes?.length) || e.status === "ENTREGUE",
+      (e) =>
+        (e.status === "COTACAO_ENVIADA" && !e.comprovantes?.length) ||
+        (e.status === "ENTREGUE" && e.itens.some((i) => i.esperaFeedback)),
     ),
   );
+
+  /** Itens entregues da joiner ainda sem feedback, com a comunidade de cada um. */
+  readonly esperandoFeedback = computed<ItemPronto[]>(() =>
+    this.recurso
+      .valor()
+      .envios.flatMap((e) =>
+        e.itens
+          .filter((i) => i.esperaFeedback)
+          .map((i) => ({ ...i, comunidadeId: e.comunidadeId })),
+      ),
+  );
+
+  /** O item dentro do envio dele, com a situação do feedback. */
+  itemEnviado(refId: string): ItemEnvio | undefined {
+    return this.envioDoItem(refId)?.itens.find((i) => i.refId === refId);
+  }
 
   /** Envio que contém o item — pedido Mercari ou item de claim. */
   envioDoItem(refId: string): EnvioNacional | undefined {
@@ -85,10 +104,6 @@ export class EnviosService {
   /** Anexa o comprovante do frete (a GOM confere e confirma). */
   pagarFrete(id: string, comprovante: File): Promise<string | null> {
     return erroDe(this.api.enviarArquivo(`/api/comprovantes/ENVIO/${id}`, comprovante));
-  }
-
-  darFeedback(id: string, nota: number, texto: string): Promise<string | null> {
-    return this.etapa(id, "feedback", { nota, texto });
   }
 
   // ── GOM ──────────────────────────────────────────────────────────────────

@@ -115,7 +115,8 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
             "Perfil: capa, faves e link de wishlist, se você quiser preencher.",
             "Telefone, se você informar: contato de GOM com você e avisos de pagamento no WhatsApp, só se você ativar.",
             "Endereço: usado no envio nacional dos seus itens.",
-            "Compras: claims, pedidos, valores, comprovantes, repasses, fretes e avaliações.",
+            "Compras: claims, pedidos, valores, comprovantes, repasses e fretes.",
+            "Feedbacks: estrelas, comentário e foto que você publica sobre os itens que recebeu. Tiramos da foto os dados escondidos, como a localização.",
             "Mensagens: conversas com GOM e nas salas de claims.",
             "Segurança: endereço IP, navegador e data dos acessos, e um registro das ações que mudam dados.",
             "Aceites: quando você aceitou os termos e a declaração de que tem 18 anos ou mais.",
@@ -140,7 +141,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
         blocos: [
           [
             "Quem entrou no app com a própria conta: nome, @, foto, capa, faves e wishlist do seu perfil.",
-            "Participantes da comunidade: o que você escreve nas salas de claims e a sua posição na fila.",
+            "Participantes da comunidade: o que você escreve nas salas de claims, a sua posição na fila e os seus feedbacks, com nome, @, foto do perfil e o item avaliado. Isso inclui as avaliações de envio que você já tinha feito.",
             "Equipe da comunidade: suas compras nela, telefone, endereço de envio, comprovantes e mensagens.",
             "Administração da KNODORI: nome, @, e-mail e situação da conta, e o que for preciso para suporte, segurança e moderação.",
           ],
@@ -186,8 +187,8 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
       {
         titulo: "8. O que acontece quando você exclui a conta",
         blocos: [
-          "Apagamos nome, @, e-mail, telefone, endereços, foto, perfil, acessos e o conteúdo das mensagens que você enviou. Não dá para desfazer.",
-          "Continuam guardados, sem o seu nome na conta: valores, datas e itens das compras, e os comprovantes, que podem mostrar seus dados na própria imagem. Textos escritos por outras pessoas, como a resposta de GOM, podem citar você.",
+          "Apagamos nome, @, e-mail, telefone, endereços, foto, perfil, acessos, seus feedbacks com as fotos e o conteúdo das mensagens que você enviou. Não dá para desfazer.",
+          "Continuam guardados, sem o seu nome na conta: valores, datas e itens das compras, e os comprovantes, que podem mostrar seus dados na própria imagem. Textos escritos por outras pessoas, como a resposta de GOM, e imagens incluídas pela equipe nos feedbacks podem citar você.",
         ],
       },
       {
