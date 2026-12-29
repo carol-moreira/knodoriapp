@@ -664,11 +664,11 @@
                         type="button"
                         (click)="removerItem(l.item)"
                         [disabled]="l.item.status !== 'DISPONIVEL'"
-                        [attr.aria-label]="'remover item ' + l.item.codigo"
+                        [attr.aria-label]="'tirar da CEG o item ' + l.item.codigo"
                         [title]="
                           l.item.status !== 'DISPONIVEL'
-                            ? 'itens com claim não podem ser removidos'
-                            : ''
+                            ? 'itens com claim não saem da CEG'
+                            : 'tirar da CEG'
                         "
                         class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted hover:text-destructive disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
                       >

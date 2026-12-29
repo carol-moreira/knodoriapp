@@ -27,6 +27,12 @@
   </div>
 
   <form class="space-y-5 px-6 py-5" (submit)="$event.preventDefault(); salvar()">
+    @if (!item()) {
+      <p class="text-[11px] text-muted-foreground">
+        o item também entra no banco de itens, já vinculado a esta CEG.
+      </p>
+    }
+
     <!-- Dados do item -->
     <div class="grid grid-cols-[6rem_1fr] gap-3">
       <label class="block space-y-1.5">
@@ -202,8 +208,8 @@
           type="button"
           (click)="remover()"
           [disabled]="i.status !== 'DISPONIVEL'"
-          [title]="i.status !== 'DISPONIVEL' ? 'itens com claim não podem ser removidos' : ''"
-          aria-label="remover item"
+          [title]="i.status !== 'DISPONIVEL' ? 'itens com claim não saem da CEG' : 'tirar da CEG'"
+          aria-label="tirar o item da CEG"
           class="grid w-11 place-items-center rounded-2xl border border-border text-muted-foreground transition hover:text-destructive disabled:opacity-30 disabled:hover:text-muted-foreground"
         >
           <svg appIconeSolido="delete" class="h-4 w-4"></svg>

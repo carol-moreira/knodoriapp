@@ -126,10 +126,9 @@ export class ItemModalComponent {
     const item = this.item();
     if (!item) return;
     const ok = await this.confirm.confirmar({
-      titulo: item.bancoId ? `tirar o #${item.codigo} da CEG?` : `excluir o item #${item.codigo}?`,
-      mensagem: item.bancoId
-        ? `${item.nome} sai do inventário da CEG e volta livre para o banco de itens.`
-        : `${item.nome} sai do inventário da CEG.`,
+      titulo: `tirar o #${item.codigo} da CEG?`,
+      mensagem: `${item.nome} sai do inventário da CEG e volta livre para o banco de itens.`,
+      confirmar: "tirar da CEG",
     });
     if (!ok) return;
     const erro = await erroDe(this.claims.removerItem(item.id));

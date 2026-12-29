@@ -261,7 +261,7 @@ export class CegDetalhesComponent {
     await this.avisos.tentar(this.claims.encerrar(this.ceg().id));
   }
 
-  /** Código do item no banco (ITM-…), se ele veio de lá. */
+  /** Código do item no banco (ITM-…). */
   protected codigoBanco(item: CegItem): string | undefined {
     return item.bancoId ? this.banco.porId(item.bancoId)?.codigo : undefined;
   }
@@ -269,10 +269,9 @@ export class CegDetalhesComponent {
   protected async removerItem(item: CegItem): Promise<void> {
     const banco = this.codigoBanco(item);
     const ok = await this.confirm.confirmar({
-      titulo: banco ? `tirar o #${item.codigo} da CEG?` : `excluir o item #${item.codigo}?`,
-      mensagem: banco
-        ? `${item.nome} sai do inventário da CEG e ${banco} volta livre para o banco de itens.`
-        : `${item.nome} sai do inventário da CEG.`,
+      titulo: `tirar o #${item.codigo} da CEG?`,
+      mensagem: `${item.nome} sai do inventário da CEG e ${banco ?? "o item"} volta livre para o banco de itens.`,
+      confirmar: "tirar da CEG",
     });
     if (ok) await this.avisos.tentar(this.claims.removerItem(item.id));
   }

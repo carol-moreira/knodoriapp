@@ -164,26 +164,71 @@ export const NovoItemSchema = z.object({
   avaria: z.boolean().optional(),
   avariaNota: z.string().trim().max(500).optional(),
 });
-type NovoItem = z.infer<typeof NovoItemSchema> & { bancoId?: string };
+type NovoItem = z.infer<typeof NovoItemSchema>;
 
-export const comandoItem = (db: D1Database, user: AuthUser, cegId: string, i: NovoItem) =>
+/** INSERT dos itens de uma CEG, já vinculados ao banco. */
+const comandoAtrelar = (
+  db: D1Database,
+  user: AuthUser,
+  cegId: string,
+  itens: (NovoItem & { bancoId: string })[],
+) =>
   db
     .prepare(
       `INSERT INTO ceg_items (id, ceg_id, codigo, banco_id, nome, valor_cents, avaria, avaria_nota,
-                              atualizado_por_id, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+                              atualizado_por_id, atualizado_em)
+       SELECT value ->> 'id', ?1, value ->> 'codigo', value ->> 'bancoId', value ->> 'nome',
+              value ->> 'cents', value ->> 'avaria', value ->> 'avariaNota', ?2, ?3
+         FROM json_each(?4)`,
     )
     .bind(
-      novoId("it"),
       cegId,
-      i.codigo,
-      i.bancoId ?? null,
-      i.nome,
-      centavos(i.valor),
-      i.avaria ? 1 : 0,
-      (i.avaria && i.avariaNota) || null,
       user.id,
       agoraIso(),
+      JSON.stringify(
+        itens.map((i) => ({
+          id: novoId("it"),
+          codigo: i.codigo,
+          bancoId: i.bancoId,
+          nome: i.nome,
+          cents: centavos(i.valor),
+          avaria: i.avaria ? 1 : 0,
+          avariaNota: (i.avaria && i.avariaNota) || null,
+        })),
+      ),
     );
+
+/** Itens novos de uma CEG: entram no banco da comunidade (ITM-…) e na CEG, na mesma transação. */
+export function comandosItensNovos(
+  db: D1Database,
+  user: AuthUser,
+  ceg: { id: string; comunidadeId: string },
+  novos: NovoItem[],
+): D1PreparedStatement[] {
+  if (novos.length === 0) return [];
+  const itens = novos.map((i) => ({ ...i, bancoId: novoId("bi") }));
+  return [
+    db
+      .prepare(
+        `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents,
+                                  atualizado_por_id, atualizado_em)
+         SELECT value ->> 'id',
+                'ITM-' || printf('%04d', key + 1 + (SELECT COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0)
+                                                      FROM itens_banco WHERE comunidade_id = ?1)),
+                ?1, value ->> 'nome', value ->> 'cents', ?2, ?3
+           FROM json_each(?4)`,
+      )
+      .bind(
+        ceg.comunidadeId,
+        user.id,
+        agoraIso(),
+        JSON.stringify(
+          itens.map((i) => ({ id: i.bancoId, nome: i.nome, cents: centavos(i.valor) })),
+        ),
+      ),
+    comandoAtrelar(db, user, ceg.id, itens),
+  ];
+}
 
 /** Primeiro código que se repete na lista (sem diferenciar maiúsculas). */
 export function codigoRepetido(codigos: string[]): string | undefined {
@@ -203,7 +248,7 @@ async function criarItem(ctx: Ctx) {
   const ceg = await cegComItens(ctx);
   try {
     await db.batch([
-      comandoItem(db, user, ceg.id, item),
+      ...comandosItensNovos(db, user, { id: ceg.id, comunidadeId: ceg.comunidade_id }, [item]),
       auditar(
         db,
         user,
@@ -252,8 +297,11 @@ async function atrelar(ctx: Ctx) {
       },
       "só dá para atrelar itens a CEGs abertas, com a rodada de claims ainda não encerrada.",
       [
-        ...vinculos.map((v) =>
-          comandoItem(db, user, ceg.id, { ...v, nome: banco.get(v.bancoId)!.nome }),
+        comandoAtrelar(
+          db,
+          user,
+          ceg.id,
+          vinculos.map((v) => ({ ...v, nome: banco.get(v.bancoId)!.nome })),
         ),
         auditar(
           db,
@@ -276,6 +324,7 @@ interface ItemRow {
   id: string;
   ceg_id: string;
   codigo: string;
+  banco_id: string | null;
   nome: string;
   valor_cents: number;
   status: string;
@@ -339,6 +388,13 @@ async function editarItem(ctx: Ctx) {
             agoraIso(),
             item.id,
           ),
+        // O nome é um só: vale também no banco. O valor é de cada CEG.
+        db
+          .prepare(
+            `UPDATE itens_banco SET nome = ?1, atualizado_por_id = ?2, atualizado_em = ?3
+              WHERE id = ?4 AND nome <> ?1`,
+          )
+          .bind(d.nome, user.id, agoraIso(), item.banco_id),
         auditar(
           db,
           user,
@@ -366,7 +422,7 @@ async function editarItem(ctx: Ctx) {
   return json({ ok: true });
 }
 
-/** Só item sem claims ativos. O que veio do banco volta a ficar livre lá. */
+/** Só item sem claims ativos. Ele volta a ficar livre no banco. */
 async function excluirItem(ctx: Ctx) {
   const { db, user } = ctx;
   const item = await itemDaEquipe(ctx);

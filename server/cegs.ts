@@ -11,7 +11,13 @@ import {
 import type { AuthUser } from "../src/app/lib/auth";
 import { moedaDaOrigem, type Origem, type Pais } from "../src/app/lib/origem";
 import type { CegPostTipo } from "../src/app/lib/ceg-posts-types";
-import { AgendaSchema, NovoItemSchema, comandoAgenda, comandoItem, codigoRepetido } from "./itens";
+import {
+  AgendaSchema,
+  NovoItemSchema,
+  codigoRepetido,
+  comandoAgenda,
+  comandosItensNovos,
+} from "./itens";
 import { auditar, autoria, novoId, type Aviso } from "./comum";
 import { comprovantesPorRef } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
@@ -228,7 +234,7 @@ async function criar({ db, user, request }: Ctx) {
   const id = novoId("ceg");
   await db.batch([
     comandoCriarCeg(db, user, { id, comunidadeId, tipo: "CEG", ...dados }),
-    ...itens.map((i) => comandoItem(db, user, id, i)),
+    ...comandosItensNovos(db, user, { id, comunidadeId }, itens),
     ...(agenda ? [comandoAgenda(db, user, id, agenda)] : []),
     auditar(db, user, "CEG", `criou a CEG ${dados.nome} com ${itens.length} item(ns)`, id),
   ]);

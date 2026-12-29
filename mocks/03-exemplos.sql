@@ -16,13 +16,16 @@ INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, origem, pais, moeda
 INSERT OR IGNORE INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria, notas, atualizado_por_id, atualizado_em) VALUES
  ('bi_e1', 'ITM-0001', 'com_01', 'pc sunghoon',       2990, 'photocard', NULL, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
  ('bi_e2', 'ITM-0002', 'com_01', 'keyring moon',      2500, 'pequeno',   NULL, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
- ('bi_e3', 'ITM-0003', 'com_01', 'álbum orange blood', 8990, 'album',    'versão ksana, sem pc', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+ ('bi_e3', 'ITM-0003', 'com_01', 'álbum orange blood', 8990, 'album',    'versão ksana, sem pc', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+ ('bi_it_e21', 'ITM-0005', 'com_01', 'pc sunoo weverse',   3400, 'photocard', NULL, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+ ('bi_it_e23', 'ITM-0006', 'com_01', 'postcard set',       1800, 'postcard',  NULL, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+ ('bi_it_e41', 'ITM-0007', 'com_01', 'pc jake lucky draw', 4200, 'photocard', NULL, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
 
 INSERT OR IGNORE INTO ceg_items (id, ceg_id, codigo, banco_id, nome, valor_cents, avaria, avaria_nota) VALUES
- ('it_e21', 'ceg_e2', '01', NULL,    'pc sunoo weverse', 3400, 0, NULL),
+ ('it_e21', 'ceg_e2', '01', 'bi_it_e21', 'pc sunoo weverse', 3400, 0, NULL),
  ('it_e22', 'ceg_e2', '02', 'bi_e1', 'pc sunghoon',      2990, 0, NULL),
- ('it_e23', 'ceg_e2', '03', NULL,    'postcard set',     1800, 1, 'canto amassado'),
- ('it_e41', 'ceg_e4', 'A1', NULL,    'pc jake lucky draw', 4200, 0, NULL);
+ ('it_e23', 'ceg_e2', '03', 'bi_it_e23', 'postcard set',     1800, 1, 'canto amassado'),
+ ('it_e41', 'ceg_e4', 'A1', 'bi_it_e41', 'pc jake lucky draw', 4200, 0, NULL);
 
 INSERT OR IGNORE INTO ceg_schedules (ceg_id, abre_em, aviso_minutos, aviso_enviado, abertura_enviada, por_id, atualizado_em) VALUES
  ('ceg_e2', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hour'), 15, 1, 1, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now'));

@@ -28,7 +28,7 @@ export interface CegItem {
   cegId: string;
   /** Código que a joiner digita no chat (único por CEG, sem diferenciar maiúsculas). */
   codigo: string;
-  /** Item do banco de itens de onde veio (ItemBanco.id) — ver banco-itens-types.ts. */
+  /** Item correspondente no banco (ItemBanco.id): todo item de CEG tem um. Só a equipe recebe. */
   bancoId?: string;
   nome: string;
   /** Valor unitário em BRL. */

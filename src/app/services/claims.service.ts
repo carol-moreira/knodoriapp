@@ -222,7 +222,7 @@ export class ClaimsService {
     return this.api.post(`/api/itens/${id}/liberar`);
   }
 
-  /** Só itens sem claims. O que veio do banco volta a ficar livre lá. */
+  /** Só itens sem claims. O item volta a ficar livre no banco. */
   removerItem(id: string): Promise<void> {
     return this.api.delete(`/api/itens/${id}`);
   }
