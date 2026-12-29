@@ -197,7 +197,7 @@ Font stack: `SF Pro Rounded`, `Nunito`, `Quicksand`.
 
 ### App Logo
 
-The official logo is `public/images/init/logo.svg` (served at `/images/init/logo.svg`), used in the header. It is black with a transparent background, so on dark or colored surfaces it needs a light tile (`dark:bg-slate-200`). PNG versions of it on `#e2e8f0`: `icon.png` (favicon and og:image), `app-192.png` (apple-touch-icon, manifest, push) and `app-512.png` (manifest, maskable). If it fails to load, a Heart icon fallback is shown automatically.
+The official logo is `public/images/init/logo.svg` (served at `/images/init/logo.svg`), used in the header. It is black with a transparent background, so on dark or colored surfaces it needs a light tile (`dark:bg-slate-200`). PNG versions with the white cat on black (bump `?v=` in `index.html` when the favicon changes): `icon.png` (favicon and og:image), `app-192.png` (apple-touch-icon, manifest, push) and `app-512.png` (manifest, maskable). If it fails to load, a Heart icon fallback is shown automatically.
 
 ### Perfil público & preferências
 
