@@ -9,49 +9,94 @@
  * dentro do handler, nunca no escopo do módulo.
  */
 
+import { rotasAdmin } from "./admin";
+import { enviarAlertas } from "./alertas";
+import { rotasAuth } from "./auth/rotas";
+import { rotasCegs } from "./cegs";
+import { abrirRodadas, rotasClaims } from "./claims";
+import { rotasComprovantes } from "./comprovantes";
+import { comunidadeDaJoiner, rotasComunidade, taxasDaComunidade } from "./comunidade";
+import { ErroHttp, corpo, erro, json, origemPermitida, type WorkerEnv } from "./http";
 import { calcularPreco, PricingInputSchema } from "./pricing-engine";
+import { limparTentativas } from "./auth/limite";
+import { rotasCadastroComunidade } from "./cadastro-comunidade";
+import { rotasEntrada } from "./entrada";
+import { rotasEnvios } from "./envios";
+import { rotasFinanceiro } from "./financeiro";
+import { rotasItens } from "./itens";
+import { rotasMensagens } from "./mensagens";
+import { rotasModeracao } from "./moderacao";
+import { rotasNotificacoes } from "./notificacoes";
+import { rotasPedidos } from "./pedidos";
+import { rotasPerfis } from "./perfis";
+import { enviarPushes, rotasPush } from "./push";
+import { rotasRepasses } from "./repasses";
+import { TODAS, despachar, rota, type Rota } from "./rotas";
 
-interface Env {
-  ASSETS: { fetch: (request: Request) => Promise<Response> };
-}
+// `Env` (bindings DB e ASSETS) vem de worker-configuration.d.ts, gerado por `npx wrangler types`;
+// as variáveis do login com Google estão em `EnvAuth` (server/http.ts).
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8" },
-  });
+/** Rotas com sessão e role obrigatórios. As de /api/auth/* ficam em auth/rotas.ts. */
+const ROTAS: Rota[] = [
+  rota("POST", "/api/pricing", TODAS, async ({ request, db, user }) => {
+    const dados = await corpo(request, PricingInputSchema);
+    const comunidadeId =
+      user.role === "JOINER"
+        ? await comunidadeDaJoiner(db, user, dados.comunidadeId)
+        : (user.comunidadeId ?? null);
+    return json(calcularPreco(dados, await taxasDaComunidade(db, comunidadeId)));
+  }),
+  ...rotasCegs,
+  ...rotasPerfis,
+  ...rotasAdmin,
+  ...rotasModeracao,
+  ...rotasComunidade,
+  ...rotasItens,
+  ...rotasClaims,
+  ...rotasComprovantes,
+  ...rotasPedidos,
+  ...rotasRepasses,
+  ...rotasEnvios,
+  ...rotasFinanceiro,
+  ...rotasMensagens,
+  ...rotasNotificacoes,
+  ...rotasEntrada,
+  ...rotasCadastroComunidade,
+  ...rotasPush,
+];
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv, exec: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     try {
-      // POST /api/pricing — antes era a server function calcularPrecoFn
-      if (url.pathname === "/api/pricing") {
-        if (request.method !== "POST") return json({ message: "método não permitido." }, 405);
-
-        let body: unknown;
-        try {
-          body = await request.json();
-        } catch {
-          return json({ message: "JSON inválido." }, 400);
-        }
-
-        const parsed = PricingInputSchema.safeParse(body);
-        if (!parsed.success) {
-          return json({ message: parsed.error.issues[0]?.message ?? "entrada inválida." }, 400);
-        }
-
-        return json(await calcularPreco(parsed.data));
-      }
-
-      if (url.pathname.startsWith("/api/")) return json({ message: "não encontrado." }, 404);
-
       // Qualquer outra rota: arquivos estáticos do Angular (SPA fallback no wrangler.jsonc)
-      return env.ASSETS.fetch(request);
+      if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+
+      if (!origemPermitida(request, env, url)) return erro(403, "origem não permitida.");
+      const resposta =
+        (await rotasAuth(request, env, url, exec)) ??
+        (await despachar(ROTAS, request, env, url)) ??
+        erro(404, "não encontrado.");
+      // A escrita pode ter criado notificações: manda os pushes sem segurar a resposta
+      if (request.method !== "GET" && resposta.ok) {
+        exec.waitUntil(enviarPushes(env).catch((e) => console.error("push", e)));
+      }
+      return resposta;
     } catch (error) {
+      if (error instanceof ErroHttp) return erro(error.status, error.message);
       console.error(error);
-      return json({ message: "erro interno no servidor." }, 500);
+      return erro(500, "erro interno no servidor.");
     }
+  },
+
+  /** Cron Trigger (a cada minuto, ver wrangler.jsonc): lembretes que dependem do tempo. */
+  async scheduled(_evento: ScheduledController, env: WorkerEnv): Promise<void> {
+    await Promise.allSettled([
+      abrirRodadas(env.DB),
+      enviarAlertas(env.DB),
+      limparTentativas(env.DB),
+    ]).then((rs) => rs.forEach((r) => r.status === "rejected" && console.error("cron", r.reason)));
+    await enviarPushes(env, 5);
   },
 };

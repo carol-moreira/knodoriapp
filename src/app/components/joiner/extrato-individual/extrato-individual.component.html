@@ -1,167 +1,170 @@
-<div class="space-y-4">
-  <!-- Resumo financeiro -->
-  <div class="grid gap-3 sm:grid-cols-2">
-    <div
-      class="rounded-3xl border border-primary/30 bg-primary p-5 text-primary-foreground shadow-sm"
-    >
-      <p class="text-xs font-semibold uppercase tracking-widest opacity-80">total movimentado</p>
-      <p class="mt-1.5 text-3xl font-bold tracking-tight">{{ brl(totalGasto) }}</p>
-      <p class="mt-1 text-xs opacity-70">
-        {{ historico.length }} compra{{ historico.length !== 1 ? "s" : "" }} concluída{{
-          historico.length !== 1 ? "s" : ""
-        }}
-      </p>
-    </div>
+<app-estado-lista [de]="dados.recurso">
+  <div class="space-y-4">
+    <!-- Resumo financeiro -->
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div
+        class="rounded-3xl border border-primary/30 bg-primary p-5 text-primary-foreground shadow-sm"
+      >
+        <p class="text-xs font-semibold uppercase tracking-widest opacity-80">total movimentado</p>
+        <p class="mt-1.5 text-3xl font-bold tracking-tight">{{ brl(dados.totalPago()) }}</p>
+        <p class="mt-1 text-xs opacity-70">
+          {{ extrato().compras.length }} compra{{
+            extrato().compras.length !== 1 ? "s" : ""
+          }}
+          paga{{ extrato().compras.length !== 1 ? "s" : "" }}
+        </p>
+      </div>
 
-    <div
-      [class]="
-        'rounded-3xl border p-5 shadow-sm ' +
-        (totalPendente > 0 ? 'border-amber-200 bg-amber-50' : 'border-border bg-card')
-      "
-    >
-      <p class="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-        pendências
-      </p>
-      <p
+      <div
         [class]="
-          'mt-1.5 text-3xl font-bold tracking-tight ' +
-          (totalPendente > 0 ? 'text-amber-700' : 'text-lime-600')
+          'rounded-3xl border p-5 shadow-sm ' +
+          (dados.totalPendente() > 0 ? 'border-amber-200 bg-amber-50' : 'border-border bg-card')
         "
       >
-        {{ totalPendente > 0 ? brl(totalPendente) : "em dia ✓" }}
-      </p>
-      <p class="mt-1 text-xs text-muted-foreground">
-        {{ totalPendente > 0 ? "parcelas + fretes pendentes" : "nenhuma pendência financeira" }}
-      </p>
+        <p class="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          pendências
+        </p>
+        <p
+          [class]="
+            'mt-1.5 text-3xl font-bold tracking-tight ' +
+            (dados.totalPendente() > 0 ? 'text-amber-700' : 'text-lime-600')
+          "
+        >
+          {{ dados.totalPendente() > 0 ? brl(dados.totalPendente()) : "em dia ✓" }}
+        </p>
+        <p class="mt-1 text-xs text-muted-foreground">
+          {{
+            dados.totalPendente() > 0
+              ? "itens, fretes e taxas em aberto"
+              : "nenhuma pendência financeira"
+          }}
+        </p>
+      </div>
     </div>
-  </div>
 
-  <!-- Histórico de transações -->
-  <app-extrato-section
-    [icon]="icons.TrendingUp"
-    titulo="histórico de compras"
-    [badge]="historico.length + ' entregues'"
-    [defaultOpen]="true"
-  >
-    @if (historico.length === 0) {
-      <p class="py-2 text-xs text-muted-foreground">nenhuma compra concluída ainda.</p>
-    } @else {
-      <div class="divide-y divide-border/50">
-        @for (t of historico; track t.id) {
-          <div class="flex items-start justify-between gap-3 py-3">
-            <div class="min-w-0 flex-1 space-y-0.5">
-              <p class="text-sm font-medium truncate">{{ t.descricao }}</p>
-              <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span>{{ fmtDate(t.data) }}</span>
-                <span>·</span>
-                <span>{{ t.formaPagamento === "pix" ? "PIX" : "cartão " + t.parcelas + "×" }}</span>
-                <span>·</span>
-                <span>{{ t.gomUsername }}</span>
-              </div>
-              @if (t.rastreio) {
-                <div class="flex items-center gap-1 text-[10px] font-medium text-lime-600">
-                  <svg [appIcon]="icons.Package" class="h-2.5 w-2.5"></svg>
-                  {{ t.rastreio }}
-                </div>
-              }
-            </div>
-            <div class="flex flex-col items-end gap-1 shrink-0">
-              <span class="text-sm font-bold">{{ brl(t.valorBrl) }}</span>
-              <span
-                class="cozy-pill bg-lime-50 text-[10px] font-semibold text-lime-700 ring-1 ring-lime-200"
-              >
-                <svg [appIcon]="icons.CheckCircle2" class="mr-0.5 inline h-2.5 w-2.5"></svg>entregue
-              </span>
-            </div>
-          </div>
-        }
-      </div>
-    }
-  </app-extrato-section>
-
-  <!-- Parcelas do cartão -->
-  <app-extrato-section
-    [icon]="icons.CreditCard"
-    titulo="parcelas pendentes"
-    [badge]="parcelasPend > 0 ? brl(parcelasPend) : 'em dia ✓'"
-    [defaultOpen]="parcelasPend > 0"
-  >
-    @if (parcelas.length === 0) {
-      <p class="py-2 text-xs text-muted-foreground">sem parcelas pendentes.</p>
-    } @else {
-      <div class="divide-y divide-border/50">
-        @for (p of parcelas; track p.id) {
-          <div class="py-3">
-            <div class="flex items-start justify-between gap-2">
+    <!-- Histórico de transações -->
+    <app-extrato-section
+      [icon]="icons.TrendingUp"
+      titulo="histórico de compras"
+      [badge]="entregues() + ' entregues'"
+      [defaultOpen]="true"
+    >
+      @if (extrato().compras.length === 0) {
+        <p class="py-2 text-xs text-muted-foreground">nenhuma compra paga ainda.</p>
+      } @else {
+        <div class="divide-y divide-border/50">
+          @for (t of extrato().compras; track t.id) {
+            <div class="flex items-start justify-between gap-3 py-3">
               <div class="min-w-0 flex-1 space-y-0.5">
-                <p class="text-sm font-medium truncate">{{ p.descricao }}</p>
-                <p class="text-xs text-muted-foreground">
-                  parcela {{ p.parcelaAtual }}/{{ p.totalParcelas }} · vence
-                  {{ fmtDate(p.dataVencimento) }}
-                </p>
+                <p class="text-sm font-medium truncate">{{ t.descricao }}</p>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span>{{ fmtDate(t.data) }}</span>
+                  <span>·</span>
+                  <span>{{
+                    t.formaPagamento === "pix" ? "PIX" : "cartão " + t.parcelas + "×"
+                  }}</span>
+                  <span>·</span>
+                  <span><app-link-perfil [username]="t.gomUsername" /></span>
+                </div>
+                @if (t.rastreio) {
+                  <div class="flex items-center gap-1 text-[10px] font-medium text-lime-600">
+                    <svg [appIcon]="icons.Package" class="h-2.5 w-2.5"></svg>
+                    {{ t.rastreio }}
+                  </div>
+                }
               </div>
-              <span class="shrink-0 text-sm font-bold">{{ brl(p.valorParcela) }}</span>
-            </div>
-            <!-- Progresso -->
-            <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                class="h-full rounded-full bg-primary/60 transition-all"
-                [style.width.%]="(p.parcelaAtual / p.totalParcelas) * 100"
-              ></div>
-            </div>
-            <p class="mt-1 text-right text-[10px] text-muted-foreground">
-              {{ p.parcelaAtual }} de {{ p.totalParcelas }} pagas
-            </p>
-          </div>
-        }
-      </div>
-    }
-  </app-extrato-section>
-
-  <!-- Fretes internacionais -->
-  <app-extrato-section
-    [icon]="icons.Truck"
-    titulo="fretes internacionais"
-    [badge]="fretesPend > 0 ? brl(fretesPend) + ' pendente' : 'em dia ✓'"
-    [defaultOpen]="false"
-  >
-    @if (fretes.length === 0) {
-      <p class="py-2 text-xs text-muted-foreground">sem fretes registrados.</p>
-    } @else {
-      <div class="divide-y divide-border/50">
-        @for (f of fretes; track f.id) {
-          <div class="flex items-start justify-between gap-3 py-3">
-            <div class="min-w-0 flex-1 space-y-1">
-              <p class="text-sm font-medium truncate">{{ f.descricao }}</p>
-              <div class="flex items-center gap-2">
-                <span class="text-xs text-muted-foreground">{{ fmtDate(f.data) }}</span>
+              <div class="flex flex-col items-end gap-1 shrink-0">
+                <span class="text-sm font-bold">{{ brl(t.valor) }}</span>
                 <span
-                  [class]="
-                    'cozy-pill text-[10px] font-semibold ' +
-                    (f.status === 'PENDENTE'
-                      ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
-                      : 'bg-lime-50 text-lime-700 ring-1 ring-lime-200')
-                  "
+                  class="cozy-pill bg-lime-50 text-[10px] font-semibold text-lime-700 ring-1 ring-lime-200"
                 >
-                  @if (f.status === "PENDENTE") {
-                    <svg [appIcon]="icons.Clock" class="mr-0.5 inline h-2.5 w-2.5"></svg>pendente
-                  } @else {
-                    <svg [appIcon]="icons.CheckCircle2" class="mr-0.5 inline h-2.5 w-2.5"></svg>pago
-                  }
+                  <svg [appIcon]="icons.CheckCircle2" class="mr-0.5 inline h-2.5 w-2.5"></svg
+                  >{{ t.entregue ? "entregue" : "pago" }}
                 </span>
               </div>
             </div>
-            <span
-              [class]="
-                'shrink-0 text-sm font-bold ' +
-                (f.status === 'PAGO' ? 'text-muted-foreground line-through' : '')
-              "
-            >
-              {{ brl(f.valorBrl) }}
-            </span>
+          }
+        </div>
+      }
+    </app-extrato-section>
+
+    <!-- Pagamentos pendentes -->
+    <app-extrato-section
+      [icon]="icons.CreditCard"
+      titulo="pagamentos pendentes"
+      [badge]="dados.totalPendente() > 0 ? brl(dados.totalPendente()) : 'em dia ✓'"
+      [defaultOpen]="true"
+    >
+      <div class="divide-y divide-border/50">
+        @for (p of extrato().pendencias; track p.id) {
+          <div class="flex items-start justify-between gap-3 py-3">
+            <div class="min-w-0 flex-1 space-y-1">
+              <p class="truncate text-sm font-medium">{{ p.descricao }}</p>
+              <div class="flex items-center gap-2 text-xs text-muted-foreground">
+                <span>desde {{ fmtDate(p.desde) }}</span>
+                <span
+                  [class]="
+                    'rounded-full px-2 py-0.5 text-[10px] font-semibold ' + TIPO[p.tipo].badge
+                  "
+                >
+                  {{ TIPO[p.tipo].label }}
+                </span>
+              </div>
+            </div>
+            <span class="shrink-0 text-sm font-bold">{{ brl(p.valor) }}</span>
           </div>
+        } @empty {
+          <p class="py-2 text-xs text-muted-foreground">nada pendente.</p>
         }
       </div>
-    }
-  </app-extrato-section>
-</div>
+    </app-extrato-section>
+
+    <!-- Fretes e taxas -->
+    <app-extrato-section
+      [icon]="icons.Truck"
+      titulo="fretes e taxas"
+      [badge]="fretesPend() > 0 ? brl(fretesPend()) + ' pendente' : 'em dia ✓'"
+      [defaultOpen]="false"
+    >
+      @if (extrato().fretes.length === 0) {
+        <p class="py-2 text-xs text-muted-foreground">sem fretes registrados.</p>
+      } @else {
+        <div class="divide-y divide-border/50">
+          @for (f of extrato().fretes; track f.id) {
+            <div class="flex items-start justify-between gap-3 py-3">
+              <div class="min-w-0 flex-1 space-y-1">
+                <p class="text-sm font-medium truncate">{{ f.descricao }}</p>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs text-muted-foreground">{{ fmtDate(f.data) }}</span>
+                  <span
+                    [class]="
+                      'cozy-pill text-[10px] font-semibold ' +
+                      (!f.pago
+                        ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
+                        : 'bg-lime-50 text-lime-700 ring-1 ring-lime-200')
+                    "
+                  >
+                    @if (!f.pago) {
+                      <svg [appIcon]="icons.Clock" class="mr-0.5 inline h-2.5 w-2.5"></svg>pendente
+                    } @else {
+                      <svg [appIcon]="icons.CheckCircle2" class="mr-0.5 inline h-2.5 w-2.5"></svg
+                      >pago
+                    }
+                  </span>
+                </div>
+              </div>
+              <span
+                [class]="
+                  'shrink-0 text-sm font-bold ' +
+                  (f.pago ? 'text-muted-foreground line-through' : '')
+                "
+              >
+                {{ brl(f.valor) }}
+              </span>
+            </div>
+          }
+        </div>
+      }
+    </app-extrato-section>
+  </div>
+</app-estado-lista>

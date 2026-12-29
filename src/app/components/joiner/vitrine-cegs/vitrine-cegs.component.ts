@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { Clock, Hand, Layers, MessagesSquare, Store } from "lucide-angular";
+import { EntrarComunidadeComponent } from "@/components/joiner/entrar-comunidade/entrar-comunidade.component";
 import { RodadaStatusComponent } from "@/components/claims/rodada-status/rodada-status.component";
 import { CLAIM_STATUS_META, ITEM_STATUS_META, type CegItem } from "@/lib/claims-types";
 import { AuthService } from "@/services/auth.service";
@@ -19,12 +20,12 @@ const FILTROS: { value: Filtro; label: string }[] = [
 ];
 
 /**
- * Rota "/joiner/vitrine" — CEGs abertas das comunidades da joiner, com os itens e o claim direto.
+ * Rota "/vitrine" — CEGs abertas das comunidades da joiner, com os itens e o claim direto.
  * O claim feito aqui vira uma mensagem na sala da rodada (mesmo fluxo do chat de claims).
  */
 @Component({
   selector: "app-vitrine-cegs",
-  imports: [IconDirective, RouterLink, RodadaStatusComponent],
+  imports: [EntrarComunidadeComponent, IconDirective, RouterLink, RodadaStatusComponent],
   templateUrl: "./vitrine-cegs.component.html",
   styleUrl: "./vitrine-cegs.component.scss",
 })
@@ -47,7 +48,7 @@ export class VitrineCegsComponent {
 
   protected readonly comunidades = computed(() => {
     const id = this.auth.user()?.id;
-    return id ? this.comunidade.comunidadesDaJoiner(id) : [];
+    return id ? this.comunidade.minhas() : [];
   });
 
   /** CEGs abertas das comunidades da joiner: claims abertos primeiro, depois as agendadas. */
@@ -73,7 +74,7 @@ export class VitrineCegsComponent {
 
   protected async darClaim(ceg: CegGOM, item: CegItem): Promise<void> {
     const fila = this.claims.filaDoItem(item.id).length;
-    const ok = await this.confirm.confirmar({
+    const confirmou = await this.confirm.confirmar({
       titulo: `dar claim no #${item.codigo}?`,
       mensagem: `${item.nome} · ${brl(item.valor)}${
         fila > 0 ? ` — você entra na fila em ${fila + 1}º lugar.` : ""
@@ -81,14 +82,19 @@ export class VitrineCegsComponent {
       confirmar: "dar claim",
       icone: Hand,
     });
-    if (!ok) return;
-    const r = this.claims.darClaim(ceg.id, item.id);
-    const texto = r.erro
-      ? r.erro
-      : r.claims.length > 0
+    if (!confirmou) return;
+    let ok = false;
+    let texto: string;
+    try {
+      const r = await this.claims.darClaim(ceg.id, item.id);
+      ok = r.claims > 0;
+      texto = ok
         ? `claim do #${item.codigo} enviado — aguardando a GOM.`
         : `#${item.codigo}: ${r.ignorados[0]?.motivo ?? "não foi possível dar claim"}.`;
-    this.feedback.update((f) => ({ ...f, [ceg.id]: { ok: r.claims.length > 0, texto } }));
+    } catch (e) {
+      texto = (e as Error).message;
+    }
+    this.feedback.update((f) => ({ ...f, [ceg.id]: { ok, texto } }));
   }
 
   protected filtroClass(f: Filtro): string {

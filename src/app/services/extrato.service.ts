@@ -1,0 +1,29 @@
+import { Injectable, computed, inject } from "@angular/core";
+import type { Extrato } from "@/lib/financeiro-types";
+import { ApiService } from "./api.service";
+
+/** Extrato da joiner logada: compras pagas, pendências e fretes. */
+@Injectable({ providedIn: "root" })
+export class ExtratoService {
+  private readonly api = inject(ApiService);
+
+  readonly recurso = this.api.recurso<Extrato>(
+    "/api/extrato",
+    { compras: [], pendencias: [], fretes: [] },
+    { roles: ["JOINER"] },
+  );
+  readonly extrato = this.recurso.valor;
+
+  /** Tudo o que ela já pagou: compras + fretes e taxas. */
+  readonly totalPago = computed(() => {
+    const { compras, fretes } = this.extrato();
+    return (
+      compras.reduce((t, c) => t + c.valor, 0) +
+      fretes.reduce((t, f) => t + (f.pago ? f.valor : 0), 0)
+    );
+  });
+
+  readonly totalPendente = computed(() =>
+    this.extrato().pendencias.reduce((t, d) => t + d.valor, 0),
+  );
+}

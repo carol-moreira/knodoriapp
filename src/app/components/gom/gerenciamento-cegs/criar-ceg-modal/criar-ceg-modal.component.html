@@ -1,7 +1,7 @@
 <app-dialog
   [open]="open()"
   (openChange)="onOpenChange($event)"
-  contentClass="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-3xl border-t border-border bg-card shadow-2xl animate-in slide-in-from-bottom duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-full sm:max-w-2xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:zoom-in-95 sm:fade-in"
+  contentClass="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-3xl border-t border-border bg-card shadow-2xl animate-in slide-in-from-bottom duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-full sm:max-w-2xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:zoom-in-95 sm:fade-in"
 >
   <!-- Cabeçalho -->
   <div class="flex items-center justify-between border-b border-border/60 px-5 py-4 sm:px-6">
@@ -22,7 +22,9 @@
   </div>
 
   <form
-    class="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 no-scrollbar sm:px-6"
+    tabindex="-1"
+    data-foco-inicial
+    class="outline-none min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 no-scrollbar sm:px-6"
     (submit)="$event.preventDefault(); salvar()"
     id="form-nova-ceg"
   >
@@ -232,6 +234,7 @@
       </button>
       <button
         type="submit"
+        [disabled]="salvando()"
         form="form-nova-ceg"
         class="h-11 flex-1 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 active:scale-[0.98]"
       >

@@ -16,7 +16,7 @@
   <app-dashboard-section
     title="pipeline de pedidos"
     [count]="pipeline().total"
-    href="/gom/fila"
+    href="/fila"
     linkLabel="ver fila"
   >
     <div class="space-y-3">
@@ -50,10 +50,7 @@
             class="bg-blue-500 transition-all"
             [style.width.%]="pct(pipeline().aguardandoPagamento)"
           ></div>
-          <div
-            class="bg-lime-500 transition-all"
-            [style.width.%]="pct(pipeline().comprado)"
-          ></div>
+          <div class="bg-lime-500 transition-all" [style.width.%]="pct(pipeline().comprado)"></div>
         </div>
       }
     </div>
@@ -62,12 +59,13 @@
   <!-- ── 2. CEGs em aberto ────────────────────────────────────────────── -->
   <app-dashboard-section
     title="CEGs em aberto"
-    [count]="cegs.length"
-    href="/gom/cegs"
+    [count]="cegs().length"
+    emptyLabel="nenhuma CEG em aberto."
+    href="/cegs"
     linkLabel="ver CEGs"
   >
     <div class="divide-y divide-border/50">
-      @for (ceg of cegs; track ceg.id) {
+      @for (ceg of cegs(); track ceg.id) {
         <div class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
           <div class="min-w-0 flex-1">
             <p class="truncate text-sm font-semibold">{{ ceg.nome }}</p>
@@ -105,7 +103,7 @@
   <app-dashboard-section
     title="pagamentos a liberar"
     [count]="pagamentosALiberar().length"
-    href="/gom/fila"
+    href="/fila"
     linkLabel="ver fila"
     emptyLabel="nenhum pagamento aguardando confirmação."
     [alert]="pagamentosALiberar().length > 0"
@@ -116,7 +114,7 @@
           <div class="min-w-0 flex-1">
             <p class="text-sm font-semibold">{{ req.joinerNome }}</p>
             <p class="text-xs text-muted-foreground">
-              {{ req.joinerUsername }} ·
+              <app-link-perfil [username]="req.joinerUsername" /> ·
               {{ req.formaPagamento === "pix" ? "PIX" : "cartão " + req.parcelas + "×" }} ·
               {{ fmtDate(req.dataSolicitacao) }}
             </p>
@@ -140,14 +138,14 @@
   <!-- ── 4. Repasses pendentes ─────────────────────────────────────────── -->
   <app-dashboard-section
     title="repasses pendentes"
-    [count]="repassesPendentes.length"
-    href="/gom/joiners"
+    [count]="repassesPendentes().length"
+    href="/membros"
     linkLabel="ver joiners"
     emptyLabel="nenhum repasse ou frete pendente."
-    [alert]="algumInadimplente"
+    [alert]="algumInadimplente()"
   >
     <div class="divide-y divide-border/50">
-      @for (joiner of repassesPendentes; track joiner.id) {
+      @for (joiner of repassesPendentes(); track joiner.id) {
         <div class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
           <div class="min-w-0 flex-1 space-y-0.5">
             <div class="flex items-center gap-2">
@@ -157,7 +155,7 @@
               }
             </div>
             <p class="text-xs text-muted-foreground">
-              {{ joiner.username }}
+              <app-link-perfil [username]="joiner.username" />
               @if (joiner.fretesPendentes > 0) {
                 · {{ joiner.fretesPendentes }} frete{{
                   joiner.fretesPendentes > 1 ? "s" : ""

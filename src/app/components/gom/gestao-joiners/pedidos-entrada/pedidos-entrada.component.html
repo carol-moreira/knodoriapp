@@ -1,0 +1,40 @@
+@if (comunidade.pedidosEntrada().length > 0) {
+  <section class="cozy-card overflow-hidden">
+    <h2 class="flex items-center gap-1.5 border-b border-border/60 px-5 py-4 text-sm font-semibold">
+      <svg [appIcon]="icons.UserPlus" class="h-4 w-4 text-primary"></svg>
+      querem entrar na comunidade
+      <span class="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">
+        {{ comunidade.pedidosEntrada().length }}
+      </span>
+    </h2>
+    <ul class="divide-y divide-border/50">
+      @for (p of comunidade.pedidosEntrada(); track p.id) {
+        <li class="flex flex-wrap items-center gap-3 px-5 py-3">
+          <app-avatar [src]="p.avatarUrl" [nome]="p.nome" class="h-9 w-9 rounded-xl text-xs" />
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-semibold">{{ p.nome }}</p>
+            <p class="text-xs text-muted-foreground"><app-link-perfil [username]="p.username" /></p>
+          </div>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              (click)="responder(p, false)"
+              [disabled]="!!enviando()"
+              class="h-9 rounded-xl border border-border px-3 text-xs font-medium text-muted-foreground transition hover:text-foreground disabled:opacity-50"
+            >
+              recusar
+            </button>
+            <button
+              type="button"
+              (click)="responder(p, true)"
+              [disabled]="!!enviando()"
+              class="h-9 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+            >
+              aprovar
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+}

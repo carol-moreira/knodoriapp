@@ -1,64 +1,15 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { AlertCircle, CheckCircle2, Clock, Layers, Package, Users } from "lucide-angular";
-import { MOCK_JOINERS, etapaMercari } from "@/lib/gom-types";
+import { etapaMercari } from "@/lib/gom-types";
 import { AuthService } from "@/services/auth.service";
+import { CegsService } from "@/services/cegs.service";
+import { ComunidadeService } from "@/services/comunidade.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { IconDirective } from "@/shared/icon.directive";
+import { CEG_STATUS_META } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { DashboardSectionComponent } from "./dashboard-section/dashboard-section.component";
-
-// ---------------------------------------------------------------------------
-// Tipos e mocks locais
-// ---------------------------------------------------------------------------
-
-type CegStatus = "ABERTA" | "EM_COMPRA" | "TRANSITO" | "CHEGOU_BR";
-
-interface CegResumo {
-  id: string;
-  nome: string;
-  loja: string;
-  prazo: string;
-  status: CegStatus;
-  qtdJoiners: number;
-  qtdItens: number;
-}
-
-// 🔌 substituir por HttpClient.get(`/api/gom/${gomId}/cegs?status=abertas`)
-const MOCK_CEGS: CegResumo[] = [
-  {
-    id: "ceg_01",
-    nome: "Cherry Haul Jun/26",
-    loja: "Mercari",
-    prazo: "2026-06-20",
-    status: "ABERTA",
-    qtdJoiners: 4,
-    qtdItens: 9,
-  },
-  {
-    id: "ceg_02",
-    nome: "Spring Box Ktown4u",
-    loja: "Ktown4u",
-    prazo: "2026-07-05",
-    status: "EM_COMPRA",
-    qtdJoiners: 6,
-    qtdItens: 12,
-  },
-  {
-    id: "ceg_03",
-    nome: "WTS Álbuns Dopamine",
-    loja: "Mercari",
-    prazo: "2026-07-15",
-    status: "ABERTA",
-    qtdJoiners: 2,
-    qtdItens: 3,
-  },
-];
-
-const CEG_STATUS_META: Record<CegStatus, { label: string; badge: string }> = {
-  ABERTA: { label: "aberta", badge: "bg-lime-50 text-lime-700 ring-1 ring-lime-200" },
-  EM_COMPRA: { label: "em compra", badge: "bg-blue-50 text-blue-700 ring-1 ring-blue-200" },
-  TRANSITO: { label: "em trânsito", badge: "bg-sky-50 text-sky-700 ring-1 ring-sky-200" },
-  CHEGOU_BR: { label: "chegou BR", badge: "bg-violet-50 text-violet-700 ring-1 ring-violet-200" },
-};
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 interface PipelineRow {
   label: string;
@@ -70,7 +21,7 @@ interface PipelineRow {
 
 @Component({
   selector: "app-gom-dashboard",
-  imports: [IconDirective, DashboardSectionComponent],
+  imports: [LinkPerfilComponent, IconDirective, DashboardSectionComponent],
   templateUrl: "./gom-dashboard.component.html",
   styleUrl: "./gom-dashboard.component.scss",
 })
@@ -78,11 +29,15 @@ export class GomDashboardComponent {
   protected readonly auth = inject(AuthService);
 
   protected readonly icons = { AlertCircle, CheckCircle2, Clock, Layers, Package, Users };
-  protected readonly cegs = MOCK_CEGS;
+  private readonly cegsService = inject(CegsService);
+  protected readonly cegs = computed(() =>
+    this.cegsService.cegs().filter((c) => c.status !== "FINALIZADA"),
+  );
   protected readonly CEG_STATUS_META = CEG_STATUS_META;
 
   private readonly pedidos = inject(PedidosMercariService);
   protected readonly solicitacoes = this.pedidos.solicitacoes;
+  private readonly avisos = inject(AvisosService);
 
   // Derivados do estado vivo — atualizam quando statuses mudam
   protected readonly pipeline = computed(() => {
@@ -127,15 +82,18 @@ export class GomDashboardComponent {
   );
 
   // Repasses pendentes: joiners com débito ou frete em aberto
-  protected readonly repassesPendentes = MOCK_JOINERS.filter(
-    (j) => j.statusConta !== "EM_DIA" || j.fretesPendentes > 0,
+  private readonly comunidade = inject(ComunidadeService);
+  protected readonly repassesPendentes = computed(() =>
+    this.comunidade.joiners().filter((j) => j.statusConta !== "EM_DIA" || j.fretesPendentes > 0),
   );
-  protected readonly algumInadimplente = this.repassesPendentes.some(
-    (j) => j.statusConta === "INADIMPLENTE",
+  protected readonly algumInadimplente = computed(() =>
+    this.repassesPendentes().some((j) => j.statusConta === "INADIMPLENTE"),
   );
 
-  protected handleConfirmarPagamento(id: string): void {
-    this.pedidos.alterarStatus(id, "PAGO");
+  protected async handleConfirmarPagamento(id: string): Promise<void> {
+    const s = this.solicitacoes().find((x) => x.id === id);
+    const r = s && (await this.pedidos.conferirPagamento(s));
+    if (r) await this.avisos.tentar(this.pedidos.alterarStatus(id, "PAGO", r.arquivo));
   }
 
   protected pct(count: number): number {

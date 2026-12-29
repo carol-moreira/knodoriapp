@@ -1,0 +1,259 @@
+import { PLATAFORMA } from "./legal";
+
+// ---------------------------------------------------------------------------
+// Textos dos documentos legais. Minuta: precisa da revisão de uma pessoa advogada.
+// Mudança que afeta as pessoas → atualize também VERSOES em legal.ts.
+// ---------------------------------------------------------------------------
+
+export type PaginaLegal = "termos" | "privacidade" | "termo-gom";
+
+export interface SecaoLegal {
+  titulo: string;
+  /** Texto simples vira parágrafo; lista vira tópicos. */
+  blocos: (string | string[])[];
+}
+
+export interface DocumentoLegal {
+  titulo: string;
+  resumo: string;
+  secoes: SecaoLegal[];
+}
+
+const FALTA = "[a preencher]";
+const responsavel = PLATAFORMA.responsavel ?? FALTA;
+const contato = PLATAFORMA.contato ?? FALTA;
+const guarda = PLATAFORMA.guarda ?? FALTA;
+
+export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
+  termos: {
+    titulo: "Termos de uso",
+    resumo: "As regras para usar a KNODORI, para joiners e GOMs.",
+    secoes: [
+      {
+        titulo: "1. O que é a KNODORI",
+        blocos: [
+          `A KNODORI é uma plataforma para organizar compras em grupo (CEGs) de produtos de K-pop. Quem responde por ela é ${responsavel}.`,
+          "Cada comunidade é administrada por uma GOM. É a GOM quem abre as CEGs, compra, recebe os pagamentos e envia os itens. A KNODORI oferece a ferramenta: não vende os produtos, não recebe o dinheiro das compras e não faz as entregas.",
+        ],
+      },
+      {
+        titulo: "2. Quem pode usar",
+        blocos: [
+          "Só pessoas com 18 anos ou mais. Ao criar a conta, você declara que tem essa idade. Contas de menores de idade podem ser encerradas.",
+          "A conta é pessoal. Mantenha seus dados corretos, não divida a senha e avise se perceber um acesso estranho.",
+        ],
+      },
+      {
+        titulo: "3. Claims, pagamentos e entregas",
+        blocos: [
+          [
+            "Dar claim é um compromisso de compra. A reserva só vale depois que a GOM confirma.",
+            "O pagamento é combinado e feito diretamente com a GOM, fora da KNODORI. Envie no app apenas comprovantes verdadeiros.",
+            "Valores em moeda estrangeira são convertidos com as taxas da comunidade. Frete, impostos e taxas podem ser cobrados depois, quando forem conhecidos.",
+            "Prazos de compras internacionais dependem de lojas, transportadoras e alfândega.",
+          ],
+          "Dúvidas, trocas, cancelamentos e reembolsos são tratados primeiro com a GOM. Nada nestes termos retira direitos que a lei garante a você como consumidora.",
+        ],
+      },
+      {
+        titulo: "4. O que não é permitido",
+        blocos: [
+          [
+            "Enviar comprovante falso ou usar dados de outra pessoa.",
+            "Ofender, ameaçar, discriminar ou expor outras pessoas.",
+            "Divulgar telefone, endereço ou conversas de alguém sem permissão.",
+            "Vender produtos ilegais ou falsificados.",
+            "Tentar burlar a segurança do app ou acessar dados de outras comunidades.",
+          ],
+        ],
+      },
+      {
+        titulo: "5. Remoção e suspensão",
+        blocos: [
+          "Uma GOM pode pedir a remoção de uma joiner da comunidade ou a suspensão da conta, explicando o motivo. A decisão é da administração da KNODORI. Para contestar, escreva para o contato abaixo.",
+        ],
+      },
+      {
+        titulo: "6. Encerrar a conta",
+        blocos: [
+          "Você pode excluir a conta em preferências. Antes, é preciso resolver pagamentos, entregas e repasses em aberto. Donas de comunidade pedem o encerramento pelo contato, porque há registros de outras pessoas envolvidos.",
+        ],
+      },
+      {
+        titulo: "7. Funcionamento do app",
+        blocos: [
+          "Trabalhamos para manter o app no ar e seguro, mas pode haver falhas e manutenções. Guarde uma cópia dos seus comprovantes.",
+        ],
+      },
+      {
+        titulo: "8. Mudanças e contato",
+        blocos: [
+          "Se estes termos mudarem de um jeito que afete você, o app mostra a versão nova e pede um novo aceite.",
+          `Vale a lei brasileira. Fale com a gente em ${contato}.`,
+        ],
+      },
+    ],
+  },
+
+  privacidade: {
+    titulo: "Política de privacidade",
+    resumo: "Que dados a KNODORI guarda, para quê, quem vê e como você decide sobre eles.",
+    secoes: [
+      {
+        titulo: "1. Quem cuida dos seus dados",
+        blocos: [
+          `${responsavel} responde pela plataforma e pelos dados da sua conta. Contato para assuntos de privacidade: ${contato}.`,
+          "Os dados das suas compras em uma comunidade também são de responsabilidade da GOM dela, que os usa para vender, cobrar e enviar.",
+        ],
+      },
+      {
+        titulo: "2. Que dados guardamos e para quê",
+        blocos: [
+          [
+            "Conta: nome, @, e-mail, senha (guardada de forma que ninguém consegue ler) e foto. Servem para identificar você e permitir o acesso.",
+            "Entrar com o Google: recebemos seu nome, e-mail e foto. Nunca a sua senha do Google.",
+            "Perfil: capa, faves e link de wishlist, se você quiser preencher.",
+            "Telefone, se você informar: contato da GOM e avisos de pagamento no WhatsApp, só se você ativar.",
+            "Endereço: usado no envio nacional dos seus itens.",
+            "Compras: claims, pedidos, valores, comprovantes, repasses, fretes e avaliações.",
+            "Mensagens: conversas com a GOM e nas salas de claims.",
+            "Segurança: endereço IP, navegador e data dos acessos, e um registro das ações que mudam dados.",
+            "Aceites: quando você aceitou os termos e a declaração de que tem 18 anos ou mais.",
+          ],
+          "Os comprovantes que você envia podem mostrar outros dados, como banco e parte do CPF. Se puder, cubra o que não for necessário.",
+        ],
+      },
+      {
+        titulo: "3. Por que podemos usar esses dados",
+        blocos: [
+          [
+            "Para cumprir o que você pediu: conta, compras, pagamentos e envios.",
+            "Por obrigação legal e para defesa de direitos: registros de pagamento.",
+            "Por interesse legítimo: segurança e prevenção de fraude.",
+            "Com o seu consentimento: avisos no WhatsApp e notificações push. Você liga e desliga quando quiser, em preferências.",
+          ],
+          "Não vendemos seus dados nem usamos para publicidade.",
+        ],
+      },
+      {
+        titulo: "4. Quem vê",
+        blocos: [
+          [
+            "Quem está conectada ao app: nome, @, foto, capa, faves e wishlist do seu perfil.",
+            "Participantes da comunidade: o que você escreve nas salas de claims e a sua posição na fila.",
+            "Equipe da comunidade: suas compras nela, telefone, endereço de envio, comprovantes e mensagens.",
+            "Administração da KNODORI: nome, @, e-mail e situação da conta, e o que for preciso para suporte, segurança e moderação.",
+          ],
+          "Uma comunidade não vê o que você compra em outra.",
+        ],
+      },
+      {
+        titulo: "5. Empresas que nos ajudam",
+        blocos: [
+          [
+            "Cloudflare: hospeda o app, o banco de dados e os arquivos.",
+            "Google: só se você entrar com ele.",
+            "Resend: envia o e-mail de recuperação de senha.",
+            "Meta (WhatsApp): recebe telefone, nome, comunidade e valor, só se você ativou esses avisos.",
+            "Serviços de notificação do seu navegador ou celular: entregam os avisos push, com o conteúdo criptografado.",
+          ],
+          "Essas empresas podem guardar dados fora do Brasil.",
+        ],
+      },
+      {
+        titulo: "6. Por quanto tempo",
+        blocos: [
+          [
+            "Enquanto a conta existir, guardamos os dados dela.",
+            "Os acessos vencem em 30 dias sem uso e são apagados.",
+            `Registros de compra e pagamento, com os comprovantes, ficam guardados por ${guarda}, mesmo depois da exclusão da conta.`,
+            "Cópias de segurança podem manter dados por mais algum tempo, até serem substituídas.",
+          ],
+        ],
+      },
+      {
+        titulo: "7. Seus direitos",
+        blocos: [
+          "Você pode confirmar se tratamos seus dados, acessar, corrigir, pedir a eliminação, retirar um consentimento e saber com quem os dados foram compartilhados. É gratuito.",
+          [
+            "Corrigir: em editar perfil.",
+            "Baixar uma cópia: em preferências, “baixar meus dados”.",
+            "Excluir: em preferências, “excluir minha conta”.",
+            `Outros pedidos: ${contato}. Se não ficar satisfeita, você pode procurar a ANPD.`,
+          ],
+        ],
+      },
+      {
+        titulo: "8. O que acontece quando você exclui a conta",
+        blocos: [
+          "Apagamos nome, @, e-mail, telefone, endereços, foto, perfil, acessos e o conteúdo das mensagens que você enviou. Não dá para desfazer.",
+          "Continuam guardados, sem o seu nome na conta: valores, datas e itens das compras, e os comprovantes, que podem mostrar seus dados na própria imagem. Textos escritos por outras pessoas, como a resposta de uma GOM, podem citar você.",
+        ],
+      },
+      {
+        titulo: "9. Cookies e segurança",
+        blocos: [
+          "Usamos um único cookie, necessário para manter você conectada. Preferências como o tema ficam no seu aparelho. Não há cookies de publicidade.",
+          "O acesso é conferido a cada pedido, as conexões são criptografadas e os comprovantes não ficam em endereços públicos. Se houver um incidente que traga risco para você, vamos avisar.",
+        ],
+      },
+      {
+        titulo: "10. Menores de idade",
+        blocos: [
+          `A KNODORI não é destinada a menores de 18 anos. Se você souber de uma conta assim, escreva para ${contato}.`,
+        ],
+      },
+    ],
+  },
+
+  "termo-gom": {
+    titulo: "Termo da GOM",
+    resumo: "O compromisso de quem administra uma comunidade, como dona ou admin.",
+    secoes: [
+      {
+        titulo: "1. Sua responsabilidade",
+        blocos: [
+          "A comunidade é sua. Você responde pelas CEGs que abre: anúncio, compra, preço, prazo, cobrança, entrega, troca e reembolso, além dos impostos e das regras de defesa do consumidor que se aplicarem à sua atividade.",
+          `A KNODORI, sob responsabilidade de ${responsavel}, fornece a ferramenta e não participa das vendas.`,
+        ],
+      },
+      {
+        titulo: "2. Dados das joiners",
+        blocos: [
+          "Você decide como usar os dados das compras na sua comunidade e responde por esse uso diante da LGPD. A KNODORI guarda esses dados para você poder trabalhar. Você se compromete a:",
+          [
+            "usar telefone, endereço, comprovantes e mensagens só para as CEGs;",
+            "não publicar nem repassar esses dados, inclusive em grupos de WhatsApp;",
+            "mandar mensagem no privado sobre pagamento só para quem aceitou receber;",
+            "não guardar cópias fora do app além do necessário, e apagar as que não precisar mais;",
+            "atender as joiners que pedirem acesso, correção ou exclusão, com a ajuda da KNODORI.",
+          ],
+        ],
+      },
+      {
+        titulo: "3. Pagamentos",
+        blocos: [
+          [
+            "Receba apenas em conta sua ou da sua atividade.",
+            "Informe preço, taxas e prazos antes de cobrar.",
+            "Confira cada comprovante no seu banco antes de confirmar.",
+            "Se uma compra não acontecer, devolva o dinheiro.",
+          ],
+        ],
+      },
+      {
+        titulo: "4. Equipe e segurança",
+        blocos: [
+          "Convide como admin só pessoas de confiança: elas veem os mesmos dados que você. Remova quem sair da equipe. Cada pessoa usa a própria conta.",
+          `Se perceber um acesso indevido ou vazamento, avise imediatamente em ${contato}.`,
+        ],
+      },
+      {
+        titulo: "5. Descumprimento",
+        blocos: [
+          "Golpe, uso indevido de dados ou abandono de CEGs pagas podem levar à suspensão da comunidade e da conta, sem prejuízo das medidas legais.",
+        ],
+      },
+    ],
+  },
+};

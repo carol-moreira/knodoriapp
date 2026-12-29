@@ -1,0 +1,47 @@
+<div class="space-y-3 text-xs">
+  @if (documentos().includes("TERMOS")) {
+    <label class="flex cursor-pointer items-start gap-2.5">
+      <input
+        type="checkbox"
+        [checked]="termos()"
+        (change)="termos.set(marcado($event))"
+        class="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+      />
+      <span>
+        li e aceito os
+        <a href="/termos" target="_blank" class="font-semibold text-primary underline"
+          >termos de uso</a
+        >
+        e a
+        <a href="/privacidade" target="_blank" class="font-semibold text-primary underline"
+          >política de privacidade</a
+        >.
+      </span>
+    </label>
+    <label class="flex cursor-pointer items-start gap-2.5">
+      <input
+        type="checkbox"
+        [checked]="idade()"
+        (change)="idade.set(marcado($event))"
+        class="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+      />
+      <span>tenho 18 anos ou mais.</span>
+    </label>
+  }
+  @if (documentos().includes("GOM")) {
+    <label class="flex cursor-pointer items-start gap-2.5">
+      <input
+        type="checkbox"
+        [checked]="gom()"
+        (change)="gom.set(marcado($event))"
+        class="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+      />
+      <span>
+        li e aceito o
+        <a href="/termo-gom" target="_blank" class="font-semibold text-primary underline"
+          >termo da GOM</a
+        >, sobre pagamentos e dados das joiners.
+      </span>
+    </label>
+  }
+</div>

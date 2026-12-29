@@ -1,141 +1,104 @@
-import { Injectable, computed, inject, signal } from "@angular/core";
 import {
-  GOM_PADRAO,
-  MOCK_CONVERSAS,
-  MOCK_MENSAGENS,
-  type Conversa,
-  type Mensagem,
-} from "@/lib/mensagens-types";
-import { autoriaDe } from "@/lib/autoria";
-import { AuthService } from "./auth.service";
+  Injectable,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  type Signal,
+} from "@angular/core";
+import type { Conversa, Mensagem, NovaMensagem } from "@/lib/mensagens-types";
+import { ApiService } from "./api.service";
 import { NotificacoesService } from "./notificacoes.service";
 
-/** Mensagens diretas joiner ↔ GOM (opcionalmente vinculadas a um pedido). */
+/** Consulta da conversa aberta. */
+const INTERVALO_CONVERSA_MS = 4_000;
+
+/** Mensagens da conversa aberta na tela. */
+export interface ConversaAberta {
+  /** null = carregando. */
+  mensagens: Signal<Mensagem[] | null>;
+  falhou: Signal<boolean>;
+  recarregar: () => Promise<void>;
+}
+
+/** Mensagens diretas joiner ↔ GOM. O id de uma conversa é o da pessoa do outro lado. */
 @Injectable({ providedIn: "root" })
 export class MensagensService {
-  private readonly auth = inject(AuthService);
+  private readonly api = inject(ApiService);
   private readonly notificacoes = inject(NotificacoesService);
 
-  private readonly _conversas = signal<Conversa[]>(MOCK_CONVERSAS);
-  private readonly _mensagens = signal<Mensagem[]>(MOCK_MENSAGENS);
-
-  /** Conversas do usuário logado — a joiner vê a dela; a GOM vê todas as suas. */
-  readonly minhasConversas = computed(() => {
-    const user = this.auth.user();
-    if (!user) return [];
-    return this._conversas().filter((c) =>
-      user.role === "GOM" ? c.gomId === (user.gomId ?? user.id) : c.joinerId === user.id,
-    );
+  readonly recurso = this.api.recurso<Conversa[]>("/api/conversas", [], {
+    roles: ["GOM", "JOINER"],
+    intervaloMs: 20_000,
   });
-
-  /**
-   * Id do usuário logado nas conversas. Dona e admins da comunidade falam como a conta da GOM,
-   * então o "eu" da equipe é o `gomId`.
-   */
-  private readonly meuId = computed(() => {
-    const user = this.auth.user();
-    return user?.role === "GOM" ? (user.gomId ?? user.id) : user?.id;
-  });
+  readonly conversas = this.recurso.valor;
 
   /** Total de mensagens recebidas e não lidas (badge da navegação). */
-  readonly naoLidas = computed(() => {
-    const ids = new Set(this.minhasConversas().map((c) => c.id));
-    const meuId = this.meuId();
-    return this._mensagens().filter((m) => ids.has(m.conversaId) && m.autorId !== meuId && !m.lida)
-      .length;
-  });
+  readonly naoLidas = computed(() => this.conversas().reduce((t, c) => t + c.naoLidas, 0));
 
-  /** Mensagens da conversa em ordem cronológica. */
-  daConversa(conversaId: string): Mensagem[] {
-    return this._mensagens()
-      .filter((m) => m.conversaId === conversaId)
-      .sort((a, b) => a.data.localeCompare(b.data));
-  }
+  /**
+   * Acompanha a conversa `id` enquanto a tela existir: busca, repete a cada poucos segundos com a
+   * aba visível e marca como lido o que apareceu. Chame em contexto de injeção.
+   */
+  acompanhar(id: Signal<string | null>): ConversaAberta {
+    const mensagens = signal<Mensagem[] | null>(null);
+    const falhou = signal(false);
+    let busca = 0;
 
-  ultimaMensagem(conversaId: string): Mensagem | undefined {
-    return this.daConversa(conversaId).at(-1);
-  }
-
-  naoLidasDa(conversaId: string): number {
-    const meuId = this.meuId();
-    return this._mensagens().filter(
-      (m) => m.conversaId === conversaId && m.autorId !== meuId && !m.lida,
-    ).length;
-  }
-
-  /** Conversa da joiner logada com a GOM — criada na primeira visita. */
-  conversaDaJoiner(): Conversa | null {
-    const user = this.auth.user();
-    if (!user || user.role !== "JOINER") return null;
-    return this.abrirConversa({ id: user.id, nome: user.nome, username: user.username });
-  }
-
-  /** Conversa com a joiner (a GOM pode iniciar uma); cria se ainda não existir. */
-  abrirConversa(joiner: { id: string; nome: string; username: string }): Conversa {
-    const existente = this._conversas().find((c) => c.joinerId === joiner.id);
-    if (existente) return existente;
-
-    // 🔌 POST /api/conversas
-    const nova: Conversa = {
-      id: `conv_${joiner.id}`,
-      joinerId: joiner.id,
-      joinerNome: joiner.nome,
-      joinerUsername: joiner.username,
-      gomId: GOM_PADRAO.id,
-      gomUsername: GOM_PADRAO.username,
+    const recarregar = async () => {
+      const pessoa = untracked(id);
+      if (!pessoa) return;
+      const n = ++busca;
+      try {
+        const lista = await this.api.get<Mensagem[]>(`${url(pessoa)}/mensagens`);
+        if (n !== busca) return;
+        mensagens.set(lista);
+        falhou.set(false);
+        const nova = lista.filter((m) => !m.minha && !m.lida).at(-1);
+        if (nova && !document.hidden) await this.marcarLidas(pessoa, nova.data);
+      } catch {
+        if (n === busca) falhou.set(true);
+      }
     };
-    this._conversas.update((prev) => [...prev, nova]);
-    return nova;
+
+    effect((onCleanup) => {
+      const pessoa = id();
+      busca++;
+      untracked(() => {
+        mensagens.set(null);
+        falhou.set(false);
+      });
+      if (!pessoa) return;
+      void recarregar();
+      const t = setInterval(() => !document.hidden && void recarregar(), INTERVALO_CONVERSA_MS);
+      onCleanup(() => {
+        busca++;
+        clearInterval(t);
+      });
+    });
+    return { mensagens: mensagens.asReadonly(), falhou: falhou.asReadonly(), recarregar };
   }
 
   /** Envia texto e/ou imagens — basta um dos dois. */
   enviar(
-    conversaId: string,
-    { texto, pedidoId, imagens = [] }: { texto: string; pedidoId?: string; imagens?: string[] },
-  ): void {
-    const user = this.auth.user();
-    const conversa = this._conversas().find((c) => c.id === conversaId);
-    const conteudo = texto.trim();
-    if (!user || !conversa || (!conteudo && imagens.length === 0)) return;
-
-    // 🔌 POST /api/conversas/:id/mensagens (multipart com as imagens; + push/websocket)
-    const mensagem: Mensagem = {
-      id: `msg_${Date.now()}`,
-      conversaId,
-      autorId: this.meuId() ?? user.id,
-      texto: conteudo,
-      data: new Date().toISOString(),
-      pedidoId,
-      imagens: imagens.length > 0 ? imagens : undefined,
-      lida: false,
-      enviadoPor: autoriaDe(user),
-    };
-    this._mensagens.update((prev) => [...prev, mensagem]);
-
-    const daGom = user.role === "GOM";
-    const resumo = !conteudo
-      ? `📷 ${imagens.length} imagem${imagens.length > 1 ? "ns" : ""}`
-      : conteudo.length > 90
-        ? `${conteudo.slice(0, 90)}…`
-        : conteudo;
-    this.notificacoes.enviar(
-      daGom ? conversa.joinerId : conversa.gomId,
-      "MENSAGEM",
-      `nova mensagem de ${daGom ? conversa.gomUsername : conversa.joinerUsername} 💬`,
-      resumo,
-      daGom ? "/joiner/mensagens" : "/gom/mensagens",
-    );
+    pessoa: string,
+    { texto, pedidoId, imagens = [] }: NovaMensagem,
+    aberta: ConversaAberta,
+  ): Promise<void> {
+    const form = new FormData();
+    form.append("texto", texto);
+    if (pedidoId) form.append("pedidoId", pedidoId);
+    for (const f of imagens) form.append("arquivo", f, f.name);
+    return this.api.post(`${url(pessoa)}/mensagens`, form, [aberta, this.recurso]);
   }
 
-  /** Marca como lidas as mensagens que o usuário logado recebeu nesta conversa. */
-  marcarLidas(conversaId: string): void {
-    const meuId = this.meuId();
-    if (!meuId || this.naoLidasDa(conversaId) === 0) return;
-    // 🔌 POST /api/conversas/:id/lidas
-    this._mensagens.update((prev) =>
-      prev.map((m) =>
-        m.conversaId === conversaId && m.autorId !== meuId && !m.lida ? { ...m, lida: true } : m,
-      ),
-    );
+  private marcarLidas(pessoa: string, ate: string): Promise<void> {
+    return this.api.post(`${url(pessoa)}/lidas`, { ate }, [
+      this.recurso,
+      this.notificacoes.recurso,
+    ]);
   }
 }
+
+const url = (pessoa: string) => `/api/conversas/${encodeURIComponent(pessoa)}`;

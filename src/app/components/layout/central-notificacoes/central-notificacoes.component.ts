@@ -27,6 +27,7 @@ import {
   type TipoNotificacao,
 } from "@/lib/notificacoes-types";
 import { NotificacoesService } from "@/services/notificacoes.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { VisivelDirective } from "@/shared/visivel.directive";
@@ -82,6 +83,7 @@ export class CentralNotificacoesComponent {
   readonly closed = output<void>();
 
   protected readonly notificacoes = inject(NotificacoesService);
+  private readonly avisos = inject(AvisosService);
   private readonly router = inject(Router);
 
   protected readonly icons = { BellOff, CheckCheck, Trash2, Volume2, VolumeX, X };
@@ -113,13 +115,21 @@ export class CentralNotificacoesComponent {
     this.limite.set(PAGINA);
   }
 
+  protected marcarTodas(): void {
+    void this.avisos.tentar(this.notificacoes.marcarTodasLidas(this.filtro()));
+  }
+
+  protected limpar(): void {
+    void this.avisos.tentar(this.notificacoes.limparLidas(this.filtro()));
+  }
+
   protected carregarMais(): void {
-    // 🔌 com a API paginada: buscar a próxima página pelo cursor
     if (this.temMais()) this.limite.update((l) => l + PAGINA);
   }
 
   protected abrir(n: Notificacao): void {
-    this.notificacoes.marcarLida(n.id);
+    // Se falhar, ela só continua como não lida
+    void this.notificacoes.marcarLida(n.id).catch(() => undefined);
     this.closed.emit();
     if (n.linkUrl) void this.router.navigateByUrl(n.linkUrl);
   }

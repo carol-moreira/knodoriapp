@@ -24,186 +24,192 @@
     </p>
   }
 
-  <!-- ── Prontos para envio ─────────────────────────────────────────── -->
-  <section class="cozy-card space-y-3 p-4 sm:p-5">
-    <div class="flex items-baseline justify-between gap-2">
-      <h2 class="flex items-center gap-1.5 text-sm font-semibold">
-        <svg [appIcon]="icons.Package" class="h-4 w-4 text-primary"></svg>
-        prontos para envio ({{ envios.prontos().length }})
-      </h2>
-      @if (envios.aCaminho() > 0) {
-        <span class="flex items-center gap-1 text-[11px] text-muted-foreground">
-          <svg [appIcon]="icons.Hourglass" class="h-3 w-3"></svg>
-          {{ envios.aCaminho() }} ainda chegando na GOM
-        </span>
-      }
-    </div>
-
-    @if (envios.prontos().length === 0) {
-      <p
-        class="rounded-2xl border border-dashed border-border py-6 text-center text-xs text-muted-foreground"
-      >
-        nada pronto por enquanto — itens aparecem aqui quando a caixa ou a CEG chega na GOM e o
-        envio é liberado.
-      </p>
-    } @else {
-      <ul class="space-y-2">
-        @for (i of envios.prontos(); track i.refId) {
-          <li>
-            <label
-              class="flex cursor-pointer items-center gap-3 rounded-2xl border border-border/60 p-3 transition has-checked:border-primary has-checked:bg-primary/5"
-            >
-              <input
-                type="checkbox"
-                [checked]="selecionados().has(i.refId)"
-                (change)="alternar(i.refId)"
-                class="h-5 w-5 shrink-0 accent-primary"
-              />
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-sm">{{ i.descricao }}</span>
-                <span class="block text-[11px] text-muted-foreground">
-                  {{ i.cegNome }} · {{ i.origem === "MERCARI" ? "pedido mercari" : "claim" }}
-                </span>
-              </span>
-            </label>
-          </li>
-        }
-      </ul>
-      <button
-        type="button"
-        (click)="modalAberto.set(true)"
-        [disabled]="itensSelecionados().length === 0"
-        class="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
-      >
-        <svg [appIcon]="icons.Truck" class="h-4 w-4"></svg>
-        solicitar envio ({{ itensSelecionados().length }})
-      </button>
-    }
-  </section>
-
-  <!-- ── Meus envios ────────────────────────────────────────────────── -->
-  <section class="space-y-3">
-    <div class="flex items-center justify-between gap-2">
-      <h2 class="text-sm font-semibold">meus envios</h2>
-      <div class="flex gap-1.5">
-        <button type="button" (click)="aba.set('ATIVOS')" [class]="abaClass('ATIVOS')">
-          em andamento
-        </button>
-        <button type="button" (click)="aba.set('CONCLUIDOS')" [class]="abaClass('CONCLUIDOS')">
-          concluídos
-        </button>
-      </div>
-    </div>
-
-    @for (e of lista(); track e.id) {
-      <app-envio-card [envio]="e" visao="joiner">
-        @switch (e.status) {
-          @case ("PENDENTE") {
-            <div class="flex items-center justify-between gap-2">
-              <p class="text-[11px] text-muted-foreground">aguardando a GOM embalar.</p>
-              <button
-                type="button"
-                (click)="cancelar(e.id)"
-                class="h-9 shrink-0 rounded-pill border border-border px-3 text-xs font-medium text-muted-foreground transition hover:text-destructive"
-              >
-                cancelar
-              </button>
-            </div>
+  <app-estado-lista [de]="envios.recurso"
+    ><div class="space-y-6">
+      <!-- ── Prontos para envio ─────────────────────────────────────────── -->
+      <section class="cozy-card space-y-3 p-4 sm:p-5">
+        <div class="flex items-baseline justify-between gap-2">
+          <h2 class="flex items-center gap-1.5 text-sm font-semibold">
+            <svg [appIcon]="icons.Package" class="h-4 w-4 text-primary"></svg>
+            prontos para envio ({{ envios.prontos().length }})
+          </h2>
+          @if (envios.aCaminho() > 0) {
+            <span class="flex items-center gap-1 text-[11px] text-muted-foreground">
+              <svg [appIcon]="icons.Hourglass" class="h-3 w-3"></svg>
+              {{ envios.aCaminho() }} ainda chegando na GOM
+            </span>
           }
-          @case ("COTACAO_ENVIADA") {
-            @if (e.comprovantes?.length) {
-              <div class="flex items-center justify-between gap-2 rounded-2xl bg-muted/50 p-3">
-                <p class="text-xs text-muted-foreground">
-                  comprovante enviado ✓ — a GOM confere e posta.
-                </p>
-                <button
-                  type="button"
-                  (click)="pagarFrete(e)"
-                  class="h-8 shrink-0 rounded-pill border border-border px-3 text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+        </div>
+
+        @if (envios.prontos().length === 0) {
+          <p
+            class="rounded-2xl border border-dashed border-border py-6 text-center text-xs text-muted-foreground"
+          >
+            nada pronto por enquanto — itens aparecem aqui quando a caixa ou a CEG chega na GOM e o
+            envio é liberado.
+          </p>
+        } @else {
+          <ul class="space-y-2">
+            @for (i of envios.prontos(); track i.refId) {
+              <li>
+                <label
+                  class="flex cursor-pointer items-center gap-3 rounded-2xl border border-border/60 p-3 transition has-checked:border-primary has-checked:bg-primary/5"
                 >
-                  enviar outro
-                </button>
-              </div>
-            } @else {
-              <div
-                class="space-y-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-500/30 dark:bg-amber-500/10"
-              >
-                <p class="text-xs text-amber-800 dark:text-amber-300">
-                  frete de <span class="font-bold">{{ brl(e.frete ?? 0) }}</span> — pague pelo pix
-                  da GOM e anexe o comprovante.
-                </p>
-                <button
-                  type="button"
-                  (click)="pagarFrete(e)"
-                  class="flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl bg-primary text-xs font-semibold text-primary-foreground transition hover:opacity-90"
-                >
-                  <svg [appIcon]="icons.Receipt" class="h-3.5 w-3.5"></svg>
-                  pagar e enviar comprovante
-                </button>
-              </div>
+                  <input
+                    type="checkbox"
+                    [checked]="selecionados().has(i.refId)"
+                    (change)="alternar(i.refId)"
+                    class="h-5 w-5 shrink-0 accent-primary"
+                  />
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm">{{ i.descricao }}</span>
+                    <span class="block text-[11px] text-muted-foreground">
+                      {{ i.cegNome }} · {{ i.origem === "MERCARI" ? "pedido mercari" : "claim" }}
+                    </span>
+                  </span>
+                </label>
+              </li>
             }
-          }
-          @case ("A_CAMINHO") {
-            <button
-              type="button"
-              (click)="envios.marcarEntregue(e.id)"
-              class="h-10 w-full rounded-2xl border border-lime-300 bg-lime-50 text-xs font-semibold text-lime-700 transition hover:bg-lime-100"
-            >
-              {{ e.modalidade === "RETIRADA" ? "já retirei" : "recebi o pacote" }} 💖
+          </ul>
+          <button
+            type="button"
+            (click)="modalAberto.set(true)"
+            [disabled]="itensSelecionados().length === 0"
+            class="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
+          >
+            <svg [appIcon]="icons.Truck" class="h-4 w-4"></svg>
+            solicitar envio ({{ itensSelecionados().length }})
+          </button>
+        }
+      </section>
+
+      <!-- ── Meus envios ────────────────────────────────────────────────── -->
+      <section class="space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold">meus envios</h2>
+          <div class="flex gap-1.5">
+            <button type="button" (click)="aba.set('ATIVOS')" [class]="abaClass('ATIVOS')">
+              em andamento
             </button>
-          }
-          @case ("ENTREGUE") {
-            <form
-              class="space-y-2 rounded-2xl border border-primary/30 bg-primary/5 p-3"
-              (submit)="$event.preventDefault(); enviarFeedback(e)"
-            >
-              <p class="text-xs font-semibold">como chegou o pacote?</p>
-              <div class="flex gap-1" role="radiogroup" aria-label="nota do envio">
-                @for (n of estrelas; track n) {
+            <button type="button" (click)="aba.set('CONCLUIDOS')" [class]="abaClass('CONCLUIDOS')">
+              concluídos
+            </button>
+          </div>
+        </div>
+
+        @for (e of lista(); track e.id) {
+          <app-envio-card [envio]="e" visao="joiner">
+            @switch (e.status) {
+              @case ("PENDENTE") {
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-[11px] text-muted-foreground">aguardando a GOM embalar.</p>
                   <button
                     type="button"
-                    role="radio"
-                    [attr.aria-checked]="notas()[e.id] === n"
-                    [attr.aria-label]="n + (n === 1 ? ' estrela' : ' estrelas')"
-                    (click)="setNota(e.id, n)"
-                    class="grid h-10 w-10 place-items-center rounded-xl text-primary transition active:scale-90"
+                    (click)="cancelar(e.id)"
+                    class="h-9 shrink-0 rounded-pill border border-border px-3 text-xs font-medium text-muted-foreground transition hover:text-destructive"
                   >
-                    <svg
-                      [appIcon]="icons.Star"
-                      [class]="'h-6 w-6 ' + (n <= (notas()[e.id] ?? 0) ? '' : 'opacity-25')"
-                      fill="currentColor"
-                    ></svg>
+                    cancelar
                   </button>
+                </div>
+              }
+              @case ("COTACAO_ENVIADA") {
+                @if (e.comprovantes?.length) {
+                  <div class="flex items-center justify-between gap-2 rounded-2xl bg-muted/50 p-3">
+                    <p class="text-xs text-muted-foreground">
+                      comprovante enviado ✓ — a GOM confere e posta.
+                    </p>
+                    <button
+                      type="button"
+                      (click)="pagarFrete(e)"
+                      class="h-8 shrink-0 rounded-pill border border-border px-3 text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+                    >
+                      enviar outro
+                    </button>
+                  </div>
+                } @else {
+                  <div
+                    class="space-y-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-500/30 dark:bg-amber-500/10"
+                  >
+                    <p class="text-xs text-amber-800 dark:text-amber-300">
+                      frete de <span class="font-bold">{{ brl(e.frete ?? 0) }}</span> — pague pelo
+                      pix da GOM e anexe o comprovante.
+                    </p>
+                    <button
+                      type="button"
+                      (click)="pagarFrete(e)"
+                      class="flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl bg-primary text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+                    >
+                      <svg [appIcon]="icons.Receipt" class="h-3.5 w-3.5"></svg>
+                      pagar e enviar comprovante
+                    </button>
+                  </div>
                 }
-              </div>
-              <textarea
-                rows="2"
-                [value]="textos()[e.id] ?? ''"
-                (input)="setTexto(e.id, $event)"
-                placeholder="conte pra GOM (opcional)…"
-                aria-label="comentário sobre o envio"
-                class="w-full resize-none rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary"
-              ></textarea>
-              <button
-                type="submit"
-                [disabled]="!notas()[e.id]"
-                class="h-10 w-full rounded-2xl bg-primary text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
-              >
-                enviar feedback
-              </button>
-            </form>
-          }
+              }
+              @case ("A_CAMINHO") {
+                <button
+                  type="button"
+                  (click)="recebi(e.id)"
+                  class="h-10 w-full rounded-2xl border border-lime-300 bg-lime-50 text-xs font-semibold text-lime-700 transition hover:bg-lime-100"
+                >
+                  {{ e.modalidade === "RETIRADA" ? "já retirei" : "recebi o pacote" }} 💖
+                </button>
+              }
+              @case ("ENTREGUE") {
+                <form
+                  class="space-y-2 rounded-2xl border border-primary/30 bg-primary/5 p-3"
+                  (submit)="$event.preventDefault(); enviarFeedback(e)"
+                >
+                  <p class="text-xs font-semibold">como chegou o pacote?</p>
+                  <div class="flex gap-1" role="radiogroup" aria-label="nota do envio">
+                    @for (n of estrelas; track n) {
+                      <button
+                        type="button"
+                        role="radio"
+                        [attr.aria-checked]="notas()[e.id] === n"
+                        [attr.aria-label]="n + (n === 1 ? ' estrela' : ' estrelas')"
+                        (click)="setNota(e.id, n)"
+                        class="grid h-10 w-10 place-items-center rounded-xl text-primary transition active:scale-90"
+                      >
+                        <svg
+                          [appIcon]="icons.Star"
+                          [class]="'h-6 w-6 ' + (n <= (notas()[e.id] ?? 0) ? '' : 'opacity-25')"
+                          fill="currentColor"
+                        ></svg>
+                      </button>
+                    }
+                  </div>
+                  <textarea
+                    rows="2"
+                    [value]="textos()[e.id] ?? ''"
+                    (input)="setTexto(e.id, $event)"
+                    placeholder="conte pra GOM (opcional)…"
+                    aria-label="comentário sobre o envio"
+                    class="w-full resize-none rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary"
+                  ></textarea>
+                  <button
+                    type="submit"
+                    [disabled]="!notas()[e.id] || agindo() === e.id"
+                    class="h-10 w-full rounded-2xl bg-primary text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
+                  >
+                    enviar feedback
+                  </button>
+                </form>
+              }
+            }
+            @if (erros()[e.id]; as erro) {
+              <p class="text-[11px] font-medium text-destructive">{{ erro }}</p>
+            }
+          </app-envio-card>
+        } @empty {
+          <p class="cozy-card py-10 text-center text-xs text-muted-foreground">
+            {{
+              aba() === "ATIVOS" ? "nenhum envio em andamento." : "nenhum envio concluído ainda."
+            }}
+          </p>
         }
-        @if (erros()[e.id]; as erro) {
-          <p class="text-[11px] font-medium text-destructive">{{ erro }}</p>
-        }
-      </app-envio-card>
-    } @empty {
-      <p class="cozy-card py-10 text-center text-xs text-muted-foreground">
-        {{ aba() === "ATIVOS" ? "nenhum envio em andamento." : "nenhum envio concluído ainda." }}
-      </p>
-    }
-  </section>
+      </section>
+    </div></app-estado-lista
+  >
 </div>
 
 @if (modalAberto()) {

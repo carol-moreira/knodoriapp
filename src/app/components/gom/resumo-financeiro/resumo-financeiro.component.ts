@@ -4,40 +4,27 @@ import {
   CreditCard,
   PackageSearch,
   Send,
-  TrendingUp,
+  Truck,
   Wallet,
   type LucideIconData,
 } from "lucide-angular";
+import type { ResumoGom } from "@/lib/financeiro-types";
 import { ITEM_META, etapaMercari, type ItemKey, type SolicitacaoGOM } from "@/lib/gom-types";
 import { IconDirective } from "@/shared/icon.directive";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
-// ---------------------------------------------------------------------------
-// Derivação financeira (calculada, não hardcoded)
-// 🔌 Em produção, receber via GET /api/gom/:id/financeiro
-// ---------------------------------------------------------------------------
-
-function calcularResumo(sols: SolicitacaoGOM[]) {
-  // Pagos = qualquer pedido que já passou do pagamento
-  const comprados = sols.filter((s) => etapaMercari(s.status) >= etapaMercari("PAGO"));
-  const aguardando = sols.filter((s) => s.status === "AGUARDANDO_PAGAMENTO");
-  const pendentes = sols.filter((s) => s.status === "PENDENTE");
-
-  const totalCaixa = comprados.reduce((sum, s) => sum + s.valorBrl, 0);
-  const aReceber = aguardando.reduce((sum, s) => sum + s.valorBrl, 0);
-  const emAnalise = pendentes.reduce((sum, s) => sum + s.valorBrl, 0);
-
-  // Lucro estimado: markup médio de ~12% sobre o volume já confirmado
-  // 🔌 Em produção: sum dos acréscimos por item calculados pelo PainelTaxas
-  const lucroEstimado = (totalCaixa + aReceber) * 0.12;
-
-  const pipeline = {
-    pendente: pendentes.length,
-    aguardandoPagamento: aguardando.length,
-    comprado: comprados.length,
+/** Quantidade e valor dos pedidos mercari em cada fase do pagamento. */
+function calcularPipeline(sols: SolicitacaoGOM[]) {
+  const fase = (lista: SolicitacaoGOM[]) => ({
+    qtd: lista.length,
+    valor: lista.reduce((t, s) => t + s.valorBrl, 0),
+  });
+  return {
+    pendente: fase(sols.filter((s) => s.status === "PENDENTE")),
+    aguardandoPagamento: fase(sols.filter((s) => s.status === "AGUARDANDO_PAGAMENTO")),
+    comprado: fase(sols.filter((s) => etapaMercari(s.status) >= etapaMercari("PAGO"))),
     total: sols.length,
   };
-
-  return { totalCaixa, aReceber, emAnalise, lucroEstimado, pipeline };
 }
 
 type Accent = "emerald" | "blue" | "primary" | "neutral";
@@ -80,13 +67,13 @@ function fmtDate(iso: string) {
 
 @Component({
   selector: "app-resumo-financeiro",
-  imports: [IconDirective],
+  imports: [LinkPerfilComponent, IconDirective],
   templateUrl: "./resumo-financeiro.component.html",
   styleUrl: "./resumo-financeiro.component.scss",
 })
 export class ResumoFinanceiroComponent {
   readonly solicitacoes = input.required<SolicitacaoGOM[]>();
-  readonly cegsAbertas = input.required<number>();
+  readonly totais = input.required<ResumoGom>();
   /** Quando false, mostra o selo "Aguardando" no lugar do botão "Liberar". */
   readonly podeLiberar = input(true);
   readonly liberarPagamento = output<string>();
@@ -95,19 +82,21 @@ export class ResumoFinanceiroComponent {
   protected readonly brl = brl;
   protected readonly fmtDate = fmtDate;
 
-  protected readonly resumo = computed(() => calcularResumo(this.solicitacoes()));
+  protected readonly pipeline = computed(() => calcularPipeline(this.solicitacoes()));
   protected readonly aguardando = computed(() =>
     this.solicitacoes().filter((s) => s.status === "AGUARDANDO_PAGAMENTO"),
   );
 
   protected readonly cards = computed<FinCard[]>(() => {
-    const { totalCaixa, aReceber, lucroEstimado } = this.resumo();
+    const t = this.totais();
+    const recebido = t.recebidoItens + t.recebidoFretes;
+    const aReceber = t.aReceberItens + t.aReceberFretes;
     return [
       {
         icon: Wallet,
-        label: "total em caixa",
-        value: brl(totalCaixa),
-        sub: "pedidos confirmados",
+        label: "total recebido",
+        value: brl(recebido),
+        sub: "itens, fretes e taxas pagos",
         accent: "emerald",
         alert: false,
       },
@@ -115,23 +104,23 @@ export class ResumoFinanceiroComponent {
         icon: CreditCard,
         label: "a receber",
         value: brl(aReceber),
-        sub: "aguardando pagamento",
+        sub: `itens ${brl(t.aReceberItens)}`,
         accent: "blue",
         alert: aReceber > 0,
       },
       {
-        icon: TrendingUp,
-        label: "lucro estimado",
-        value: brl(lucroEstimado),
-        sub: "markup sobre confirmados",
+        icon: Truck,
+        label: "fretes e taxas em aberto",
+        value: brl(t.aReceberFretes),
+        sub: `${brl(t.recebidoFretes)} já recebidos`,
         accent: "primary",
         alert: false,
       },
       {
         icon: PackageSearch,
         label: "CEGs abertas",
-        value: String(this.cegsAbertas()),
-        sub: "grupos em andamento",
+        value: String(t.cegsAbertas),
+        sub: "recebendo itens",
         accent: "neutral",
         alert: false,
       },
@@ -139,25 +128,25 @@ export class ResumoFinanceiroComponent {
   });
 
   protected readonly pipelineRows = computed<PipelineRow[]>(() => {
-    const p = this.resumo().pipeline;
+    const p = this.pipeline();
     return [
       {
         label: "pendentes",
-        count: p.pendente,
+        count: p.pendente.qtd,
         color: "bg-amber-400",
         textColor: "text-amber-700",
         bgColor: "bg-amber-50",
       },
       {
         label: "aguardando pagamento",
-        count: p.aguardandoPagamento,
+        count: p.aguardandoPagamento.qtd,
         color: "bg-blue-400",
         textColor: "text-blue-700",
         bgColor: "bg-blue-50",
       },
       {
         label: "pagos",
-        count: p.comprado,
+        count: p.comprado.qtd,
         color: "bg-lime-500",
         textColor: "text-lime-700",
         bgColor: "bg-lime-50",
@@ -174,7 +163,7 @@ export class ResumoFinanceiroComponent {
   }
 
   protected pct(count: number): number {
-    const total = this.resumo().pipeline.total;
+    const total = this.pipeline().total;
     return total > 0 ? (count / total) * 100 : 0;
   }
 

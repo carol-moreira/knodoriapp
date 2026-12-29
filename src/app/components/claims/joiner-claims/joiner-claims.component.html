@@ -64,7 +64,7 @@
         [cegId]="ceg.id"
         [meuId]="auth.user()?.id ?? ''"
         [modoJoiner]="true"
-        (enviado)="enviar($event)"
+        [enviar]="enviar"
       />
 
       <!-- Meus claims (telas menores) -->
@@ -84,6 +84,18 @@
                 ({{ m.posicao }}º)
               }
             </span>
+            @if (m.claim.status === "CONFIRMADO" && m.item; as item) {
+              @if (item.pagamento === "PENDENTE") {
+                <button
+                  type="button"
+                  (click)="enviarComprovante(item)"
+                  class="flex shrink-0 items-center gap-1 rounded-pill bg-primary px-3 py-1 text-[11px] font-semibold text-primary-foreground"
+                >
+                  <svg [appIcon]="icons.Receipt" class="h-3 w-3"></svg>
+                  {{ item.comprovantes?.length ? "outro comprovante" : "pagar" }} #{{ item.codigo }}
+                </button>
+              }
+            }
           }
         </div>
       }
@@ -98,7 +110,9 @@
               <svg [appIcon]="icons.IdCard" class="h-3.5 w-3.5"></svg>
               seus claims saem com
             </p>
-            <p class="text-xs font-semibold">{{ p.nome }} · {{ p.username }}</p>
+            <p class="text-xs font-semibold">
+              {{ p.nome }} · <app-link-perfil [username]="p.username" />
+            </p>
             <p class="text-[11px] text-muted-foreground">
               {{ p.telefone ?? "sem whatsapp — adicione no seu perfil" }}
             </p>

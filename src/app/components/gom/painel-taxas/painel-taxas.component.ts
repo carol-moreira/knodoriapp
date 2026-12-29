@@ -1,12 +1,9 @@
-import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
+import { Component, computed, inject, linkedSignal, signal } from "@angular/core";
 import { CheckCircle2, Info, RefreshCw, Save } from "lucide-angular";
-import {
-  CONFIG_TAXAS_DEFAULT,
-  ITEM_META,
-  type ConfigTaxasGOM,
-  type ItemKey,
-} from "@/lib/gom-types";
-import { AssinaturaService } from "@/services/assinatura.service";
+import { ITEM_META, type ConfigTaxasGOM, type ItemKey } from "@/lib/gom-types";
+import { ApiService } from "@/services/api.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
@@ -16,7 +13,7 @@ import { inputValue } from "@/shared/dom";
 // BRL = ((JPY + acrescimoBaseJpy) * fatorIdrJpy * taxaIdrBrl) * (1 + spreadWise/100) + markup
 // ---------------------------------------------------------------------------
 
-export function calcularValorBrl(
+function calcularValorBrl(
   valorJpy: number,
   config: ConfigTaxasGOM,
   itens: Partial<Record<ItemKey, number>> = {},
@@ -29,6 +26,16 @@ export function calcularValorBrl(
   );
   return comSpread + markupTotal;
 }
+
+const ZERADAS: ConfigTaxasGOM = {
+  spreadWise: 0,
+  taxaIdrBrl: 0,
+  fatorIdrJpy: 0,
+  acrescimoBaseJpy: 0,
+  markupItens: Object.fromEntries(
+    Object.keys(ITEM_META).map((k) => [k, 0]),
+  ) as ConfigTaxasGOM["markupItens"],
+};
 
 type NumericField = Exclude<keyof ConfigTaxasGOM, "markupItens">;
 
@@ -80,24 +87,28 @@ const CAMBIO_FIELDS: NumberFieldDef[] = [
 
 @Component({
   selector: "app-painel-taxas",
-  imports: [IconDirective, NumberValueDirective],
+  imports: [EstadoListaComponent, IconDirective, NumberValueDirective],
   templateUrl: "./painel-taxas.component.html",
   styleUrl: "./painel-taxas.component.scss",
 })
 export class PainelTaxasComponent {
-  private readonly assinatura = inject(AssinaturaService);
+  private readonly api = inject(ApiService);
+  private readonly avisos = inject(AvisosService);
 
-  readonly config = input<ConfigTaxasGOM>(CONFIG_TAXAS_DEFAULT);
-  /** Persistência opcional; sem ela, simula a chamada à API. */
-  readonly onSave = input<((config: ConfigTaxasGOM) => Promise<void>) | undefined>(undefined);
+  /** Taxas salvas e as padrão, para "restaurar". Só a equipe da comunidade recebe. */
+  protected readonly taxas = this.api.recurso(
+    "/api/comunidade/taxas",
+    { config: ZERADAS, padrao: ZERADAS },
+    { roles: ["GOM"] },
+  );
 
   protected readonly icons = { CheckCircle2, Info, RefreshCw, Save };
   protected readonly cambioFields = CAMBIO_FIELDS;
   protected readonly itemKeys = Object.keys(ITEM_META) as ItemKey[];
   protected readonly ITEM_META = ITEM_META;
 
-  /** Estado editável do formulário (inicia com o input `config`). */
-  protected readonly form = linkedSignal<ConfigTaxasGOM>(() => this.config());
+  /** Estado editável do formulário (inicia com o que está salvo). */
+  protected readonly form = linkedSignal<ConfigTaxasGOM>(() => this.taxas.valor().config);
   protected readonly saving = signal(false);
   protected readonly saved = signal(false);
 
@@ -135,25 +146,19 @@ export class PainelTaxasComponent {
   }
 
   protected async handleSave(): Promise<void> {
+    if (this.saving()) return;
     this.saving.set(true);
-    try {
-      const onSave = this.onSave();
-      if (onSave) {
-        await onSave(this.form());
-      } else {
-        // 🔌 substituir por: await fetch(`/api/gom/${gomId}/config-taxas`, { method: "PUT", body: JSON.stringify(config) })
-        await new Promise((r) => setTimeout(r, 700));
-      }
-      this.assinatura.assinar("TAXAS", "salvou a configuração de taxas e câmbio");
-      this.saved.set(true);
-      setTimeout(() => this.saved.set(false), 3000);
-    } finally {
-      this.saving.set(false);
-    }
+    const ok = await this.avisos.tentar(
+      this.api.put("/api/comunidade/taxas", this.form(), [this.taxas]),
+    );
+    this.saving.set(false);
+    if (!ok) return;
+    this.saved.set(true);
+    setTimeout(() => this.saved.set(false), 3000);
   }
 
   protected handleReset(): void {
-    this.form.set(CONFIG_TAXAS_DEFAULT);
+    this.form.set(this.taxas.valor().padrao);
     this.saved.set(false);
   }
 }

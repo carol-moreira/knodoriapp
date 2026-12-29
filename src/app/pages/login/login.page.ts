@@ -1,6 +1,6 @@
 import { Component, effect, inject } from "@angular/core";
 import { Router } from "@angular/router";
-import { dashboardForRole } from "@/lib/auth";
+import { ROTA_INICIO } from "@/lib/auth";
 import { AuthService } from "@/services/auth.service";
 import { AuthScreenComponent } from "@/components/auth/auth-screen/auth-screen.component";
 
@@ -35,7 +35,7 @@ export class LoginPage {
     if (this.auth.needsOnboarding()) {
       void this.router.navigateByUrl("/onboarding", { replaceUrl: true });
     } else {
-      void this.router.navigateByUrl(dashboardForRole(user.role), { replaceUrl: true });
+      void this.router.navigateByUrl(ROTA_INICIO, { replaceUrl: true });
     }
   }
 }

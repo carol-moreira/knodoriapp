@@ -17,8 +17,11 @@ import {
 } from "lucide-angular";
 import { ITEM_META, type ItemKey, type SolicitacaoGOM } from "@/lib/gom-types";
 import { AuthService } from "@/services/auth.service";
-import { CegsService } from "@/services/cegs.service";
+import { ExtratoService } from "@/services/extrato.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
+import { CadastrarComunidadeComponent } from "@/components/joiner/cadastrar-comunidade/cadastrar-comunidade.component";
+import { EntrarComunidadeComponent } from "@/components/joiner/entrar-comunidade/entrar-comunidade.component";
+import { ComunidadeService } from "@/services/comunidade.service";
 import { IconDirective } from "@/shared/icon.directive";
 
 /** Preferência "esconder valores" da tela inicial, lembrada entre visitas. */
@@ -66,14 +69,20 @@ function lerOcultarValores(): boolean {
 
 @Component({
   selector: "app-joiner-dashboard",
-  imports: [IconDirective, RouterLink],
+  imports: [CadastrarComunidadeComponent, EntrarComunidadeComponent, IconDirective, RouterLink],
   templateUrl: "./joiner-dashboard.component.html",
   styleUrl: "./joiner-dashboard.component.scss",
 })
 export class JoinerDashboardComponent {
   protected readonly auth = inject(AuthService);
   private readonly pedidos = inject(PedidosMercariService);
-  private readonly cegs = inject(CegsService);
+  private readonly extrato = inject(ExtratoService);
+  private readonly comunidade = inject(ComunidadeService);
+
+  protected readonly semComunidade = computed(
+    () =>
+      this.comunidade.recursoMinhas.estado() === "pronto" && this.comunidade.minhas().length === 0,
+  );
 
   protected readonly icons = { ChevronRight, CreditCard, Eye, EyeOff, Gem, Package, Truck };
 
@@ -96,17 +105,9 @@ export class JoinerDashboardComponent {
 
   protected readonly metricCards = computed<MetricCard[]>(() => {
     const pedidos = this.meusPedidos();
-    const userId = this.auth.user()?.id ?? "";
     const ativos = pedidos.filter((s) => s.status !== "ENVIO_LIBERADO").length;
     const aguardando = this.pagamentosAguardando().length;
     const finalizados = pedidos.length - ativos;
-    // Pedidos + frete/taxas de cada caixa em que a joiner tem itens
-    const caixas = new Set(pedidos.map((s) => s.cegId).filter((id): id is string => !!id));
-    const fretes = [...caixas].reduce(
-      (t, id) => t + (this.cegs.porId(id)?.cobranca?.porJoiner[userId] ?? 0),
-      0,
-    );
-    const total = pedidos.reduce((t, s) => t + s.valorBrl, 0) + fretes;
 
     return [
       {
@@ -114,7 +115,7 @@ export class JoinerDashboardComponent {
         label: "ativos",
         value: String(ativos),
         money: false,
-        to: "/joiner/compras",
+        to: "/compras",
         accent: "primary",
         alert: false,
         small: false,
@@ -124,7 +125,7 @@ export class JoinerDashboardComponent {
         label: "aguardando PIX",
         value: String(aguardando),
         money: false,
-        to: "/joiner/compras",
+        to: "/compras",
         accent: aguardando > 0 ? "blue" : "neutral",
         alert: aguardando > 0,
         small: false,
@@ -134,7 +135,7 @@ export class JoinerDashboardComponent {
         label: "finalizados",
         value: String(finalizados),
         money: false,
-        to: "/joiner/extrato",
+        to: "/extrato",
         accent: "emerald",
         alert: false,
         small: false,
@@ -142,9 +143,9 @@ export class JoinerDashboardComponent {
       {
         icon: TrendingUp,
         label: "total movimentado",
-        value: brl(total),
+        value: brl(this.extrato.totalPago()),
         money: true,
-        to: "/joiner/extrato",
+        to: "/extrato",
         accent: "neutral",
         alert: false,
         small: true,
@@ -157,7 +158,7 @@ export class JoinerDashboardComponent {
       icon: ShoppingBag,
       label: "minhas compras",
       desc: "pedidos em andamento",
-      to: "/joiner/compras",
+      to: "/compras",
     },
     {
       icon: Calculator,
@@ -169,9 +170,9 @@ export class JoinerDashboardComponent {
       icon: MessageCircle,
       label: "mensagens",
       desc: "fale com a sua GOM",
-      to: "/joiner/mensagens",
+      to: "/mensagens",
     },
-    { icon: FileText, label: "extrato", desc: "histórico e pendências", to: "/joiner/extrato" },
+    { icon: FileText, label: "extrato", desc: "histórico e pendências", to: "/extrato" },
   ];
 
   constructor() {

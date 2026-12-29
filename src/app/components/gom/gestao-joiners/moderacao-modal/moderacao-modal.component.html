@@ -6,7 +6,9 @@
   <div class="flex items-center justify-between border-b border-border/60 px-5 py-4">
     <div>
       <h2 class="text-sm font-bold">solicitar ao admin</h2>
-      <p class="text-[11px] text-muted-foreground">{{ joiner().nome }} · {{ joiner().username }}</p>
+      <p class="text-[11px] text-muted-foreground">
+        {{ joiner().nome }} · <app-link-perfil [username]="joiner().username" />
+      </p>
     </div>
     <button
       type="button"
@@ -77,7 +79,7 @@
       </button>
       <button
         type="submit"
-        [disabled]="faltam() > 0"
+        [disabled]="faltam() > 0 || enviando()"
         class="h-11 flex-1 rounded-2xl bg-destructive text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
       >
         enviar solicitação

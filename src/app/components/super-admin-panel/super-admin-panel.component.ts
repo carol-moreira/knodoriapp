@@ -2,7 +2,8 @@
 // SUPER ADMIN PANEL — Gerenciamento Global do Sistema
 // Sidebar + Cards de métricas + DataTable global de usuários
 // =====================================================================
-import { Component, computed, signal } from "@angular/core";
+import { Component, computed, inject, signal } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import {
   Ban,
   Eye,
@@ -17,79 +18,20 @@ import {
   Users,
   X,
 } from "lucide-angular";
+import type { GlobalUser } from "@/lib/admin-types";
+import { ApiService } from "@/services/api.service";
+import { UsuariosService } from "@/services/usuarios.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
+import { fmtDate } from "../admin/controle-usuarios/controle-usuarios.model";
+import { AvatarComponent } from "@/shared/avatar/avatar.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 
 type Role = "GOM" | "JOINER";
-type Status = "ATIVO" | "SUSPENSO";
-
-type GlobalUser = {
-  id: string;
-  username: string;
-  nome: string;
-  role: Role;
-  status: Status;
-  cadastro: string;
-  ultimaAtividade: string;
-  cegs: { id: string; nome: string; status: string }[];
-};
-
-// 🔌 LÓGICA DE NEGÓCIO: substituir por fetch("/api/admin/users")
-const MOCK_USERS: GlobalUser[] = [
-  {
-    id: "u1",
-    username: "knodori",
-    nome: "Knodori Lee",
-    role: "GOM",
-    status: "ATIVO",
-    cadastro: "12/01/2025",
-    ultimaAtividade: "há 2h",
-    cegs: [
-      { id: "c1", nome: "TWICE · With YOU-th", status: "EM_COMPRA" },
-      { id: "c2", nome: "ATEEZ · GOLDEN HOUR", status: "FINALIZADA" },
-    ],
-  },
-  {
-    id: "u2",
-    username: "cherrygom",
-    nome: "Marina Souza",
-    role: "GOM",
-    status: "ATIVO",
-    cadastro: "03/11/2024",
-    ultimaAtividade: "há 5min",
-    cegs: [{ id: "c3", nome: "LE SSERAFIM · Easy", status: "TRANSITO" }],
-  },
-  {
-    id: "u3",
-    username: "miniheart",
-    nome: "Bia Costa",
-    role: "JOINER",
-    status: "ATIVO",
-    cadastro: "20/02/2025",
-    ultimaAtividade: "há 1d",
-    cegs: [{ id: "c4", nome: "NewJeans · Bunnies", status: "CHEGOU_BR" }],
-  },
-  {
-    id: "u4",
-    username: "chuusoft",
-    nome: "Letícia Park",
-    role: "JOINER",
-    status: "SUSPENSO",
-    cadastro: "08/05/2024",
-    ultimaAtividade: "há 32d",
-    cegs: [],
-  },
-  {
-    id: "u5",
-    username: "bunbun",
-    nome: "Ana Reis",
-    role: "JOINER",
-    status: "ATIVO",
-    cadastro: "15/03/2025",
-    ultimaAtividade: "há 4h",
-    cegs: [{ id: "c5", nome: "Stray Kids · ATE", status: "ABERTA" }],
-  },
-];
+type CegDaPessoa = Awaited<ReturnType<UsuariosService["cegsDe"]>>[number];
 
 const SIDEBAR = [
   { id: "dashboard", label: "dashboard", icon: LayoutDashboard },
@@ -105,21 +47,36 @@ type RoleFilter = Role | "ALL";
 
 @Component({
   selector: "app-super-admin-panel",
-  imports: [IconDirective],
+  imports: [RouterLink, EstadoListaComponent, LinkPerfilComponent, AvatarComponent, IconDirective],
   templateUrl: "./super-admin-panel.component.html",
   styleUrl: "./super-admin-panel.component.scss",
 })
 export class SuperAdminPanelComponent {
+  protected readonly usuarios = inject(UsuariosService);
+  private readonly avisos = inject(AvisosService);
+  private readonly confirm = inject(ConfirmService);
+  protected readonly sistema = inject(ApiService).recurso(
+    "/api/admin/sistema",
+    { cegsAtivas: 0 },
+    { roles: ["ADMIN"] },
+  );
+  protected readonly fmtDate = fmtDate;
+
   protected readonly icons = { Ban, Eye, Globe2, Plus, RotateCcw, Search, UserCog, Users, X };
   protected readonly sidebar = SIDEBAR;
   protected readonly roleFilters: RoleFilter[] = ["ALL", "GOM", "JOINER"];
   protected readonly val = inputValue;
 
   protected readonly active = signal<SidebarId>("dashboard");
-  protected readonly users = signal<GlobalUser[]>(MOCK_USERS);
+  /** Contas de admin ficam só em /usuarios. */
+  protected readonly users = computed(() =>
+    this.usuarios.usuarios().filter((u) => u.role !== "ADMIN"),
+  );
   protected readonly q = signal("");
   protected readonly roleFilter = signal<RoleFilter>("ALL");
   protected readonly selected = signal<GlobalUser | null>(null);
+  /** CEGs da pessoa aberta no modal; null enquanto carrega. */
+  protected readonly cegs = signal<CegDaPessoa[] | null>(null);
 
   // Filtra a tabela conforme a sessão do menu lateral
   protected readonly filtered = computed(() => {
@@ -151,26 +108,32 @@ export class SuperAdminPanelComponent {
       {
         icon: Globe2,
         label: "CEGs ativas (global)",
-        // Mock: CEGs ativas globais
-        value: users.reduce(
-          (s, u) => s + u.cegs.filter((c) => c.status !== "FINALIZADA").length,
-          0,
-        ),
+        value: this.sistema.valor().cegsAtivas,
       },
     ];
   });
 
-  // 🔌 LÓGICA DE NEGÓCIO: PATCH /api/admin/users/:id/status
-  protected toggleStatus(id: string): void {
-    this.users.update((prev) =>
-      prev.map((u) =>
-        u.id === id ? { ...u, status: u.status === "ATIVO" ? "SUSPENSO" : "ATIVO" } : u,
-      ),
+  protected async verCegs(u: GlobalUser): Promise<void> {
+    this.cegs.set(null);
+    this.selected.set(u);
+    const ok = await this.avisos.tentar(
+      this.usuarios.cegsDe(u.id).then((c) => this.selected() === u && this.cegs.set(c)),
     );
+    if (!ok) this.selected.set(null);
   }
 
-  protected initials(username: string): string {
-    return username.slice(0, 2).toUpperCase();
+  protected async toggleStatus(u: GlobalUser): Promise<void> {
+    const suspender = u.status === "ATIVO";
+    if (suspender) {
+      const ok = await this.confirm.confirmar({
+        titulo: `suspender ${u.nome}?`,
+        mensagem: `${u.username} perde o acesso ao app até ser reativada.`,
+        confirmar: "suspender",
+        icone: Ban,
+      });
+      if (!ok) return;
+    }
+    await this.avisos.tentar(this.usuarios.alterarStatus(u.id, suspender ? "SUSPENSO" : "ATIVO"));
   }
 
   protected sidebarClass(id: SidebarId): string {

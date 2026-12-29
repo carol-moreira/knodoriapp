@@ -1,0 +1,8 @@
+:host {
+  display: block;
+}
+
+// Sem pedidos não ocupa o espaço entre os cards
+:host(:empty) {
+  display: none;
+}

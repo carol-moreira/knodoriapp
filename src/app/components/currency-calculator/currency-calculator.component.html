@@ -18,7 +18,7 @@
 } @else {
   <div class="mx-auto max-w-2xl">
     <header class="mb-6 text-center">
-      <p class="cozy-pill bg-primary/10 text-primary inline-block">✿ portal joiner</p>
+      <p class="cozy-pill bg-primary/10 text-primary inline-block">✿ mercari</p>
       <h1 class="mt-3 text-3xl font-bold">solicitar compra mercari</h1>
       <p class="mt-2 text-sm text-muted-foreground">
         cole o link e informe os itens que compõem o anúncio para calcularmos tudo.
@@ -28,6 +28,25 @@
     <form (submit)="handleSubmit($event)" class="cozy-card silver-surface p-8 space-y-8">
       <!-- Bloco 1: Links e Valores -->
       <div class="space-y-4">
+        @if (podePedir() && comunidades().length > 1) {
+          <div>
+            <label
+              for="calc-comunidade"
+              class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+            >
+              comunidade
+            </label>
+            <select
+              id="calc-comunidade"
+              (change)="onComunidade($event)"
+              class="mt-2 w-full rounded-2xl border border-border bg-card px-4 py-4 text-sm outline-none focus:border-primary"
+            >
+              @for (c of comunidades(); track c.id) {
+                <option [value]="c.id" [selected]="c.id === comunidadeId()">{{ c.nome }}</option>
+              }
+            </select>
+          </div>
+        }
         <div>
           <label
             class="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1"
@@ -36,7 +55,7 @@
           </label>
           <input
             type="url"
-            required
+            [required]="podePedir()"
             [value]="linkMercari()"
             (input)="linkMercari.set(val($event))"
             placeholder="https://jp.mercari.com/item/..."
@@ -73,7 +92,7 @@
         <div class="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
           @for (entry of itemEntries; track entry[0]; let index = $index) {
             <div [class]="itemRowClass(entry[0], index)">
-              <span [class]="itemLabelClass(entry[0])">{{ entry[1].label }}</span>
+              <span [class]="itemLabelClass(entry[0])">{{ entry[1] }}</span>
 
               <div
                 class="flex items-center gap-3 bg-background rounded-xl border border-border p-1 shadow-sm"
@@ -124,10 +143,8 @@
               (change)="onParcelasChange($event)"
               class="w-full rounded-2xl border border-border bg-card py-4 px-4 text-sm font-medium outline-none cursor-pointer"
             >
-              @for (op of parcelasOpcoes; track op.value) {
-                <option [value]="op.value" [selected]="op.value === parcelas()">
-                  {{ op.label }}
-                </option>
+              @for (op of parcelasOpcoes; track op) {
+                <option [value]="op" [selected]="op === parcelas()">{{ op }}x</option>
               }
             </select>
           </div>
@@ -139,14 +156,16 @@
         <button
           type="button"
           (click)="handleSimularCotacao()"
+          [disabled]="carregando()"
           class="w-full inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-primary/40 bg-card py-3.5 text-sm font-bold text-primary transition hover:bg-primary/5 active:scale-[0.99]"
         >
-          <svg [appIcon]="icons.Calculator" class="h-4 w-4"></svg> simular cotação
+          <svg [appIcon]="icons.Calculator" class="h-4 w-4"></svg>
+          {{ carregando() ? "aguarde…" : "simular cotação" }}
         </button>
       </div>
 
       <!-- Bloco 4: Resultado -->
-      @if (simulado()) {
+      @if (opcao(); as o) {
         <div class="space-y-3 animate-in fade-in slide-in-from-top-4 duration-300">
           <div class="rounded-3xl bg-primary p-6 text-primary-foreground shadow-lg">
             <div
@@ -155,11 +174,11 @@
               <svg [appIcon]="icons.ShoppingBag" class="h-4 w-4"></svg> total do seu pedido
             </div>
             <div class="mt-3 flex items-baseline gap-2">
-              <span class="text-5xl font-bold">{{ brl(calculo().valorFinalBrl) }}</span>
+              <span class="text-5xl font-bold">{{ centsToDisplay(o.totalCents) }}</span>
             </div>
             @if (formaPagamento() === "cartao") {
               <p class="mt-2 text-xs opacity-90 font-medium">
-                ou em {{ parcelas() }}x de {{ brl(calculo().valorParcela) }}
+                ou em {{ parcelas() }}x de {{ centsToDisplay(o.parcelaCents) }}
               </p>
             }
           </div>
@@ -177,10 +196,16 @@
         </div>
       }
 
+      @if (erro()) {
+        <p role="alert" class="text-center text-xs font-medium text-destructive">{{ erro() }}</p>
+      }
+
       <!-- Botão de Envio -->
-      <button type="submit" [disabled]="!simulado()" [class]="submitClass()">
-        enviar solicitação de compra <svg [appIcon]="icons.ArrowRight" class="h-4 w-4"></svg>
-      </button>
+      @if (podePedir()) {
+        <button type="submit" [disabled]="!simulado() || carregando()" [class]="submitClass()">
+          enviar solicitação de compra <svg [appIcon]="icons.ArrowRight" class="h-4 w-4"></svg>
+        </button>
+      }
     </form>
   </div>
 }

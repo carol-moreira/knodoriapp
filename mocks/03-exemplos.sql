@@ -1,0 +1,90 @@
+-- =====================================================================
+-- Dados de exemplo das telas — SÓ NO BANCO LOCAL. Nunca rode com --remote.
+--
+--   npm run mocks
+--
+-- Rode depois de 01-base.sql e 02-contas.sql. Pode ser rodado mais de
+-- uma vez: o que já existe não é alterado.
+-- =====================================================================
+
+-- ── CEGs, itens, banco, agenda e novidades ────────────────────────────
+INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, loja, prazo, status, moeda, atualizado_por_id, atualizado_em) VALUES
+ ('ceg_e2', 'CEG-002', 'com_01', 'spring box ktown4u',  'Ktown4u', date('now','+20 days'), 'ABERTA',    'USD', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+ ('ceg_e3', 'CEG-003', 'com_01', 'wts álbuns dopamine', 'Mercari', date('now','+5 days'),  'EM_COMPRA', 'JPY', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+ ('ceg_e4', 'CEG-004', 'com_01', 'haul golden hour',    'Mercari', date('now','-20 days'), 'CHEGOU_BR', 'JPY', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+
+INSERT OR IGNORE INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria, notas, atualizado_por_id, atualizado_em) VALUES
+ ('bi_e1', 'ITM-0001', 'com_01', 'pc sunghoon',       2990, 'photocard', NULL, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+ ('bi_e2', 'ITM-0002', 'com_01', 'keyring moon',      2500, 'pequeno',   NULL, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+ ('bi_e3', 'ITM-0003', 'com_01', 'álbum orange blood', 8990, 'album',    'versão ksana, sem pc', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+
+INSERT OR IGNORE INTO ceg_items (id, ceg_id, codigo, banco_id, nome, valor_cents, avaria, avaria_nota) VALUES
+ ('it_e21', 'ceg_e2', '01', NULL,    'pc sunoo weverse', 3400, 0, NULL),
+ ('it_e22', 'ceg_e2', '02', 'bi_e1', 'pc sunghoon',      2990, 0, NULL),
+ ('it_e23', 'ceg_e2', '03', NULL,    'postcard set',     1800, 1, 'canto amassado'),
+ ('it_e41', 'ceg_e4', 'A1', NULL,    'pc jake lucky draw', 4200, 0, NULL);
+
+INSERT OR IGNORE INTO ceg_schedules (ceg_id, abre_em, aviso_minutos, aviso_enviado, abertura_enviada, por_id, atualizado_em) VALUES
+ ('ceg_e2', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hour'), 15, 1, 1, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+
+INSERT OR IGNORE INTO claim_mensagens (id, ceg_id, autor_id, autor_username, texto, data, tipo) VALUES
+ ('msg_e1', 'ceg_e2', 'j2', '@bunbun', '01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-50 minutes'), 'CLAIM'),
+ ('msg_e4', 'ceg_e4', 'j1', '@miniheart', 'A1', strftime('%Y-%m-%dT%H:%M:%fZ','now','-40 days'), 'CLAIM');
+INSERT OR IGNORE INTO claims (id, ceg_id, item_id, mensagem_id, joiner_id, joiner_nome, joiner_username, joiner_telefone, criado_em, seq, status, decidido_em, decidido_por_id) VALUES
+ ('clm_e1', 'ceg_e2', 'it_e21', 'msg_e1', 'j2', 'Ana Reis', '@bunbun', '(21) 99123-4567', strftime('%Y-%m-%dT%H:%M:%fZ','now','-50 minutes'), 1, 'PENDENTE', NULL, NULL),
+ ('clm_e4', 'ceg_e4', 'it_e41', 'msg_e4', 'j1', 'Bia Costa', '@miniheart', NULL, strftime('%Y-%m-%dT%H:%M:%fZ','now','-40 days'), 1, 'CONFIRMADO', strftime('%Y-%m-%dT%H:%M:%fZ','now','-39 days'), 'usr_gom_01');
+UPDATE ceg_items SET status = 'RESERVADO' WHERE id = 'it_e21' AND status = 'DISPONIVEL'
+  AND EXISTS (SELECT 1 FROM claims WHERE id = 'clm_e1' AND status = 'PENDENTE');
+UPDATE ceg_items SET status = 'CONFIRMADO', claim_id = 'clm_e4', pagamento = 'PAGO'
+ WHERE id = 'it_e41' AND status = 'DISPONIVEL';
+
+INSERT OR IGNORE INTO ceg_posts (id, ceg_id, tipo, texto, autor, data, por_id) VALUES
+ ('post_e1', 'ceg_e4', 'COMUNICADO', 'chegou tudo! 📦 podem pedir o envio nacional.', '@knodori_gom', strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 days'), 'usr_gom_01'),
+ ('post_e2', 'ceg_01', 'AVISO', 'o prazo de pagamento dos claims confirmados é sexta!', '@knodori_gom', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), 'usr_gom_01');
+
+INSERT OR IGNORE INTO ceg_pagamentos (id, ceg_id, joiner_id, valor_total_cents, valor_pago_cents, status, data_vencimento) VALUES
+ ('pag_e1', 'ceg_e3', 'j1', 9000, 0, 'PENDENTE', date('now','+10 days')),
+ ('pag_e2', 'ceg_e3', 'j3', 4500, 0, 'PENDENTE', date('now','+10 days'));
+
+-- ── Pedidos mercari, caixas, cobrança e repasse ───────────────────────
+INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, tipo, nome, loja, prazo, status, moeda, atualizado_por_id, atualizado_em) VALUES
+ ('ceg_x1', 'CEG-901', 'com_01', 'CAIXA_MERCARI', 'caixa mercari 1', 'Mercari', date('now','-15 days'), 'FINALIZADA', 'JPY', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-5 days')),
+ ('ceg_x2', 'CEG-902', 'com_01', 'CAIXA_MERCARI', 'caixa mercari 2', 'Mercari', date('now','+2 days'),  'ABERTA',     'JPY', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'));
+
+INSERT OR IGNORE INTO pedidos_mercari (id, comunidade_id, joiner_id, link_mercari, valor_jpy, valor_brl_cents, forma_pagamento, parcelas, status, data_solicitacao, ceg_id, atualizado_por_id, atualizado_em) VALUES
+ ('req_e1', 'com_01', 'j1', 'https://jp.mercari.com/item/m10000000001', 2200, 9403,  'pix',    1, 'PENDENTE',             strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'),   NULL,     'j1', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day')),
+ ('req_e2', 'com_01', 'j2', 'https://jp.mercari.com/item/m10000000002', 3800, 15923, 'pix',    1, 'AGUARDANDO_PAGAMENTO', strftime('%Y-%m-%dT%H:%M:%fZ','now','-4 days'),  NULL,     'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 days')),
+ ('req_e3', 'com_01', 'j1', 'https://jp.mercari.com/item/m10000000003', 5000, 20250, 'pix',    1, 'COMPRADO',             strftime('%Y-%m-%dT%H:%M:%fZ','now','-9 days'),  'ceg_x2', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days')),
+ ('req_e4', 'com_01', 'j3', 'https://jp.mercari.com/item/m10000000004', 1500, 6380,  'pix',    1, 'NA_WAREHOUSE',         strftime('%Y-%m-%dT%H:%M:%fZ','now','-12 days'), 'ceg_x2', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days')),
+ ('req_e5', 'com_01', 'j1', 'https://jp.mercari.com/item/m10000000005', 7000, 28000, 'pix',    1, 'ENVIO_LIBERADO',       strftime('%Y-%m-%dT%H:%M:%fZ','now','-60 days'), 'ceg_x1', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-5 days')),
+ ('req_e6', 'com_01', 'j2', 'https://jp.mercari.com/item/m10000000006', 2600, 10845, 'pix',    1, 'ENVIO_LIBERADO',       strftime('%Y-%m-%dT%H:%M:%fZ','now','-58 days'), 'ceg_x1', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-5 days'));
+INSERT OR IGNORE INTO pedido_mercari_itens (pedido_id, item_key, quantidade) VALUES
+ ('req_e1','photocard',2), ('req_e2','album',1), ('req_e3','photocard',3), ('req_e3','adesivo',1),
+ ('req_e4','postcard',2), ('req_e5','pelucia_pequena',1), ('req_e6','photocard',1);
+
+INSERT OR IGNORE INTO caixa_cobrancas (ceg_id, frete_total_cents, taxa_por_joiner_cents, data, por_id) VALUES
+ ('ceg_x1', 9000, 1500, strftime('%Y-%m-%dT%H:%M:%fZ','now','-18 days'), 'usr_gom_01');
+INSERT OR IGNORE INTO caixa_cobranca_joiners (ceg_id, joiner_id, valor_cents, pago_em, confirmado_por_id) VALUES
+ ('ceg_x1', 'j1', 6000, strftime('%Y-%m-%dT%H:%M:%fZ','now','-16 days'), 'usr_gom_01'),
+ ('ceg_x1', 'j2', 6000, NULL, NULL);
+
+INSERT OR IGNORE INTO repasses (id, ceg_id, pedido_id, item_descricao, valor_cents, remetente_id, destinatario_id, observacao, status, data_solicitacao) VALUES
+ ('rep_e1', 'ceg_x2', 'req_e4', '2× postcard', 6380, 'j3', 'j1', 'já combinamos o pix entre a gente', 'PENDENTE', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'));
+
+-- ── Envios nacionais ──────────────────────────────────────────────────
+INSERT OR IGNORE INTO envios (id, comunidade_id, joiner_id, joiner_nome, joiner_username, joiner_telefone, modalidade, cep, rua, numero, complemento, bairro, cidade, estado, frete_cents, prazo_pagamento, status, criado_em) VALUES
+ ('env_e1', 'com_01', 'j2', 'Ana Reis', '@bunbun', '(21) 99123-4567', 'PAC', '20040002', 'rua de exemplo', '100', 'apto 1', 'centro', 'rio de janeiro', 'RJ', 2490, strftime('%Y-%m-%dT%H:%M:%fZ','now','+2 days'), 'COTACAO_ENVIADA', strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 days'));
+INSERT OR IGNORE INTO envio_itens (envio_id, origem, ref_id, descricao, ceg_nome) VALUES
+ ('env_e1', 'MERCARI', 'req_e6', '1× photocard', 'caixa mercari 1');
+INSERT OR IGNORE INTO envio_eventos (id, envio_id, status, nota, por_id, em) VALUES
+ ('eve_e1', 'env_e1', 'PENDENTE', NULL, 'j2', strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 days')),
+ ('eve_e2', 'env_e1', 'EMBALADO', NULL, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days')),
+ ('eve_e3', 'env_e1', 'COTACAO_ENVIADA', 'frete R$ 24,90', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'));
+
+-- ── Mensagens ─────────────────────────────────────────────────────────
+INSERT OR IGNORE INTO conversas (id, joiner_id, gom_id) VALUES
+ ('conv_e1', 'j1', 'usr_gom_01'), ('conv_e2', 'j2', 'usr_gom_01');
+INSERT OR IGNORE INTO mensagens (id, conversa_id, autor_id, texto, data, pedido_id, lida_em, enviado_por_id) VALUES
+ ('msg_e1', 'conv_e1', 'j1', 'oi! consegue ver esse pedido pra mim? ✨', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'), 'req_e1', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'), 'j1'),
+ ('msg_e2', 'conv_e1', 'usr_gom_01', 'oi, Bia! já estou conferindo com a vendedora 💖', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), NULL, strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), 'adm_lia'),
+ ('msg_e3', 'conv_e2', 'j2', 'posso pagar o frete amanhã?', strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 hours'), NULL, NULL, 'j2');

@@ -1,0 +1,99 @@
+<section class="space-y-4 rounded-2xl border border-border bg-muted/20 p-4">
+  <div class="flex items-center gap-3">
+    <div class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10">
+      <svg [appIcon]="icons.ShieldCheck" class="h-3.5 w-3.5 text-primary"></svg>
+    </div>
+    <div class="min-w-0 flex-1">
+      <h2 class="text-sm font-semibold">privacidade e dados</h2>
+      <p class="flex flex-wrap gap-x-3 text-xs">
+        <a routerLink="/privacidade" class="font-medium text-primary hover:underline"
+          >política de privacidade</a
+        >
+        <a routerLink="/termos" class="font-medium text-primary hover:underline">termos de uso</a>
+        @if (auth.user()?.role === "GOM") {
+          <a routerLink="/termo-gom" class="font-medium text-primary hover:underline"
+            >termo da GOM</a
+          >
+        }
+      </p>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-3 border-t border-border/60 pt-4">
+    <p class="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">
+      um arquivo com o que o app guarda sobre você.
+    </p>
+    <button
+      type="button"
+      (click)="baixar()"
+      [disabled]="baixando()"
+      class="inline-flex h-10 items-center gap-1.5 rounded-2xl border border-border px-4 text-sm font-semibold transition hover:bg-muted disabled:opacity-50"
+    >
+      <svg [appIcon]="icons.Download" class="h-4 w-4"></svg>
+      {{ baixando() ? "preparando…" : "baixar meus dados" }}
+    </button>
+  </div>
+  @if (erroBaixar()) {
+    <p role="alert" class="text-xs font-medium text-destructive">{{ erroBaixar() }}</p>
+  }
+
+  <div class="space-y-3 border-t border-border/60 pt-4">
+    @if (pendencias(); as lista) {
+      @if (lista.length) {
+        <p class="text-sm font-semibold">ainda não dá para excluir a conta</p>
+        <ul class="list-disc space-y-1 pl-5 text-xs">
+          @for (p of lista; track p) {
+            <li>{{ p }}</li>
+          }
+        </ul>
+      } @else {
+        <form class="space-y-3" (submit)="excluir($event)" novalidate>
+          <p class="text-sm font-semibold">excluir minha conta</p>
+          <p class="text-xs text-muted-foreground">
+            apagamos seu perfil, seus endereços e suas mensagens. claims na fila e pedidos sem
+            pagamento são cancelados. compras pagas e comprovantes continuam com a comunidade, sem o
+            seu nome na conta.
+          </p>
+          @if (temSenha()) {
+            <input type="email" [value]="auth.user()?.email" autocomplete="username" hidden />
+            <input
+              type="password"
+              [value]="senha()"
+              (input)="senha.set(val($event)); erro.set('')"
+              placeholder="sua senha"
+              aria-label="sua senha"
+              autocomplete="current-password"
+              [class]="inputCls(!!erro())"
+            />
+          }
+          <button
+            type="submit"
+            [disabled]="ocupado() || (temSenha() && !senha())"
+            class="h-11 w-full rounded-2xl bg-destructive text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+          >
+            {{ ocupado() ? "excluindo…" : "excluir conta para sempre" }}
+          </button>
+        </form>
+      }
+      <button
+        type="button"
+        (click)="pendencias.set(null); erro.set('')"
+        class="w-full text-center text-xs text-muted-foreground hover:underline"
+      >
+        {{ lista.length ? "fechar" : "cancelar" }}
+      </button>
+    } @else {
+      <button
+        type="button"
+        (click)="abrirExclusao()"
+        [disabled]="ocupado()"
+        class="text-xs font-semibold text-destructive hover:underline disabled:opacity-50"
+      >
+        excluir minha conta
+      </button>
+    }
+    @if (erro()) {
+      <p role="alert" class="text-xs font-medium text-destructive">{{ erro() }}</p>
+    }
+  </div>
+</section>

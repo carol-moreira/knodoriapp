@@ -72,7 +72,7 @@
         class="min-h-0 flex-1"
         [cegId]="ceg.id"
         [meuId]="auth.user()?.id ?? ''"
-        (enviado)="enviar($event)"
+        [enviar]="enviar"
       />
     </section>
 
@@ -124,9 +124,9 @@
                     <div class="min-w-0 flex-1">
                       <p class="truncate text-xs font-semibold">
                         {{ c.joinerNome }}
-                        <span class="font-normal text-muted-foreground">{{
-                          c.joinerUsername
-                        }}</span>
+                        <span class="font-normal text-muted-foreground"
+                          ><app-link-perfil [username]="c.joinerUsername"
+                        /></span>
                       </p>
                       <p class="flex flex-wrap gap-x-2 text-[10px] text-muted-foreground">
                         <span class="tabular-nums"
@@ -143,7 +143,8 @@
                     <div class="flex shrink-0 gap-1">
                       <button
                         type="button"
-                        (click)="claims.confirmar(c.id)"
+                        (click)="confirmar(c.id)"
+                        [disabled]="decidindoId() !== null"
                         [attr.aria-label]="'confirmar claim de ' + c.joinerUsername"
                         title="confirmar"
                         class="grid h-7 w-7 place-items-center rounded-full bg-lime-600 text-white transition hover:opacity-90"
@@ -207,7 +208,7 @@
             @for (c of decididos(); track c.id) {
               <div class="flex items-center gap-2 text-[11px]">
                 <span class="min-w-0 flex-1 truncate">
-                  {{ itemNome(c.itemId) }} · {{ c.joinerUsername }}
+                  {{ itemNome(c.itemId) }} · <app-link-perfil [username]="c.joinerUsername" />
                   @if (c.decididoPor; as por) {
                     <span class="text-muted-foreground">
                       · <app-assinatura [por]="por" acao="decidido por" [semData]="true" />

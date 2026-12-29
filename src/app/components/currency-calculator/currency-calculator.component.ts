@@ -1,7 +1,7 @@
 // =====================================================================
 // COMPONENTE B) Formulário de Solicitação do Joiner — JPY → BRL
 // =====================================================================
-import { Component, computed, inject, signal } from "@angular/core";
+import { Component, computed, effect, inject, signal } from "@angular/core";
 import {
   AlertCircle,
   ArrowRight,
@@ -16,44 +16,27 @@ import {
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import { AuthService } from "@/services/auth.service";
+import { ComunidadeService } from "@/services/comunidade.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
+import { PricingService } from "@/services/pricing.service";
+import { erroDe } from "@/services/api.service";
+import { centsToDisplay, type InstallmentOption, type PricingResult } from "@/lib/pricing";
 
-const TAXA_COMERCIAL_IDR_BRL = 0.000286;
-const SPREAD_WISE = 1.025;
-
-// Configuração das taxas internas por tipo de item (agora ocultas para o usuário)
-const ITEM_TYPES = {
-  photocard: { label: "photocard", taxa: 2.5 },
-  postcard: { label: "postcard", taxa: 2.5 },
-  adesivo: { label: "adesivo (cartela)", taxa: 2.5 },
-  pequeno: { label: "item peq. (outros merchs)", taxa: 8.0 },
-  pelucia_pequena: { label: "pelúcia pequena", taxa: 10.0 },
-  album: { label: "álbum", taxa: 15.0 },
-  grande: { label: "item grande (> 15cm)", taxa: 25.0 },
+/** Opções do anúncio. O preço de cada uma fica só no servidor. */
+const ITENS = {
+  photocard: "photocard",
+  postcard: "postcard",
+  adesivo: "adesivo (cartela)",
+  pequeno: "item peq. (outros merchs)",
+  pelucia_pequena: "pelúcia pequena",
+  album: "álbum",
+  grande: "item grande (> 15cm)",
 };
 
-type ItemChave = keyof typeof ITEM_TYPES;
+type ItemChave = keyof typeof ITENS;
 
-// Tabela de taxas de cartão
-const TAXAS_CARTAO: Record<number, number> = {
-  1: 0.0498,
-  2: 0.0964,
-  3: 0.1123,
-  4: 0.1136,
-  5: 0.1431,
-  6: 0.1432,
-  7: 0.1672,
-};
-
-const PARCELAS_OPCOES = [
-  { value: 1, label: "1x (taxa de 4,98%)" },
-  { value: 2, label: "2x (taxa de 9,64%)" },
-  { value: 3, label: "3x (taxa de 11,23%)" },
-  { value: 4, label: "4x (taxa de 11,36%)" },
-  { value: 5, label: "5x (taxa de 14,31%)" },
-  { value: 6, label: "6x (taxa de 14,32%)" },
-  { value: 7, label: "7x (taxa de 16,72%)" },
-];
+const PARCELAS_OPCOES = [1, 2, 3, 4, 5, 6, 7];
+const LINK_MERCARI = /^https:\/\/([\w-]+\.)*mercari\.(com|jp)\//;
 
 const QUANTIDADES_ZERADAS: Record<ItemChave, number> = {
   photocard: 0,
@@ -64,10 +47,6 @@ const QUANTIDADES_ZERADAS: Record<ItemChave, number> = {
   album: 0,
   grande: 0,
 };
-
-function brl(v: number) {
-  return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
 
 @Component({
   selector: "app-currency-calculator",
@@ -87,16 +66,15 @@ export class CurrencyCalculatorComponent {
     Plus,
     ShoppingBag,
   };
-  protected readonly itemEntries = Object.entries(ITEM_TYPES) as [
-    ItemChave,
-    (typeof ITEM_TYPES)[ItemChave],
-  ][];
+  protected readonly itemEntries = Object.entries(ITENS) as [ItemChave, string][];
   protected readonly parcelasOpcoes = PARCELAS_OPCOES;
-  protected readonly brl = brl;
+  protected readonly centsToDisplay = centsToDisplay;
   protected readonly val = inputValue;
 
   private readonly auth = inject(AuthService);
   private readonly fila = inject(PedidosMercariService);
+  private readonly pricing = inject(PricingService);
+  private readonly comunidade = inject(ComunidadeService);
 
   protected readonly valorJpy = signal("");
   protected readonly linkMercari = signal("");
@@ -104,67 +82,67 @@ export class CurrencyCalculatorComponent {
   protected readonly formaPagamento = signal<"pix" | "cartao">("pix");
   protected readonly parcelas = signal(1);
   protected readonly enviado = signal(false);
-  protected readonly simulado = signal(false);
 
-  protected readonly calculo = computed(() => {
-    const jpy = parseInt(this.valorJpy().replace(/\D/g, "")) || 0;
-    const forma = this.formaPagamento();
-    const parcelas = this.parcelas();
+  protected readonly erro = signal("");
+  protected readonly carregando = signal(false);
+  private readonly resultado = signal<PricingResult | null>(null);
 
-    // 1. Cálculo base secreto (JPY + 200) * 123 -> IDR -> BRL
-    const idr = (jpy + 200) * 123;
-    const brlBase = idr * TAXA_COMERCIAL_IDR_BRL * SPREAD_WISE;
+  /** Só a joiner envia pedido; os outros roles usam a página para simular. */
+  protected readonly podePedir = computed(() => this.auth.user()?.role === "JOINER");
+  protected readonly comunidades = this.comunidade.minhas;
+  /** Escolha da joiner que participa de mais de uma comunidade. */
+  private readonly comunidadeEscolhida = signal("");
+  protected readonly comunidadeId = computed(
+    () => this.comunidadeEscolhida() || (this.comunidades()[0]?.id ?? ""),
+  );
 
-    // 2. Acréscimo secreto somando todas as quantidades vezes suas taxas unitárias
-    let acrescimoItens = 0;
-    if (jpy > 0) {
-      acrescimoItens = (Object.entries(this.quantidades()) as [ItemChave, number][]).reduce(
-        (acc, [chave, qtd]) => acc + qtd * ITEM_TYPES[chave].taxa,
-        0,
-      );
-    }
+  /** Valor final da forma de pagamento escolhida, calculado pelo servidor. */
+  protected readonly opcao = computed<InstallmentOption | null>(
+    () =>
+      this.resultado()?.installments.find(
+        (o) => o.formaPagamento === this.formaPagamento() && o.parcelas === this.parcelas(),
+      ) ?? null,
+  );
+  protected readonly simulado = computed(() => !!this.opcao());
 
-    let valorFinalBrl = brlBase + acrescimoItens;
+  constructor() {
+    // Qualquer mudança que mexe no preço invalida a simulação
+    effect(() => {
+      this.valorJpy();
+      this.quantidades();
+      this.comunidadeId();
+      this.resultado.set(null);
+      this.erro.set("");
+    });
+  }
 
-    // 3. Aplicação de taxas de cartão (1x até 7x)
-    if (forma === "cartao") {
-      const taxaAplicada = TAXAS_CARTAO[parcelas] || 0;
-      valorFinalBrl = valorFinalBrl * (1 + taxaAplicada);
-    }
-
-    return {
-      jpy,
-      valorFinalBrl,
-      valorParcela: valorFinalBrl / (forma === "cartao" ? parcelas : 1),
-    };
-  });
+  protected onComunidade(e: Event): void {
+    this.comunidadeEscolhida.set(inputValue(e));
+  }
 
   // Manipulador para adicionar/remover itens do pedido
   protected handleQuantidade(chave: ItemChave, delta: number): void {
-    this.quantidades.update((prev) => ({ ...prev, [chave]: Math.max(0, prev[chave] + delta) }));
-    // Esconde o bloco de resultado instantaneamente junto com a mudança
-    this.simulado.set(false);
+    this.quantidades.update((prev) => ({
+      ...prev,
+      [chave]: Math.min(99, Math.max(0, prev[chave] + delta)),
+    }));
   }
 
   protected onValorInput(e: Event): void {
     this.valorJpy.set(inputValue(e));
-    this.simulado.set(false);
   }
 
   protected selecionarPix(): void {
     this.formaPagamento.set("pix");
     this.parcelas.set(1);
-    this.simulado.set(false);
   }
 
   protected selecionarCartao(): void {
     this.formaPagamento.set("cartao");
-    this.simulado.set(false);
   }
 
   protected onParcelasChange(e: Event): void {
     this.parcelas.set(Number(inputValue(e)));
-    this.simulado.set(false);
   }
 
   protected formaClass(forma: "pix" | "cartao"): string {
@@ -196,41 +174,58 @@ export class CurrencyCalculatorComponent {
     }`;
   }
 
-  protected handleSimularCotacao(): void {
-    const jpy = parseInt(this.valorJpy().replace(/\D/g, "")) || 0;
-    if (jpy <= 0) {
-      alert("por favor, insira um valor válido em iene.");
-      return;
-    }
-
-    const totalItens = Object.values(this.quantidades()).reduce((a, b) => a + b, 0);
-    if (totalItens === 0) {
-      alert("por favor, selecione as quantidades de itens contidos no anúncio antes de simular.");
-      return;
-    }
-
-    this.simulado.set(true);
+  private entrada() {
+    return {
+      valorJpy: parseInt(this.valorJpy().replace(/\D/g, ""), 10) || 0,
+      itens: this.quantidades(),
+      comunidadeId: this.podePedir() ? this.comunidadeId() || undefined : undefined,
+    };
   }
 
-  protected handleSubmit(e: Event): void {
-    e.preventDefault();
-    if (!this.simulado() || !this.valorJpy() || !this.linkMercari()) return;
+  protected async handleSimularCotacao(): Promise<void> {
+    const entrada = this.entrada();
+    if (entrada.valorJpy <= 0) {
+      this.erro.set("insira um valor válido em iene.");
+      return;
+    }
+    if (Object.values(entrada.itens).every((q) => q === 0)) {
+      this.erro.set("selecione as quantidades de itens do anúncio antes de simular.");
+      return;
+    }
+    if (this.carregando()) return;
+    this.erro.set("");
+    this.carregando.set(true);
+    try {
+      const r = await this.pricing.calcularPreco(entrada);
+      // Mudou algo enquanto calculava: o resultado já não vale
+      if (JSON.stringify(entrada) === JSON.stringify(this.entrada())) this.resultado.set(r);
+    } catch {
+      this.erro.set("não deu para calcular agora. tente de novo.");
+    } finally {
+      this.carregando.set(false);
+    }
+  }
 
-    const user = this.auth.user();
-    if (!user) return;
-    const calculo = this.calculo();
-    this.fila.criar({
-      joinerId: user.id,
-      joinerNome: user.nome,
-      joinerUsername: user.username,
-      linkMercari: this.linkMercari(),
-      valorJpy: calculo.jpy,
-      valorBrl: calculo.valorFinalBrl,
-      itens: this.quantidades(),
-      formaPagamento: this.formaPagamento(),
-      parcelas: this.formaPagamento() === "cartao" ? this.parcelas() : 1,
-    });
-    this.enviado.set(true);
+  protected async handleSubmit(e: Event): Promise<void> {
+    e.preventDefault();
+    if (!this.podePedir() || !this.simulado() || this.carregando()) return;
+    const linkMercari = this.linkMercari().trim();
+    if (!LINK_MERCARI.test(linkMercari)) {
+      this.erro.set("cole o link do anúncio no mercari (https://jp.mercari.com/item/…).");
+      return;
+    }
+    this.carregando.set(true);
+    const erro = await erroDe(
+      this.fila.criar({
+        ...this.entrada(),
+        linkMercari,
+        formaPagamento: this.formaPagamento(),
+        parcelas: this.parcelas(),
+      }),
+    );
+    this.carregando.set(false);
+    if (erro) this.erro.set(erro);
+    else this.enviado.set(true);
   }
 
   protected novaSolicitacao(): void {
@@ -240,6 +235,5 @@ export class CurrencyCalculatorComponent {
     this.quantidades.set({ ...QUANTIDADES_ZERADAS });
     this.formaPagamento.set("pix");
     this.parcelas.set(1);
-    this.simulado.set(false);
   }
 }

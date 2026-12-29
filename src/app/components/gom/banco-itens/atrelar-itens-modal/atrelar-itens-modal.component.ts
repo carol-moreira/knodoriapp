@@ -11,6 +11,7 @@ import {
 import { Link2, Search, X } from "lucide-angular";
 import { sugerirCodigosClaim } from "@/lib/banco-itens-types";
 import { ITEM_META } from "@/lib/gom-types";
+import { erroDe } from "@/services/api.service";
 import { BancoItensService } from "@/services/banco-itens.service";
 import { CegsService } from "@/services/cegs.service";
 import { ClaimsService, type VinculoBanco } from "@/services/claims.service";
@@ -58,6 +59,7 @@ export class AtrelarItensModalComponent {
   /** Itens marcados, na ordem em que foram marcados. */
   protected readonly linhas = signal<VinculoBanco[]>([]);
   protected readonly erro = signal("");
+  protected readonly salvando = signal(false);
 
   protected readonly cegsOpcoes = this.claims.cegsParaAtrelar;
   protected readonly cegFixa = computed(() => {
@@ -135,13 +137,16 @@ export class AtrelarItensModalComponent {
     if (!open) this.closed.emit();
   }
 
-  protected salvar(): void {
+  protected async salvar(): Promise<void> {
+    if (this.salvando()) return;
     const cegId = this.cegSel();
     if (!cegId) {
       this.erro.set("escolha a CEG.");
       return;
     }
-    const erro = this.claims.atrelarDoBanco(cegId, this.linhas());
+    this.salvando.set(true);
+    const erro = await erroDe(this.claims.atrelarDoBanco(cegId, this.linhas()));
+    this.salvando.set(false);
     this.erro.set(erro ?? "");
     if (erro) return;
     this.saved.emit(cegId);

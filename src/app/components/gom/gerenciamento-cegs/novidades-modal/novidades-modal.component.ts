@@ -4,7 +4,9 @@ import { DialogComponent } from "@/shared/dialog.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
-import { CEG_POST_META, CegPostsService, type CegPostTipo } from "@/services/ceg-posts.service";
+import { CEG_POST_META, type CegPostTipo } from "@/lib/ceg-posts-types";
+import { CegPostsService } from "@/services/ceg-posts.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { INPUT_CLS, type CegGOM } from "../cegs.model";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 
@@ -22,6 +24,7 @@ export class NovidadesModalComponent {
 
   protected readonly posts = inject(CegPostsService);
   private readonly confirm = inject(ConfirmService);
+  private readonly avisos = inject(AvisosService);
 
   protected readonly icons = { Megaphone, Send, Trash2, TriangleAlert, X };
   protected readonly iconeTipo: Record<CegPostTipo, typeof Megaphone> = {
@@ -49,10 +52,8 @@ export class NovidadesModalComponent {
     return ceg ? this.posts.daCeg(ceg.id) : [];
   });
 
-  protected readonly participantes = computed(() => {
-    const ceg = this.ceg();
-    return ceg ? this.posts.joinersDaCeg(ceg.id).length : 0;
-  });
+  protected readonly participantes = computed(() => this.ceg()?.qtdJoiners ?? 0);
+  protected readonly publicando = signal(false);
 
   constructor() {
     effect(() => {
@@ -67,11 +68,14 @@ export class NovidadesModalComponent {
     if (!open) this.closed.emit();
   }
 
-  protected publicar(): void {
+  protected async publicar(): Promise<void> {
     const ceg = this.ceg();
-    if (!ceg || !this.texto().trim()) return;
-    this.posts.publicar(ceg.id, this.tipo(), this.texto());
-    this.texto.set("");
+    if (!ceg || !this.texto().trim() || this.publicando()) return;
+    this.publicando.set(true);
+    if (await this.avisos.tentar(this.posts.publicar(ceg.id, this.tipo(), this.texto()))) {
+      this.texto.set("");
+    }
+    this.publicando.set(false);
   }
 
   protected async remover(id: string): Promise<void> {
@@ -79,7 +83,7 @@ export class NovidadesModalComponent {
       titulo: "excluir postagem?",
       mensagem: "ela some do feed das joiners da CEG.",
     });
-    if (ok) this.posts.remover(id);
+    if (ok) await this.avisos.tentar(this.posts.remover(id));
   }
 
   protected tipoClass(t: CegPostTipo): string {

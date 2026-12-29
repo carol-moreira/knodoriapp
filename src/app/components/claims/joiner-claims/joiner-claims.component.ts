@@ -1,7 +1,8 @@
 import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
 import { ArrowLeft, Hand, IdCard, Receipt } from "lucide-angular";
-import { CLAIM_STATUS_META, telefoneDaJoiner, type CegItem } from "@/lib/claims-types";
+import { CLAIM_STATUS_META, type CegItem } from "@/lib/claims-types";
 import { AuthService } from "@/services/auth.service";
+import { erroDe } from "@/services/api.service";
 import { ClaimsService, type ResultadoEnvio } from "@/services/claims.service";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
@@ -9,11 +10,18 @@ import { IconDirective } from "@/shared/icon.directive";
 import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { ClaimChatComponent } from "../claim-chat/claim-chat.component";
 import { RodadaStatusComponent } from "../rodada-status/rodada-status.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
-/** Rota "/joiner/claims" — rodadas de claims: chat + status dos meus claims. */
+/** Rota "/claims" — rodadas de claims: chat + status dos meus claims. */
 @Component({
   selector: "app-joiner-claims",
-  imports: [IconDirective, ClaimChatComponent, RodadaStatusComponent, ComprovanteChipComponent],
+  imports: [
+    LinkPerfilComponent,
+    IconDirective,
+    ClaimChatComponent,
+    RodadaStatusComponent,
+    ComprovanteChipComponent,
+  ],
   templateUrl: "./joiner-claims.component.html",
   styleUrl: "./joiner-claims.component.scss",
 })
@@ -52,7 +60,7 @@ export class JoinerClaimsComponent {
     return {
       nome: user.nome,
       username: user.username,
-      telefone: telefoneDaJoiner(user.id, user.telefone),
+      telefone: user.telefone,
     };
   });
 
@@ -86,8 +94,8 @@ export class JoinerClaimsComponent {
       mensagem: "faça o pix para a GOM e anexe o comprovante — ela confere e confirma o pagamento.",
       valor: item.valor,
     });
-    if (!r?.comprovante) return;
-    const erro = this.claims.enviarComprovante(item.id, r.comprovante);
+    if (!r?.arquivo) return;
+    const erro = await erroDe(this.claims.enviarComprovante(item.id, r.arquivo));
     this.feedback.set(
       erro
         ? { tipo: "aviso", texto: erro }
@@ -100,12 +108,18 @@ export class JoinerClaimsComponent {
     this.feedback.set(null);
   }
 
-  protected enviar(texto: string): void {
+  protected readonly enviar = async (texto: string): Promise<boolean> => {
     const ceg = this.selecionada();
-    if (!ceg) return;
-    const estado = this.claims.estado(ceg.id);
-    this.feedback.set(feedbackDe(this.claims.enviar(ceg.id, texto), estado === "ABERTA"));
-  }
+    if (!ceg) return false;
+    const aberta = this.claims.estado(ceg.id) === "ABERTA";
+    try {
+      this.feedback.set(feedbackDe(await this.claims.enviar(ceg.id, texto), aberta));
+      return true;
+    } catch (e) {
+      this.feedback.set({ tipo: "aviso", texto: (e as Error).message });
+      return false;
+    }
+  };
 
   protected rodadaClass(id: string): string {
     return `flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
@@ -118,16 +132,15 @@ function feedbackDe(
   r: ResultadoEnvio,
   aberta: boolean,
 ): { tipo: "ok" | "aviso"; texto: string } | null {
-  if (r.erro) return { tipo: "aviso", texto: r.erro };
   const partes: string[] = [];
-  if (r.claims.length > 0) {
+  if (r.claims > 0) {
     partes.push(
-      `${r.claims.length} claim${r.claims.length > 1 ? "s" : ""} enviado${r.claims.length > 1 ? "s" : ""} — aguardando a GOM.`,
+      `${r.claims} claim${r.claims > 1 ? "s" : ""} enviado${r.claims > 1 ? "s" : ""} — aguardando a GOM.`,
     );
   }
-  for (const { item, motivo } of r.ignorados) partes.push(`#${item.codigo}: ${motivo}.`);
+  for (const { codigo, motivo } of r.ignorados) partes.push(`#${codigo}: ${motivo}.`);
   if (partes.length > 0) {
-    return { tipo: r.claims.length > 0 ? "ok" : "aviso", texto: partes.join(" ") };
+    return { tipo: r.claims > 0 ? "ok" : "aviso", texto: partes.join(" ") };
   }
   // Mensagem comum: só avisa se parecia uma tentativa de claim com a rodada aberta
   return aberta

@@ -56,25 +56,3 @@ export const STATUS_MODERACAO_META: Record<StatusModeracao, { label: string; bad
   APROVADA: { label: "aprovada", badge: "bg-lime-50 text-lime-700 ring-1 ring-lime-200" },
   RECUSADA: { label: "recusada", badge: "bg-muted text-muted-foreground" },
 };
-
-// 🔌 Mock — substituir por GET /api/admin/moderacao (admin) e /api/gom/moderacao (GOM)
-export const MOCK_MODERACAO: SolicitacaoModeracao[] = [
-  {
-    id: "mod_01",
-    tipo: "REMOCAO",
-    joinerId: "j4",
-    joinerNome: "Lara Kim",
-    joinerUsername: "@larakim",
-    comunidadeId: "com_01",
-    comunidadeNome: "Knodori",
-    motivo:
-      "deu claim em 3 CEGs seguidas e não pagou nenhuma; já cobramos pelo WhatsApp e pelo app sem resposta.",
-    status: "PENDENTE",
-    solicitadoPor: {
-      id: "adm_lia",
-      nome: "Lia Park",
-      username: "@liapark",
-      em: "2026-06-10T19:20:00Z",
-    },
-  },
-];

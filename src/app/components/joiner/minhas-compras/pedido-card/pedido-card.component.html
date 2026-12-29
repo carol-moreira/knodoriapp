@@ -8,7 +8,7 @@
       <div class="min-w-0 space-y-0.5">
         <p class="truncate text-sm font-semibold">{{ resumoItens() }}</p>
         <p class="text-xs text-muted-foreground">
-          {{ pedido().cegNome }} · {{ pedido().gomUsername }} ·
+          {{ pedido().cegNome }} · <app-link-perfil [username]="pedido().gomUsername" /> ·
           {{ fmtDate(pedido().dataSolicitacao) }}
         </p>
       </div>
@@ -240,7 +240,8 @@
           class="flex items-center gap-1.5 rounded-pill bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200"
         >
           <svg [appIcon]="icons.PackageCheck" class="h-3.5 w-3.5"></svg>
-          repasse para {{ rep.destinatario.username }} em análise pela GOM
+          repasse para <app-link-perfil [username]="rep.destinatario.username" /> em análise pela
+          GOM
         </div>
       } @else if (pedido().pagamentoConfirmado) {
         <button
@@ -269,7 +270,7 @@
       }
 
       <a
-        routerLink="/joiner/mensagens"
+        routerLink="/mensagens"
         [queryParams]="{ pedido: pedido().id }"
         class="flex items-center gap-1.5 rounded-pill border border-border px-3 py-1.5 text-xs font-semibold text-foreground/80 transition hover:border-primary/40 hover:text-primary"
       >

@@ -1,0 +1,66 @@
+@if (comunidade.cadastros().length > 0) {
+  <section class="cozy-card space-y-4 p-4 sm:p-5">
+    <h2 class="flex items-center gap-1.5 text-sm font-semibold">
+      <svg [appIcon]="icons.House" class="h-4 w-4 text-primary"></svg>
+      comunidades para aprovar
+      <span class="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">
+        {{ comunidade.cadastros().length }}
+      </span>
+    </h2>
+    @for (c of comunidade.cadastros(); track c.id) {
+      <article class="space-y-3 rounded-2xl border border-border/60 p-4">
+        <div class="flex items-center gap-3">
+          <app-avatar
+            [src]="c.gom.avatarUrl"
+            [nome]="c.gom.nome"
+            class="h-10 w-10 rounded-xl text-xs"
+          />
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-semibold">{{ c.nome }}</p>
+            <p class="truncate text-xs text-muted-foreground">
+              {{ c.gom.nome }} · <app-link-perfil [username]="c.gom.username" />
+              @if (c.instagram) {
+                · instagram {{ c.instagram }}
+              }
+            </p>
+            <p class="truncate text-xs text-muted-foreground">
+              {{ c.gom.email }} ·
+              {{ c.gom.emailVerificado ? "e-mail confirmado" : "e-mail não confirmado" }}
+            </p>
+          </div>
+        </div>
+        @if (c.mensagem) {
+          <blockquote class="rounded-xl bg-muted/50 px-3 py-2 text-sm">
+            “{{ c.mensagem }}”
+          </blockquote>
+        }
+        <input
+          [value]="respostas()[c.id] ?? ''"
+          (input)="setResposta(c.id, $any($event.target).value)"
+          maxlength="500"
+          placeholder="motivo, se for recusar (opcional)"
+          aria-label="resposta para a GOM"
+          class="w-full rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+        />
+        <div class="flex gap-2">
+          <button
+            type="button"
+            (click)="responder(c, false)"
+            [disabled]="!!enviando()"
+            class="h-10 flex-1 rounded-2xl border border-border text-xs font-medium text-muted-foreground transition hover:text-foreground disabled:opacity-50"
+          >
+            recusar
+          </button>
+          <button
+            type="button"
+            (click)="responder(c, true)"
+            [disabled]="!!enviando()"
+            class="h-10 flex-1 rounded-2xl bg-primary text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+          >
+            aprovar comunidade
+          </button>
+        </div>
+      </article>
+    }
+  </section>
+}

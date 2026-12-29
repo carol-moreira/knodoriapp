@@ -11,18 +11,26 @@ import {
 import { EnviosService } from "@/services/envios.service";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
+import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { IconDirective } from "@/shared/icon.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
 import { EnvioCardComponent } from "../envio-card/envio-card.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** "a fazer" = o que espera a GOM (mesma regra do badge da nav). */
 type Filtro = "A_FAZER" | "TODOS" | StatusEnvio;
 
-/** Rota "/gom/envios" — envios nacionais da comunidade: embalar, cotar, conferir, postar, entregar. */
+/** Rota "/envios" — envios nacionais da comunidade: embalar, cotar, conferir, postar, entregar. */
 @Component({
   selector: "app-gom-envios",
-  imports: [IconDirective, NumberValueDirective, EnvioCardComponent],
+  imports: [
+    LinkPerfilComponent,
+    IconDirective,
+    NumberValueDirective,
+    EnvioCardComponent,
+    EstadoListaComponent,
+  ],
   templateUrl: "./gom-envios.component.html",
   styleUrl: "./gom-envios.component.scss",
 })
@@ -42,6 +50,13 @@ export class GomEnviosComponent {
     ...ETAPAS_ENVIO.map((s) => ({ value: s as Filtro, label: STATUS_ENVIO_META[s].label })),
   ];
 
+  /** Ações de um clique (o template não cria funções). */
+  protected readonly acoes = {
+    embalar: (id: string) => () => this.envios.embalar(id),
+    marcarEntregue: (id: string) => () => this.envios.marcarEntregue(id),
+    retomar: (id: string) => () => this.envios.retomar(id),
+  };
+
   protected readonly filtro = signal<Filtro>("A_FAZER");
   protected readonly busca = signal("");
 
@@ -51,6 +66,8 @@ export class GomEnviosComponent {
   protected readonly motivos = signal<Partial<Record<string, string>>>({});
   /** Envio com o formulário de "aguardando" aberto. */
   protected readonly aguardandoId = signal<string | null>(null);
+  /** Envio com uma ação em andamento. */
+  protected readonly agindo = signal<string | null>(null);
   protected readonly erros = signal<Partial<Record<string, string>>>({});
 
   private readonly aFazer = computed(() => new Set(this.envios.pendentesGom().map((e) => e.id)));
@@ -58,9 +75,9 @@ export class GomEnviosComponent {
   protected readonly contagem = computed(() => {
     const c: Partial<Record<Filtro, number>> = {
       A_FAZER: this.aFazer().size,
-      TODOS: this.envios.daComunidade().length,
+      TODOS: this.envios.todos().length,
     };
-    for (const e of this.envios.daComunidade()) c[e.status] = (c[e.status] ?? 0) + 1;
+    for (const e of this.envios.todos()) c[e.status] = (c[e.status] ?? 0) + 1;
     return c;
   });
 
@@ -68,7 +85,7 @@ export class GomEnviosComponent {
     const q = this.busca().trim().toLowerCase();
     const f = this.filtro();
     return this.envios
-      .daComunidade()
+      .todos()
       .filter((e) => f === "TODOS" || (f === "A_FAZER" ? this.aFazer().has(e.id) : e.status === f))
       .filter(
         (e) =>
@@ -89,12 +106,22 @@ export class GomEnviosComponent {
     return ANTES_DE_POSTAR.includes(etapa);
   }
 
+  /** Espera a ação do envio e mostra o erro no card. Um clique por vez. */
+  protected async agir(id: string, acao: () => Promise<string | null>): Promise<boolean> {
+    if (this.agindo()) return false;
+    this.agindo.set(id);
+    const erro = await acao();
+    this.agindo.set(null);
+    this.erros.update((x) => ({ ...x, [id]: erro ?? undefined }));
+    return !erro;
+  }
+
   protected enviarCotacao(e: EnvioNacional): void {
-    this.setErro(e.id, this.envios.enviarCotacao(e.id, this.fretes()[e.id] ?? 0));
+    void this.agir(e.id, () => this.envios.enviarCotacao(e.id, this.fretes()[e.id] ?? 0));
   }
 
   protected postar(e: EnvioNacional): void {
-    this.setErro(e.id, this.envios.postar(e.id, this.rastreios()[e.id] ?? ""));
+    void this.agir(e.id, () => this.envios.postar(e.id, this.rastreios()[e.id] ?? ""));
   }
 
   /** Conferir o comprovante da joiner, ou anexar um (pix recebido por fora do app). */
@@ -108,13 +135,12 @@ export class GomEnviosComponent {
       existentes: e.comprovantes,
       confirmar: "confirmar frete pago",
     });
-    if (r) this.setErro(e.id, this.envios.confirmarPagamento(e.id, r.comprovante));
+    if (r) await this.agir(e.id, () => this.envios.confirmarPagamento(e.id, r.arquivo));
   }
 
-  protected marcarAguardando(e: EnvioNacional): void {
-    const erro = this.envios.marcarAguardando(e.id, this.motivos()[e.id] ?? "");
-    this.setErro(e.id, erro);
-    if (!erro) {
+  protected async marcarAguardando(e: EnvioNacional): Promise<void> {
+    const motivo = this.motivos()[e.id] ?? "";
+    if (await this.agir(e.id, () => this.envios.marcarAguardando(e.id, motivo))) {
       this.aguardandoId.set(null);
       this.motivos.update((m) => ({ ...m, [e.id]: undefined }));
     }
@@ -128,7 +154,7 @@ export class GomEnviosComponent {
       confirmar: "cancelar envio",
       cancelar: "voltar",
     });
-    if (ok) this.envios.cancelar(e.id);
+    if (ok) await this.agir(e.id, () => this.envios.cancelar(e.id));
   }
 
   protected setFrete(id: string, e: Event): void {
@@ -141,10 +167,6 @@ export class GomEnviosComponent {
 
   protected setMotivo(id: string, e: Event): void {
     this.motivos.update((m) => ({ ...m, [id]: inputValue(e) }));
-  }
-
-  private setErro(id: string, erro: string | null): void {
-    this.erros.update((x) => ({ ...x, [id]: erro ?? undefined }));
   }
 
   protected filtroClass(f: Filtro): string {

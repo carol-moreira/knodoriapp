@@ -5,14 +5,16 @@ import { IconDirective } from "@/shared/icon.directive";
 import { REPASSE_STATUS_META, type RepasseStatus } from "@/lib/repasse-types";
 import { RepassesService } from "@/services/repasses.service";
 import { brl, fmtDate, type CegGOM } from "../cegs.model";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** "TODAS" = visão consolidada de todas as CEGs. */
 export type FiltroRepasseCeg = string | "TODAS";
 
 @Component({
   selector: "app-fila-repasses",
-  imports: [IconDirective, AssinaturaComponent, ComprovanteChipComponent],
+  imports: [LinkPerfilComponent, IconDirective, AssinaturaComponent, ComprovanteChipComponent],
   templateUrl: "./fila-repasses.component.html",
   styleUrl: "./fila-repasses.component.scss",
 })
@@ -21,6 +23,7 @@ export class FilaRepassesComponent {
   readonly cegFiltro = model<FiltroRepasseCeg>("TODAS");
 
   protected readonly repasses = inject(RepassesService);
+  private readonly avisos = inject(AvisosService);
 
   protected readonly icons = { ArrowRight, CheckCircle2, Repeat2 };
   protected readonly STATUS_META = REPASSE_STATUS_META;
@@ -28,6 +31,7 @@ export class FilaRepassesComponent {
   protected readonly fmtDate = fmtDate;
 
   protected readonly statusFiltro = signal<RepasseStatus | "TODOS">("PENDENTE");
+  protected readonly enviando = signal(false);
   protected readonly confirmandoId = signal<string | null>(null);
 
   /** CEGs que têm ao menos uma solicitação, com o total pendente de cada uma. */
@@ -62,8 +66,11 @@ export class FilaRepassesComponent {
     }`;
   }
 
-  protected confirmar(id: string): void {
-    this.repasses.confirmar(id);
+  protected async confirmar(id: string): Promise<void> {
+    if (this.enviando()) return;
+    this.enviando.set(true);
+    await this.avisos.tentar(this.repasses.confirmar(id));
+    this.enviando.set(false);
     this.confirmandoId.set(null);
   }
 }

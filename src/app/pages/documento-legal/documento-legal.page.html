@@ -1,0 +1,45 @@
+<main class="mx-auto max-w-2xl px-5 py-10">
+  <a
+    [routerLink]="voltar()"
+    class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+  >
+    <svg [appIcon]="icons.ArrowLeft" class="h-3.5 w-3.5"></svg> voltar
+  </a>
+  @if (rascunho) {
+    <p
+      role="note"
+      class="mt-4 rounded-2xl border border-amber-400/50 bg-amber-100 px-4 py-3 text-sm text-amber-950"
+    >
+      <strong>Rascunho.</strong> Este texto ainda precisa de revisão jurídica e dos dados de quem
+      responde pela plataforma.
+    </p>
+  }
+  <h1 class="mt-4 text-3xl font-bold tracking-tight">{{ doc().titulo }}</h1>
+  <p class="mt-2 text-muted-foreground">{{ doc().resumo }}</p>
+  <p class="mt-1 text-xs text-muted-foreground">Versão de {{ versao() }}</p>
+
+  @for (s of doc().secoes; track s.titulo) {
+    <section class="mt-8 space-y-3 text-[15px] leading-relaxed">
+      <h2 class="text-lg font-bold">{{ s.titulo }}</h2>
+      @for (b of s.blocos; track $index) {
+        @if (ehLista(b)) {
+          <ul class="list-disc space-y-1.5 pl-5">
+            @for (t of b; track t) {
+              <li>{{ t }}</li>
+            }
+          </ul>
+        } @else {
+          <p>{{ b }}</p>
+        }
+      }
+    </section>
+  }
+
+  <nav aria-label="outros documentos" class="mt-10 flex flex-wrap gap-x-5 gap-y-2 border-t pt-5">
+    @for (o of outros(); track o.rota) {
+      <a [routerLink]="o.rota" class="text-sm font-semibold text-primary hover:underline">
+        {{ o.titulo }}
+      </a>
+    }
+  </nav>
+</main>
