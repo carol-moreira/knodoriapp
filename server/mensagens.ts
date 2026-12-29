@@ -8,17 +8,17 @@ import { z } from "zod";
 import {
   MAX_IMAGENS_MENSAGEM,
   MAX_IMAGEM_BYTES,
+  MAX_MENSAGENS_LEITURA,
   MAX_TEXTO_MENSAGEM,
   type Conversa,
   type Mensagem,
 } from "../src/app/lib/mensagens-types";
-import { autoria, avatarSql, novoId, transacao } from "./comum";
+import { autoria, avatarSql, novoId, transacao, violouUnique } from "./comum";
 import { comArquivos, lerArquivos, servirArquivo } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
-import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
+import { comunidadeDaSessao, desdeDe, idDoEnvio, rota, type Ctx } from "./rotas";
 
 const EQUIPE_E_JOINER = ["GOM", "JOINER"] as const;
-const ULTIMAS = 300;
 
 const PARTICIPA = `EXISTS (SELECT 1 FROM comunidade_joiners p
   WHERE p.comunidade_id = m.id AND p.joiner_id = j.id)`;
@@ -84,19 +84,40 @@ interface Par {
   ativa: boolean;
 }
 
-/** Os dois lados da conversa, ou 404 se a sessão não tem relação com `:pessoa`. */
-async function par({ db, user, params }: Ctx): Promise<Par> {
+interface ParRow {
+  id: string;
+  gom_id: string;
+  conversa_id: string | null;
+  ativa: number;
+}
+
+/** Joiner (?1) e comunidade (?2) da conversa com `:pessoa`: um dos dois vem sempre da sessão. */
+function chaveDoPar({ user, params }: Ctx) {
   const equipe = user.role === "GOM";
-  const joinerId = equipe ? params["pessoa"] : user.id;
-  const r = await db
+  return {
+    joinerId: equipe ? params["pessoa"] : user.id,
+    comunidade: equipe ? "m.id" : "m.gom_id",
+    lado: equipe ? comunidadeDaSessao(user) : params["pessoa"],
+  };
+}
+
+function consultaPar(ctx: Ctx): D1PreparedStatement {
+  const k = chaveDoPar(ctx);
+  return ctx.db
     .prepare(
       `SELECT m.id, m.gom_id, c.id AS conversa_id, ${PARTICIPA} AS ativa
          FROM comunidades m JOIN users j ON j.id = ?1
          LEFT JOIN conversas c ON c.gom_id = m.gom_id AND c.joiner_id = j.id
-        WHERE ${equipe ? "m.id" : "m.gom_id"} = ?2`,
+        WHERE ${k.comunidade} = ?2`,
     )
-    .bind(joinerId, equipe ? comunidadeDaSessao(user) : params["pessoa"])
-    .first<{ id: string; gom_id: string; conversa_id: string | null; ativa: number }>();
+    .bind(k.joinerId, k.lado);
+}
+
+/** Os dois lados da conversa, ou 404 se a sessão não tem relação com `:pessoa`. */
+const par = async (ctx: Ctx): Promise<Par> => lerPar(ctx, await consultaPar(ctx).first<ParRow>());
+
+function lerPar(ctx: Ctx, r: ParRow | null | undefined): Par {
+  const { joinerId } = chaveDoPar(ctx);
   if (!r || (!r.ativa && !r.conversa_id)) throw naoEncontrado();
   return {
     comunidadeId: r.id,
@@ -107,61 +128,78 @@ async function par({ db, user, params }: Ctx): Promise<Par> {
   };
 }
 
-/** GET /api/conversas/:pessoa/mensagens — as mais recentes, em ordem cronológica. */
+interface MensagemRow {
+  id: string;
+  autor_id: string;
+  texto: string;
+  data: string;
+  pedido_id: string | null;
+  lida_em: string | null;
+  enviado_por_id: string | null;
+  nome: string | null;
+  username: string | null;
+  imagens: string;
+}
+
+const MENSAGEM_SQL = `SELECT m.id, m.autor_id, m.texto, m.data, m.pedido_id, m.lida_em,
+         m.enviado_por_id, u.nome, u.username,
+         (SELECT json_group_array(id) FROM (SELECT id FROM mensagem_imagens
+           WHERE mensagem_id = m.id ORDER BY ordem)) AS imagens
+    FROM mensagens m LEFT JOIN users u ON u.id = m.enviado_por_id`;
+
+function lerMensagem(m: MensagemRow, meuLado: string): Mensagem {
+  const imagens = (JSON.parse(m.imagens) as string[]).map((i) => `/api/mensagens/imagens/${i}`);
+  return {
+    id: m.id,
+    minha: m.autor_id === meuLado,
+    texto: m.texto,
+    data: m.data,
+    pedidoId: m.pedido_id ?? undefined,
+    imagens: imagens.length ? imagens : undefined,
+    lida: !!m.lida_em,
+    // Só quando quem escreveu não é a própria conta da conversa (admin pela dona)
+    enviadoPor:
+      m.enviado_por_id !== m.autor_id
+        ? autoria(m.enviado_por_id, m.nome, m.username, m.data)
+        : undefined,
+  };
+}
+
+/**
+ * GET /api/conversas/:pessoa/mensagens — as mais recentes, em ordem cronológica; com `?desde=`,
+ * só as que chegaram desse instante em diante. O acesso é conferido na mesma ida ao banco.
+ */
 async function mensagens(ctx: Ctx) {
   const { db, user } = ctx;
-  const p = await par(ctx);
-  if (!p.conversaId) return json([]);
+  const k = chaveDoPar(ctx);
+  const [lados, lista] = await db.batch([
+    consultaPar(ctx),
+    db
+      .prepare(
+        `${MENSAGEM_SQL}
+          WHERE m.conversa_id = (SELECT c.id FROM comunidades m
+                  JOIN conversas c ON c.gom_id = m.gom_id AND c.joiner_id = ?1
+                 WHERE ${k.comunidade} = ?2)
+            AND m.data >= ?3
+          ORDER BY m.data DESC, m.rowid DESC LIMIT ${MAX_MENSAGENS_LEITURA}`,
+      )
+      .bind(k.joinerId, k.lado, desdeDe(ctx)),
+  ]);
+  const p = lerPar(ctx, lados.results[0] as ParRow | undefined);
   const meuLado = user.role === "GOM" ? p.gomId : p.joinerId;
-  const { results } = await db
-    .prepare(
-      `SELECT m.id, m.autor_id, m.texto, m.data, m.pedido_id, m.lida_em, m.enviado_por_id,
-              u.nome, u.username,
-              (SELECT json_group_array(id) FROM (SELECT id FROM mensagem_imagens
-                WHERE mensagem_id = m.id ORDER BY ordem)) AS imagens
-         FROM mensagens m LEFT JOIN users u ON u.id = m.enviado_por_id
-        WHERE m.conversa_id = ? ORDER BY m.data DESC, m.rowid DESC LIMIT ${ULTIMAS}`,
-    )
-    .bind(p.conversaId)
-    .all<{
-      id: string;
-      autor_id: string;
-      texto: string;
-      data: string;
-      pedido_id: string | null;
-      lida_em: string | null;
-      enviado_por_id: string | null;
-      nome: string | null;
-      username: string | null;
-      imagens: string;
-    }>();
-  return json(
-    results.reverse().map((m): Mensagem => {
-      const imagens = (JSON.parse(m.imagens) as string[]).map((i) => `/api/mensagens/imagens/${i}`);
-      return {
-        id: m.id,
-        minha: m.autor_id === meuLado,
-        texto: m.texto,
-        data: m.data,
-        pedidoId: m.pedido_id ?? undefined,
-        imagens: imagens.length ? imagens : undefined,
-        lida: !!m.lida_em,
-        // Só quando quem escreveu não é a própria conta da conversa (admin pela dona)
-        enviadoPor:
-          m.enviado_por_id !== m.autor_id
-            ? autoria(m.enviado_por_id, m.nome, m.username, m.data)
-            : undefined,
-      };
-    }),
-  );
+  return json((lista.results as MensagemRow[]).reverse().map((m) => lerMensagem(m, meuLado)));
 }
 
 const EnvioSchema = z.object({
+  envioId: idDoEnvio,
   texto: z.string().trim().max(MAX_TEXTO_MENSAGEM, "a mensagem é longa demais.").default(""),
   pedidoId: z.string().max(100).optional(),
 });
 
-/** POST /api/conversas/:pessoa/mensagens (multipart: texto, pedidoId, até 4 imagens). */
+/**
+ * POST /api/conversas/:pessoa/mensagens (multipart: envioId, texto, pedidoId, até 4 imagens).
+ * Devolve a mensagem gravada. Repetir o `envioId` (a resposta se perdeu no caminho) não duplica.
+ */
 async function enviar(ctx: Ctx) {
   const { db, env, user, request } = ctx;
   const p = await par(ctx);
@@ -176,7 +214,7 @@ async function enviar(ctx: Ctx) {
   }
   const lido = EnvioSchema.safeParse(campos);
   if (!lido.success) throw new ErroHttp(400, lido.error.issues[0].message);
-  const { texto, pedidoId } = lido.data;
+  const { texto, pedidoId, envioId } = lido.data;
   if (!texto && arquivos.length === 0) throw new ErroHttp(400, "escreva uma mensagem.");
   if (pedidoId) {
     const pedido = await db
@@ -187,7 +225,9 @@ async function enviar(ctx: Ctx) {
   }
 
   const equipe = user.role === "GOM";
-  const id = novoId("msg");
+  const meuLado = equipe ? p.gomId : p.joinerId;
+  const id = envioId ? `msg_${envioId}` : novoId("msg");
+  const gravada = db.prepare(`${MENSAGEM_SQL} WHERE m.id = ?`).bind(id);
   const imagens = arquivos.map((arquivo) => {
     const imagemId = novoId("img");
     return { id: imagemId, chave: `mensagens/${p.comunidadeId}/${imagemId}`, arquivo };
@@ -207,7 +247,7 @@ async function enviar(ctx: Ctx) {
                WHERE comunidade_id = ? AND status = 'ATIVO' AND user_id IS NOT NULL`,
         bind: p.comunidadeId,
       };
-  await comArquivos(env, imagens, () =>
+  const gravar = () =>
     transacao(
       db,
       {
@@ -224,16 +264,7 @@ async function enviar(ctx: Ctx) {
             `INSERT INTO mensagens (id, conversa_id, autor_id, texto, data, pedido_id, enviado_por_id)
              SELECT ?, id, ?, ?, ?, ?, ? FROM conversas WHERE joiner_id = ? AND gom_id = ?`,
           )
-          .bind(
-            id,
-            equipe ? p.gomId : p.joinerId,
-            texto,
-            agoraIso(),
-            pedidoId ?? null,
-            user.id,
-            p.joinerId,
-            p.gomId,
-          ),
+          .bind(id, meuLado, texto, agoraIso(), pedidoId ?? null, user.id, p.joinerId, p.gomId),
         ...imagens.map((i, ordem) =>
           db
             .prepare(
@@ -255,17 +286,26 @@ async function enviar(ctx: Ctx) {
                     'nova mensagem de ' || (SELECT username FROM users WHERE id = ?) || '', ?, ?
                FROM (${destino.sql}) d`,
           )
-          .bind(
-            equipe ? "JOINER" : "GOM",
-            equipe ? p.gomId : p.joinerId,
-            resumo,
-            link,
-            destino.bind,
-          ),
+          .bind(equipe ? "JOINER" : "GOM", meuLado, resumo, link, destino.bind),
+        gravada,
       ],
-    ),
-  );
-  return json({ id }, 201);
+    );
+  try {
+    const r = await comArquivos(env, imagens, gravar);
+    return json(lerMensagem(r.at(-1)!.results[0] as MensagemRow, meuLado), 201);
+  } catch (e) {
+    if (!envioId || !violouUnique(e, "mensagens.id")) throw e;
+    // Já chegou na primeira tentativa. Só devolve se for mesmo desta conta, nesta conversa
+    const ja = await db
+      .prepare(
+        `${MENSAGEM_SQL} WHERE m.id = ? AND m.enviado_por_id = ? AND m.conversa_id =
+           (SELECT id FROM conversas WHERE joiner_id = ? AND gom_id = ?)`,
+      )
+      .bind(id, user.id, p.joinerId, p.gomId)
+      .first<MensagemRow>();
+    if (!ja) throw naoEncontrado();
+    return json(lerMensagem(ja, meuLado));
+  }
 }
 
 const LidasSchema = z.object({ ate: z.string().datetime() });

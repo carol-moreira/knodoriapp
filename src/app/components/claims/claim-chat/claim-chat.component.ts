@@ -3,32 +3,21 @@ import {
   ElementRef,
   afterRenderEffect,
   computed,
-  effect,
   inject,
   input,
   linkedSignal,
-  signal,
-  untracked,
   viewChild,
 } from "@angular/core";
 import { semEmojiFinal } from "@/lib/utils";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
-import {
-  CLAIM_STATUS_META,
-  ITEM_STATUS_META,
-  type CegItem,
-  type Claim,
-  type ClaimMensagem,
-} from "@/lib/claims-types";
-import { ClaimsService } from "@/services/claims.service";
+import { CLAIM_STATUS_META, ITEM_STATUS_META, type CegItem, type Claim } from "@/lib/claims-types";
+import { ClaimsService, type ClaimMensagemNaTela } from "@/services/claims.service";
+import { EstadoEnvioComponent } from "@/shared/estado-envio/estado-envio.component";
 import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
-/** Consulta do chat aberto. PENDENTE: tempo real: Durable Object (docs/claims.md). */
-const INTERVALO_CHAT_MS = 4000;
-
 interface LinhaChat {
-  mensagem: ClaimMensagem;
+  mensagem: ClaimMensagemNaTela;
   minha: boolean;
   claims: { claim: Claim; item: CegItem | undefined; posicao: number }[];
 }
@@ -39,7 +28,7 @@ interface LinhaChat {
  */
 @Component({
   selector: "app-claim-chat",
-  imports: [IconeSolidoDirective, LinkPerfilComponent],
+  imports: [IconeSolidoDirective, LinkPerfilComponent, EstadoEnvioComponent],
   templateUrl: "./claim-chat.component.html",
   styleUrl: "./claim-chat.component.scss",
 })
@@ -48,9 +37,6 @@ export class ClaimChatComponent {
   readonly meuId = input.required<string>();
   /** Joiner: mostra os atalhos de itens e o feedback do parse. */
   readonly modoJoiner = input(false);
-
-  /** Envia a mensagem; false = não foi enviada, e o texto continua no campo. */
-  readonly enviar = input.required<(texto: string) => Promise<boolean>>();
 
   protected readonly claimsService = inject(ClaimsService);
 
@@ -70,14 +56,10 @@ export class ClaimChatComponent {
     this.itens().filter((i) => i.status !== "CONFIRMADO"),
   );
 
+  private readonly sala = this.claimsService.acompanhar(this.cegId);
   /** Mensagens da sala (null = carregando). */
-  protected readonly mensagens = linkedSignal<ClaimMensagem[] | null>(() => {
-    this.cegId();
-    return null;
-  });
-  protected readonly falhou = signal(false);
-  protected readonly enviando = signal(false);
-  private busca = 0;
+  protected readonly mensagens = this.sala.mensagens;
+  protected readonly falhou = this.sala.falhou;
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>("scroller");
 
@@ -98,37 +80,16 @@ export class ClaimChatComponent {
   });
 
   constructor() {
-    // Ao abrir a sala, a cada escrita e a cada poucos segundos com a aba visível
-    effect((onCleanup) => {
-      const cegId = this.cegId();
-      this.claimsService.versao();
-      untracked(() => void this.carregar(cegId));
-      const t = setInterval(() => {
-        if (document.hidden) return;
-        void this.carregar(cegId);
-        void this.claimsService.recurso.recarregar();
-      }, INTERVALO_CHAT_MS);
-      onCleanup(() => clearInterval(t));
+    // Só rola quando chega mensagem ou o envio falha (não a cada consulta)
+    const ultima = computed(() => {
+      const m = this.mensagens()?.at(-1);
+      return m && `${m.id} ${m.envio?.estado}`;
     });
-    // Só rola quando chega mensagem (não a cada consulta)
-    const ultima = computed(() => this.mensagens()?.at(-1)?.id);
     afterRenderEffect(() => {
       ultima();
       const el = this.scroller()?.nativeElement;
       if (el) el.scrollTop = el.scrollHeight;
     });
-  }
-
-  private async carregar(cegId: string): Promise<void> {
-    const n = ++this.busca;
-    try {
-      const lista = await this.claimsService.mensagens(cegId);
-      if (n !== this.busca) return;
-      this.mensagens.set(lista);
-      this.falhou.set(false);
-    } catch {
-      if (n === this.busca) this.falhou.set(true);
-    }
   }
 
   /** Acrescenta o código do item ao rascunho. */
@@ -140,18 +101,15 @@ export class ClaimChatComponent {
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
-      void this.submit();
+      this.submit();
     }
   }
 
-  protected async submit(): Promise<void> {
+  protected submit(): void {
     const texto = this.texto().trim();
-    if (!texto || this.enviando()) return;
-    const cegId = this.cegId();
-    this.enviando.set(true);
-    const ok = await this.enviar()(texto);
-    this.enviando.set(false);
-    if (ok && this.cegId() === cegId) this.texto.set("");
+    if (!texto) return;
+    this.claimsService.enviar(this.cegId(), texto);
+    this.texto.set("");
   }
 
   protected placeholder(): string {

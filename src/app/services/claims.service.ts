@@ -1,5 +1,15 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
 import {
+  DestroyRef,
+  Injectable,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  type Signal,
+} from "@angular/core";
+import {
+  aguardaConferencia,
   compararClaims,
   estadoDaRodada,
   type CegItem,
@@ -10,15 +20,21 @@ import {
   type ItemAvulso,
   type PagamentoItem,
 } from "@/lib/claims-types";
+import type { ItemKey } from "@/lib/gom-types";
+import type { EnvioNaTela } from "@/lib/mensagens-types";
 import { ApiService } from "./api.service";
 import { AuthService } from "./auth.service";
 import { CegsService } from "./cegs.service";
+import { chatAoVivo } from "./chat-ao-vivo";
 import { ComunidadeService } from "./comunidade.service";
+import { FilaDeEnvio, type Envio } from "./fila-de-envio";
 
 export interface NovoItem {
   codigo: string;
   nome: string;
   valor: number;
+  /** null tira a categoria; ausente, ela fica como está. */
+  categoria?: ItemKey | null;
   avaria?: boolean;
   avariaNota?: string;
   abandonado?: boolean;
@@ -31,8 +47,21 @@ export interface VinculoBanco {
   valor: number;
 }
 
+/** Mensagem do chat da rodada; com `envio` enquanto o servidor não confirma. */
+export interface ClaimMensagemNaTela extends ClaimMensagem {
+  envio?: EnvioNaTela;
+}
+
+/** Chat da sala aberta na tela, com as mensagens a caminho no fim. */
+export interface SalaAberta {
+  /** null = carregando. */
+  mensagens: Signal<ClaimMensagemNaTela[] | null>;
+  falhou: Signal<boolean>;
+}
+
 /** Resultado de uma mensagem enviada no chat de claims. */
 export interface ResultadoEnvio {
+  mensagem: ClaimMensagem;
   /** Quantos claims foram criados. */
   claims: number;
   /** Itens citados que não geraram claim (já confirmados ou já pedidos pela joiner). */
@@ -80,9 +109,24 @@ export class ClaimsService {
   private readonly _agora = signal(Date.now());
   readonly agora = this._agora.asReadonly();
 
-  /** Muda a cada escrita: o chat aberto busca as mensagens de novo. */
-  private readonly _versao = signal(0);
-  readonly versao = this._versao.asReadonly();
+  /** Mensagens a caminho, de todas as salas. */
+  private readonly fila = new FilaDeEnvio<string>(
+    (envio) => this.mandar(envio),
+    () => 20_000,
+  );
+  /** Chats na tela. */
+  private readonly abertas = new Set<{
+    acrescentar: (cegId: string, m: ClaimMensagem) => void;
+    recarregar: () => Promise<void>;
+  }>();
+  /** O que aconteceu com a última mensagem confirmada (claims criados, itens ignorados). */
+  private readonly _ultimoEnvio = signal<{
+    cegId: string;
+    resultado: ResultadoEnvio;
+    /** A rodada aceitava claims? */
+    aberta: boolean;
+  } | null>(null);
+  readonly ultimoEnvio = this._ultimoEnvio.asReadonly();
 
   /** Salas de claims: CEGs (caixas mercari não têm rodada) e a interna dos itens avulsos. */
   readonly cegsComClaims = computed(() =>
@@ -114,6 +158,13 @@ export class ClaimsService {
   });
 
   constructor() {
+    effect(() => {
+      this.auth.contaId();
+      untracked(() => {
+        this.fila.limpar();
+        this._ultimoEnvio.set(null);
+      });
+    });
     effect(() => {
       const { agora } = this.dados();
       if (!agora) return;
@@ -170,6 +221,11 @@ export class ClaimsService {
       .sort(compararClaims);
   }
 
+  /** Itens da CEG com comprovante esperando a equipe conferir. */
+  comprovantesPorConferir(cegId: string): number {
+    return this.itens().filter((i) => i.cegId === cegId && aguardaConferencia(i)).length;
+  }
+
   /** Todos os claims do item (histórico), na ordem de chegada. */
   claimsDoItem(itemId: string): Claim[] {
     return this.claims()
@@ -222,6 +278,11 @@ export class ClaimsService {
     return this.api.post(`/api/cegs/${cegId}/itens`, novo);
   }
 
+  /** Vários itens novos de uma vez: todos ou nenhum. */
+  adicionarItens(cegId: string, novos: NovoItem[]): Promise<void> {
+    return this.api.post(`/api/cegs/${cegId}/itens-em-lote`, novos);
+  }
+
   /** Atrela itens do banco à CEG, cada um com o seu código de claim e valor: todos ou nenhum. */
   atrelarDoBanco(cegId: string, vinculos: VinculoBanco[]): Promise<void> {
     return this.api.post(`/api/cegs/${cegId}/itens-do-banco`, vinculos);
@@ -258,16 +319,74 @@ export class ClaimsService {
 
   // ── Chat e claims ────────────────────────────────────────────────────────
 
-  mensagens(cegId: string): Promise<ClaimMensagem[]> {
-    return this.api.get(`/api/cegs/${cegId}/mensagens`);
+  /** Acompanha o chat da sala enquanto a tela existir. Chame em contexto de injeção. */
+  acompanhar(cegId: Signal<string>): SalaAberta {
+    const chat = chatAoVivo<ClaimMensagem>({
+      sala: cegId,
+      buscar: (id, desde) =>
+        this.api.get(`/api/cegs/${id}/mensagens${desde ? `?desde=${desde}` : ""}`),
+      aoLer: (_, novas, primeira) => {
+        this.fila.confirmar(new Set(novas.map((m) => m.id.replace(/^cmsg_/, ""))));
+        // Claim novo ou decidido sempre deixa mensagem na sala: só aí a fila mudou
+        if (!primeira && novas.some((m) => m.tipo !== "TEXTO")) void this.recurso.recarregar();
+      },
+    });
+    effect((onCleanup) => {
+      this.abertas.add(chat);
+      onCleanup(() => this.abertas.delete(chat));
+    });
+    const mensagens = computed<ClaimMensagemNaTela[] | null>(() => {
+      const lista = chat.mensagens();
+      if (!lista) return null;
+      const gravadas = new Set(lista.map((m) => m.id));
+      const eu = this.auth.user();
+      return [
+        ...lista,
+        ...this.fila
+          .da(cegId())
+          .filter((e) => !gravadas.has(`cmsg_${e.id}`))
+          .map((e): ClaimMensagemNaTela => ({
+            id: `cmsg_${e.id}`,
+            cegId: e.sala,
+            autorId: eu?.id ?? "",
+            autorUsername: eu?.username ?? "",
+            texto: e.dados,
+            data: e.data,
+            tipo: "TEXTO",
+            envio: { id: e.id, estado: e.estado, erro: e.erro },
+          })),
+      ];
+    });
+    return { mensagens, falhou: chat.falhou };
   }
 
   /**
-   * Mensagem no chat da rodada. De joiner, com a rodada aberta, cada item citado vira um claim
-   * com os dados do perfil dela; itens já reservados entram na fila.
+   * Mensagem no chat da rodada: aparece na hora. De joiner, com a rodada aberta, o servidor cria um
+   * claim por item citado, com os dados do perfil dela, e decide o lugar de cada um na fila.
    */
-  enviar(cegId: string, texto: string): Promise<ResultadoEnvio> {
-    return this.mudar(this.api.post(`/api/cegs/${cegId}/mensagens`, { texto }, [this.recurso]));
+  enviar(cegId: string, texto: string): void {
+    this.fila.adicionar(cegId, texto);
+  }
+
+  /** `id` do envio (`ClaimMensagemNaTela.envio`). */
+  reenviar(id: string): void {
+    this.fila.reenviar(id);
+  }
+
+  descartar(id: string): void {
+    this.fila.descartar(id);
+  }
+
+  private async mandar(envio: Envio<string>): Promise<void> {
+    const cegId = envio.sala;
+    const resultado = await this.api.post<ResultadoEnvio>(
+      `/api/cegs/${cegId}/mensagens`,
+      { envioId: envio.id, texto: envio.dados },
+      [],
+    );
+    for (const chat of this.abertas) chat.acrescentar(cegId, resultado.mensagem);
+    this._ultimoEnvio.set({ cegId, resultado, aberta: this.estado(cegId) === "ABERTA" });
+    if (resultado.claims > 0) void this.recurso.recarregar();
   }
 
   /** Claim pela vitrine: segue o mesmo caminho do chat. */
@@ -307,7 +426,7 @@ export class ClaimsService {
 
   private async mudar<T>(escrita: Promise<T>): Promise<T> {
     const r = await escrita;
-    this._versao.update((v) => v + 1);
+    for (const chat of this.abertas) void chat.recarregar();
     return r;
   }
 }

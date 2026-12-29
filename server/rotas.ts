@@ -6,6 +6,7 @@
  * comunidade é do handler, que responde 404 para registro alheio (`naoEncontrado()`).
  */
 
+import { z } from "zod";
 import type { AuthUser, UserRole } from "../src/app/lib/auth";
 import { lerSessao, type SessaoAtual } from "./auth/sessao";
 import { ErroHttp, erro, type WorkerEnv } from "./http";
@@ -81,6 +82,18 @@ export async function exigirRole(
 export function comunidadeDaSessao(user: AuthUser): string {
   if (!user.comunidadeId) throw new ErroHttp(403, "sua conta não está em uma comunidade.");
   return user.comunidadeId;
+}
+
+/** Id que o aparelho dá a cada mensagem enviada: repetir o envio não cria outra. */
+export const idDoEnvio = z.uuid().optional();
+
+/** `?desde=` (ISO) das leituras incrementais dos chats; "" traz tudo. */
+export function desdeDe({ url }: Ctx): string {
+  const desde = url.searchParams.get("desde") ?? "";
+  if (desde && !z.iso.datetime().safeParse(desde).success) {
+    throw new ErroHttp(400, "instante inválido.");
+  }
+  return desde;
 }
 
 /** Despacha a requisição; null quando nenhuma rota tem esse caminho. */

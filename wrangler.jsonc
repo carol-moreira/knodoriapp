@@ -19,6 +19,11 @@
 			"/api/*"
 		],
 	},
+	// Cada requisição consulta o banco algumas vezes: o Worker roda perto dele (knodori-db está em
+	// ENAM, leste dos EUA). Os arquivos do app continuam saindo do ponto mais próximo da pessoa.
+	"placement": {
+		"region": "aws:us-east-1"
+	},
 	"d1_databases": [
 		{
 			"binding": "DB",

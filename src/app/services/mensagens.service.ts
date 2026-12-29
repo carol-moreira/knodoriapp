@@ -1,26 +1,23 @@
-import {
-  Injectable,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
-  type Signal,
-} from "@angular/core";
-import type { Conversa, Mensagem, NovaMensagem } from "@/lib/mensagens-types";
+import { Injectable, computed, effect, inject, untracked, type Signal } from "@angular/core";
+import type { Conversa, Mensagem, MensagemNaTela, NovaMensagem } from "@/lib/mensagens-types";
 import { ApiService } from "./api.service";
+import { AuthService } from "./auth.service";
+import { chatAoVivo } from "./chat-ao-vivo";
+import { FilaDeEnvio, type Envio } from "./fila-de-envio";
 import { NotificacoesService } from "./notificacoes.service";
 
-/** Consulta da conversa aberta. */
-const INTERVALO_CONVERSA_MS = 4_000;
-
-/** Mensagens da conversa aberta na tela. */
+/** Mensagens da conversa aberta na tela, com as que ainda estão sendo enviadas no fim. */
 export interface ConversaAberta {
   /** null = carregando. */
-  mensagens: Signal<Mensagem[] | null>;
+  mensagens: Signal<MensagemNaTela[] | null>;
   falhou: Signal<boolean>;
   recarregar: () => Promise<void>;
 }
+
+/** Rascunho a caminho, com os endereços locais das imagens. */
+type Rascunho = NovaMensagem & { previas: string[] };
+
+const idNoServidor = (envio: Envio<unknown>) => `msg_${envio.id}`;
 
 /** Mensagens diretas joiner ↔ GOM. O id de uma conversa é o da pessoa do outro lado. */
 @Injectable({ providedIn: "root" })
@@ -37,60 +34,96 @@ export class MensagensService {
   /** Total de mensagens recebidas e não lidas (badge da navegação). */
   readonly naoLidas = computed(() => this.conversas().reduce((t, c) => t + c.naoLidas, 0));
 
-  /**
-   * Acompanha a conversa `id` enquanto a tela existir: busca, repete a cada poucos segundos com a
-   * aba visível e marca como lido o que apareceu. Chame em contexto de injeção.
-   */
-  acompanhar(id: Signal<string | null>): ConversaAberta {
-    const mensagens = signal<Mensagem[] | null>(null);
-    const falhou = signal(false);
-    let busca = 0;
+  /** Mensagens a caminho, de todas as conversas. */
+  private readonly fila = new FilaDeEnvio<Rascunho>(
+    (envio) => this.mandar(envio),
+    (r) => (r.imagens?.length ? 120_000 : 20_000),
+  );
+  /** Conversas na tela: recebem a mensagem assim que ela é gravada. */
+  private readonly abertas = new Set<(pessoa: string, m: Mensagem) => void>();
 
-    const recarregar = async () => {
-      const pessoa = untracked(id);
-      if (!pessoa) return;
-      const n = ++busca;
-      try {
-        const lista = await this.api.get<Mensagem[]>(`${url(pessoa)}/mensagens`);
-        if (n !== busca) return;
-        mensagens.set(lista);
-        falhou.set(false);
-        const nova = lista.filter((m) => !m.minha && !m.lida).at(-1);
-        if (nova && !document.hidden) await this.marcarLidas(pessoa, nova.data);
-      } catch {
-        if (n === busca) falhou.set(true);
-      }
-    };
-
-    effect((onCleanup) => {
-      const pessoa = id();
-      busca++;
-      untracked(() => {
-        mensagens.set(null);
-        falhou.set(false);
-      });
-      if (!pessoa) return;
-      void recarregar();
-      const t = setInterval(() => !document.hidden && void recarregar(), INTERVALO_CONVERSA_MS);
-      onCleanup(() => {
-        busca++;
-        clearInterval(t);
-      });
+  constructor() {
+    const conta = inject(AuthService).contaId;
+    effect(() => {
+      conta();
+      untracked(() => this.fila.limpar());
     });
-    return { mensagens: mensagens.asReadonly(), falhou: falhou.asReadonly(), recarregar };
+    // Libera as prévias das mensagens que saíram da fila
+    let previas = new Set<string>();
+    effect(() => {
+      const atuais = new Set(this.fila.envios().flatMap((e) => e.dados.previas));
+      for (const u of previas) if (!atuais.has(u)) URL.revokeObjectURL(u);
+      previas = atuais;
+    });
   }
 
-  /** Envia texto e/ou imagens — basta um dos dois. */
-  enviar(
-    pessoa: string,
-    { texto, pedidoId, imagens = [] }: NovaMensagem,
-    aberta: ConversaAberta,
-  ): Promise<void> {
+  /**
+   * Acompanha a conversa `id` enquanto a tela existir: busca o que chega e marca como lido o que
+   * apareceu. Chame em contexto de injeção.
+   */
+  acompanhar(id: Signal<string | null>): ConversaAberta {
+    let marcando = false;
+    const chat = chatAoVivo<Mensagem>({
+      sala: id,
+      buscar: (pessoa, desde) =>
+        this.api.get(`${url(pessoa)}/mensagens${desde ? `?desde=${desde}` : ""}`),
+      aoLer: (pessoa, novas) => {
+        this.fila.confirmar(new Set(novas.map((m) => m.id.replace(/^msg_/, ""))));
+        const naoLida = untracked(chat.mensagens)
+          ?.filter((m) => !m.minha && !m.lida)
+          .at(-1);
+        if (!naoLida || marcando || document.hidden) return;
+        marcando = true;
+        this.marcarLidas(pessoa, naoLida.data)
+          .then(() =>
+            chat.ajustar((l) =>
+              l.map((m) => (!m.minha && m.data <= naoLida.data ? { ...m, lida: true } : m)),
+            ),
+          )
+          .catch(() => undefined) // tenta de novo na próxima leitura
+          .finally(() => (marcando = false));
+      },
+    });
+    effect((onCleanup) => {
+      this.abertas.add(chat.acrescentar);
+      onCleanup(() => this.abertas.delete(chat.acrescentar));
+    });
+    const mensagens = computed<MensagemNaTela[] | null>(() => {
+      const pessoa = id();
+      const lista = chat.mensagens();
+      if (!pessoa || !lista) return null;
+      const gravadas = new Set(lista.map((m) => m.id));
+      const aCaminho = this.fila.da(pessoa).filter((e) => !gravadas.has(idNoServidor(e)));
+      return [...lista, ...aCaminho.map(naTela)];
+    });
+    return { mensagens, falhou: chat.falhou, recarregar: chat.recarregar };
+  }
+
+  /** Envia texto e/ou imagens — basta um dos dois. Aparece na conversa na hora. */
+  enviar(pessoa: string, nova: NovaMensagem): void {
+    const previas = (nova.imagens ?? []).map((f) => URL.createObjectURL(f));
+    this.fila.adicionar(pessoa, { ...nova, previas });
+  }
+
+  /** `id` do envio (`MensagemNaTela.envio`). */
+  reenviar(id: string): void {
+    this.fila.reenviar(id);
+  }
+
+  descartar(id: string): void {
+    this.fila.descartar(id);
+  }
+
+  private async mandar(envio: Envio<Rascunho>): Promise<void> {
+    const { texto, pedidoId, imagens = [] } = envio.dados;
     const form = new FormData();
+    form.append("envioId", envio.id);
     form.append("texto", texto);
     if (pedidoId) form.append("pedidoId", pedidoId);
     for (const f of imagens) form.append("arquivo", f, f.name);
-    return this.api.post(`${url(pessoa)}/mensagens`, form, [aberta, this.recurso]);
+    const gravada = await this.api.post<Mensagem>(`${url(envio.sala)}/mensagens`, form, []);
+    for (const acrescentar of this.abertas) acrescentar(envio.sala, gravada);
+    void this.recurso.recarregar();
   }
 
   private marcarLidas(pessoa: string, ate: string): Promise<void> {
@@ -100,5 +133,16 @@ export class MensagensService {
     ]);
   }
 }
+
+const naTela = (e: Envio<Rascunho>): MensagemNaTela => ({
+  id: idNoServidor(e),
+  minha: true,
+  texto: e.dados.texto,
+  data: e.data,
+  pedidoId: e.dados.pedidoId,
+  imagens: e.dados.previas.length ? e.dados.previas : undefined,
+  lida: false,
+  envio: { id: e.id, estado: e.estado, erro: e.erro },
+});
 
 const url = (pessoa: string) => `/api/conversas/${encodeURIComponent(pessoa)}`;

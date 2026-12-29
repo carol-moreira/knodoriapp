@@ -135,7 +135,9 @@
         [soLeitura]="!c.ativa"
         [pedidos]="pedidosDaJoiner()"
         [placeholder]="'responder ' + c.username + '…'"
-        [enviar]="enviar"
+        (enviar)="enviar($event)"
+        (reenviar)="mensagensService.reenviar($event)"
+        (descartar)="mensagensService.descartar($event)"
         (tentarDeNovo)="aberta.recarregar()"
       />
     } @else {

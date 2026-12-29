@@ -5,7 +5,14 @@
 
 import { agoraIso, emHttps, ipDe, lerCookie, montarCookie, type WorkerEnv } from "../http";
 import { sha256Hex, tokenAleatorio } from "./cripto";
-import { buscarPorId, montarSessaoUsuaria, type SessaoUsuaria, type UserRow } from "./usuario";
+import {
+  COLUNAS_USER,
+  equipeSql,
+  montarSessaoUsuaria,
+  type EquipeRow,
+  type SessaoUsuaria,
+  type UserRow,
+} from "./usuario";
 
 const DURACAO_MS = 30 * 24 * 60 * 60 * 1000;
 const RENOVAR_APOS_MS = 24 * 60 * 60 * 1000;
@@ -64,11 +71,15 @@ export async function lerSessao(
   if (!token || token.length > 100) return null;
 
   const id = await sha256Hex(token);
-  const sessao = await env.DB.prepare(
-    `SELECT user_id, expira_em, ultimo_uso FROM sessoes WHERE id = ?`,
-  )
-    .bind(id)
-    .first<{ user_id: string; expira_em: string; ultimo_uso: string | null }>();
+  // Toda requisição passa por aqui: sessão, conta e equipe em uma ida só ao banco
+  const conta = `(SELECT user_id FROM sessoes WHERE id = ?)`;
+  const [sessoes, contas, equipes] = await env.DB.batch([
+    env.DB.prepare(`SELECT user_id, expira_em, ultimo_uso FROM sessoes WHERE id = ?`).bind(id),
+    env.DB.prepare(`SELECT ${COLUNAS_USER} FROM users WHERE id = ${conta}`).bind(id),
+    env.DB.prepare(equipeSql(conta)).bind(id),
+  ]);
+  const sessao = sessoes.results[0] as
+    { user_id: string; expira_em: string; ultimo_uso: string | null } | undefined;
   if (!sessao) return null;
 
   const agora = Date.now();
@@ -77,7 +88,7 @@ export async function lerSessao(
     return null;
   }
 
-  const row = await buscarPorId(env.DB, sessao.user_id);
+  const row = contas.results[0] as UserRow | undefined;
   if (!row || row.status === "SUSPENSO") {
     await env.DB.prepare(`DELETE FROM sessoes WHERE user_id = ?`).bind(sessao.user_id).run();
     return null;
@@ -91,7 +102,8 @@ export async function lerSessao(
     renovada = montarCookie(nomeCookie(seguro), token, { maxAgeSeg: DURACAO_MS / 1000, seguro });
   }
 
-  return { ...(await montarSessaoUsuaria(env.DB, row)), sessaoId: id, row, renovada };
+  const equipe = (equipes.results[0] as EquipeRow | undefined) ?? null;
+  return { ...(await montarSessaoUsuaria(env.DB, row, equipe)), sessaoId: id, row, renovada };
 }
 
 export async function encerrarSessao(env: WorkerEnv, sessaoId: string): Promise<void> {

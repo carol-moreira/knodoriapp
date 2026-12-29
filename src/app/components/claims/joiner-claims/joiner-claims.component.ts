@@ -1,4 +1,13 @@
-import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  untracked,
+} from "@angular/core";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { COMPROVANTE_ENVIADO } from "@/lib/sucesso";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
@@ -87,6 +96,17 @@ export class JoinerClaimsComponent {
   /** Retorno do último envio (claims criados / itens ignorados). */
   protected readonly feedback = signal<{ tipo: "ok" | "aviso"; texto: string } | null>(null);
 
+  constructor() {
+    // Só os envios feitos com esta tela aberta: o que já estava lá é de antes
+    const anterior = untracked(this.claims.ultimoEnvio);
+    effect(() => {
+      const envio = this.claims.ultimoEnvio();
+      if (!envio || envio === anterior) return;
+      if (envio.cegId !== untracked(this.selecionada)?.id) return;
+      this.feedback.set(feedbackDe(envio.resultado, envio.aberta));
+    });
+  }
+
   /** Pagamento do item ganho: pix para a GOM + comprovante (ela confere e marca pago). */
   protected async enviarComprovante(item: CegItem): Promise<void> {
     const r = await this.comprovantes.pedir({
@@ -105,19 +125,6 @@ export class JoinerClaimsComponent {
     this.selecionadaId.set(id);
     this.feedback.set(null);
   }
-
-  protected readonly enviar = async (texto: string): Promise<boolean> => {
-    const ceg = this.selecionada();
-    if (!ceg) return false;
-    const aberta = this.claims.estado(ceg.id) === "ABERTA";
-    try {
-      this.feedback.set(feedbackDe(await this.claims.enviar(ceg.id, texto), aberta));
-      return true;
-    } catch (e) {
-      this.feedback.set({ tipo: "aviso", texto: (e as Error).message });
-      return false;
-    }
-  };
 
   protected rodadaClass(id: string): string {
     return `flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${

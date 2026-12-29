@@ -68,12 +68,7 @@
         </button>
       </header>
 
-      <app-claim-chat
-        class="min-h-0 flex-1"
-        [cegId]="ceg.id"
-        [meuId]="auth.user()?.id ?? ''"
-        [enviar]="enviar"
-      />
+      <app-claim-chat class="min-h-0 flex-1" [cegId]="ceg.id" [meuId]="auth.user()?.id ?? ''" />
     </section>
 
     <!-- ── Moderação ─────────────────────────────────────────────────────── -->

@@ -45,7 +45,9 @@
         [pedidos]="meusPedidos()"
         [pedidoInicial]="pedidoInicial()"
         placeholder="escreva para a equipe…"
-        [enviar]="enviar"
+        (enviar)="enviar($event)"
+        (reenviar)="mensagensService.reenviar($event)"
+        (descartar)="mensagensService.descartar($event)"
         (tentarDeNovo)="aberta.recarregar()"
       />
     </div>

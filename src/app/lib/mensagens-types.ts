@@ -9,6 +9,8 @@ import { ITEM_META, type ItemKey } from "./gom-types";
 export const MAX_IMAGENS_MENSAGEM = 4;
 export const MAX_IMAGEM_BYTES = 4 * 1024 * 1024;
 export const MAX_TEXTO_MENSAGEM = 4000;
+/** Leitura de um chat (diretas e claims): as mais recentes, no máximo. */
+export const MAX_MENSAGENS_LEITURA = 300;
 /** Formatos aceitos pelo servidor (conferidos pelo conteúdo). */
 export const TIPOS_IMAGEM = ["image/png", "image/jpeg", "image/webp"];
 
@@ -39,6 +41,17 @@ export interface Mensagem {
   lida: boolean;
   /** Admin que escreveu em nome da GOM. */
   enviadoPor?: Autoria;
+}
+
+/** Mensagem escrita aqui e ainda não confirmada pelo servidor. */
+export interface EnvioNaTela {
+  id: string;
+  estado: "enviando" | "falhou";
+  erro?: string;
+}
+
+export interface MensagemNaTela extends Mensagem {
+  envio?: EnvioNaTela;
 }
 
 export interface NovaMensagem {

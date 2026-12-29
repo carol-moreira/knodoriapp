@@ -2,7 +2,6 @@ import { Component, computed, inject, input, linkedSignal } from "@angular/core"
 import type { NovaMensagem } from "@/lib/mensagens-types";
 import { MensagensService } from "@/services/mensagens.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
-import { AvisosService } from "@/shared/avisos/avisos.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
@@ -30,7 +29,6 @@ export class JoinerMensagensComponent {
   readonly com = input<string | undefined>();
 
   private readonly pedidosService = inject(PedidosMercariService);
-  private readonly avisos = inject(AvisosService);
   protected readonly mensagensService = inject(MensagensService);
 
   protected readonly conversas = this.mensagensService.conversas;
@@ -61,13 +59,13 @@ export class JoinerMensagensComponent {
     () => this.meusPedidos().find((s) => s.id === this.pedido())?.id ?? null,
   );
 
-  protected readonly enviar = async (nova: NovaMensagem): Promise<boolean> => {
+  protected enviar(nova: NovaMensagem): void {
     const c = this.conversa();
-    if (!c) return false;
+    if (!c) return;
     // Fixa a conversa: a ordem da lista muda quando chega mensagem
     this.escolhidaId.set(c.id);
-    return this.avisos.tentar(this.mensagensService.enviar(c.id, nova, this.aberta));
-  };
+    this.mensagensService.enviar(c.id, nova);
+  }
 
   protected abaClass(ativa: boolean): string {
     return `flex shrink-0 items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-medium transition ${

@@ -51,6 +51,10 @@ export interface CegItem {
   atualizadoPor?: Autoria;
 }
 
+/** A joiner mandou o comprovante e a equipe ainda não marcou como pago. */
+export const aguardaConferencia = (i: CegItem): boolean =>
+  i.pagamento === "PENDENTE" && !i.abandonado && !!i.comprovantes?.length;
+
 /** Item livre do banco, à venda na vitrine sem CEG. O `id` é o do banco. */
 export interface ItemAvulso {
   id: string;

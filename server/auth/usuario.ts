@@ -55,7 +55,7 @@ export function usernameLiberadoEm(row: Pick<UserRow, "username_trocado_em">): s
   return libera > Date.now() ? new Date(libera).toISOString() : undefined;
 }
 
-interface EquipeRow {
+export interface EquipeRow {
   papel: PapelComunidade;
   comunidade_id: string;
   comunidade_nome: string;
@@ -73,8 +73,21 @@ export const buscarPorId = (db: D1Database, id: string) =>
 export const buscarPorEmail = (db: D1Database, email: string) =>
   db.prepare(`SELECT ${COLUNAS_USER} FROM users WHERE email = ?`).bind(email).first<UserRow>();
 
-/** Monta o AuthUser (com comunidade e papel, para GOM) a partir da linha de `users`. */
-export async function montarSessaoUsuaria(db: D1Database, row: UserRow): Promise<SessaoUsuaria> {
+/** Comunidade e papel de uma conta da equipe. `conta` é SQL: "?" ou uma subconsulta. */
+export const equipeSql = (conta: string) =>
+  `SELECT m.papel, c.id AS comunidade_id, c.nome AS comunidade_nome, c.gom_id
+     FROM comunidade_membros m JOIN comunidades c ON c.id = m.comunidade_id
+    WHERE m.user_id = ${conta} AND m.status = 'ATIVO'`;
+
+/**
+ * Monta o AuthUser (com comunidade e papel, para GOM) a partir da linha de `users`. `lida` é a
+ * equipe que já veio com a sessão; sem ela, a função busca.
+ */
+export async function montarSessaoUsuaria(
+  db: D1Database,
+  row: UserRow,
+  lida?: EquipeRow | null,
+): Promise<SessaoUsuaria> {
   const liberadoEm = usernameLiberadoEm(row);
   const aceitesPendentes: DocumentoAceite[] = [];
   if (!row.aceitou_termos) aceitesPendentes.push("TERMOS");
@@ -97,14 +110,8 @@ export async function montarSessaoUsuaria(db: D1Database, row: UserRow): Promise
   };
 
   if (row.role === "GOM") {
-    const equipe = await db
-      .prepare(
-        `SELECT m.papel, c.id AS comunidade_id, c.nome AS comunidade_nome, c.gom_id
-           FROM comunidade_membros m JOIN comunidades c ON c.id = m.comunidade_id
-          WHERE m.user_id = ? AND m.status = 'ATIVO'`,
-      )
-      .bind(row.id)
-      .first<EquipeRow>();
+    const equipe =
+      lida === undefined ? await db.prepare(equipeSql("?")).bind(row.id).first<EquipeRow>() : lida;
     if (equipe) {
       user.gomId = equipe.gom_id;
       user.comunidadeId = equipe.comunidade_id;

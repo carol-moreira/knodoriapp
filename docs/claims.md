@@ -1,7 +1,7 @@
 # Claims de CEG — modelo, API e tempo real
 
 > Documento de projeto, anterior à implementação. O que existe hoje está em `server/claims.ts` e no
-> CLAUDE.md: a API e o banco estão prontos, com consulta periódica no chat. Falta só o tempo real por
+> CLAUDE.md: a API e o banco estão prontos, com consulta a cada 2,5 s no chat. Falta só o tempo real por
 > Durable Object, descrito abaixo.
 
 - Tipos canônicos: [src/app/lib/claims-types.ts](../src/app/lib/claims-types.ts)
