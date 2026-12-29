@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { Clock, Hand, Layers, MessagesSquare, Store } from "lucide-angular";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { EntrarComunidadeComponent } from "@/components/joiner/entrar-comunidade/entrar-comunidade.component";
 import { RodadaStatusComponent } from "@/components/claims/rodada-status/rodada-status.component";
 import { CLAIM_STATUS_META, ITEM_STATUS_META, type CegItem } from "@/lib/claims-types";
@@ -8,7 +8,7 @@ import { AuthService } from "@/services/auth.service";
 import { ClaimsService } from "@/services/claims.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { brl, fmtDate, type CegGOM } from "@/components/gom/gerenciamento-cegs/cegs.model";
 
 type Filtro = "TODAS" | "ABERTA" | "EM_BREVE";
@@ -25,7 +25,7 @@ const FILTROS: { value: Filtro; label: string }[] = [
  */
 @Component({
   selector: "app-vitrine-cegs",
-  imports: [EntrarComunidadeComponent, IconDirective, RouterLink, RodadaStatusComponent],
+  imports: [EntrarComunidadeComponent, IconeSolidoDirective, RouterLink, RodadaStatusComponent],
   templateUrl: "./vitrine-cegs.component.html",
   styleUrl: "./vitrine-cegs.component.scss",
 })
@@ -33,9 +33,8 @@ export class VitrineCegsComponent {
   private readonly auth = inject(AuthService);
   private readonly comunidade = inject(ComunidadeService);
   private readonly confirm = inject(ConfirmService);
+  private readonly avisos = inject(AvisosService);
   protected readonly claims = inject(ClaimsService);
-
-  protected readonly icons = { Clock, Hand, Layers, MessagesSquare, Store };
   protected readonly ITEM_META = ITEM_STATUS_META;
   protected readonly CLAIM_META = CLAIM_STATUS_META;
   protected readonly filtros = FILTROS;
@@ -80,7 +79,7 @@ export class VitrineCegsComponent {
         fila > 0 ? ` — você entra na fila em ${fila + 1}º lugar.` : ""
       } a GOM confirma pelo chat da rodada.`,
       confirmar: "dar claim",
-      icone: Hand,
+      icone: "five-five",
     });
     if (!confirmou) return;
     let ok = false;
@@ -95,6 +94,13 @@ export class VitrineCegsComponent {
       texto = (e as Error).message;
     }
     this.feedback.update((f) => ({ ...f, [ceg.id]: { ok, texto } }));
+    if (ok) {
+      this.avisos.sucesso({
+        titulo: "claim enviado",
+        mensagem: "agora é só esperar a GOM confirmar.",
+        icone: "five-five",
+      });
+    }
   }
 
   protected filtroClass(f: Filtro): string {

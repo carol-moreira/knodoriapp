@@ -1,15 +1,19 @@
-import { Component, inject } from "@angular/core";
-import { X } from "lucide-angular";
-import { IconDirective } from "../icon.directive";
+import { Component, computed, inject } from "@angular/core";
+import { IconeAnimadoComponent } from "../icone-animado/icone-animado.component";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { AvisosService } from "./avisos.service";
 
 @Component({
   selector: "app-avisos",
-  imports: [IconDirective],
+  imports: [IconeSolidoDirective, IconeAnimadoComponent],
   templateUrl: "./avisos.component.html",
   styleUrl: "./avisos.component.scss",
 })
 export class AvisosComponent {
   protected readonly avisos = inject(AvisosService);
-  protected readonly icons = { X };
+  /** Lista de zero ou um: o `track` recria o pop-up (e a animação) a cada sucesso novo. */
+  protected readonly sucessos = computed(() => {
+    const s = this.avisos.sucessoAtual();
+    return s ? [s] : [];
+  });
 }

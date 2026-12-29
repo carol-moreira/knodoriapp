@@ -1,5 +1,4 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from "@angular/core";
-import { Check, Copy, ExternalLink, MessageCircle, Send, Smartphone, X } from "lucide-angular";
 import {
   brl,
   mensagemCobranca,
@@ -12,7 +11,7 @@ import { erroDe } from "@/services/api.service";
 import { AuthService } from "@/services/auth.service";
 import { CobrancasService } from "@/services/cobrancas.service";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
 interface LinhaResultado {
   devedor: Devedor;
@@ -26,7 +25,7 @@ interface LinhaResultado {
  */
 @Component({
   selector: "app-disparo-modal",
-  imports: [DialogComponent, IconDirective],
+  imports: [DialogComponent, IconeSolidoDirective],
   templateUrl: "./disparo-modal.component.html",
   styleUrl: "./disparo-modal.component.scss",
 })
@@ -36,8 +35,6 @@ export class DisparoModalComponent {
 
   private readonly cobrancas = inject(CobrancasService);
   private readonly auth = inject(AuthService);
-
-  protected readonly icons = { Check, Copy, ExternalLink, MessageCircle, Send, Smartphone, X };
   protected readonly brl = brl;
 
   /** Fixa na abertura: a lista não muda enquanto a GOM escolhe ou lê o resultado. */
@@ -48,13 +45,13 @@ export class DisparoModalComponent {
   protected readonly grupos = computed(() => [
     {
       titulo: "no privado do WhatsApp + app",
-      icon: MessageCircle,
+      icon: "message" as const,
       vazio: "nenhuma joiner com pagamento em aberto aceitou o privado.",
       lista: this.devedores().filter((d) => d.whatsapp),
     },
     {
       titulo: "só pelo app",
-      icon: Smartphone,
+      icon: "iphone" as const,
       vazio: "todas aceitaram o privado.",
       lista: this.devedores().filter((d) => !d.whatsapp),
     },

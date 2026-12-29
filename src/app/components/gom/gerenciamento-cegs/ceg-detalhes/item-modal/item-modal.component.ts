@@ -8,12 +8,11 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { PackageX, Phone, ShieldAlert, Trash2, Undo2, X } from "lucide-angular";
 import { CLAIM_STATUS_META, ITEM_STATUS_META, type CegItem } from "@/lib/claims-types";
 import { erroDe } from "@/services/api.service";
 import { ClaimsService } from "@/services/claims.service";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
@@ -30,7 +29,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
   imports: [
     LinkPerfilComponent,
     DialogComponent,
-    IconDirective,
+    IconeSolidoDirective,
     NumberValueDirective,
     AssinaturaComponent,
   ],
@@ -46,8 +45,6 @@ export class ItemModalComponent {
 
   protected readonly claims = inject(ClaimsService);
   private readonly confirm = inject(ConfirmService);
-
-  protected readonly icons = { PackageX, Phone, ShieldAlert, Trash2, Undo2, X };
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly ITEM_META = ITEM_STATUS_META;
   protected readonly CLAIM_META = CLAIM_STATUS_META;

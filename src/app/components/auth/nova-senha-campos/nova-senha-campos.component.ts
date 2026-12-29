@@ -1,7 +1,6 @@
 import { Component, computed, effect, input, model, output, signal } from "@angular/core";
-import { AlertCircle, CheckCircle2, Eye, EyeOff } from "lucide-angular";
 import { getPasswordStrength, senhaAceita } from "@/lib/auth";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
 import { inputCls, labelCls } from "../auth-form.styles";
 
@@ -23,7 +22,7 @@ const STRENGTH_COLORS = [
 /** Senha nova + confirmação, com medidor de força. Usado no cadastro, no onboarding e na troca. */
 @Component({
   selector: "app-nova-senha-campos",
-  imports: [IconDirective],
+  imports: [IconeSolidoDirective],
   templateUrl: "./nova-senha-campos.component.html",
   styleUrl: "./nova-senha-campos.component.scss",
 })
@@ -33,8 +32,6 @@ export class NovaSenhaCamposComponent {
   readonly senha = model("");
   /** True quando a senha segue a regra e a confirmação confere. */
   readonly validaChange = output<boolean>();
-
-  protected readonly icons = { AlertCircle, CheckCircle2, Eye, EyeOff };
   protected readonly labelCls = labelCls;
   protected readonly inputCls = inputCls;
   protected readonly val = inputValue;

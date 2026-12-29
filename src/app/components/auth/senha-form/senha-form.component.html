@@ -28,7 +28,7 @@
       role="alert"
       class="flex items-center gap-2 rounded-xl bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive"
     >
-      <svg [appIcon]="icons.AlertCircle" class="h-4 w-4 shrink-0"></svg>
+      <svg appIconeSolido="attention" class="h-4 w-4 shrink-0"></svg>
       {{ erro() }}
     </div>
   }
@@ -40,7 +40,7 @@
   >
     @if (salvando()) {
       <span class="flex items-center justify-center gap-2">
-        <svg [appIcon]="icons.Loader2" class="h-4 w-4 animate-spin"></svg> salvando…
+        <svg appIconeSolido="ring-one" class="h-4 w-4 animate-spin"></svg> salvando…
       </span>
     } @else {
       {{ temSenha ? "alterar senha" : "criar senha" }}

@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from "@angular/core";
-import { Search, TriangleAlert, Truck } from "lucide-angular";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import type { Sucesso } from "@/lib/sucesso";
 import {
   ANTES_DE_POSTAR,
   ETAPAS_ENVIO,
@@ -12,7 +13,7 @@ import { EnviosService } from "@/services/envios.service";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
 import { EnvioCardComponent } from "../envio-card/envio-card.component";
@@ -22,11 +23,21 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 type Filtro = "A_FAZER" | "TODOS" | StatusEnvio;
 
 /** Rota "/envios" — envios nacionais da comunidade: embalar, cotar, conferir, postar, entregar. */
+/** Cada passo avisa a joiner. */
+const AVISADA = "a joiner já foi avisada.";
+const SUCESSO = {
+  embalado: { titulo: "pacote embalado", mensagem: AVISADA, icone: "gift" },
+  cotacao: { titulo: "cotação enviada", mensagem: AVISADA, icone: "bill" },
+  fretePago: { titulo: "frete pago", mensagem: AVISADA, icone: "success" },
+  postado: { titulo: "pacote a caminho", mensagem: AVISADA, icone: "transporter" },
+  entregue: { titulo: "pacote entregue", mensagem: AVISADA, icone: "like" },
+} satisfies Record<string, Sucesso>;
+
 @Component({
   selector: "app-gom-envios",
   imports: [
     LinkPerfilComponent,
-    IconDirective,
+    IconeSolidoDirective,
     NumberValueDirective,
     EnvioCardComponent,
     EstadoListaComponent,
@@ -38,8 +49,7 @@ export class GomEnviosComponent {
   protected readonly envios = inject(EnviosService);
   private readonly confirm = inject(ConfirmService);
   private readonly comprovantes = inject(ComprovanteService);
-
-  protected readonly icons = { Search, TriangleAlert, Truck };
+  private readonly avisos = inject(AvisosService);
   protected readonly STATUS = STATUS_ENVIO_META;
   protected readonly val = inputValue;
 
@@ -56,6 +66,8 @@ export class GomEnviosComponent {
     marcarEntregue: (id: string) => () => this.envios.marcarEntregue(id),
     retomar: (id: string) => () => this.envios.retomar(id),
   };
+
+  protected readonly SUCESSO = SUCESSO;
 
   protected readonly filtro = signal<Filtro>("A_FAZER");
   protected readonly busca = signal("");
@@ -107,21 +119,34 @@ export class GomEnviosComponent {
   }
 
   /** Espera a ação do envio e mostra o erro no card. Um clique por vez. */
-  protected async agir(id: string, acao: () => Promise<string | null>): Promise<boolean> {
+  protected async agir(
+    id: string,
+    acao: () => Promise<string | null>,
+    sucesso?: Sucesso,
+  ): Promise<boolean> {
     if (this.agindo()) return false;
     this.agindo.set(id);
     const erro = await acao();
     this.agindo.set(null);
     this.erros.update((x) => ({ ...x, [id]: erro ?? undefined }));
+    if (!erro && sucesso) this.avisos.sucesso(sucesso);
     return !erro;
   }
 
   protected enviarCotacao(e: EnvioNacional): void {
-    void this.agir(e.id, () => this.envios.enviarCotacao(e.id, this.fretes()[e.id] ?? 0));
+    void this.agir(
+      e.id,
+      () => this.envios.enviarCotacao(e.id, this.fretes()[e.id] ?? 0),
+      SUCESSO.cotacao,
+    );
   }
 
   protected postar(e: EnvioNacional): void {
-    void this.agir(e.id, () => this.envios.postar(e.id, this.rastreios()[e.id] ?? ""));
+    void this.agir(
+      e.id,
+      () => this.envios.postar(e.id, this.rastreios()[e.id] ?? ""),
+      SUCESSO.postado,
+    );
   }
 
   /** Conferir o comprovante da joiner, ou anexar um (pix recebido por fora do app). */
@@ -135,7 +160,12 @@ export class GomEnviosComponent {
       existentes: e.comprovantes,
       confirmar: "confirmar frete pago",
     });
-    if (r) await this.agir(e.id, () => this.envios.confirmarPagamento(e.id, r.arquivo));
+    if (r)
+      await this.agir(
+        e.id,
+        () => this.envios.confirmarPagamento(e.id, r.arquivo),
+        SUCESSO.fretePago,
+      );
   }
 
   protected async marcarAguardando(e: EnvioNacional): Promise<void> {
@@ -152,6 +182,7 @@ export class GomEnviosComponent {
       mensagem:
         "o pedido de envio é apagado, os itens voltam para “prontos para envio” e a joiner é avisada.",
       confirmar: "cancelar envio",
+      icone: "forbid",
       cancelar: "voltar",
     });
     if (ok) await this.agir(e.id, () => this.envios.cancelar(e.id));

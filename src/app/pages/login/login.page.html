@@ -1,1 +1,6 @@
-<app-auth-screen (authSuccess)="handleSuccess()" />
+<app-auth-screen
+  [formulario]="formulario()"
+  (avancar)="irParaFormulario()"
+  (voltar)="irParaBoasVindas()"
+  (authSuccess)="handleSuccess()"
+/>

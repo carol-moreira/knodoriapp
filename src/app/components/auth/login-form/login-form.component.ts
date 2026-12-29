@@ -1,15 +1,16 @@
 import { Component, computed, inject, output, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-angular";
+
 import { isValidEmail } from "@/lib/auth";
 import { AuthService } from "@/services/auth.service";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
+
 import { inputValue } from "@/shared/dom";
 import { inputCls, labelCls } from "../auth-form.styles";
 
 @Component({
   selector: "app-login-form",
-  imports: [IconDirective, RouterLink],
+  imports: [IconeSolidoDirective, RouterLink],
   templateUrl: "./login-form.component.html",
   styleUrl: "./login-form.component.scss",
 })
@@ -17,8 +18,6 @@ export class LoginFormComponent {
   readonly success = output<void>();
 
   private readonly auth = inject(AuthService);
-
-  protected readonly icons = { AlertCircle, Eye, EyeOff, Loader2 };
   protected readonly labelCls = labelCls;
   protected readonly inputCls = inputCls;
   protected readonly val = inputValue;

@@ -1,9 +1,9 @@
 @if (comunidade.cadastros().length > 0) {
   <section class="cozy-card space-y-4 p-4 sm:p-5">
     <h2 class="flex items-center gap-1.5 text-sm font-semibold">
-      <svg [appIcon]="icons.House" class="h-4 w-4 text-primary"></svg>
+      <svg appIconeSolido="home" class="h-4 w-4 text-primary"></svg>
       comunidades para aprovar
-      <span class="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">
+      <span class="rounded-pill bg-amber-500 px-1.5 text-[10px] font-bold text-white">
         {{ comunidade.cadastros().length }}
       </span>
     </h2>

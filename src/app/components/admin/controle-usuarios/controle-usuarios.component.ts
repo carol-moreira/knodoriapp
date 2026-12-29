@@ -1,5 +1,4 @@
 import { Component, computed, inject, signal } from "@angular/core";
-import { Lock, Pencil, Search, Shield, ShieldOff, Users } from "lucide-angular";
 import type { GlobalUser } from "@/lib/admin-types";
 import type { UserRole } from "@/lib/auth";
 import { UsuariosService } from "@/services/usuarios.service";
@@ -7,7 +6,7 @@ import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
 import {
   ROLE_META,
@@ -31,7 +30,7 @@ type RoleFilter = UserRole | "TODOS";
     AvatarComponent,
     EstadoListaComponent,
     LinkPerfilComponent,
-    IconDirective,
+    IconeSolidoDirective,
     EditUserDialogComponent,
     RoleChangeDialogComponent,
     SolicitacoesModeracaoComponent,
@@ -43,8 +42,6 @@ export class ControleUsuariosComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly avisos = inject(AvisosService);
   protected readonly usuarios = inject(UsuariosService);
-
-  protected readonly icons = { Lock, Pencil, Search, Shield, ShieldOff, Users };
   protected readonly ROLE_META = ROLE_META;
   protected readonly STATUS_META = STATUS_META;
   protected readonly roleOptions = ROLE_OPTIONS;
@@ -110,7 +107,7 @@ export class ControleUsuariosComponent {
         titulo: `banir ${user.nome}?`,
         mensagem: `${user.username} perde o acesso ao app até ser reativada.`,
         confirmar: "banir",
-        icone: ShieldOff,
+        icone: "forbid",
       });
       if (!ok) return;
     }

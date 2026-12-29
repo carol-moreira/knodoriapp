@@ -30,7 +30,7 @@
           class="grid h-9 w-9 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"
         >
           <svg
-            [appIcon]="notificacoes.feedbackAtivo() ? icons.Volume2 : icons.VolumeX"
+            [appIconeSolido]="notificacoes.feedbackAtivo() ? 'volume-notice' : 'volume-mute'"
             class="h-4 w-4"
           ></svg>
         </button>
@@ -40,7 +40,7 @@
           aria-label="fechar notificações"
           class="grid h-9 w-9 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"
         >
-          <svg [appIcon]="icons.X" class="h-4 w-4"></svg>
+          <svg appIconeSolido="error" class="h-4 w-4"></svg>
         </button>
       </div>
 
@@ -62,7 +62,7 @@
             @if (notificacoes.naoLidasPorFiltro()[f.value]; as n) {
               <span
                 [class]="
-                  'min-w-4 rounded-full px-1 text-center text-[10px] font-bold ' +
+                  'min-w-4 rounded-pill px-1 text-center text-[10px] font-bold ' +
                   (filtro() === f.value ? 'bg-white/25' : 'bg-primary text-primary-foreground')
                 "
               >
@@ -81,7 +81,7 @@
           [disabled]="naoLidasDoFiltro() === 0"
           class="flex h-8 items-center gap-1.5 rounded-lg px-1 text-[11px] font-semibold text-primary transition hover:underline disabled:pointer-events-none disabled:opacity-40"
         >
-          <svg [appIcon]="icons.CheckCheck" class="h-3.5 w-3.5"></svg>
+          <svg appIconeSolido="list-success" class="h-3.5 w-3.5"></svg>
           marcar todas como lidas
         </button>
         <button
@@ -90,7 +90,7 @@
           [disabled]="!lidasDoFiltro()"
           class="flex h-8 items-center gap-1.5 rounded-lg px-1 text-[11px] font-medium text-muted-foreground transition hover:text-destructive disabled:pointer-events-none disabled:opacity-40"
         >
-          <svg [appIcon]="icons.Trash2" class="h-3.5 w-3.5"></svg>
+          <svg appIconeSolido="delete" class="h-3.5 w-3.5"></svg>
           limpar lidas
         </button>
       </div>
@@ -104,7 +104,7 @@
     >
       @if (lista().length === 0) {
         <div class="flex flex-col items-center gap-2 px-6 py-14 text-center">
-          <svg [appIcon]="icons.BellOff" class="h-7 w-7 text-muted-foreground/40"></svg>
+          <svg appIconeSolido="remind-disable" class="h-7 w-7 text-muted-foreground/40"></svg>
           <p class="text-xs text-muted-foreground">
             @switch (notificacoes.recurso.estado()) {
               @case ("carregando") {
@@ -141,9 +141,13 @@
                   (n.readAt ? '' : 'bg-primary/5')
                 "
               >
-                <span [class]="'grid h-9 w-9 shrink-0 place-items-center rounded-xl ' + v.cls">
-                  <svg [appIcon]="v.icon" class="h-4 w-4"></svg>
-                </span>
+                @if (n.readAt) {
+                  <span [class]="'grid h-9 w-9 shrink-0 place-items-center rounded-xl ' + v.cls">
+                    <svg [appIconeSolido]="v.icone" class="h-4.5 w-4.5"></svg>
+                  </span>
+                } @else {
+                  <app-icone-animado [nome]="v.icone" [class]="'h-9 w-9 rounded-xl ' + v.cls" />
+                }
                 <span class="min-w-0 flex-1">
                   <span
                     [class]="
@@ -151,7 +155,7 @@
                       (n.readAt ? 'font-medium text-foreground/80' : 'font-bold')
                     "
                   >
-                    {{ n.title }}
+                    {{ semEmojiFinal(n.title) }}
                   </span>
                   <span
                     [class]="
@@ -184,7 +188,9 @@
             carregando…
           </div>
         } @else {
-          <p class="py-4 text-center text-[10px] text-muted-foreground/60">isso é tudo ✦</p>
+          <p class="py-4 text-center text-[10px] text-muted-foreground/60">
+            isso é tudo <svg appIconeSolido="star" class="inline h-3 w-3 align-baseline"></svg>
+          </p>
         }
       }
     </div>

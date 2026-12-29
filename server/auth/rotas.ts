@@ -48,14 +48,14 @@ import {
 // ---------------------------------------------------------------------------
 
 const email = z
-  .string({ required_error: "informe o e-mail." })
+  .string({ error: "informe o e-mail." })
   .trim()
   .toLowerCase()
   .max(254, "e-mail inválido.")
   .email("e-mail inválido.");
 
 const senhaNova = z
-  .string({ required_error: "informe a senha." })
+  .string({ error: "informe a senha." })
   .min(8, "a senha precisa ter no mínimo 8 caracteres.")
   .max(200, "senha longa demais.")
   .refine((s) => /[A-Za-z]/.test(s) && /[0-9]/.test(s), "a senha precisa ter letras e números.");
@@ -67,7 +67,7 @@ const username = z
   .trim()
   .regex(/^@[A-Za-z0-9_.]{3,30}$/, "o @ deve ter de 3 a 30 letras, números, _ ou .");
 
-/** 1 MB de data URL ≈ 700 KB de imagem (o D1 aceita até 2 MB por valor). 🔌 trocar por R2. */
+/** 1 MB de data URL ≈ 700 KB de imagem (o D1 aceita até 2 MB por valor). PENDENTE: trocar por R2. */
 const MAX_AVATAR = 1_000_000;
 const avatarUrl = z
   .string()

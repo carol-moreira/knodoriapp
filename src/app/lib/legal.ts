@@ -21,9 +21,9 @@ export const VERSOES: Record<DocumentoAceite, string> = {
  */
 export const PLATAFORMA: Record<"responsavel" | "contato" | "guarda", string | null> = {
   /** Nome completo ou razão social, com CPF ou CNPJ. */
-  responsavel: null,
+  responsavel: "Carolina Moreira",
   /** E-mail público para pedidos de privacidade. */
-  contato: null,
+  contato: "knodoriapp@gmail.com",
   /** Prazo de guarda dos registros de pagamento. Ex.: "5 anos". Confirmar com a advogada. */
   guarda: null,
 };

@@ -8,7 +8,15 @@ import {
   type StatusModeracao,
   type TipoModeracao,
 } from "../src/app/lib/moderacao-types";
-import { auditar, autoria, notificar, notificarAdmins, notificarEquipe, novoId } from "./comum";
+import {
+  auditar,
+  autoria,
+  notificar,
+  notificarAdmins,
+  notificarEquipe,
+  novoId,
+  transacao,
+} from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
@@ -100,7 +108,7 @@ async function pedir({ db, user, request }: Ctx) {
       auditar(db, user, "MODERACAO", `solicitou ${label} de ${joiner.username}`, joinerId),
       notificarAdmins(db, {
         tipo: "MODERACAO",
-        titulo: `pedido de ${label} 🛡️`,
+        titulo: `pedido de ${label}`,
         mensagem: `${user.username} (${user.comunidadeNome}) pediu ${label} de ${joiner.username}.`,
         link: "/usuarios",
       }),
@@ -123,21 +131,21 @@ const decidir = (decisao: "APROVADA" | "RECUSADA") => async (ctx: Ctx) => {
   const row = await db.prepare(`${SELECT} WHERE s.id = ?`).bind(params["id"]).first<Row>();
   if (!row) throw naoEncontrado();
 
-  // Só uma decisão vale, mesmo com dois admins clicando juntos
-  const { meta } = await db
-    .prepare(
-      `UPDATE moderacao_solicitacoes
-          SET status = ?, decidido_por_id = ?, decidido_em = ?, resposta = ?
-        WHERE id = ? AND status = 'PENDENTE'`,
-    )
-    .bind(decisao, user.id, agoraIso(), resposta || null, row.id)
-    .run();
-  if (!meta.changes) throw new ErroHttp(409, "esta solicitação já foi decidida.");
-
   const { label } = TIPO_MODERACAO_META[row.tipo];
   const aprovada = decisao === "APROVADA";
   const nota = resposta ? ` “${resposta}”` : "";
-  await db.batch([
+  // Decisão e efeitos juntos: só uma vale, mesmo com dois admins clicando ao mesmo tempo
+  const pendente = {
+    sql: `EXISTS (SELECT 1 FROM moderacao_solicitacoes WHERE id = ? AND status = 'PENDENTE')`,
+    binds: [row.id],
+  };
+  await transacao(db, pendente, "esta solicitação já foi decidida.", [
+    db
+      .prepare(
+        `UPDATE moderacao_solicitacoes
+            SET status = ?, decidido_por_id = ?, decidido_em = ?, resposta = ? WHERE id = ?`,
+      )
+      .bind(decisao, user.id, agoraIso(), resposta || null, row.id),
     ...(aprovada
       ? [
           db

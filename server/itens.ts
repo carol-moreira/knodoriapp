@@ -19,7 +19,7 @@ import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 const dinheiro = z
-  .number({ invalid_type_error: "informe um valor maior que zero." })
+  .number({ error: "informe um valor maior que zero." })
   .min(0.01, "informe um valor maior que zero.")
   .max(1_000_000, "valor alto demais.");
 const codigo = z
@@ -418,7 +418,7 @@ async function liberarItem(ctx: Ctx) {
                   motivo = 'item abandonado' WHERE id = ?`,
         )
         .bind(agora, user.id, item.claim_id),
-      mensagemSistema(db, item.ceg_id, `o ${item.codigo} (${item.nome}) voltou para o estoque ✦`),
+      mensagemSistema(db, item.ceg_id, `o ${item.codigo} (${item.nome}) voltou para o estoque`),
       auditar(
         db,
         user,
@@ -485,7 +485,7 @@ async function pagamentoDoItem(ctx: Ctx) {
         ? [
             notificar(db, item.joiner_id, {
               tipo: "PAGAMENTO_CONFIRMADO",
-              titulo: "pagamento confirmado ✓",
+              titulo: "pagamento confirmado",
               mensagem: `o pagamento do ${item.codigo} (${item.nome}) foi conferido por ${user.username}.`,
               link: "/claims",
             }),
@@ -568,7 +568,7 @@ async function encerrar(ctx: Ctx) {
           `UPDATE ceg_schedules SET fecha_em = ?, por_id = ?, atualizado_em = ? WHERE ceg_id = ?`,
         )
         .bind(agora, user.id, agora, ceg.id),
-      mensagemSistema(db, ceg.id, "rodada de claims encerrada. obrigada! ✦"),
+      mensagemSistema(db, ceg.id, "rodada de claims encerrada. obrigada!"),
       auditar(db, user, "CLAIM", `encerrou a rodada de claims de ${ceg.nome}`, ceg.id),
     ],
   );

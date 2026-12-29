@@ -7,6 +7,8 @@
     class="h-full w-full object-cover"
     (error)="falhou.set(src)"
   />
+} @else if (preset(); as p) {
+  <svg [appIconeSolido]="p.icone" class="h-3/5 w-3/5"></svg>
 } @else {
-  {{ preset()?.emoji ?? iniciais() }}
+  {{ iniciais() }}
 }

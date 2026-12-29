@@ -1,0 +1,788 @@
+/**
+ * Testa o banco de ponta a ponta pela API, em um banco TEMPORÁRIO:
+ *   migrações do zero → mocks → Worker de verdade → fluxos completos → integridade.
+ *
+ *   node .claude/skills/sdd-validate/scripts/banco-local.mjs
+ *
+ * Não toca no banco local do projeto (.wrangler/state) nem no de produção, e não lê o .dev.vars:
+ * nenhum e-mail, WhatsApp ou push sai daqui. Sai com código 1 se algo falhar.
+ */
+import { execFile, spawn, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { promisify } from "node:util";
+
+const WRANGLER = "node_modules/wrangler/bin/wrangler.js";
+const SENHA = "teste1234";
+const inicio = Date.now();
+const tmp = mkdtempSync(join(tmpdir(), "knodori-validate-"));
+const estado = join(tmp, "state");
+const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
+
+const resultados = [];
+const registrar = (nome, erro) => resultados.push({ nome, erro });
+/** Roda uma verificação. Se falhar, interrompe só o fluxo em que ela está. */
+async function passo(nome, fn) {
+  try {
+    const r = await fn();
+    registrar(nome);
+    return r;
+  } catch (e) {
+    registrar(nome, e.message);
+    throw Object.assign(new Error(`parou em: ${nome}`), { registrado: true });
+  }
+}
+async function fluxo(nome, fn) {
+  try {
+    await fn();
+    return true;
+  } catch (e) {
+    if (!e.registrado) registrar(nome, e.message);
+    return false;
+  }
+}
+const exigir = (condicao, mensagem) => {
+  if (!condicao) throw new Error(mensagem);
+};
+const igual = (a, b, o) => exigir(a === b, `${o}: esperado ${b}, veio ${a}`);
+
+// ── Cliente HTTP ────────────────────────────────────────────────────────────
+
+let base = "";
+const chamadas = new Set();
+
+class Conta {
+  cookie = "";
+  constructor(email) {
+    this.email = email;
+  }
+  /** Faz a chamada e exige o status. `corpo` pode ser objeto (JSON) ou FormData. */
+  async api(metodo, caminho, corpo, esperado = [200, 201]) {
+    const form = corpo instanceof FormData;
+    const r = await fetch(base + caminho, {
+      method: metodo,
+      headers: {
+        ...(this.cookie ? { cookie: this.cookie } : {}),
+        ...(corpo && !form ? { "content-type": "application/json" } : {}),
+      },
+      body: corpo && !form ? JSON.stringify(corpo) : corpo,
+    });
+    const novo = r.headers.getSetCookie().find((c) => c.startsWith("knodori_sessao="));
+    if (novo) this.cookie = novo.split(";")[0];
+    if (r.ok) chamadas.add(`${metodo} ${caminho.split("?")[0]}`);
+    const tipo = r.headers.get("content-type") ?? "";
+    const dados = tipo.includes("json") ? await r.json() : await r.arrayBuffer();
+    if (![esperado].flat().includes(r.status)) {
+      throw new Error(`${metodo} ${caminho} → ${r.status} ${dados?.message ?? ""}`.trim());
+    }
+    return dados;
+  }
+  get = (c, e) => this.api("GET", c, undefined, e);
+  post = (c, d = {}, e) => this.api("POST", c, d, e);
+}
+
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+const formulario = (campos = {}, arquivos = 1) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(campos)) f.set(k, String(v));
+  for (let i = 0; i < arquivos; i++) f.append("arquivo", new Blob([PNG]), `teste${i}.png`);
+  return f;
+};
+
+const legal = readFileSync("src/app/lib/legal.ts", "utf8");
+const versao = (doc) => new RegExp(`${doc}: "([\\d-]+)"`).exec(legal)[1];
+
+async function novaConta(apelido, extra = {}) {
+  const c = new Conta(`${apelido}@teste.invalid`);
+  await c.post("/api/auth/register", { email: c.email, password: SENHA });
+  const { user } = await c.api("PATCH", "/api/auth/onboarding", {
+    nome: `Teste ${apelido}`,
+    username: `@teste_${apelido}`,
+    aceiteTermos: versao("TERMOS"),
+    maiorDeIdade: true,
+    ...extra,
+  });
+  c.id = user.id;
+  c.username = user.username;
+  return c;
+}
+async function entrar(email, senha) {
+  const c = new Conta(email);
+  const { user } = await c.post("/api/auth/login", { email, password: senha });
+  c.id = user.id;
+  return c;
+}
+
+// ── Ambiente ────────────────────────────────────────────────────────────────
+
+const d1 = (args) =>
+  promisify(execFile)(
+    process.execPath,
+    [WRANGLER, "d1", ...args, "--local", "--persist-to", estado],
+    { env, maxBuffer: 1 << 26 },
+  ).catch((e) => {
+    throw new Error((e.stderr || e.stdout || e.message).trim().slice(-1200));
+  });
+
+const portaLivre = () =>
+  new Promise((ok, falha) => {
+    const s = createServer().once("error", falha);
+    s.listen(0, "127.0.0.1", () => {
+      const { port } = s.address();
+      s.close(() => ok(port));
+    });
+  });
+
+let worker;
+let log = "";
+async function subirWorker() {
+  // Arquivo próprio: com --env-file o wrangler não lê o .dev.vars (chaves reais ficam de fora)
+  const vars = join(tmp, "vars.env");
+  writeFileSync(vars, "TESTE_VALIDATE=1\n");
+  mkdirSync("dist/knodori/browser", { recursive: true });
+  const [porta, inspetor] = [await portaLivre(), await portaLivre()];
+  worker = spawn(
+    process.execPath,
+    // prettier-ignore
+    [WRANGLER, "dev", "--local", "--ip", "127.0.0.1", "--port", porta, "--inspector-port", inspetor,
+     "--persist-to", estado, "--env-file", vars, "--show-interactive-dev-session=false"].map(String),
+    { env, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  for (const s of [worker.stdout, worker.stderr]) s.on("data", (d) => (log += d));
+  base = `http://127.0.0.1:${porta}`;
+  for (let i = 0; i < 240; i++) {
+    if (worker.exitCode !== null) break;
+    const r = await fetch(`${base}/api/auth/me`).catch(() => null);
+    if (r?.status === 401) {
+      exigir(
+        !/RESEND_API_KEY|WHATSAPP_TOKEN|VAPID_PRIVATE_KEY/.test(log),
+        "o Worker de teste carregou chaves reais. abortado para não enviar mensagens.",
+      );
+      return;
+    }
+    await new Promise((ok) => setTimeout(ok, 250));
+  }
+  throw new Error(`o Worker não subiu:\n${log.slice(-1500)}`);
+}
+/** Encerra só o processo que este script abriu, com os filhos dele. */
+async function pararWorker() {
+  if (!worker || worker.exitCode !== null) return;
+  const fim = new Promise((ok) => worker.once("exit", ok));
+  if (process.platform === "win32") spawnSync("taskkill", ["/PID", worker.pid, "/T", "/F"]);
+  else worker.kill("SIGTERM");
+  await Promise.race([fim, new Promise((ok) => setTimeout(ok, 5000))]);
+}
+
+// ── Fluxos ──────────────────────────────────────────────────────────────────
+
+const c = {}; // contas do teste
+const f = {}; // registros que um fluxo deixa para o outro
+
+async function contas() {
+  await passo("login da admin da plataforma", async () => {
+    c.admin = await entrar("admin@knodori.app", "knodori123");
+  });
+  await passo("GOM cria conta e pede a comunidade", async () => {
+    c.gom = await novaConta("gom", {
+      avatarUrl: `data:image/png;base64,${PNG.toString("base64")}`,
+      comunidade: { nome: "Comunidade Teste", instagram: "@teste", aceite: versao("GOM") },
+    });
+    exigir((await c.gom.get("/api/cadastro-comunidade"))?.status === "PENDENTE", "pedido sumiu");
+  });
+  await passo("admin aprova e a conta vira GOM dona", async () => {
+    const pedido = (await c.admin.get("/api/admin/comunidades")).find(
+      (p) => p.gom.email === c.gom.email,
+    );
+    exigir(pedido, "o pedido não aparece para a admin");
+    await c.admin.post(`/api/admin/comunidades/${pedido.id}/aprovar`);
+    const { user } = await c.gom.get("/api/auth/me");
+    igual(`${user.role}/${user.papel}`, "GOM/DONA", "papel depois da aprovação");
+  });
+  await passo("joiners criam conta, usam o código e são aprovadas", async () => {
+    const { comunidade } = await c.gom.get("/api/comunidade");
+    exigir(comunidade.codigoEntrada, "a comunidade nasceu sem código de entrada");
+    for (const j of ["j1", "j2", "j3", "j4", "j5"]) {
+      c[j] = await novaConta(j);
+      await c[j].post("/api/entrada", { codigo: comunidade.codigoEntrada });
+    }
+    const pedidos = await c.gom.get("/api/comunidade/pedidos");
+    igual(pedidos.length, 5, "pedidos de entrada");
+    for (const p of pedidos) await c.gom.post(`/api/comunidade/pedidos/${p.id}/aprovar`);
+    igual((await c.gom.get("/api/comunidade/joiners")).length, 5, "joiners na comunidade");
+    igual((await c.j1.get("/api/minhas-comunidades")).length, 1, "comunidades da joiner");
+  });
+}
+
+async function claims() {
+  await passo("CEG criada com itens e rodada aberta", async () => {
+    const { id } = await c.gom.post("/api/cegs", {
+      nome: "CEG teste",
+      loja: "loja",
+      prazo: "2099-12-31",
+      moeda: "KRW",
+      status: "ABERTA",
+      itens: [
+        { codigo: "A1", nome: "Felix", valor: 50.1 },
+        { codigo: "A2", nome: "Hyunjin", valor: 20 },
+      ],
+      agenda: { abreEm: new Date(Date.now() - 60_000).toISOString(), avisoMinutos: 0 },
+    });
+    f.ceg = id;
+    await c.gom.post(`/api/cegs/${id}/itens`, { codigo: "A3", nome: "Seungmin", valor: 10 });
+    await c.gom.post(`/api/cegs/${id}/itens`, { codigo: "a3", nome: "Repetido", valor: 10 }, 409);
+  });
+  const itens = async (conta = c.gom) =>
+    (await conta.get("/api/claims")).itens.filter((i) => i.cegId === f.ceg);
+  await passo("claims simultâneos entram na fila sem se perder", async () => {
+    f.item = (await itens()).find((i) => i.codigo === "A1").id;
+    await Promise.all([
+      c.j1.post(`/api/cegs/${f.ceg}/mensagens`, { texto: "quero o A1" }),
+      c.j2.post(`/api/cegs/${f.ceg}/claims`, { itemId: f.item }),
+    ]);
+    f.fila = (await c.gom.get("/api/claims")).claims.filter((x) => x.itemId === f.item);
+    igual(f.fila.length, 2, "claims na fila");
+    exigir(f.fila[0].seq !== f.fila[1].seq, "dois claims com a mesma posição");
+  });
+  await passo("dois cliques em confirmar: só um vale", async () => {
+    const [meu, outro] = [c.j1, c.j2].map((j) => f.fila.find((x) => x.joinerId === j.id).id);
+    const r = await Promise.all(
+      [1, 2].map(() =>
+        c.gom.post(`/api/claims/${meu}/confirmar`).then(
+          () => "ok",
+          (e) => e.message,
+        ),
+      ),
+    );
+    igual(r.filter((x) => x === "ok").length, 1, "confirmações aceitas");
+    const { claims: depois } = await c.gom.get("/api/claims");
+    igual(depois.find((x) => x.id === outro).status, "REJEITADO", "claim da outra joiner");
+  });
+  await passo("rejeitar o último claim libera o item", async () => {
+    const a2 = (await itens()).find((i) => i.codigo === "A2").id;
+    await c.j2.post(`/api/cegs/${f.ceg}/claims`, { itemId: a2 });
+    const cl = (await c.gom.get("/api/claims")).claims.find((x) => x.itemId === a2);
+    await c.gom.post(`/api/claims/${cl.id}/rejeitar`, { motivo: "teste" });
+    igual((await itens()).find((i) => i.id === a2).status, "DISPONIVEL", "item sem fila");
+  });
+  await passo("pagamento só com comprovante, e o arquivo volta igual", async () => {
+    const resumo = async () => {
+      const lista = (await c.gom.get("/api/ceg-pagamentos"))[f.ceg] ?? [];
+      return lista.map((p) => [p.joinerId, p.valorPago, p.valorTotal, p.status].join("/")).join();
+    };
+    igual(await resumo(), `${c.j1.id}/0/50.1/PENDENTE`, "pagamentos da CEG antes de pagar");
+    await c.gom.post(`/api/itens/${f.item}/pagamento`, { pagamento: "PAGO" }, 409);
+    const { id } = await c.j1.post(`/api/comprovantes/CEG_ITEM/${f.item}`, formulario());
+    const baixado = Buffer.from(await c.gom.get(`/api/comprovantes/${id}`));
+    exigir(baixado.equals(PNG), "o comprovante baixado é diferente do enviado");
+    await c.j2.get(`/api/comprovantes/${id}`, 404);
+    await c.gom.post(`/api/itens/${f.item}/pagamento`, { pagamento: "PAGO" });
+    igual(await resumo(), `${c.j1.id}/50.1/50.1/PAGO`, "pagamentos da CEG depois de pagar");
+  });
+  await passo("item editado, abandonado e devolvido; item removido", async () => {
+    const a3 = (await itens()).find((i) => i.codigo === "A3").id;
+    await c.j2.post(`/api/cegs/${f.ceg}/claims`, { itemId: a3 });
+    const cl = (await c.gom.get("/api/claims")).claims.find((x) => x.itemId === a3);
+    await c.gom.post(`/api/claims/${cl.id}/confirmar`);
+    const dados = { codigo: "A3", nome: "Seungmin", valor: 12, abandonado: true };
+    await c.gom.api("PATCH", `/api/itens/${a3}`, dados);
+    await c.gom.post(`/api/itens/${a3}/liberar`);
+    await c.gom.api("DELETE", `/api/itens/${a3}`);
+  });
+  await passo("chat, novidades, encerrar rodada e CEG no Brasil", async () => {
+    exigir((await c.j1.get(`/api/cegs/${f.ceg}/mensagens`)).length > 2, "faltam mensagens na sala");
+    const { id } = await c.gom.post(`/api/cegs/${f.ceg}/novidades`, {
+      tipo: "AVISO",
+      texto: "chegou",
+    });
+    igual((await c.j1.get("/api/novidades")).length, 1, "novidades da joiner");
+    await c.gom.api("DELETE", `/api/novidades/${id}`);
+    await c.gom.post(`/api/cegs/${f.ceg}/encerrar-claims`);
+    await c.j1.post(`/api/cegs/${f.ceg}/mensagens`, { texto: "A2" }, 409);
+    await c.gom.api("PATCH", `/api/cegs/${f.ceg}`, { status: "CHEGOU_BR" });
+    const ceg = (await c.gom.get("/api/cegs")).find((x) => x.id === f.ceg);
+    igual(ceg.loja, "loja", "loja depois de mudar só o status");
+    await c.gom.api("PATCH", `/api/cegs/${f.ceg}`, {}, 400);
+  });
+}
+
+async function mercari() {
+  const pedir = (j, valorJpy) =>
+    j.post("/api/pedidos", {
+      linkMercari: "https://jp.mercari.com/item/m123",
+      valorJpy,
+      itens: { photocard: 2 },
+      formaPagamento: "pix",
+      parcelas: 1,
+    });
+  await passo("taxas salvas valem no preço do pedido", async () => {
+    const { config } = await c.gom.get("/api/comunidade/taxas");
+    await c.gom.api("PUT", "/api/comunidade/taxas", { ...config, acrescimoBaseJpy: 777 });
+    igual(
+      (await c.gom.get("/api/comunidade/taxas")).config.acrescimoBaseJpy,
+      777,
+      "taxa lida de volta",
+    );
+    const cotacao = await c.j1.post("/api/pricing", { valorJpy: 1000, itens: { photocard: 2 } });
+    const pix = cotacao.installments.find((o) => o.formaPagamento === "pix");
+    const p = await pedir(c.j1, 1000);
+    igual(Math.round(p.valorBrl * 100), pix.totalCents, "pedido x calculadora (centavos)");
+    f.p1 = p.id;
+    f.p2 = (await pedir(c.j1, 2000)).id;
+    f.p3 = (await pedir(c.j2, 3000)).id;
+  });
+  await passo("pedido pago, comprado com proof e na caixa", async () => {
+    await c.gom.post(`/api/pedidos/${f.p1}/status`, { status: "PAGO" }, 409);
+    let caixa = "NOVA";
+    for (const [j, p] of [
+      [c.j1, f.p1],
+      [c.j1, f.p2],
+      [c.j2, f.p3],
+    ]) {
+      await j.post(`/api/comprovantes/PEDIDO_MERCARI/${p}`, formulario());
+      await c.gom.post(`/api/pedidos/${p}/status`, { status: "PAGO" });
+      await c.gom.post(`/api/pedidos/${p}/confirmar-compra`, formulario({ cegId: caixa }, 2));
+      caixa = f.caixa = (await c.gom.get("/api/pedidos")).find((x) => x.id === p).cegId;
+    }
+    const { proofs } = (await c.j1.get("/api/pedidos")).find((x) => x.id === f.p1);
+    igual(proofs.length, 2, "proofs do pedido");
+    await c.j1.get(proofs[0]);
+    await c.j2.get(proofs[0], 404);
+  });
+  await passo("repasse muda a dona do pedido", async () => {
+    const destino = await c.j1.get(`/api/joiners/${c.j2.username.slice(1)}`);
+    const { id } = await c.j1.post(
+      "/api/repasses",
+      formulario({ pedidoId: f.p2, destinatarioId: destino.id }),
+    );
+    exigir(
+      (await c.gom.get("/api/repasses")).some((r) => r.id === id),
+      "a GOM não vê o repasse",
+    );
+    await c.gom.post(`/api/repasses/${id}/confirmar`);
+    exigir(
+      (await c.j2.get("/api/pedidos")).some((x) => x.id === f.p2),
+      "o pedido não foi para a destinatária",
+    );
+  });
+  await passo("caixa: fechar, ratear frete, conferir, chegar e liberar", async () => {
+    await c.gom.post(`/api/caixas/${f.caixa}/fechar`, {}, 409);
+    for (const p of [f.p1, f.p2, f.p3]) {
+      await c.gom.post(`/api/pedidos/${p}/status`, { status: "NA_WAREHOUSE" });
+    }
+    await c.gom.post(`/api/caixas/${f.caixa}/fechar`);
+    await c.gom.post(`/api/caixas/${f.caixa}/cobranca`, { freteTotal: 100.01, taxaPorJoiner: 5 });
+    const { cobranca } = (await c.gom.get("/api/cegs")).find((x) => x.id === f.caixa);
+    const total = Object.values(cobranca.porJoiner).reduce((t, v) => t + Math.round(v * 100), 0);
+    igual(total, 11001, "rateio do frete + taxas (centavos)");
+    f.debitoAntes = (await c.gom.get("/api/devedores")).length;
+    igual(f.debitoAntes, 2, "devedoras depois da cobrança");
+    const dev = (await c.gom.get("/api/devedores")).find((d) => d.joinerId === c.j1.id);
+    await c.gom.post("/api/cobrancas", {
+      joinerId: c.j1.id,
+      debitoIds: dev.debitos.map((d) => d.id),
+      mensagem: "oi",
+    });
+    await c.gom.post("/api/cobrancas/disparo", { joinerIds: [c.j2.id] });
+    for (const j of [c.j1, c.j2]) {
+      await j.post(`/api/comprovantes/COBRANCA_CAIXA/${f.caixa}`, formulario());
+      await c.gom.post(`/api/caixas/${f.caixa}/cobranca/${j.id}/pago`);
+    }
+    igual((await c.gom.get("/api/devedores")).length, 0, "devedoras depois de tudo pago");
+    await c.gom.post(`/api/caixas/${f.caixa}/chegou`);
+    await c.gom.post(`/api/caixas/${f.caixa}/liberar-envio`);
+  });
+}
+
+async function envios() {
+  await passo("envio com itens de claim e mercari, do pedido ao feedback", async () => {
+    const { prontos } = await c.j1.get("/api/envios");
+    igual(
+      prontos
+        .map((p) => p.origem)
+        .sort()
+        .join(),
+      "CLAIM,MERCARI",
+      "itens prontos",
+    );
+    const novo = {
+      itens: prontos.map(({ origem, refId }) => ({ origem, refId })),
+      modalidade: "PAC",
+      endereco: {
+        cep: "01001000",
+        rua: "Rua Teste",
+        numero: "1",
+        complemento: "",
+        bairro: "Centro",
+        cidade: "São Paulo",
+        estado: "SP",
+      },
+    };
+    const { id } = await c.j1.post("/api/envios", novo);
+    await c.j1.post("/api/envios", novo, 409);
+    const e = `/api/envios/${id}`;
+    await c.gom.post(`${e}/embalar`);
+    await c.gom.post(`${e}/aguardando`, { motivo: "falta o CEP certo" });
+    await c.gom.post(`${e}/retomar`);
+    await c.gom.post(`${e}/cotacao`, { valor: 25.9 });
+    await c.gom.post(`${e}/pagamento`, {}, 409);
+    await c.j1.post(`/api/comprovantes/ENVIO/${id}`, formulario());
+    await c.gom.post(`${e}/pagamento`);
+    await c.gom.post(`${e}/postar`, { rastreio: "AA123456785BR" });
+    await c.j1.post(`${e}/entregue`);
+    await c.j1.post(`${e}/feedback`, { nota: 5, texto: "tudo certo" });
+    const final = (await c.gom.get("/api/envios")).envios.find((x) => x.id === id);
+    igual(final.status, "FEEDBACK_FEITO", "etapa final do envio");
+  });
+  await passo("envio cancelado devolve os itens", async () => {
+    const { prontos } = await c.j2.get("/api/envios");
+    const { id } = await c.j2.post("/api/envios", {
+      itens: prontos.map(({ origem, refId }) => ({ origem, refId })),
+      modalidade: "RETIRADA",
+    });
+    igual((await c.j2.get("/api/envios")).prontos.length, 0, "prontos durante o envio");
+    await c.j2.api("DELETE", `/api/envios/${id}`);
+    igual((await c.j2.get("/api/envios")).prontos.length, prontos.length, "prontos após cancelar");
+  });
+  await passo("financeiro da GOM bate com os extratos das joiners", async () => {
+    const g = await c.gom.get("/api/financeiro");
+    const cents = (v) => Math.round(v * 100);
+    let [itens, fretes] = [0, 0];
+    for (const j of [c.j1, c.j2]) {
+      const e = await j.get("/api/extrato");
+      igual(e.pendencias.length, 0, "pendências no extrato");
+      itens += e.compras.reduce((t, x) => t + cents(x.valor), 0);
+      fretes += e.fretes.filter((x) => x.pago).reduce((t, x) => t + cents(x.valor), 0);
+    }
+    igual(cents(g.recebidoItens), itens, "itens recebidos (centavos)");
+    igual(cents(g.recebidoFretes), fretes, "fretes recebidos (centavos)");
+    igual(fretes, 11001 + 2590, "fretes esperados (centavos)");
+    exigir((await c.gom.get(`/api/comunidade/joiners/${c.j1.id}/historico`)).length > 0, "vazio");
+  });
+}
+
+async function bancoDeItens() {
+  await passo("banco de itens: cadastrar, atrelar, tirar e excluir", async () => {
+    const item = await c.gom.post("/api/banco-itens", { nome: "PC banco", valor: 30 });
+    igual(item.codigo, "ITM-0001", "código do primeiro item");
+    await c.gom.api("PATCH", `/api/banco-itens/${item.id}`, { nome: "PC banco 2", valor: 31 });
+    const { id } = await c.gom.post("/api/cegs", {
+      nome: "CEG banco",
+      prazo: "2099-12-31",
+      moeda: "KRW",
+      status: "ABERTA",
+    });
+    const vinculo = [{ bancoId: item.id, codigo: "B1", valor: 35 }];
+    await c.gom.post(`/api/cegs/${id}/itens-do-banco`, vinculo);
+    await c.gom.api("DELETE", `/api/banco-itens/${item.id}`, undefined, 409);
+    await c.gom.api("PUT", `/api/cegs/${id}/agenda`, {
+      abreEm: new Date(Date.now() + 5 * 60_000).toISOString(),
+      avisoMinutos: 15,
+    });
+    const noCeg = (await c.gom.get("/api/claims")).itens.find((i) => i.bancoId === item.id);
+    await c.gom.api("DELETE", `/api/itens/${noCeg.id}`);
+    await c.gom.api("DELETE", `/api/banco-itens/${item.id}`);
+    igual((await c.gom.get("/api/banco-itens")).length, 0, "itens no banco");
+  });
+}
+
+async function mensagens() {
+  await passo("conversa com imagem, leitura e privacidade", async () => {
+    await c.j1.post(`/api/conversas/${c.gom.id}/mensagens`, formulario({ texto: "oi, GOM" }));
+    const [conversa] = await c.gom.get("/api/conversas");
+    igual(conversa.naoLidas, 1, "não lidas da GOM");
+    const [m] = await c.gom.get(`/api/conversas/${c.j1.id}/mensagens`);
+    await c.gom.get(m.imagens[0]);
+    await c.j2.get(m.imagens[0], 404);
+    await c.gom.post(`/api/conversas/${c.j1.id}/lidas`, { ate: m.data });
+    igual((await c.gom.get("/api/conversas"))[0].naoLidas, 0, "não lidas após ler");
+    await c.gom.post(`/api/conversas/${c.j1.id}/mensagens`, formulario({ texto: "oi!" }, 0));
+    igual((await c.j1.get("/api/conversas"))[0].naoLidas, 1, "não lidas da joiner");
+  });
+}
+
+async function equipeEModeracao() {
+  await passo("comunidade: dados, código novo e convite de admin", async () => {
+    await c.gom.api("PATCH", "/api/comunidade", { nome: "Comunidade T", instagram: "" });
+    const antes = (await c.gom.get("/api/comunidade")).comunidade.codigoEntrada;
+    await c.gom.post("/api/comunidade/codigo");
+    await c.gom.post("/api/comunidade/membros", {
+      nome: "Ajuda",
+      email: "ajuda@teste.invalid",
+      username: "ajuda",
+    });
+    const { comunidade, membros } = await c.gom.get("/api/comunidade");
+    exigir(comunidade.codigoEntrada !== antes, "o código de entrada não mudou");
+    await c.gom.api(
+      "DELETE",
+      `/api/comunidade/membros/${membros.find((m) => m.papel === "ADMIN").id}`,
+    );
+  });
+  await passo("remoção e banimento passam pela admin", async () => {
+    const motivo = "motivo de teste com mais de quinze letras";
+    const pedir = (tipo, joinerId) => c.gom.post("/api/moderacao", { tipo, joinerId, motivo });
+    const pendente = async (j) =>
+      (await c.admin.get("/api/moderacao")).find((s) => s.joinerId === j && s.status === "PENDENTE")
+        .id;
+    await pedir("REMOCAO", c.j3.id);
+    await c.admin.post(`/api/moderacao/${await pendente(c.j3.id)}/recusar`);
+    await pedir("REMOCAO", c.j3.id);
+    const alvo = await pendente(c.j3.id);
+    const cliques = await Promise.allSettled(
+      ["aprovar", "recusar"].map((acao) => c.admin.post(`/api/moderacao/${alvo}/${acao}`)),
+    );
+    igual(cliques.filter((r) => r.status === "fulfilled").length, 1, "decisões aceitas");
+    const { status } = (await c.admin.get("/api/moderacao")).find((s) => s.id === alvo);
+    const naComunidade = (await c.j3.get("/api/minhas-comunidades")).length;
+    igual(naComunidade, status === "APROVADA" ? 0 : 1, "comunidades da joiner x decisão");
+    if (status === "RECUSADA") {
+      await pedir("REMOCAO", c.j3.id);
+      await c.admin.post(`/api/moderacao/${await pendente(c.j3.id)}/aprovar`);
+    }
+    igual((await c.j3.get("/api/minhas-comunidades")).length, 0, "comunidades após a remoção");
+    await pedir("BANIMENTO", c.j4.id);
+    await c.admin.post(`/api/moderacao/${await pendente(c.j4.id)}/aprovar`);
+    await c.j4.get("/api/auth/me", 401);
+    await new Conta().post("/api/auth/login", { email: c.j4.email, password: SENHA }, 403);
+  });
+  await passo("admin: usuários, status, role, métricas e sistema", async () => {
+    const alvo = `/api/admin/usuarios/${c.j4.id}`;
+    await c.admin.api("PATCH", alvo, { nome: "Teste J4", email: c.j4.email });
+    await c.admin.post(`${alvo}/status`, { status: "ATIVO" });
+    await c.admin.post(`${alvo}/role`, { role: "GOM", senha: "errada123" }, 400);
+    await c.admin.post(`${alvo}/role`, { role: "GOM", senha: "knodori123" });
+    await c.admin.get(`${alvo}/cegs`);
+    exigir((await c.admin.get("/api/admin/metricas")).length > 0, "métricas vazias");
+    exigir((await c.admin.get("/api/admin/sistema")).banco.versaoMigracao, "migração não lida");
+  });
+}
+
+async function contaPropria() {
+  await passo("perfil, troca de senha e recuperação por link", async () => {
+    await c.j3.api("PATCH", "/api/auth/perfil", {
+      telefone: "(11) 91234-5678",
+      whatsappPagamentos: true,
+      faves: "skz",
+      username: "@teste_j3b",
+    });
+    await c.j3.api("PATCH", "/api/auth/perfil", { username: "@teste_j3c" }, 409);
+    igual((await c.j1.get("/api/perfis/teste_j3")).username, "@teste_j3b", "@ antigo → atual");
+    await c.j1.get(`/api/avatares/${c.gom.id}`);
+    await c.j3.post("/api/auth/senha", { senhaAtual: SENHA, novaSenha: "outra1234" });
+    await new Conta().post("/api/auth/senha/esqueci", { email: c.j3.email });
+    let token;
+    for (let i = 0; i < 40 && !token; i++) {
+      await new Promise((ok) => setTimeout(ok, 100));
+      token = /redefinir-senha#token=([\w-]+)/.exec(log)?.[1];
+    }
+    exigir(token, "o link de recuperação não foi gerado");
+    await new Conta().post("/api/auth/senha/redefinir", { token, novaSenha: "nova12345" });
+    await new Conta().post("/api/auth/senha/redefinir", { token, novaSenha: "nova12345" }, 400);
+    await c.j3.get("/api/auth/me", 401);
+    c.j3 = Object.assign(await entrar(c.j3.email, "nova12345"), { username: "@teste_j3b" });
+    await c.j3.post("/api/auth/aceite", { versoes: {} });
+  });
+  await passo("pedidos de entrada e de comunidade cancelados", async () => {
+    const { comunidade } = await c.gom.get("/api/comunidade");
+    const { id } = await c.j3.post("/api/entrada", { codigo: comunidade.codigoEntrada });
+    await c.j3.api("DELETE", `/api/entrada/${id}`);
+    const novo = { nome: "Outra", aceite: versao("GOM") };
+    await c.j3.post("/api/cadastro-comunidade", novo);
+    await c.j3.api("DELETE", "/api/cadastro-comunidade");
+    await c.j3.post("/api/cadastro-comunidade", novo);
+    const pedido = (await c.admin.get("/api/admin/comunidades")).find((p) => p.nome === "Outra");
+    await c.admin.post(`/api/admin/comunidades/${pedido.id}/recusar`, { resposta: "teste" });
+    const { id: outro } = await c.j3.post("/api/entrada", { codigo: comunidade.codigoEntrada });
+    await c.gom.post(`/api/comunidade/pedidos/${outro}/recusar`);
+  });
+  await passo("cópia dos dados e exclusão da conta", async () => {
+    await c.j5.post(`/api/conversas/${c.gom.id}/mensagens`, formulario({ texto: "tchau" }));
+    exigir((await c.j5.get("/api/auth/dados")).conta?.length === 1, "a cópia veio sem a conta");
+    igual((await c.j5.get("/api/auth/exclusao")).pendencias.length, 0, "pendências");
+    await c.j5.post("/api/auth/excluir", { senha: "errada123" }, 400);
+    await c.j5.post("/api/auth/excluir", { senha: SENHA });
+    await new Conta().post("/api/auth/login", { email: c.j5.email, password: SENHA }, 401);
+    exigir(
+      (await c.gom.get("/api/auth/exclusao")).pendencias.length > 0,
+      "dona poderia se excluir",
+    );
+  });
+}
+
+async function acesso() {
+  await passo("sem sessão, com outro papel ou de outra comunidade: nada vaza", async () => {
+    const [anonima, outraGom, outraJoiner] = [
+      new Conta(),
+      await entrar("sakura@exemplo.com", "knodori123"),
+      await entrar("anak@exemplo.com", "knodori123"),
+    ];
+    await anonima.get("/api/cegs", 401);
+    await c.j1.get("/api/admin/usuarios", 403);
+    await c.j1.get("/api/devedores", 403);
+    await c.gom.get("/api/admin/metricas", 403);
+    await outraGom.api("PATCH", `/api/cegs/${f.ceg}`, { nome: "invadida" }, 404);
+    await outraGom.post(`/api/pedidos/${f.p1}/status`, { status: "PAGO" }, 404);
+    await outraGom.get(`/api/comunidade/joiners/${c.j1.id}/historico`, 404);
+    await outraJoiner.get(`/api/cegs/${f.ceg}/mensagens`, 404);
+    for (const conta of [outraGom, outraJoiner]) {
+      const visiveis = await conta.get("/api/cegs");
+      exigir(!visiveis.some((x) => x.id === f.ceg), "CEG de outra comunidade apareceu na lista");
+    }
+  });
+  await passo("cron e central de notificações", async () => {
+    const r = await fetch(`${base}/cdn-cgi/handler/scheduled`);
+    igual(r.status, 200, "execução do cron");
+    const ids = (await c.j1.get("/api/notificacoes")).map((n) => n.id);
+    exigir(ids.length > 5, "a joiner recebeu poucas notificações");
+    await c.j1.post("/api/notificacoes/lidas", { ids });
+    await c.j1.post("/api/notificacoes/limpar", { ids });
+    igual((await c.j1.get("/api/notificacoes")).length, 0, "notificações depois de limpar");
+    await c.j1.post("/api/auth/logout");
+    await c.j1.get("/api/auth/me", 401);
+  });
+}
+
+/** Toda rota GET sem parâmetro, com as contas dos mocks (dados variados). */
+async function leituras(rotas) {
+  const emails = ["admin@knodori.app", "gom@knodori.app", "lia@knodori.app", "bia@exemplo.com"];
+  await Promise.all(
+    emails.map((email) =>
+      fluxo(`leituras de ${email}`, async () => {
+        const conta = await entrar(email, "knodori123");
+        await passo(`todas as leituras de ${email}`, async () => {
+          for (const r of rotas) {
+            if (!r.startsWith("GET ") || /[:]|google/.test(r)) continue;
+            await conta.get(r.slice(4), [200, 403]);
+          }
+        });
+      }),
+    ),
+  );
+}
+
+// ── Cobertura e integridade ─────────────────────────────────────────────────
+
+/** Rotas declaradas em server/: rota("GET", "/api/…") e os `case "GET /api/auth/…"`. */
+function rotasDeclaradas() {
+  const achadas = new Set();
+  for (const arquivo of readdirSync("server", { recursive: true })) {
+    if (!String(arquivo).endsWith(".ts")) continue;
+    const texto = readFileSync(join("server", String(arquivo)), "utf8");
+    for (const m of texto.matchAll(/\brota\(\s*"([A-Z]+)",\s*"([^"]+)"/g)) {
+      achadas.add(`${m[1]} ${m[2]}`);
+    }
+    for (const m of texto.matchAll(/(?:case|===) "([A-Z]+ \/api\/[^"]+)"/g)) achadas.add(m[1]);
+  }
+  return [...achadas].sort();
+}
+/** Dependem de serviço externo. */
+const NAO_TESTAVEIS = [/google/, /\/api\/push\//];
+
+function conferirArquivo() {
+  const pasta = join(estado, "v3", "d1");
+  const arquivo = readdirSync(pasta, { recursive: true })
+    .map(String)
+    .find((a) => a.endsWith(".sqlite") && !a.includes("metadata"));
+  const db = new DatabaseSync(join(pasta, arquivo), { readOnly: true });
+  try {
+    const fk = db.prepare("PRAGMA foreign_key_check").all();
+    registrar(
+      "chaves estrangeiras íntegras depois dos fluxos",
+      fk.length ? `${fk.length} linha(s) órfã(s), ex.: ${JSON.stringify(fk[0])}` : undefined,
+    );
+    const [{ integrity_check: ok }] = db.prepare("PRAGMA integrity_check").all();
+    registrar("integridade do arquivo do banco", ok === "ok" ? undefined : ok);
+  } finally {
+    db.close();
+  }
+}
+
+// ── Execução ────────────────────────────────────────────────────────────────
+
+const rotas = rotasDeclaradas();
+try {
+  const pronto = await fluxo("ambiente", async () => {
+    await passo("migrações aplicadas do zero", () => d1(["migrations", "apply", "knodori-db"]));
+    await passo("mocks carregados", async () => {
+      const sql = ["01-base", "02-contas", "03-exemplos"].map((a) =>
+        readFileSync(`mocks/${a}.sql`, "utf8"),
+      );
+      for (const doc of ["TERMOS", "GOM"]) {
+        sql.push(`INSERT OR IGNORE INTO aceites (user_id, documento, versao, maior_idade)
+          SELECT id, '${doc}', '${versao(doc)}', 1 FROM users WHERE onboarding_ok = 1;`);
+      }
+      const arquivo = join(tmp, "mocks.sql");
+      writeFileSync(arquivo, sql.join("\n"));
+      await d1(["execute", "knodori-db", "--file", arquivo]);
+    });
+    await passo("Worker no ar", subirWorker);
+  });
+  if (pronto && (await fluxo("contas", contas))) {
+    // Fluxos que não dependem um do outro rodam juntos
+    const [a, b] = await Promise.all([
+      fluxo("claims", claims),
+      fluxo("mercari", mercari),
+      fluxo("banco de itens", bancoDeItens),
+      fluxo("mensagens", mensagens),
+      leituras(rotas),
+    ]);
+    if (a && b) await fluxo("envios", envios);
+    else registrar("envios", "não rodou: depende de claims e mercari");
+    await fluxo("equipe e moderação", equipeEModeracao);
+    await fluxo("conta própria", contaPropria);
+    if (a && b) await fluxo("acesso", acesso);
+    else registrar("acesso entre comunidades", "não rodou: depende de claims e mercari");
+  }
+  await pararWorker();
+  // O Windows pode demorar a soltar o arquivo: só o erro de E/S é tentado de novo
+  for (let i = 0; pronto; i++) {
+    try {
+      conferirArquivo();
+      break;
+    } catch (e) {
+      const ocupado = /disk I\/O|locked|unable to open/.test(e.message);
+      if (ocupado && i < 10) await new Promise((ok) => setTimeout(ok, 500));
+      else {
+        registrar("integridade do arquivo do banco", e.message);
+        break;
+      }
+    }
+  }
+  const erros = log.split("\n").filter((l) => /\[ERROR\]|D1_ERROR|SQLITE_/.test(l));
+  registrar("nenhum erro no log do Worker", erros.slice(0, 5).join(" | ") || undefined);
+} finally {
+  await pararWorker();
+  // Só a pasta temporária criada por este script
+  // O Windows pode demorar a soltar os arquivos do Worker encerrado
+  for (let i = 0; i < 20; i++) {
+    try {
+      rmSync(tmp, { recursive: true, force: true });
+      break;
+    } catch (e) {
+      if (i === 19) console.log(`(não deu para apagar a pasta temporária ${tmp}: ${e.code})`);
+      else await new Promise((ok) => setTimeout(ok, 500));
+    }
+  }
+}
+
+const padrao = (r) => new RegExp(`^${r.replace(/:[a-z]+/gi, "[^/]+")}$`);
+const semTeste = rotas.filter(
+  (r) => !NAO_TESTAVEIS.some((n) => n.test(r)) && ![...chamadas].some((x) => padrao(r).test(x)),
+);
+const falhas = resultados.filter((r) => r.erro);
+for (const r of resultados)
+  console.log(`${r.erro ? "FALHOU" : "ok    "} ${r.nome}${r.erro ? `\n         ${r.erro}` : ""}`);
+console.log(`\nrotas declaradas: ${rotas.length}`);
+console.log(
+  `sem teste possível aqui (conferir no código): ${rotas.filter((r) => NAO_TESTAVEIS.some((n) => n.test(r))).join(", ")}`,
+);
+console.log(`sem cobertura neste script: ${semTeste.join(", ") || "nenhuma"}`);
+console.log(
+  `\n${falhas.length ? `${falhas.length} FALHA(S)` : "TUDO CERTO"} · ${resultados.length} verificações · ${Math.round((Date.now() - inicio) / 1000)} s`,
+);
+process.exitCode = falhas.length ? 1 : 0;

@@ -8,14 +8,13 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { Check, X } from "lucide-angular";
 import { ITEM_META, type ItemKey } from "@/lib/gom-types";
 import { ITEM_STATUS_META } from "@/lib/claims-types";
 import { BancoItensService } from "@/services/banco-itens.service";
 import { CegsService } from "@/services/cegs.service";
 import { ClaimsService } from "@/services/claims.service";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { inputValue } from "@/shared/dom";
@@ -27,7 +26,7 @@ import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
  */
 @Component({
   selector: "app-item-banco-modal",
-  imports: [DialogComponent, IconDirective, NumberValueDirective, AssinaturaComponent],
+  imports: [DialogComponent, IconeSolidoDirective, NumberValueDirective, AssinaturaComponent],
   templateUrl: "./item-banco-modal.component.html",
   styleUrl: "./item-banco-modal.component.scss",
 })
@@ -40,8 +39,6 @@ export class ItemBancoModalComponent {
   private readonly banco = inject(BancoItensService);
   private readonly claims = inject(ClaimsService);
   private readonly cegs = inject(CegsService);
-
-  protected readonly icons = { Check, X };
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly ITEM_STATUS = ITEM_STATUS_META;
   protected readonly categorias = Object.entries(ITEM_META) as [

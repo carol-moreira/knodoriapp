@@ -2,18 +2,10 @@
 // COMPONENTE B) Formulário de Solicitação do Joiner — JPY → BRL
 // =====================================================================
 import { Component, computed, effect, inject, signal } from "@angular/core";
-import {
-  AlertCircle,
-  ArrowRight,
-  Calculator,
-  CheckCircle2,
-  CreditCard,
-  Link2,
-  Minus,
-  Plus,
-  ShoppingBag,
-} from "lucide-angular";
-import { IconDirective } from "@/shared/icon.directive";
+
+import { IconeAnimadoComponent } from "@/shared/icone-animado/icone-animado.component";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
+
 import { inputValue } from "@/shared/dom";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
@@ -50,22 +42,11 @@ const QUANTIDADES_ZERADAS: Record<ItemChave, number> = {
 
 @Component({
   selector: "app-currency-calculator",
-  imports: [IconDirective],
+  imports: [IconeAnimadoComponent, IconeSolidoDirective],
   templateUrl: "./currency-calculator.component.html",
   styleUrl: "./currency-calculator.component.scss",
 })
 export class CurrencyCalculatorComponent {
-  protected readonly icons = {
-    AlertCircle,
-    ArrowRight,
-    Calculator,
-    CheckCircle2,
-    CreditCard,
-    Link2,
-    Minus,
-    Plus,
-    ShoppingBag,
-  };
   protected readonly itemEntries = Object.entries(ITENS) as [ItemChave, string][];
   protected readonly parcelasOpcoes = PARCELAS_OPCOES;
   protected readonly centsToDisplay = centsToDisplay;

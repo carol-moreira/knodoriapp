@@ -11,7 +11,8 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
-import { Hand, Lock, MessagesSquare, SendHorizontal, Sparkles, Timer } from "lucide-angular";
+import { semEmojiFinal } from "@/lib/utils";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import {
   CLAIM_STATUS_META,
   ITEM_STATUS_META,
@@ -20,11 +21,10 @@ import {
   type ClaimMensagem,
 } from "@/lib/claims-types";
 import { ClaimsService } from "@/services/claims.service";
-import { IconDirective } from "@/shared/icon.directive";
 import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
-/** Consulta do chat aberto. 🔌 tempo real: Durable Object (docs/claims.md). */
+/** Consulta do chat aberto. PENDENTE: tempo real: Durable Object (docs/claims.md). */
 const INTERVALO_CHAT_MS = 4000;
 
 interface LinhaChat {
@@ -39,7 +39,7 @@ interface LinhaChat {
  */
 @Component({
   selector: "app-claim-chat",
-  imports: [LinkPerfilComponent, IconDirective],
+  imports: [IconeSolidoDirective, LinkPerfilComponent],
   templateUrl: "./claim-chat.component.html",
   styleUrl: "./claim-chat.component.scss",
 })
@@ -54,7 +54,7 @@ export class ClaimChatComponent {
 
   protected readonly claimsService = inject(ClaimsService);
 
-  protected readonly icons = { Hand, Lock, MessagesSquare, SendHorizontal, Sparkles, Timer };
+  protected readonly semEmojiFinal = semEmojiFinal;
   protected readonly CLAIM_META = CLAIM_STATUS_META;
   protected readonly ITEM_META = ITEM_STATUS_META;
   protected readonly brl = brl;

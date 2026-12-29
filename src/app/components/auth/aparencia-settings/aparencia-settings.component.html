@@ -3,7 +3,7 @@
   <!-- Header -->
   <div class="flex items-center gap-2">
     <div class="grid h-7 w-7 place-items-center rounded-lg bg-primary/10">
-      <svg [appIcon]="icons.Palette" class="h-3.5 w-3.5 text-primary"></svg>
+      <svg appIconeSolido="platte" class="h-3.5 w-3.5 text-primary"></svg>
     </div>
     <span class="text-sm font-semibold">aparência</span>
   </div>
@@ -24,7 +24,7 @@
           "
         >
           <svg
-            [appIcon]="m.icon"
+            [appIconeSolido]="m.icon"
             [class]="'h-3.5 w-3.5 ' + (theme.mode() === m.value ? 'text-primary' : '')"
           ></svg>
           {{ m.label }}

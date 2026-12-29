@@ -1,5 +1,4 @@
 import { Component, inject, signal } from "@angular/core";
-import { Clock, House } from "lucide-angular";
 import { AceiteCamposComponent } from "@/components/auth/aceite-campos/aceite-campos.component";
 import { VERSOES, type DocumentoAceite } from "@/lib/legal";
 import { erroDe } from "@/services/api.service";
@@ -7,12 +6,12 @@ import { ComunidadeService } from "@/services/comunidade.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { inputValue } from "@/shared/dom";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
 /** Quem é GOM pede o cadastro da própria comunidade; a admin da plataforma aprova. */
 @Component({
   selector: "app-cadastrar-comunidade",
-  imports: [AceiteCamposComponent, IconDirective],
+  imports: [AceiteCamposComponent, IconeSolidoDirective],
   templateUrl: "./cadastrar-comunidade.component.html",
   styleUrl: "./cadastrar-comunidade.component.scss",
 })
@@ -20,8 +19,6 @@ export class CadastrarComunidadeComponent {
   protected readonly comunidade = inject(ComunidadeService);
   private readonly avisos = inject(AvisosService);
   private readonly confirm = inject(ConfirmService);
-
-  protected readonly icons = { Clock, House };
   protected readonly val = inputValue;
   protected readonly pedido = this.comunidade.recursoCadastro.valor;
 
@@ -57,6 +54,7 @@ export class CadastrarComunidadeComponent {
     const ok = await this.confirm.confirmar({
       titulo: "cancelar o pedido da comunidade?",
       confirmar: "cancelar pedido",
+      icone: "forbid",
     });
     if (ok) await this.avisos.tentar(this.comunidade.cancelarCadastro());
   }

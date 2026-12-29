@@ -1,24 +1,14 @@
-import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
-import { RouterLink } from "@angular/router";
 import {
-  BarChart3,
-  Boxes,
-  CalendarClock,
-  Check,
-  Hand,
-  Megaphone,
-  MessagesSquare,
-  Package,
-  PackageX,
-  Pencil,
-  Phone,
-  Plus,
-  Repeat2,
-  ShieldAlert,
-  Trash2,
-  Users,
-  X,
-} from "lucide-angular";
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from "@angular/core";
+import { RouterLink } from "@angular/router";
 import {
   CLAIM_STATUS_META,
   ITEM_STATUS_META,
@@ -36,7 +26,7 @@ import { BancoItensService } from "@/services/banco-itens.service";
 import { ClaimsService } from "@/services/claims.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { RepassesService } from "@/services/repasses.service";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
@@ -48,11 +38,11 @@ import { AtrelarItensModalComponent } from "@/components/gom/banco-itens/atrelar
 import {
   CEG_STATUS_META,
   INPUT_CLS,
-  REPASSE_META,
+  PAGAMENTO_META,
   brl,
   fmtDate,
   type CegGOM,
-  type Repasse,
+  type PagamentoJoiner,
 } from "../cegs.model";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
@@ -67,7 +57,7 @@ export const AVISO_OPCOES = [0, 5, 15, 30, 60];
   selector: "app-ceg-detalhes",
   imports: [
     LinkPerfilComponent,
-    IconDirective,
+    IconeSolidoDirective,
     RouterLink,
     RodadaStatusComponent,
     ItemModalComponent,
@@ -81,10 +71,14 @@ export const AVISO_OPCOES = [0, 5, 15, 30, 60];
 })
 export class CegDetalhesComponent {
   readonly ceg = input.required<CegGOM>();
-  /** Cobranças (pagamentos) da CEG — estado do pai. */
-  readonly repasses = input<Repasse[]>([]);
+  /** Pagamentos da CEG por joiner — estado do pai. */
+  readonly pagamentos = input<PagamentoJoiner[]>([]);
+  /** Joiner cujos claims o pai pediu para abrir (de qualquer CEG). */
+  readonly joinerAberta = input<{ cegId: string; joinerId: string } | null>(null);
 
   readonly abrirNovidades = output<void>();
+  /** O modal de claims fechou: o pai esquece a `joinerAberta`. */
+  readonly joinerFechada = output<void>();
   readonly abrirPagamentos = output<void>();
   readonly abrirRepasses = output<void>();
 
@@ -96,28 +90,8 @@ export class CegDetalhesComponent {
   private readonly pedidos = inject(PedidosMercariService);
   private readonly repassesClaim = inject(RepassesService);
   private readonly banco = inject(BancoItensService);
-
-  protected readonly icons = {
-    BarChart3,
-    Boxes,
-    CalendarClock,
-    Check,
-    Hand,
-    Megaphone,
-    MessagesSquare,
-    Package,
-    PackageX,
-    Pencil,
-    Phone,
-    Plus,
-    Repeat2,
-    ShieldAlert,
-    Trash2,
-    Users,
-    X,
-  };
   protected readonly STATUS_META = CEG_STATUS_META;
-  protected readonly REPASSE_META = REPASSE_META;
+  protected readonly PAGAMENTO_META = PAGAMENTO_META;
   protected readonly POST_META = CEG_POST_META;
   protected readonly MERCARI_META = MERCARI_STATUS_META;
   protected readonly fmtDate = fmtDate;
@@ -145,12 +119,20 @@ export class CegDetalhesComponent {
     this.claims.cegsParaAtrelar().some((c) => c.id === this.ceg().id),
   );
   /** Modal de claims por joiner aberto (joinerId null = primeira da lista). */
-  protected readonly joinerModal = signal<{ joinerId: string | null } | null>(null);
+  protected readonly joinerModal = linkedSignal<{ joinerId: string | null } | null>(() => {
+    const pedida = this.joinerAberta();
+    return pedida?.cegId === this.ceg().id ? { joinerId: pedida.joinerId } : null;
+  });
+
+  protected fecharJoiner(): void {
+    this.joinerModal.set(null);
+    this.joinerFechada.emit();
+  }
 
   protected readonly ehCaixa = computed(() => this.ceg().tipo === "CAIXA_MERCARI");
 
-  protected readonly pagamentos = computed(() => {
-    const lista = this.repasses();
+  protected readonly totais = computed(() => {
+    const lista = this.pagamentos();
     return {
       total: lista.reduce((s, r) => s + r.valorTotal, 0),
       pago: lista.reduce((s, r) => s + r.valorPago, 0),

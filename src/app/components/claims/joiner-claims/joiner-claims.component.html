@@ -35,9 +35,9 @@
           type="button"
           (click)="selecionar(null)"
           aria-label="voltar para as rodadas"
-          class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted md:hidden"
+          class="grid h-8 w-8 shrink-0 place-items-center rounded-circulo text-muted-foreground transition hover:bg-muted md:hidden"
         >
-          <svg [appIcon]="icons.ArrowLeft" class="h-4 w-4"></svg>
+          <svg appIconeSolido="left-two" class="h-4 w-4"></svg>
         </button>
         <div class="min-w-0 flex-1 space-y-1">
           <p class="truncate text-sm font-semibold">{{ ceg.nome }}</p>
@@ -91,7 +91,7 @@
                   (click)="enviarComprovante(item)"
                   class="flex shrink-0 items-center gap-1 rounded-pill bg-primary px-3 py-1 text-[11px] font-semibold text-primary-foreground"
                 >
-                  <svg [appIcon]="icons.Receipt" class="h-3 w-3"></svg>
+                  <svg appIconeSolido="bill" class="h-3 w-3"></svg>
                   {{ item.comprovantes?.length ? "outro comprovante" : "pagar" }} #{{ item.codigo }}
                 </button>
               }
@@ -107,7 +107,7 @@
         @if (perfil(); as p) {
           <div class="space-y-1 rounded-2xl bg-muted/50 p-3">
             <p class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-              <svg [appIcon]="icons.IdCard" class="h-3.5 w-3.5"></svg>
+              <svg appIconeSolido="id-card" class="h-3.5 w-3.5"></svg>
               seus claims saem com
             </p>
             <p class="text-xs font-semibold">
@@ -135,7 +135,7 @@
                 <span class="min-w-0 flex-1 truncate text-xs">{{ m.item?.nome }}</span>
                 <span
                   [class]="
-                    'shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold ' +
+                    'shrink-0 rounded-pill px-2 py-0.5 text-[9px] font-semibold ' +
                     CLAIM_META[m.claim.status].badge
                   "
                 >
@@ -155,7 +155,8 @@
               </p>
               @if (m.claim.status === "CONFIRMADO" && m.item?.avaria) {
                 <p class="text-[11px] font-medium text-amber-700">
-                  ⚠ item com avaria{{ m.item?.avariaNota ? ": " + m.item?.avariaNota : "" }}
+                  <svg appIconeSolido="caution" class="inline h-3 w-3 align-[-2px]"></svg> item com
+                  avaria{{ m.item?.avariaNota ? ": " + m.item?.avariaNota : "" }}
                 </p>
               }
               @if (m.claim.status === "CONFIRMADO" && m.item; as item) {
@@ -173,7 +174,7 @@
                     (click)="enviarComprovante(item)"
                     class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-primary text-xs font-semibold text-primary-foreground transition hover:opacity-90 active:scale-[0.98]"
                   >
-                    <svg [appIcon]="icons.Receipt" class="h-3.5 w-3.5"></svg>
+                    <svg appIconeSolido="bill" class="h-3.5 w-3.5"></svg>
                     {{
                       item.comprovantes?.length
                         ? "enviar outro comprovante"
@@ -186,7 +187,7 @@
           } @empty {
             <div class="py-6 text-center">
               <svg
-                [appIcon]="icons.Hand"
+                appIconeSolido="five-five"
                 class="mx-auto mb-2 h-6 w-6 text-muted-foreground/40"
               ></svg>
               <p class="text-xs text-muted-foreground">
@@ -200,7 +201,7 @@
   } @else {
     <div class="hidden place-items-center p-8 text-center md:grid xl:col-span-2">
       <div class="space-y-2">
-        <svg [appIcon]="icons.Hand" class="mx-auto h-8 w-8 text-muted-foreground/40"></svg>
+        <svg appIconeSolido="five-five" class="mx-auto h-8 w-8 text-muted-foreground/40"></svg>
         <p class="text-sm font-semibold">escolha uma rodada</p>
         <p class="text-xs text-muted-foreground">
           você recebe um aviso antes de abrir e outro na hora exata.

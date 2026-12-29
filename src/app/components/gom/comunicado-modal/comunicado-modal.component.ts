@@ -1,8 +1,7 @@
 import { Component, effect, input, output, signal } from "@angular/core";
-import { MessageSquare, Send, X } from "lucide-angular";
 import { ITEM_META, type ItemKey, type SolicitacaoGOM } from "@/lib/gom-types";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
@@ -16,7 +15,7 @@ function buildDefaultMensagem(s: SolicitacaoGOM): string {
     .filter(([, q]) => q > 0)
     .map(([k, q]) => `${q}× ${ITEM_META[k]?.label ?? k}`)
     .join(", ");
-  return `olá, ${s.joinerNome}! 🌸\n\nseu pedido (${itens}) no valor de ${brl(s.valorBrl)} via ${pagamento} foi liberado!\n\nobrigada pela confiança. 𑄝੭\n— KNODORI`;
+  return `olá, ${s.joinerNome}!\n\nseu pedido (${itens}) no valor de ${brl(s.valorBrl)} via ${pagamento} foi liberado!\n\nobrigada pela confiança. 𑄝੭\n— KNODORI`;
 }
 
 export interface ComunicadoConfirm {
@@ -26,7 +25,7 @@ export interface ComunicadoConfirm {
 
 @Component({
   selector: "app-comunicado-modal",
-  imports: [LinkPerfilComponent, DialogComponent, IconDirective],
+  imports: [LinkPerfilComponent, DialogComponent, IconeSolidoDirective],
   templateUrl: "./comunicado-modal.component.html",
   styleUrl: "./comunicado-modal.component.scss",
 })
@@ -35,8 +34,6 @@ export class ComunicadoModalComponent {
   readonly solicitacao = input.required<SolicitacaoGOM | null>();
   readonly closed = output<void>();
   readonly confirmed = output<ComunicadoConfirm>();
-
-  protected readonly icons = { MessageSquare, Send, X };
   protected readonly brl = brl;
   protected readonly val = inputValue;
 

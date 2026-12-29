@@ -1,22 +1,19 @@
 import { Component, DestroyRef, effect, inject, signal, untracked } from "@angular/core";
-import { FileText, Receipt, Upload, X } from "lucide-angular";
 import { COMPROVANTE_ACCEPT, ehImagem, fmtTamanho, validarComprovante } from "@/lib/comprovante";
 import { DialogComponent } from "../dialog.component";
-import { IconDirective } from "../icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ComprovanteChipComponent } from "./comprovante-chip.component";
 import { ComprovanteService } from "./comprovante.service";
 
 /** Pop-up de upload do comprovante de pagamento — uma instância só, na raiz do app. */
 @Component({
   selector: "app-comprovante-dialog",
-  imports: [DialogComponent, IconDirective, ComprovanteChipComponent],
+  imports: [DialogComponent, IconeSolidoDirective, ComprovanteChipComponent],
   templateUrl: "./comprovante-dialog.component.html",
   styleUrl: "./comprovante-dialog.component.scss",
 })
 export class ComprovanteDialogComponent {
   protected readonly comprovantes = inject(ComprovanteService);
-
-  protected readonly icons = { FileText, Receipt, Upload, X };
   protected readonly accept = COMPROVANTE_ACCEPT;
   protected readonly fmtTamanho = fmtTamanho;
 

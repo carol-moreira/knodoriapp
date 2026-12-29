@@ -12,7 +12,7 @@
         <div
           class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"
         >
-          <svg [appIcon]="icons.Receipt" class="h-5 w-5"></svg>
+          <svg appIconeSolido="bill" class="h-5 w-5"></svg>
         </div>
         <div class="min-w-0 flex-1 space-y-0.5">
           <h2 id="comprovante-titulo" class="text-base font-bold leading-snug">{{ p.titulo }}</h2>
@@ -43,7 +43,7 @@
             <div
               class="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-card text-muted-foreground"
             >
-              <svg [appIcon]="icons.FileText" class="h-6 w-6"></svg>
+              <svg appIconeSolido="file-text" class="h-6 w-6"></svg>
             </div>
           }
           <div class="min-w-0 flex-1">
@@ -56,7 +56,7 @@
             aria-label="remover arquivo"
             class="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-muted-foreground transition hover:bg-card hover:text-foreground"
           >
-            <svg [appIcon]="icons.X" class="h-4 w-4"></svg>
+            <svg appIconeSolido="error" class="h-4 w-4"></svg>
           </button>
         </div>
       } @else {
@@ -71,7 +71,7 @@
               : 'border-border hover:border-primary/50 hover:bg-muted/40')
           "
         >
-          <svg [appIcon]="icons.Upload" class="h-6 w-6 text-primary"></svg>
+          <svg appIconeSolido="upload" class="h-6 w-6 text-primary"></svg>
           <span class="text-sm font-semibold">
             {{ p.existentes?.length ? "anexar outro comprovante" : "anexar comprovante" }}
           </span>

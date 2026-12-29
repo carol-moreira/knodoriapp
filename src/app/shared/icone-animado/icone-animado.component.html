@@ -1,0 +1,12 @@
+@if (festa()) {
+  @for (i of estrelas; track i) {
+    <span class="estrela" [style.--i]="i">
+      <svg appIconeSolido="star"></svg>
+    </span>
+  }
+}
+<span class="entrada">
+  <span [class]="'gesto gesto--' + gesto()">
+    <svg [appIconeSolido]="nome()"></svg>
+  </span>
+</span>

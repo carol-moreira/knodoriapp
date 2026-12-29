@@ -4,7 +4,7 @@
       [routerLink]="meuPerfil()"
       class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
     >
-      <svg [appIcon]="icons.ArrowLeft" class="h-3.5 w-3.5"></svg> meu perfil
+      <svg appIconeSolido="left-two" class="h-3.5 w-3.5"></svg> meu perfil
     </a>
     <h1 class="mt-2 text-2xl font-bold tracking-tight">preferências</h1>
   </div>
@@ -18,7 +18,7 @@
   <section class="space-y-4 rounded-2xl border border-border bg-muted/20 p-4">
     <div class="flex items-center gap-2">
       <div class="grid h-7 w-7 place-items-center rounded-lg bg-primary/10">
-        <svg [appIcon]="icons.KeyRound" class="h-3.5 w-3.5 text-primary"></svg>
+        <svg appIconeSolido="key" class="h-3.5 w-3.5 text-primary"></svg>
       </div>
       <h2 class="flex-1 text-sm font-semibold">senha</h2>
       @if (!trocandoSenha()) {
@@ -43,7 +43,7 @@
     }
     @if (senhaSalva()) {
       <p role="status" class="flex items-center gap-1.5 text-xs font-medium text-lime-600">
-        <svg [appIcon]="icons.CheckCircle2" class="h-4 w-4"></svg>
+        <svg appIconeSolido="check-one" class="h-4 w-4"></svg>
         senha alterada. as outras sessões da sua conta foram encerradas.
       </p>
     }

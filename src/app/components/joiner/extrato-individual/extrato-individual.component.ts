@@ -1,20 +1,23 @@
 import { Component, computed, inject } from "@angular/core";
-import { CheckCircle2, Clock, CreditCard, Package, TrendingUp, Truck } from "lucide-angular";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { TIPO_DEBITO_META, brl } from "@/lib/financeiro-types";
 import { ExtratoService } from "@/services/extrato.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
-import { IconDirective } from "@/shared/icon.directive";
 import { ExtratoSectionComponent } from "./extrato-section/extrato-section.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 @Component({
   selector: "app-extrato-individual",
-  imports: [EstadoListaComponent, LinkPerfilComponent, IconDirective, ExtratoSectionComponent],
+  imports: [
+    IconeSolidoDirective,
+    EstadoListaComponent,
+    LinkPerfilComponent,
+    ExtratoSectionComponent,
+  ],
   templateUrl: "./extrato-individual.component.html",
   styleUrl: "./extrato-individual.component.scss",
 })
 export class ExtratoIndividualComponent {
-  protected readonly icons = { CheckCircle2, Clock, CreditCard, Package, TrendingUp, Truck };
   protected readonly brl = brl;
 
   protected readonly dados = inject(ExtratoService);

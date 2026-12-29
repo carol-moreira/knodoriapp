@@ -53,6 +53,8 @@ export class ThemeService {
   private readonly _colorTheme = signal<ColorTheme>(DEFAULT_THEME);
   private readonly _mode = signal<AppMode>("light");
 
+  private readonly _neutro = signal(false);
+
   readonly colorTheme = this._colorTheme.asReadonly();
   readonly mode = this._mode.asReadonly();
 
@@ -63,14 +65,22 @@ export class ThemeService {
     if (storedMode === "light" || storedMode === "dark") this._mode.set(storedMode);
 
     effect(() => {
-      this.document.documentElement.setAttribute("data-theme", this._colorTheme());
+      this.document.documentElement.setAttribute(
+        "data-theme",
+        this._neutro() ? "mono" : this._colorTheme(),
+      );
     });
 
     effect(() => {
       const html = this.document.documentElement;
-      if (this._mode() === "dark") html.classList.add("dark");
+      if (this._mode() === "dark" && !this._neutro()) html.classList.add("dark");
       else html.classList.remove("dark");
     });
+  }
+
+  /** Antes de entrar no app: visual padrão (preto e branco), sem mexer no que a pessoa salvou. */
+  setNeutro(neutro: boolean): void {
+    this._neutro.set(neutro);
   }
 
   setColorTheme(t: ColorTheme): void {

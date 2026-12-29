@@ -1,9 +1,9 @@
 @if (comunidade.pedidosEntrada().length > 0) {
   <section class="cozy-card overflow-hidden">
     <h2 class="flex items-center gap-1.5 border-b border-border/60 px-5 py-4 text-sm font-semibold">
-      <svg [appIcon]="icons.UserPlus" class="h-4 w-4 text-primary"></svg>
+      <svg appIconeSolido="people-plus" class="h-4 w-4 text-primary"></svg>
       querem entrar na comunidade
-      <span class="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">
+      <span class="rounded-pill bg-amber-500 px-1.5 text-[10px] font-bold text-white">
         {{ comunidade.pedidosEntrada().length }}
       </span>
     </h2>

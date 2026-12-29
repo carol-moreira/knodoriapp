@@ -3,32 +3,12 @@ import type { ConnectedPosition } from "@angular/cdk/overlay";
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from "@angular/router";
-import {
-  BarChart2,
-  Boxes,
-  Bell,
-  Calculator,
-  Ellipsis,
-  FileText,
-  Hand,
-  Heart,
-  Layers,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  MessageCircle,
-  Settings2,
-  ShoppingBag,
-  Store,
-  Truck,
-  User,
-  Users,
-  type LucideIconData,
-} from "lucide-angular";
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 import { filter, map } from "rxjs";
 import type { UserRole } from "@/lib/auth";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
+import { ThemeService } from "@/services/theme.service";
 import { ClaimsService } from "@/services/claims.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { EnviosService } from "@/services/envios.service";
@@ -37,7 +17,7 @@ import { ModeracaoService } from "@/services/moderacao.service";
 import { NotificacoesService } from "@/services/notificacoes.service";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { CentralNotificacoesComponent } from "./central-notificacoes/central-notificacoes.component";
 
 // ---------------------------------------------------------------------------
@@ -53,7 +33,7 @@ const FULL_PAGE_ROUTES = ["/login", "/onboarding", "/esqueci-senha", "/redefinir
 type NavItem = {
   to: string;
   label: string;
-  icon: LucideIconData;
+  icon: IconeNome;
   exact?: boolean;
   /** Rótulo curto da barra inferior (celular). */
   curto?: string;
@@ -68,33 +48,33 @@ const ROLES_COM_MENSAGENS: readonly UserRole[] = ["GOM", "JOINER"];
 
 export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   ADMIN: [
-    { to: "/inicio", label: "dashboard", curto: "início", icon: LayoutDashboard, exact: true },
-    { to: "/metricas", label: "métricas", icon: BarChart2 },
-    { to: "/usuarios", label: "usuários", icon: Users },
-    { to: "/configuracoes", label: "configurações", curto: "config.", icon: Settings2 },
+    { to: "/inicio", label: "dashboard", curto: "início", icon: "all-application", exact: true },
+    { to: "/metricas", label: "métricas", icon: "chart-histogram-two" },
+    { to: "/usuarios", label: "usuários", icon: "peoples" },
+    { to: "/configuracoes", label: "configurações", curto: "config.", icon: "setting-two" },
   ],
   GOM: [
     // Os 4 primeiros ficam na barra inferior do celular
-    { to: "/inicio", label: "dashboard", curto: "início", icon: LayoutDashboard, exact: true },
-    { to: "/cegs", label: "CEGs", icon: Layers },
-    { to: "/claims", label: "claims", icon: Hand },
-    { to: "/fila", label: "fila mercari", curto: "fila", icon: ShoppingBag },
-    { to: "/itens", label: "banco de itens", curto: "itens", icon: Boxes },
-    { to: "/envios", label: "envios", icon: Truck },
-    { to: "/financeiro", label: "financeiro", icon: BarChart2 },
-    { to: "/membros", label: "joiners", icon: Users },
-    { to: "/ajustes", label: "ajustes", icon: Settings2 },
+    { to: "/inicio", label: "dashboard", curto: "início", icon: "all-application", exact: true },
+    { to: "/cegs", label: "CEGs", icon: "layers" },
+    { to: "/claims", label: "claims", icon: "five-five" },
+    { to: "/fila", label: "fila mercari", curto: "fila", icon: "shopping-bag" },
+    { to: "/itens", label: "banco de itens", curto: "itens", icon: "cube-four" },
+    { to: "/envios", label: "envios", icon: "transporter" },
+    { to: "/financeiro", label: "financeiro", icon: "chart-histogram-two" },
+    { to: "/membros", label: "joiners", icon: "peoples" },
+    { to: "/ajustes", label: "ajustes", icon: "setting-two" },
   ],
   JOINER: [
     // Os 4 primeiros ficam na barra inferior do celular
-    { to: "/inicio", label: "dashboard", curto: "início", icon: LayoutDashboard, exact: true },
-    { to: "/vitrine", label: "vitrine", icon: Store },
-    { to: "/claims", label: "claims", icon: Hand },
-    { to: "/compras", label: "minhas compras", curto: "compras", icon: ShoppingBag },
-    { to: "/envios", label: "envios", icon: Truck },
-    { to: "/cegs", label: "minhas CEGs", curto: "CEGs", icon: Layers },
-    { to: "/calculadora", label: "calculadora", icon: Calculator },
-    { to: "/extrato", label: "extrato", icon: FileText },
+    { to: "/inicio", label: "dashboard", curto: "início", icon: "all-application", exact: true },
+    { to: "/vitrine", label: "vitrine", icon: "shop" },
+    { to: "/claims", label: "claims", icon: "five-five" },
+    { to: "/compras", label: "minhas compras", curto: "compras", icon: "shopping-bag" },
+    { to: "/envios", label: "envios", icon: "transporter" },
+    { to: "/cegs", label: "minhas CEGs", curto: "CEGs", icon: "layers" },
+    { to: "/calculadora", label: "calculadora", icon: "calculator" },
+    { to: "/extrato", label: "extrato", icon: "file-text" },
   ],
 };
 
@@ -123,7 +103,7 @@ const NAV_PADDING = 8;
     CdkMenuItem,
     CdkMenuTrigger,
     DialogComponent,
-    IconDirective,
+    IconeSolidoDirective,
     AvatarComponent,
     CentralNotificacoesComponent,
   ],
@@ -133,6 +113,7 @@ const NAV_PADDING = 8;
 export class LayoutComponent {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly tema = inject(ThemeService);
 
   protected readonly notificacoes = inject(NotificacoesService);
   protected readonly mensagens = inject(MensagensService);
@@ -140,8 +121,6 @@ export class LayoutComponent {
   private readonly moderacao = inject(ModeracaoService);
   private readonly envios = inject(EnviosService);
   private readonly comunidade = inject(ComunidadeService);
-
-  protected readonly icons = { Bell, Ellipsis, Heart, Menu, MessageCircle, LogOut, User };
   protected readonly menuPosition = MENU_POSITION;
   protected readonly navMaisPosition = NAV_MAIS_POSITION;
 
@@ -200,6 +179,14 @@ export class LayoutComponent {
   );
 
   constructor() {
+    // Tudo antes de entrar no app (login, senha, cadastro, termos) usa o visual padrão
+    effect(() => {
+      this.tema.setNeutro(
+        this.isFullPage() ||
+          this.auth.status() === "unauthenticated" ||
+          this.auth.needsOnboarding(),
+      );
+    });
     // Remede quando a área muda de largura ou quando os itens mudam (role, badges, breakpoint)
     effect((onCleanup) => {
       const area = this.navArea()?.nativeElement;

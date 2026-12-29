@@ -6,7 +6,7 @@
     class="flex w-full items-center justify-center gap-3 rounded-2xl border border-border bg-card py-3.5 text-sm font-semibold text-foreground shadow-sm transition hover:bg-muted active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed"
   >
     @if (loading()) {
-      <svg [appIcon]="icons.Loader2" class="h-4 w-4 animate-spin"></svg>
+      <svg appIconeSolido="ring-one" class="h-4 w-4 animate-spin"></svg>
     } @else {
       <!-- SVG do Google embutido — sem dependência externa -->
       <svg viewBox="0 0 24 24" class="h-4 w-4" aria-hidden="true">

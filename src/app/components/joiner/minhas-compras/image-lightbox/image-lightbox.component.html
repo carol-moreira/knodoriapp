@@ -12,9 +12,9 @@
     type="button"
     aria-label="fechar galeria"
     (click)="onOpenChange(false)"
-    class="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white backdrop-blur-sm transition hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+    class="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-circulo bg-white/10 text-white backdrop-blur-sm transition hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
   >
-    <svg [appIcon]="icons.X" class="h-5 w-5"></svg>
+    <svg appIconeSolido="error" class="h-5 w-5"></svg>
   </button>
 
   <!-- Imagem principal + chevrons -->
@@ -24,9 +24,9 @@
         type="button"
         (click)="prev()"
         aria-label="foto anterior"
-        class="shrink-0 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white backdrop-blur-sm transition hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        class="shrink-0 grid h-10 w-10 place-items-center rounded-circulo bg-white/10 text-white backdrop-blur-sm transition hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
       >
-        <svg [appIcon]="icons.ChevronLeft" class="h-5 w-5"></svg>
+        <svg appIconeSolido="left-one" class="h-5 w-5"></svg>
       </button>
     }
 
@@ -45,9 +45,9 @@
         type="button"
         (click)="next()"
         aria-label="próxima foto"
-        class="shrink-0 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white backdrop-blur-sm transition hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        class="shrink-0 grid h-10 w-10 place-items-center rounded-circulo bg-white/10 text-white backdrop-blur-sm transition hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
       >
-        <svg [appIcon]="icons.ChevronRight" class="h-5 w-5"></svg>
+        <svg appIconeSolido="right-one" class="h-5 w-5"></svg>
       </button>
     }
   </div>

@@ -1,12 +1,5 @@
-import {
-  CheckCircle2,
-  Clock,
-  DollarSign,
-  ShoppingCart,
-  Truck,
-  Warehouse,
-  type LucideIconData,
-} from "lucide-angular";
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
+
 import type { Comprovante } from "@/lib/comprovante";
 import {
   MERCARI_STATUS_META,
@@ -84,13 +77,13 @@ export function toPedidoJoiner(s: SolicitacaoGOM, cobranca?: CobrancaDaJoiner): 
 // Steps e metadados de status (as 9 etapas da fila agrupadas em 6 passos)
 // ---------------------------------------------------------------------------
 
-export const STEPS: { label: string; icon: LucideIconData }[] = [
-  { label: "solicitado", icon: Clock },
-  { label: "pagamento", icon: DollarSign },
-  { label: "comprado", icon: ShoppingCart },
-  { label: "warehouse", icon: Warehouse },
-  { label: "em trânsito", icon: Truck },
-  { label: "chegou", icon: CheckCircle2 },
+export const STEPS: { label: string; icon: IconeNome }[] = [
+  { label: "solicitado", icon: "time" },
+  { label: "pagamento", icon: "wallet" },
+  { label: "comprado", icon: "shopping" },
+  { label: "warehouse", icon: "factory-building" },
+  { label: "em trânsito", icon: "transporter" },
+  { label: "chegou", icon: "check-one" },
 ];
 
 export const STEP_INDEX: Record<MercariStatus, number> = {

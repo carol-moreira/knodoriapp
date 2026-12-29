@@ -6,7 +6,7 @@
   >
     <div class="flex items-center gap-3">
       <div class="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
-        <svg [appIcon]="icon()" class="h-5 w-5"></svg>
+        <svg [appIconeSolido]="icon()" class="h-5 w-5"></svg>
       </div>
       <div>
         <p class="text-sm font-semibold">{{ titulo() }}</p>
@@ -14,7 +14,7 @@
       </div>
     </div>
     <svg
-      [appIcon]="open() ? icons.ChevronUp : icons.ChevronDown"
+      [appIconeSolido]="open() ? 'up-one' : 'down-one'"
       class="h-4 w-4 text-muted-foreground"
     ></svg>
   </button>

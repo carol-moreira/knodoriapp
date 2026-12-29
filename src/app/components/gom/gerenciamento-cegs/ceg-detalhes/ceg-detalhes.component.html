@@ -37,7 +37,7 @@
     <section class="space-y-2">
       <div class="flex items-center justify-between gap-2">
         <h4 class="flex items-center gap-1.5 text-xs font-semibold">
-          <svg [appIcon]="icons.BarChart3" class="h-3.5 w-3.5 text-primary"></svg>
+          <svg appIconeSolido="chart-histogram-two" class="h-3.5 w-3.5 text-primary"></svg>
           pagamentos
         </h4>
         <button
@@ -45,10 +45,10 @@
           (click)="abrirPagamentos.emit()"
           class="text-[11px] font-medium text-primary hover:underline"
         >
-          gerenciar
+          ver todos
         </button>
       </div>
-      @if (repasses().length === 0) {
+      @if (pagamentos().length === 0) {
         <p
           class="rounded-xl border border-dashed border-border py-4 text-center text-xs text-muted-foreground"
         >
@@ -56,11 +56,11 @@
         </p>
       } @else {
         <p class="text-[11px] text-muted-foreground">
-          {{ brl(pagamentos().pago) }} de {{ brl(pagamentos().total) }} recebidos ·
-          {{ pagamentos().pendentes }} em aberto
+          {{ brl(totais().pago) }} de {{ brl(totais().total) }} recebidos ·
+          {{ totais().pendentes }} em aberto
         </p>
         <ul class="divide-y divide-border/60 rounded-2xl border border-border/60 bg-card">
-          @for (r of repasses(); track r.id) {
+          @for (r of pagamentos(); track r.joinerId) {
             <li class="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-2 text-xs">
               <span class="min-w-0 flex-1 truncate">
                 <span class="font-semibold">{{ r.joinerNome }}</span>
@@ -72,17 +72,14 @@
                 class="order-last w-full tabular-nums text-muted-foreground sm:order-none sm:w-auto sm:shrink-0"
               >
                 {{ brl(r.valorPago) }} / {{ brl(r.valorTotal) }}
-                @if (r.atualizadoPor; as por) {
-                  · <app-assinatura [por]="por" acao="registrado por" />
-                }
               </span>
               <span
                 [class]="
-                  'shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold ' +
-                  REPASSE_META[r.status].cls
+                  'shrink-0 rounded-pill px-2 py-0.5 text-[9px] font-semibold ' +
+                  PAGAMENTO_META[r.status].cls
                 "
               >
-                {{ REPASSE_META[r.status].label }}
+                {{ PAGAMENTO_META[r.status].label }}
               </span>
             </li>
           }
@@ -94,7 +91,7 @@
     <section class="space-y-2">
       <div class="flex items-center justify-between gap-2">
         <h4 class="flex items-center gap-1.5 text-xs font-semibold">
-          <svg [appIcon]="icons.Megaphone" class="h-3.5 w-3.5 text-primary"></svg>
+          <svg appIconeSolido="announcement" class="h-3.5 w-3.5 text-primary"></svg>
           novidades ({{ totalPosts() }})
         </h4>
         <button
@@ -127,11 +124,11 @@
         (click)="abrirRepasses.emit()"
         class="flex w-full items-center gap-2 rounded-2xl border border-border/60 bg-card px-3 py-2 text-left text-xs transition hover:bg-muted"
       >
-        <svg [appIcon]="icons.Repeat2" class="h-3.5 w-3.5 text-primary"></svg>
+        <svg appIconeSolido="exchange-four" class="h-3.5 w-3.5 text-primary"></svg>
         <span class="flex-1">repasses de claim</span>
         <span
           [class]="
-            'rounded-full px-2 py-0.5 text-[10px] font-semibold ' +
+            'rounded-pill px-2 py-0.5 text-[10px] font-semibold ' +
             (repassesPendentes() > 0
               ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
               : 'bg-muted text-muted-foreground')
@@ -148,7 +145,7 @@
     <section class="space-y-2">
       <div class="flex flex-wrap items-baseline justify-between gap-2">
         <h4 class="flex items-center gap-1.5 text-xs font-semibold">
-          <svg [appIcon]="icons.Package" class="h-3.5 w-3.5 text-primary"></svg>
+          <svg appIconeSolido="box" class="h-3.5 w-3.5 text-primary"></svg>
           pedidos da caixa ({{ pedidosDaCaixa().length }})
         </h4>
         @if (ceg().cobranca; as cob) {
@@ -281,7 +278,7 @@
     <section class="space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h4 class="flex items-center gap-1.5 text-xs font-semibold">
-          <svg [appIcon]="icons.CalendarClock" class="h-3.5 w-3.5 text-primary"></svg>
+          <svg appIconeSolido="schedule" class="h-3.5 w-3.5 text-primary"></svg>
           rodada de claims
         </h4>
         <div class="flex flex-wrap items-center gap-2">
@@ -291,10 +288,10 @@
             [queryParams]="{ ceg: ceg().id }"
             class="flex items-center gap-1.5 rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
           >
-            <svg [appIcon]="icons.MessagesSquare" class="h-3.5 w-3.5"></svg>
+            <svg appIconeSolido="comments" class="h-3.5 w-3.5"></svg>
             sala de claims
             @if (claims.pendentesDa(ceg().id).length > 0) {
-              <span class="rounded-full bg-primary-foreground/20 px-1.5 text-[10px] font-bold">
+              <span class="rounded-pill bg-primary-foreground/20 px-1.5 text-[10px] font-bold">
                 {{ claims.pendentesDa(ceg().id).length }}
               </span>
             }
@@ -387,7 +384,7 @@
           (click)="itemModal.set({ id: null })"
           class="flex items-center gap-1.5 rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
         >
-          <svg [appIcon]="icons.Plus" class="h-3.5 w-3.5"></svg>
+          <svg appIconeSolido="add-one" class="h-3.5 w-3.5"></svg>
           novo item
         </button>
         <button
@@ -401,7 +398,7 @@
           "
           class="flex items-center gap-1.5 rounded-pill border border-border bg-card px-3 py-1.5 text-xs font-medium transition hover:bg-muted disabled:opacity-40 disabled:hover:bg-card"
         >
-          <svg [appIcon]="icons.Boxes" class="h-3.5 w-3.5"></svg>
+          <svg appIconeSolido="cube-four" class="h-3.5 w-3.5"></svg>
           do banco de itens
         </button>
         <button
@@ -409,7 +406,7 @@
           (click)="joinerModal.set({ joinerId: null })"
           class="flex items-center gap-1.5 rounded-pill border border-border bg-card px-3 py-1.5 text-xs font-medium transition hover:bg-muted"
         >
-          <svg [appIcon]="icons.Users" class="h-3.5 w-3.5"></svg>
+          <svg appIconeSolido="peoples" class="h-3.5 w-3.5"></svg>
           claims por joiner
         </button>
       </div>
@@ -436,16 +433,16 @@
                     <div class="mt-1 flex flex-wrap gap-1">
                       @if (l.item.avaria) {
                         <span
-                          class="flex items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700 ring-1 ring-amber-200"
+                          class="flex items-center gap-0.5 rounded-pill bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700 ring-1 ring-amber-200"
                         >
-                          <svg [appIcon]="icons.ShieldAlert" class="h-2.5 w-2.5"></svg>avaria
+                          <svg appIconeSolido="shield" class="h-3 w-3"></svg>avaria
                         </span>
                       }
                       @if (l.item.abandonado) {
                         <span
-                          class="flex items-center gap-0.5 rounded-full bg-rose-50 px-1.5 py-0.5 text-[9px] font-semibold text-rose-700 ring-1 ring-rose-200"
+                          class="flex items-center gap-0.5 rounded-pill bg-rose-50 px-1.5 py-0.5 text-[9px] font-semibold text-rose-700 ring-1 ring-rose-200"
                         >
-                          <svg [appIcon]="icons.PackageX" class="h-2.5 w-2.5"></svg>abandonado
+                          <svg appIconeSolido="forbid" class="h-3 w-3"></svg>abandonado
                         </span>
                       }
                     </div>
@@ -474,7 +471,7 @@
                     </button>
                   } @else if (l.fila[0]; as primeira) {
                     <span class="flex items-center gap-1 text-muted-foreground">
-                      <svg [appIcon]="icons.Hand" class="h-3 w-3 text-amber-600"></svg>
+                      <svg appIconeSolido="five-five" class="h-3 w-3 text-amber-600"></svg>
                       <app-link-perfil [username]="primeira.joinerUsername" />
                       @if (l.fila.length > 1) {
                         <span class="text-[10px]">+{{ l.fila.length - 1 }} na fila</span>
@@ -488,7 +485,7 @@
                   [attr.aria-label]="'editar item ' + l.item.codigo"
                   class="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-[11px] font-medium text-muted-foreground active:bg-muted"
                 >
-                  <svg [appIcon]="icons.Pencil" class="h-3 w-3"></svg>
+                  <svg appIconeSolido="write" class="h-3 w-3"></svg>
                   editar
                 </button>
               </div>
@@ -502,7 +499,7 @@
                       rel="noopener"
                       class="flex h-8 items-center gap-1 rounded-lg px-2 text-primary active:bg-primary/10"
                     >
-                      <svg [appIcon]="icons.Phone" class="h-3 w-3"></svg>
+                      <svg appIconeSolido="phone-telephone" class="h-3 w-3"></svg>
                       whatsapp
                     </a>
                   }
@@ -562,16 +559,16 @@
                         @if (l.item.avaria) {
                           <span
                             [title]="l.item.avariaNota ?? ''"
-                            class="flex items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700 ring-1 ring-amber-200"
+                            class="flex items-center gap-0.5 rounded-pill bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700 ring-1 ring-amber-200"
                           >
-                            <svg [appIcon]="icons.ShieldAlert" class="h-2.5 w-2.5"></svg>avaria
+                            <svg appIconeSolido="shield" class="h-3 w-3"></svg>avaria
                           </span>
                         }
                         @if (l.item.abandonado) {
                           <span
-                            class="flex items-center gap-0.5 rounded-full bg-rose-50 px-1.5 py-0.5 text-[9px] font-semibold text-rose-700 ring-1 ring-rose-200"
+                            class="flex items-center gap-0.5 rounded-pill bg-rose-50 px-1.5 py-0.5 text-[9px] font-semibold text-rose-700 ring-1 ring-rose-200"
                           >
-                            <svg [appIcon]="icons.PackageX" class="h-2.5 w-2.5"></svg>abandonado
+                            <svg appIconeSolido="forbid" class="h-3 w-3"></svg>abandonado
                           </span>
                         }
                       </div>
@@ -602,7 +599,7 @@
                       </button>
                     } @else if (l.fila[0]; as primeira) {
                       <p class="flex items-center gap-1 text-muted-foreground">
-                        <svg [appIcon]="icons.Hand" class="h-3 w-3 text-amber-600"></svg>
+                        <svg appIconeSolido="five-five" class="h-3 w-3 text-amber-600"></svg>
                         <app-link-perfil [username]="primeira.joinerUsername" />
                         @if (l.fila.length > 1) {
                           <span class="text-[10px]">+{{ l.fila.length - 1 }} na fila</span>
@@ -620,7 +617,7 @@
                         rel="noopener"
                         class="flex items-center gap-1 whitespace-nowrap text-primary hover:underline"
                       >
-                        <svg [appIcon]="icons.Phone" class="h-3 w-3"></svg>
+                        <svg appIconeSolido="phone-telephone" class="h-3 w-3"></svg>
                         {{ tel }}
                       </a>
                     } @else if (l.dono) {
@@ -661,7 +658,7 @@
                         [attr.aria-label]="'editar item ' + l.item.codigo"
                         class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted hover:text-foreground"
                       >
-                        <svg [appIcon]="icons.Pencil" class="h-3.5 w-3.5"></svg>
+                        <svg appIconeSolido="write" class="h-3.5 w-3.5"></svg>
                       </button>
                       <button
                         type="button"
@@ -675,7 +672,7 @@
                         "
                         class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted hover:text-destructive disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
                       >
-                        <svg [appIcon]="icons.Trash2" class="h-3.5 w-3.5"></svg>
+                        <svg appIconeSolido="delete" class="h-3.5 w-3.5"></svg>
                       </button>
                     </div>
                   </td>
@@ -701,7 +698,7 @@
     [cegId]="ceg().id"
     [cegNome]="ceg().nome"
     [joinerInicial]="m.joinerId"
-    (closed)="joinerModal.set(null)"
-    (editarItem)="joinerModal.set(null); itemModal.set({ id: $event })"
+    (closed)="fecharJoiner()"
+    (editarItem)="fecharJoiner(); itemModal.set({ id: $event })"
   />
 }

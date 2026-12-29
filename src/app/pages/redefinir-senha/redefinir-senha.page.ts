@@ -1,22 +1,20 @@
 import { Location } from "@angular/common";
 import { Component, computed, inject, signal } from "@angular/core";
 import { ActivatedRoute, RouterLink } from "@angular/router";
-import { CheckCircle2 } from "lucide-angular";
+import { IconeAnimadoComponent } from "@/shared/icone-animado/icone-animado.component";
 import { NovaSenhaCamposComponent } from "@/components/auth/nova-senha-campos/nova-senha-campos.component";
 import { AuthService } from "@/services/auth.service";
-import { IconDirective } from "@/shared/icon.directive";
 
 /** Rota "/redefinir-senha#token=…" — destino do link enviado por e-mail. */
 @Component({
   selector: "app-redefinir-senha-page",
-  imports: [IconDirective, NovaSenhaCamposComponent, RouterLink],
+  imports: [IconeAnimadoComponent, NovaSenhaCamposComponent, RouterLink],
   templateUrl: "./redefinir-senha.page.html",
   styleUrl: "./redefinir-senha.page.scss",
 })
 export class RedefinirSenhaPage {
   private readonly auth = inject(AuthService);
 
-  protected readonly icons = { CheckCircle2 };
   protected readonly token =
     new URLSearchParams(inject(ActivatedRoute).snapshot.fragment ?? "").get("token") ?? "";
 

@@ -14,6 +14,7 @@ npm run preview      # Build de produção + wrangler dev servindo o resultado
 npm run deploy       # Build + wrangler deploy (Cloudflare Workers)
 npm run lint         # ESLint (typescript-eslint + angular-eslint, templates incluídos)
 npm run vapid        # Gera as chaves do push (uma vez só; ver docs/guia-de-uso-e-testes.pdf, anexo A)
+npm run icones       # Regenera os ícones do Dinkie Icons (lista em scripts/gerar-icones.mjs)
 npm run format       # Prettier (write mode; templates .html usam o parser "angular")
 ```
 
@@ -39,7 +40,7 @@ src/
     app.ts|html|scss, app.config.ts, app.routes.ts
     lib/          # tipos e helpers puros (gom-types, admin-types, pricing, auth, utils)
     services/     # estado global com Signals (auth, theme, pricing, erro, título/SEO)
-    shared/       # primitivas: IconDirective, DialogComponent, NumberValueDirective, spinner…
+    shared/       # primitivas: IconeSolidoDirective, DialogComponent, NumberValueDirective, spinner…
     components/   # componentes de UI por domínio (auth, gom, joiner, admin, dashboards, layout…)
     pages/        # componentes de rota com lógica própria (redirects, guard, fila, financeiro, 404)
 server/
@@ -63,6 +64,8 @@ Real login, run by the Worker ([server/auth/](server/auth/)); the browser never 
 - Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (secret), `APP_URL` (dev only: `http://localhost:4200`). See [.dev.vars.example](.dev.vars.example). Local test data: [mocks/](mocks/) (`npm run mocks`).
 
 Client: [AuthService](src/app/services/auth.service.ts) starts in `status: "loading"`, restores the session with `GET /api/auth/me`, and exposes `user`, `status`, `needsOnboarding`, `signInWithEmail`, `signUpWithEmail`, `signInWithGoogle` (full-page redirect), `completeOnboarding`, `salvarPerfil` (persists), `updateUser` (local only), `signOut`. [sessaoInterceptor](src/app/services/sessao.interceptor.ts) clears the session on any 401 outside `/api/auth/*`. Pure types/helpers (`AuthUser`, `UserRole`, `ROTA_INICIO`, `isValidEmail`, `getPasswordStrength`) live in [src/app/lib/auth.ts](src/app/lib/auth.ts). E-mail verification on sign-up is not built.
+
+**Tela de login** ([auth-screen](src/app/components/auth/auth-screen/auth-screen.component.ts)): abertura (name alone, 1.6 s) → boas-vindas (logo + name) → form. The first two are a black cover over the form that leaves upwards on touch (swipe from bottom to top) or to the right with a mouse (arrow button). The form step is in the URL: `/login?etapa=entrar` (links that should skip the intro use it; `?erro=` from Google skips it too). `/` shows the same name through `<app-splash>` while the session loads. The cover has a gray star rain (`<app-star-rain>`, made for black backgrounds), meteors and a cat that blinks (`gato-olhos.webp` is the mask with the shape of the eyes; redo it if the cat drawing changes). `--largura-nome` in `styles.css` sizes everything. Assets: `nome-branco.svg`, `gato-branco.webp` in `public/images/init/`.
 
 **Recuperação de senha**: `/esqueci-senha` → `POST /api/auth/senha/esqueci` (same answer whether or not the account exists; the e-mail goes out in `waitUntil`) → link `/redefinir-senha#token=…` → `POST /api/auth/senha/redefinir` ([server/auth/recuperacao.ts](server/auth/recuperacao.ts)). `senha_tokens` stores only the SHA-256; single use, 1 hour; resetting ends every session and marks the e-mail as verified. E-mails go through Resend ([server/email.ts](server/email.ts)); with no key, only local dev works (link printed in the Worker's terminal). All external services are set up in [docs/guia-de-uso-e-testes.pdf](docs/guia-de-uso-e-testes.pdf) (annex A).
 
@@ -91,7 +94,7 @@ Routes are declared in [src/app/app.routes.ts](src/app/app.routes.ts) (Angular R
 - **Services + Signals** — global state (`AuthService`, `ThemeService`) lives in root services.
 - **Data from the API** — `ApiService` ([api.service.ts](src/app/services/api.service.ts)): `recurso(url, inicial, { roles, intervaloMs? })` binds a GET to the logged-in account (reloads on account change, optional polling while the tab is visible) and exposes `valor` / `estado` / `recarregar` / `ajustar`; `get/post/put/patch/delete` reject with `ErroApi` (message ready for the UI). Wrap lists in `<app-estado-lista [de]="recurso">` (loading / error / retry). A successful write reloads every live `recurso` before resolving (pass `atualizar` to limit it), and navigation refreshes data older than 15 s and run fire-and-forget actions through `AvisosService.tentar(promise)` (toast on failure).
 - **Server helpers** — [server/comum.ts](server/comum.ts): `transacao(db, condicao, mensagem, comandos)` (all or nothing; answers 409 when the SQL condition is false at write time — use it for every status transition, so two simultaneous clicks can't both win), `novoId`, `autoria`, `auditar`, `notificar` / `notificarEquipe` / `notificarAdmins`, `avatarSql` (uploaded photos in lists become `/api/avatares/:id`).
-- **No mock data in the client.** Example data lives only in `mocks/` (local database only; `npm run mocks` loads, `npm run mocks:limpar` starts from an empty local database). Nothing in the app depends on the folder. The few `// 🔌` comments left mark features not built yet.
+- **No mock data in the client.** Example data lives only in `mocks/` (local database only; `npm run mocks` loads, `npm run mocks:limpar` starts from an empty local database). Nothing in the app depends on the folder. The few `// PENDENTE:` comments left mark features not built yet.
 - **Optimistic local state** — status changes use `signal.update()` + immediate array map. Undo (or reload) when the API fails.
 - **Forms** — signals with `[value]` + `(input)` (controlled-input style). For `<input type="number">` use `[appNumberValue]` ([NumberValueDirective](src/app/shared/number-value.directive.ts)), which mirrors React's controlled number input semantics. For `<select>`, bind `[selected]` on each `<option>`.
 - **Dialogs** — [DialogComponent](src/app/shared/dialog.component.ts) (`<app-dialog [open] (openChange) contentClass overlayClass>`) replaces Radix Dialog: portal to `<body>` (CDK `DomPortalOutlet`), Esc / overlay click → `openChange(false)`, focus moved into the dialog on open (mark an inner scroller with `tabindex="-1" data-foco-inicial`), focus trap (`cdkTrapFocus`), focus restore, body scroll lock. Use `dvh`, never `vh`, for heights. Sync form fields with an `effect` on the `open`/entity inputs.
@@ -100,15 +103,22 @@ Routes are declared in [src/app/app.routes.ts](src/app/app.routes.ts) (Angular R
 
 ### Icons
 
-Lucide icons come from `lucide-angular` (same icon set/version as the former `lucide-react`) and are rendered by [IconDirective](src/app/shared/icon.directive.ts) directly on an `<svg>`:
+Every icon in the app is from **Dinkie Icons** (pixel art on a 12 × 12 grid), rendered by [IconeSolidoDirective](src/app/shared/icone-solido/icone-solido.directive.ts) on an `<svg>` and painted with the text color. Names are typed (`IconeNome`). Never smaller than `h-3` (12 px), or pixels disappear:
 
 ```html
-<svg [appIcon]="icons.Heart" class="h-5 w-5" fill="currentColor"></svg>
+<svg appIconeSolido="shopping-bag" class="h-4 w-4"></svg>
+<svg [appIconeSolido]="aberto() ? 'up-one' : 'down-one'" class="h-4 w-4"></svg>
 ```
 
-It produces the same markup as lucide-react, so Tailwind classes apply to the `<svg>` itself. Attributes written in the template override the Lucide defaults.
+Usual ones: close `error`, confirm `correct` / `check-one`, add `add-one`, delete `delete`, edit `write`, arrows `left-two` / `right-two`, chevrons `down-one` / `right-one`, loading `ring-one` + `animate-spin`.
+
+**No emojis** in the app, notifications or ready-made texts: use an icon. Button and menu icons are static; only pop-ups and unread notifications move.
 
 Whitespace caveat: JSX drops whitespace at line breaks, Angular collapses it to one space. Where an icon is followed by text in a non-flex inline context (e.g. `cozy-pill` with an inline icon), keep the text glued to `</svg>`.
+
+Names in the code are the app's own: [scripts/gerar-icones.mjs](scripts/gerar-icones.mjs) maps each one to a Dinkie icon (`ICONES`) or to a drawing for what the set lacks (`DESENHOS`: trash, plus, arrows, key, card…). Only those ship to the browser. For a new icon, add a line there and run `npm run icones`. Plain text (`<option>`, push, WhatsApp) can't hold icons and has none. Notification icons come from `ICONE_TIPO` in the notification center.
+
+**Pop-ups de sucesso**: `avisos.tentar(promise, { titulo, mensagem?, icone })` (or `avisos.sucesso(...)`) shows an animated pop-up that doesn't block the screen and closes by itself; shared ones are in [sucesso.ts](src/app/lib/sucesso.ts). The motion belongs to the icon (`GESTO` in [icone-animado](src/app/shared/icone-animado/icone-animado.component.ts), also used by the confirm dialog) and is off under `prefers-reduced-motion`. `ConfirmService` takes `icone` too (default `"delete"`).
 
 ### Key Domain Types
 
@@ -158,14 +168,18 @@ Migration 0009 keeps the leftovers of the first database draft, unused by the ap
 
 Tailwind CSS v4 (via `@tailwindcss/postcss`, see `.postcssrc.json`) with OKLCH colors defined in [src/styles.css](src/styles.css). Most styling is Tailwind classes in templates; component `.scss` files only set the host `display` (`block` by default, `contents` for modal/dialog wrappers). Custom utilities in `@layer utilities`:
 
-| Class             | Purpose                                           |
-| ----------------- | ------------------------------------------------- |
-| `.cozy-card`      | Rounded card (1.5rem radius) with border + shadow |
-| `.cozy-pill`      | Pill badge (rounded-full, padded)                 |
-| `.silver-surface` | Gradient background                               |
-| `.no-scrollbar`   | Hides scrollbar (Webkit + Firefox)                |
+| Class             | Purpose                             |
+| ----------------- | ----------------------------------- |
+| `.cozy-card`      | Rounded card with border + shadow   |
+| `.cozy-pill`      | Pill badge (`rounded-pill`, padded) |
+| `.silver-surface` | Gradient background                 |
+| `.no-scrollbar`   | Hides scrollbar (Webkit + Firefox)  |
+
+**Rounding**: every `rounded-*` radius goes through `--radius-scale` in `styles.css` (one number changes the whole app). Use `rounded-pill` for badges and counters and `rounded-circulo` for square icon buttons; `rounded-full` ignores the scale and is only for spinners, status dots, switches and progress bars.
 
 Theme: `ThemeService` sets `data-theme` (classic-elegance [default], winter-frost, matcha-latte, spring-blossom, berry-vanilla — each theme only defines `--bg-color`, `--text-color`, `--primary-color`, `--secondary-color` (+ `--on-*`); semantic tokens are derived with `color-mix`) and the `.dark` class on `<html>`, persisted in `localStorage` (`knodori-color-theme`, `knodori-mode`).
+
+**Before entering the app** (login, password recovery, onboarding, and any page without a session, such as the legal documents) the look is always black/white/gray: `LayoutComponent` calls `ThemeService.setNeutro()`, which puts `data-theme="mono"` on `<html>` and drops `.dark` without touching what the person saved. `mono` is not in `THEME_META`. The Google icon keeps its official colors.
 
 Global cursor rules are in `@layer base`: `button:not(:disabled)`, `a`, `select:not(:disabled)`, `[role="button"]` all get `cursor-pointer`; disabled elements get `cursor-not-allowed`.
 
@@ -183,13 +197,13 @@ Font stack: `SF Pro Rounded`, `Nunito`, `Quicksand`.
 
 ### App Logo
 
-The official icon/logo lives at `public/images/init/icon.png` (served at `/images/init/icon.png`); it is also the favicon, apple-touch-icon and og:image. It renders in the header and auth screen. If it fails to load, a Heart icon fallback is shown automatically.
+The official logo is `public/images/init/logo.svg` (served at `/images/init/logo.svg`), used in the header. It is black with a transparent background, so on dark or colored surfaces it needs a light tile (`dark:bg-slate-200`). PNG versions of it on `#e2e8f0`: `icon.png` (favicon and og:image), `app-192.png` (apple-touch-icon, manifest, push) and `app-512.png` (manifest, maskable). If it fails to load, a Heart icon fallback is shown automatically.
 
 ### Perfil público & preferências
 
 `/perfil/:username` (no `@`, [perfil.page](src/app/pages/perfil/perfil.page.ts)) shows the public profile from `GET /api/perfis/:username` ([server/perfis.ts](server/perfis.ts); type `PerfilPublico` in [perfil.ts](src/app/lib/perfil.ts)). The response never has e-mail, phone, role, status or purchases; suspended, un-onboarded and unknown accounts give the same 404, and an old @ returns the current profile. The owner edits in `EditarPerfilComponent` (full screen on phones; `canDeactivate` + confirm before discarding), saved by `AuthService.salvarPerfil()`. The cover lives in `perfil_capas` (not in `users`: D1 rows are limited to 2 MB). Appearance and password live in `/preferencias` (all roles). Onboarding has a mandatory password step for accounts without one (`AuthUser.temSenha`, `POST /api/auth/senha`, `SenhaFormComponent`).
 
-Always render people with the shared components: `<app-avatar [src] [nome] class="h-8 w-8 rounded-xl">` (photo, preset emoji or initials) and `<app-link-perfil [username]>` for an @ (never inside a button or another link).
+Always render people with the shared components: `<app-avatar [src] [nome] class="h-8 w-8 rounded-xl">` (photo, preset icon or initials) and `<app-link-perfil [username]>` for an @ (never inside a button or another link).
 
 ### Deletions need confirmation
 
@@ -269,7 +283,7 @@ Server: [server/financeiro.ts](server/financeiro.ts); types and pure texts in [f
 
 ### Repasses de claim (joiner → joiner)
 
-Server: [server/repasses.ts](server/repasses.ts); client `RepassesService` ([repasses.service.ts](src/app/services/repasses.service.ts)); types in [repasse-types.ts](src/app/lib/repasse-types.ts). The joiner opens `SolicitarRepasseModal` from Minhas Compras (CEG → item → destination joiner's exact @, limited to joiners of the same community (`GET /api/joiners/:username`) → payment confirmation); only paid items (`pagamentoConfirmado`) without a pending request can be chosen. The GOM gets a notification and reviews requests in the "fila de repasses" section of the CEGs page ([fila-repasses](src/app/components/gom/gerenciamento-cegs/fila-repasses/fila-repasses.component.ts), consolidated or per CEG). Confirming changes the item's owner (the pedido leaves the sender's list) and notifies the destination joiner. The per-CEG "pagamentos" modal (`RepassesModal`, payment collection) is a different thing.
+Server: [server/repasses.ts](server/repasses.ts); client `RepassesService` ([repasses.service.ts](src/app/services/repasses.service.ts)); types in [repasse-types.ts](src/app/lib/repasse-types.ts). The joiner opens `SolicitarRepasseModal` from Minhas Compras (CEG → item → destination joiner's exact @, limited to joiners of the same community (`GET /api/joiners/:username`) → payment confirmation); only paid items (`pagamentoConfirmado`) without a pending request can be chosen. The GOM gets a notification and reviews requests in the "fila de repasses" section of the CEGs page ([fila-repasses](src/app/components/gom/gerenciamento-cegs/fila-repasses/fila-repasses.component.ts), consolidated or per CEG). Confirming changes the item's owner (the pedido leaves the sender's list) and notifies the destination joiner. The per-CEG "pagamentos" modal (`PagamentosModalComponent`) is a different thing: a read-only sum per joiner from `vw_compras` (`GET /api/ceg-pagamentos`); payments are marked item by item in the claims modal, or on `/fila` for a caixa. The table `ceg_pagamentos` is no longer written to.
 
 ### Notificações
 
@@ -285,7 +299,7 @@ Server: [server/mensagens.ts](server/mensagens.ts); client `MensagensService` ([
 
 ### Comprovantes de pagamento
 
-Every payment needs a receipt: claim items (`CegItem.comprovantes`), Mercari orders (`SolicitacaoGOM.comprovantes`; reaching `PAGO` requires one), caixa frete + taxas (`CobrancaCaixa.comprovantes` per joiner, GOM confirms in the caixa's detail panel), envio frete, repasses (`SolicitacaoRepasse.comprovante`) and payments logged in the per-CEG "pagamentos" modal. Type/validation in [comprovante.ts](src/app/lib/comprovante.ts): only `image/png`, `image/jpeg`, `image/webp`, `application/pdf`, up to 25 MB, checked again on the server by content. Ask for one with `await ComprovanteService.pedir({ titulo, valor?, existentes?, confirmar? })` ([comprovante.service.ts](src/app/shared/comprovante/comprovante.service.ts)) — a single `<app-comprovante-dialog>` in `app.html` (z-60, like the confirm popup). With `existentes` (the joiner's receipts) the GOM can confirm without a new file. Show receipts with `<app-comprovante-chip [comprovante] [compacto]>` (preview, open, download) on both sides. The dialog resolves with `arquivo` (a `File`), sent as multipart through the Worker to R2 (binding `ARQUIVOS`, simulated locally by wrangler): `POST /api/comprovantes/:contexto/:ref`; `GET /api/comprovantes/:id` checks on every download that the account is the joiner of that payment or the team of its community ([server/comprovantes.ts](server/comprovantes.ts)).
+Every payment needs a receipt: claim items (`CegItem.comprovantes`), Mercari orders (`SolicitacaoGOM.comprovantes`; reaching `PAGO` requires one), caixa frete + taxas (`CobrancaCaixa.comprovantes` per joiner, GOM confirms in the caixa's detail panel), envio frete and repasses (`SolicitacaoRepasse.comprovante`). Type/validation in [comprovante.ts](src/app/lib/comprovante.ts): only `image/png`, `image/jpeg`, `image/webp`, `application/pdf`, up to 25 MB, checked again on the server by content. Ask for one with `await ComprovanteService.pedir({ titulo, valor?, existentes?, confirmar? })` ([comprovante.service.ts](src/app/shared/comprovante/comprovante.service.ts)) — a single `<app-comprovante-dialog>` in `app.html` (z-60, like the confirm popup). With `existentes` (the joiner's receipts) the GOM can confirm without a new file. Show receipts with `<app-comprovante-chip [comprovante] [compacto]>` (preview, open, download) on both sides. The dialog resolves with `arquivo` (a `File`), sent as multipart through the Worker to R2 (binding `ARQUIVOS`, simulated locally by wrangler): `POST /api/comprovantes/:contexto/:ref`; `GET /api/comprovantes/:id` checks on every download that the account is the joiner of that payment or the team of its community ([server/comprovantes.ts](server/comprovantes.ts)).
 
 ### Admin
 

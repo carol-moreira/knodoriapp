@@ -1,7 +1,6 @@
 import { Component, computed, inject, input, model, signal } from "@angular/core";
-import { ArrowRight, CheckCircle2, Repeat2 } from "lucide-angular";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
-import { IconDirective } from "@/shared/icon.directive";
 import { REPASSE_STATUS_META, type RepasseStatus } from "@/lib/repasse-types";
 import { RepassesService } from "@/services/repasses.service";
 import { brl, fmtDate, type CegGOM } from "../cegs.model";
@@ -14,7 +13,12 @@ export type FiltroRepasseCeg = string | "TODAS";
 
 @Component({
   selector: "app-fila-repasses",
-  imports: [LinkPerfilComponent, IconDirective, AssinaturaComponent, ComprovanteChipComponent],
+  imports: [
+    IconeSolidoDirective,
+    LinkPerfilComponent,
+    AssinaturaComponent,
+    ComprovanteChipComponent,
+  ],
   templateUrl: "./fila-repasses.component.html",
   styleUrl: "./fila-repasses.component.scss",
 })
@@ -24,8 +28,6 @@ export class FilaRepassesComponent {
 
   protected readonly repasses = inject(RepassesService);
   private readonly avisos = inject(AvisosService);
-
-  protected readonly icons = { ArrowRight, CheckCircle2, Repeat2 };
   protected readonly STATUS_META = REPASSE_STATUS_META;
   protected readonly brl = brl;
   protected readonly fmtDate = fmtDate;
@@ -69,7 +71,11 @@ export class FilaRepassesComponent {
   protected async confirmar(id: string): Promise<void> {
     if (this.enviando()) return;
     this.enviando.set(true);
-    await this.avisos.tentar(this.repasses.confirmar(id));
+    await this.avisos.tentar(this.repasses.confirmar(id), {
+      titulo: "repasse confirmado",
+      mensagem: "o item já está com a nova dona.",
+      icone: "transfer",
+    });
     this.enviando.set(false);
     this.confirmandoId.set(null);
   }

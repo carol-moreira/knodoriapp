@@ -19,13 +19,13 @@
           <span class="grid h-8 w-8 place-items-center lg:h-9 lg:w-9">
             @if (!logoFailed()) {
               <img
-                src="/images/init/icon.png"
+                src="/images/init/logo.svg"
                 alt=""
-                class="h-full w-full object-contain"
+                class="h-full w-full object-contain dark:rounded-lg dark:bg-slate-200 dark:p-0.5"
                 (error)="logoFailed.set(true)"
               />
             } @else {
-              <svg [appIcon]="icons.Heart" class="h-5 w-5 text-primary" fill="currentColor"></svg>
+              <svg appIconeSolido="like" class="h-5 w-5 text-primary"></svg>
             }
           </span>
           <span class="hidden lg:inline">KNODORI</span>
@@ -39,7 +39,7 @@
           <div #navArea class="relative hidden min-w-0 flex-1 lg:block">
             <nav
               aria-label="navegação principal"
-              class="flex w-fit max-w-full items-center gap-0.5 rounded-full bg-muted/70 p-1 silver-surface"
+              class="flex w-fit max-w-full items-center gap-0.5 rounded-pill bg-muted/70 p-1 silver-surface"
             >
               @for (item of navDesktop(); track item.to) {
                 <a
@@ -47,11 +47,11 @@
                   [attr.aria-current]="isActive(item) ? 'page' : null"
                   [class]="navItemClass(isActive(item))"
                 >
-                  <svg [appIcon]="item.icon" class="h-4 w-4"></svg>
+                  <svg [appIconeSolido]="item.icon" class="h-4 w-4"></svg>
                   {{ item.label }}
                   @if (badge(item) > 0) {
                     <span
-                      class="grid h-4 min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white"
+                      class="grid h-4 min-w-4 place-items-center rounded-pill bg-amber-500 px-1 text-[9px] font-bold text-white"
                     >
                       {{ badge(item) }}
                     </span>
@@ -66,7 +66,7 @@
                   aria-label="mais páginas"
                   [class]="navItemClass(desktopMaisAtivo())"
                 >
-                  <svg [appIcon]="icons.Ellipsis" class="h-4 w-4"></svg>
+                  <svg appIconeSolido="more-two" class="h-4 w-4"></svg>
                   mais
                   @if (desktopMaisPendente()) {
                     <span class="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true"></span>
@@ -90,11 +90,11 @@
                       (isActive(item) ? 'bg-primary/10 text-primary' : '')
                     "
                   >
-                    <svg [appIcon]="item.icon" class="h-4 w-4"></svg>
+                    <svg [appIconeSolido]="item.icon" class="h-4 w-4"></svg>
                     <span class="flex-1">{{ item.label }}</span>
                     @if (badge(item) > 0) {
                       <span
-                        class="grid h-4 min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white"
+                        class="grid h-4 min-w-4 place-items-center rounded-pill bg-amber-500 px-1 text-[9px] font-bold text-white"
                       >
                         {{ badge(item) }}
                       </span>
@@ -113,7 +113,7 @@
               <div #navMedida class="flex w-max gap-0.5 whitespace-nowrap">
                 @for (item of nav(); track item.to) {
                   <span [class]="navItemClass(true)">
-                    <svg [appIcon]="item.icon" class="h-4 w-4"></svg>
+                    <svg [appIconeSolido]="item.icon" class="h-4 w-4"></svg>
                     {{ item.label }}
                     @if (badge(item) > 0) {
                       <span class="grid h-4 min-w-4 place-items-center px-1 text-[9px] font-bold">
@@ -123,7 +123,7 @@
                   </span>
                 }
                 <span [class]="navItemClass(true)">
-                  <svg [appIcon]="icons.Ellipsis" class="h-4 w-4"></svg>
+                  <svg appIconeSolido="more-two" class="h-4 w-4"></svg>
                   mais
                   <span class="h-2 w-2"></span>
                 </span>
@@ -148,10 +148,10 @@
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground')
                 "
               >
-                <svg [appIcon]="icons.MessageCircle" class="h-4.5 w-4.5"></svg>
+                <svg appIconeSolido="message" class="h-4.5 w-4.5"></svg>
                 @if (mensagens.naoLidas() > 0) {
                   <span
-                    class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground"
+                    class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-pill bg-primary px-1 text-[9px] font-bold text-primary-foreground"
                   >
                     {{ mensagens.naoLidas() }}
                   </span>
@@ -177,10 +177,10 @@
                   : 'text-muted-foreground hover:bg-muted hover:text-foreground')
               "
             >
-              <svg [appIcon]="icons.Bell" class="h-4.5 w-4.5"></svg>
+              <svg appIconeSolido="remind" class="h-4.5 w-4.5"></svg>
               @if (notificacoes.naoLidas() > 0) {
                 <span
-                  class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground ring-2 ring-background animate-in zoom-in duration-200"
+                  class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-pill bg-primary px-1 text-[9px] font-bold text-primary-foreground ring-2 ring-background animate-in zoom-in duration-200"
                 >
                   {{ notificacoes.naoLidas() > 99 ? "99+" : notificacoes.naoLidas() }}
                 </span>
@@ -227,7 +227,7 @@
                     [routerLink]="meuPerfil()"
                     class="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium outline-none transition hover:bg-muted"
                   >
-                    <svg [appIcon]="icons.User" class="h-4 w-4 text-muted-foreground"></svg>
+                    <svg appIconeSolido="people" class="h-4 w-4 text-muted-foreground"></svg>
                     meu perfil
                   </a>
 
@@ -238,7 +238,7 @@
                     (cdkMenuItemTriggered)="handleSignOut()"
                     class="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-destructive outline-none transition hover:bg-destructive/10"
                   >
-                    <svg [appIcon]="icons.LogOut" class="h-4 w-4"></svg>
+                    <svg appIconeSolido="open-door" class="h-4 w-4"></svg>
                     sair
                   </div>
                 </div>
@@ -285,14 +285,14 @@
             >
               <span
                 [class]="
-                  'relative grid h-7 w-12 place-items-center rounded-full transition ' +
+                  'relative grid h-7 w-12 place-items-center rounded-pill transition ' +
                   (isActive(item) ? 'bg-primary/15' : '')
                 "
               >
-                <svg [appIcon]="item.icon" class="h-5 w-5"></svg>
+                <svg [appIconeSolido]="item.icon" class="h-5 w-5"></svg>
                 @if (badge(item) > 0) {
                   <span
-                    class="absolute -top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white"
+                    class="absolute -top-1 right-1 grid h-4 min-w-4 place-items-center rounded-pill bg-amber-500 px-1 text-[9px] font-bold text-white"
                   >
                     {{ badge(item) }}
                   </span>
@@ -313,11 +313,11 @@
             >
               <span
                 [class]="
-                  'relative grid h-7 w-12 place-items-center rounded-full transition ' +
+                  'relative grid h-7 w-12 place-items-center rounded-pill transition ' +
                   (maisAtivo() ? 'bg-primary/15' : '')
                 "
               >
-                <svg [appIcon]="icons.Menu" class="h-5 w-5"></svg>
+                <svg appIconeSolido="align-text-both-one" class="h-5 w-5"></svg>
                 @if (maisPendente()) {
                   <span
                     class="absolute right-2.5 top-0.5 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-background"
@@ -354,10 +354,10 @@
               "
             >
               <span class="relative">
-                <svg [appIcon]="item.icon" class="h-5 w-5"></svg>
+                <svg [appIconeSolido]="item.icon" class="h-5 w-5"></svg>
                 @if (badge(item) > 0) {
                   <span
-                    class="absolute -right-3 -top-2 grid h-4 min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white"
+                    class="absolute -right-3 -top-2 grid h-4 min-w-4 place-items-center rounded-pill bg-amber-500 px-1 text-[9px] font-bold text-white"
                   >
                     {{ badge(item) }}
                   </span>

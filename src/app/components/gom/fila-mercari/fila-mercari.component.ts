@@ -1,5 +1,4 @@
 import { Component, computed, input, output, signal } from "@angular/core";
-import { ChevronDown, ChevronUp, ExternalLink, Image, Lock, Package, Search } from "lucide-angular";
 import {
   ITEM_META,
   MERCARI_ETAPAS_PEDIDO,
@@ -8,7 +7,7 @@ import {
   type MercariStatus,
   type SolicitacaoGOM,
 } from "@/lib/gom-types";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { inputValue } from "@/shared/dom";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
@@ -34,7 +33,12 @@ export interface StatusChange {
 
 @Component({
   selector: "app-fila-mercari",
-  imports: [LinkPerfilComponent, IconDirective, AssinaturaComponent, ComprovanteChipComponent],
+  imports: [
+    LinkPerfilComponent,
+    IconeSolidoDirective,
+    AssinaturaComponent,
+    ComprovanteChipComponent,
+  ],
   templateUrl: "./fila-mercari.component.html",
   styleUrl: "./fila-mercari.component.scss",
 })
@@ -43,8 +47,6 @@ export class FilaMercariComponent {
   /** Pedido de mudança de etapa. "COMPRADO" deve abrir a confirmação de compra (proof + caixa). */
   readonly statusChange = output<StatusChange>();
   readonly verProof = output<SolicitacaoGOM>();
-
-  protected readonly icons = { ChevronDown, ChevronUp, ExternalLink, Image, Lock, Package, Search };
   protected readonly STATUS_META = MERCARI_STATUS_META;
   protected readonly etapasPedido = MERCARI_ETAPAS_PEDIDO;
   protected readonly filterTabs = FILTER_TABS;

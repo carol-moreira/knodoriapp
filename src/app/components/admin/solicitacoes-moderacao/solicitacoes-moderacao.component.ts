@@ -1,5 +1,4 @@
 import { Component, computed, inject, signal } from "@angular/core";
-import { ShieldAlert, ShieldOff, UserMinus } from "lucide-angular";
 import {
   STATUS_MODERACAO_META,
   TIPO_MODERACAO_META,
@@ -10,13 +9,13 @@ import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** Fila do admin: pedidos de remoção/banimento de joiners enviados pelas GOMs. */
 @Component({
   selector: "app-solicitacoes-moderacao",
-  imports: [LinkPerfilComponent, IconDirective, AssinaturaComponent, EstadoListaComponent],
+  imports: [LinkPerfilComponent, IconeSolidoDirective, AssinaturaComponent, EstadoListaComponent],
   templateUrl: "./solicitacoes-moderacao.component.html",
   styleUrl: "./solicitacoes-moderacao.component.scss",
 })
@@ -24,8 +23,6 @@ export class SolicitacoesModeracaoComponent {
   protected readonly moderacao = inject(ModeracaoService);
   private readonly confirm = inject(ConfirmService);
   private readonly avisos = inject(AvisosService);
-
-  protected readonly icons = { ShieldAlert };
   protected readonly TIPO = TIPO_MODERACAO_META;
   protected readonly STATUS = STATUS_MODERACAO_META;
 
@@ -54,7 +51,7 @@ export class SolicitacoesModeracaoComponent {
         ? `${s.joinerUsername} perde o acesso ao app e sai da comunidade.`
         : `${s.joinerUsername} sai da comunidade e deixa de ver as CEGs dela.`,
       confirmar: banir ? "banir" : "remover",
-      icone: banir ? ShieldOff : UserMinus,
+      icone: banir ? "forbid" : "people-delete-one",
     });
     if (ok) await this.enviar(s.id, "aprovar");
   }

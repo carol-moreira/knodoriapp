@@ -1,16 +1,8 @@
 import { Component, computed, input, output } from "@angular/core";
-import {
-  CheckCircle2,
-  CreditCard,
-  PackageSearch,
-  Send,
-  Truck,
-  Wallet,
-  type LucideIconData,
-} from "lucide-angular";
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 import type { ResumoGom } from "@/lib/financeiro-types";
 import { ITEM_META, etapaMercari, type ItemKey, type SolicitacaoGOM } from "@/lib/gom-types";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** Quantidade e valor dos pedidos mercari em cada fase do pagamento. */
@@ -41,7 +33,7 @@ const ACCENT_MAP: Record<Accent, { icon: string; badge: string; ring: string }> 
 };
 
 interface FinCard {
-  icon: LucideIconData;
+  icon: IconeNome;
   label: string;
   value: string;
   sub: string;
@@ -67,7 +59,7 @@ function fmtDate(iso: string) {
 
 @Component({
   selector: "app-resumo-financeiro",
-  imports: [LinkPerfilComponent, IconDirective],
+  imports: [LinkPerfilComponent, IconeSolidoDirective],
   templateUrl: "./resumo-financeiro.component.html",
   styleUrl: "./resumo-financeiro.component.scss",
 })
@@ -77,8 +69,6 @@ export class ResumoFinanceiroComponent {
   /** Quando false, mostra o selo "Aguardando" no lugar do botão "Liberar". */
   readonly podeLiberar = input(true);
   readonly liberarPagamento = output<string>();
-
-  protected readonly icons = { CheckCircle2, Send };
   protected readonly brl = brl;
   protected readonly fmtDate = fmtDate;
 
@@ -93,7 +83,7 @@ export class ResumoFinanceiroComponent {
     const aReceber = t.aReceberItens + t.aReceberFretes;
     return [
       {
-        icon: Wallet,
+        icon: "wallet",
         label: "total recebido",
         value: brl(recebido),
         sub: "itens, fretes e taxas pagos",
@@ -101,7 +91,7 @@ export class ResumoFinanceiroComponent {
         alert: false,
       },
       {
-        icon: CreditCard,
+        icon: "bank-card",
         label: "a receber",
         value: brl(aReceber),
         sub: `itens ${brl(t.aReceberItens)}`,
@@ -109,7 +99,7 @@ export class ResumoFinanceiroComponent {
         alert: aReceber > 0,
       },
       {
-        icon: Truck,
+        icon: "transporter",
         label: "fretes e taxas em aberto",
         value: brl(t.aReceberFretes),
         sub: `${brl(t.recebidoFretes)} já recebidos`,
@@ -117,7 +107,7 @@ export class ResumoFinanceiroComponent {
         alert: false,
       },
       {
-        icon: PackageSearch,
+        icon: "doc-search",
         label: "CEGs abertas",
         value: String(t.cegsAbertas),
         sub: "recebendo itens",

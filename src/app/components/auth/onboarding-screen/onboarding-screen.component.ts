@@ -1,25 +1,22 @@
 import { Component, computed, inject, signal } from "@angular/core";
-import { AlertCircle, AtSign, CheckCircle2, Heart, Loader2, Upload } from "lucide-angular";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { DIAS_TROCA_USERNAME, type OnboardingData } from "@/lib/auth";
 import { AVATAR_PRESETS, type AvatarPreset } from "@/lib/avatar";
 import { VERSOES, type DocumentoAceite } from "@/lib/legal";
 import { lerImagem } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
-import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import { inputCls, labelCls } from "../auth-form.styles";
 import { AceiteCamposComponent } from "../aceite-campos/aceite-campos.component";
 
 @Component({
   selector: "app-onboarding-screen",
-  imports: [AceiteCamposComponent, IconDirective],
+  imports: [IconeSolidoDirective, AceiteCamposComponent],
   templateUrl: "./onboarding-screen.component.html",
   styleUrl: "./onboarding-screen.component.scss",
 })
 export class OnboardingScreenComponent {
   private readonly auth = inject(AuthService);
-
-  protected readonly icons = { AlertCircle, AtSign, CheckCircle2, Heart, Loader2, Upload };
   protected readonly labelCls = labelCls;
   protected readonly inputCls = inputCls;
   protected readonly val = inputValue;
@@ -135,7 +132,7 @@ export class OnboardingScreenComponent {
     const data: OnboardingData = {
       nome: this.nome().trim(),
       username: `@${this.rawUsername()}`,
-      // 🔌 upload real: await uploadToStorage(uploadedAvatar) → URL
+      // PENDENTE: upload real: await uploadToStorage(uploadedAvatar) → URL
       avatarUrl: this.uploadedAvatar() ?? this.selectedPreset() ?? undefined,
       aceiteTermos: VERSOES.TERMOS,
       maiorDeIdade: true, // sem as caixas marcadas o botão não envia

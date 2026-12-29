@@ -319,7 +319,7 @@ async function solicitar({ db, user, request }: Ctx) {
         ),
         notificarEquipe(db, comunidadeId, {
           tipo: "PACOTE_NOVO",
-          titulo: "novo pedido de envio nacional 📦",
+          titulo: "novo pedido de envio nacional",
           mensagem: `${user.username} pediu ${MODALIDADE_META[n.modalidade].label} de ${itens.length} item(ns).`,
           link: "/envios",
         }),
@@ -434,7 +434,7 @@ async function embalar(ctx: Ctx) {
     erro,
     aviso: [
       "PACOTE_STATUS",
-      "pacote embalado 📦",
+      "pacote embalado",
       e.modalidade === "RETIRADA"
         ? `${ctx.user.username} embalou seus itens. já já fica pronto para retirada.`
         : `${ctx.user.username} embalou seus itens e vai mandar a cotação do frete.`,
@@ -461,7 +461,7 @@ async function cotar(ctx: Ctx) {
     colunas: { frete_cents: frete, prazo_pagamento: prazo },
     aviso: [
       "COTACAO_FRETE",
-      "cotação de frete disponível 💸",
+      "cotação de frete disponível",
       `${ctx.user.username} cotou o frete em ${brl(frete)}. pague até ${dataHora(prazo)} e anexe o comprovante em envios.`,
     ],
   });
@@ -477,7 +477,7 @@ async function confirmarPagamento(ctx: Ctx) {
     condicao: `EXISTS (SELECT 1 FROM comprovantes WHERE contexto = 'ENVIO' AND ref_id = ?1)`,
     aviso: [
       "PAGAMENTO_CONFIRMADO",
-      "frete pago ✓",
+      "frete pago",
       `${ctx.user.username} conferiu o pagamento do frete. seu pacote vai ser postado.`,
     ],
   });
@@ -498,7 +498,7 @@ async function postar(ctx: Ctx) {
       erro,
       aviso: [
         "PACOTE_STATUS",
-        "pronto para retirada 🎁",
+        "pronto para retirada",
         `${username} separou seus itens — combine a retirada pelo chat.`,
       ],
     });
@@ -524,7 +524,7 @@ async function postar(ctx: Ctx) {
     ],
     aviso: [
       "PACOTE_STATUS",
-      "seu pacote está a caminho 🚚",
+      "seu pacote está a caminho",
       `${username} postou seu pacote. rastreio: ${codigo}`,
     ],
   });
@@ -542,12 +542,12 @@ async function entregue(ctx: Ctx) {
       ctx.user.role === "JOINER"
         ? [
             "PACOTE_STATUS",
-            "envio recebido 💖",
+            "envio recebido",
             `${ctx.user.username} confirmou que recebeu o pacote.`,
           ]
         : [
             "PACOTE_STATUS",
-            `pacote ${rotuloEtapa("ENTREGUE", e.modalidade)} ✓`,
+            `pacote ${rotuloEtapa("ENTREGUE", e.modalidade)}`,
             `${ctx.user.username} marcou seu envio como entregue. conta pra gente como chegou!`,
           ],
   });
@@ -569,7 +569,7 @@ async function aguardar(ctx: Ctx) {
     nota: motivo,
     erro,
     colunas: { etapa_antes_de_aguardar: e.status },
-    aviso: ["PACOTE_STATUS", "pacote aguardando ⏳", `seu envio está aguardando: ${motivo}`],
+    aviso: ["PACOTE_STATUS", "pacote aguardando", `seu envio está aguardando: ${motivo}`],
   });
 }
 
@@ -586,7 +586,7 @@ async function retomar(ctx: Ctx) {
     colunas: { etapa_antes_de_aguardar: null },
     aviso: [
       "PACOTE_STATUS",
-      "pendência resolvida ✓",
+      "pendência resolvida",
       `${ctx.user.username} resolveu a pendência — seu envio voltou para “${rotuloEtapa(etapa, e.modalidade)}”.`,
     ],
   });
@@ -605,7 +605,7 @@ async function avaliar(ctx: Ctx) {
   exigirEtapa(e, "ENTREGUE", erro);
   return avancar(ctx, e, {
     para: "FEEDBACK_FEITO",
-    nota: `${f.nota}★${f.texto ? ` — ${f.texto}` : ""}`,
+    nota: `nota ${f.nota} de 5${f.texto ? ` — ${f.texto}` : ""}`,
     erro,
     extras: [
       db
@@ -616,7 +616,7 @@ async function avaliar(ctx: Ctx) {
     ],
     aviso: [
       "PACOTE_STATUS",
-      `feedback do envio: ${"★".repeat(f.nota)}`,
+      `feedback do envio: ${f.nota} de 5`,
       `${user.username} avaliou o pacote${f.texto ? `: “${f.texto}”` : "."}`,
     ],
   });

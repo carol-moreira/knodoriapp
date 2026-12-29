@@ -4,7 +4,7 @@
     @for (card of cards(); track card.label) {
       <div [class]="cardClass(card)">
         <div [class]="cardIconClass(card)">
-          <svg [appIcon]="card.icon" class="h-4 w-4"></svg>
+          <svg [appIconeSolido]="card.icon" class="h-4 w-4"></svg>
         </div>
         <div>
           <p class="text-xl font-bold tracking-tight leading-tight">{{ card.value }}</p>
@@ -91,7 +91,7 @@
 
     @if (aguardando().length === 0) {
       <div class="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-        <svg [appIcon]="icons.CheckCircle2" class="h-4 w-4 text-lime-500"></svg>
+        <svg appIconeSolido="check-one" class="h-4 w-4 text-lime-500"></svg>
         nenhum pagamento aguardando confirmação.
       </div>
     } @else {
@@ -116,7 +116,7 @@
                   (click)="liberarPagamento.emit(s.id)"
                   class="flex items-center gap-1.5 rounded-pill bg-lime-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-lime-700"
                 >
-                  <svg [appIcon]="icons.Send" class="h-3 w-3"></svg>
+                  <svg appIconeSolido="navigation" class="h-3 w-3"></svg>
                   liberar
                 </button>
               } @else {

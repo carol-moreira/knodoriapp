@@ -1,4 +1,4 @@
-/** CEGs: leitura, criação, edição, novidades e pagamentos registrados pela GOM. */
+/** CEGs: leitura, criação, edição, novidades e pagamentos por joiner. */
 
 import { z } from "zod";
 import {
@@ -6,13 +6,13 @@ import {
   type CegGOM,
   type CegStatus,
   type CobrancaCaixa,
-  type Repasse,
+  type PagamentoJoiner,
 } from "../src/app/components/gom/gerenciamento-cegs/cegs.model";
 import type { AuthUser } from "../src/app/lib/auth";
 import type { CegPostTipo } from "../src/app/lib/ceg-posts-types";
 import { AgendaSchema, NovoItemSchema, comandoAgenda, comandoItem, codigoRepetido } from "./itens";
-import { auditar, autoria, brl, centavos, novoId, transacao, type Aviso } from "./comum";
-import { comArquivos, comprovantesPorRef, inserirComprovante, lerArquivos } from "./comprovantes";
+import { auditar, autoria, novoId, type Aviso } from "./comum";
+import { comprovantesPorRef } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { TODAS, comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
@@ -196,13 +196,15 @@ export const comandoCriarCeg = (
 
 const DadosSchema = z.object({
   nome: z.string().trim().min(1, "dê um nome para a CEG.").max(120),
-  loja: z.string().trim().max(60).default(""),
+  loja: z.string().trim().max(60),
   prazo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "escolha o prazo de encerramento."),
   moeda: z.enum(["KRW", "JPY", "USD", "IDR"]),
   status: z.enum(["ABERTA", "EM_COMPRA", "TRANSITO", "CHEGOU_BR", "FINALIZADA"]),
 });
 
 const CriarSchema = DadosSchema.extend({
+  // O padrão fica só aqui: no PATCH ele apagaria a loja de quem não a enviou
+  loja: DadosSchema.shape.loja.default(""),
   itens: z.array(NovoItemSchema).max(300, "itens demais de uma vez.").default([]),
   agenda: AgendaSchema.optional(),
 });
@@ -228,10 +230,10 @@ async function criar({ db, user, request }: Ctx) {
 
 /** Status da CEG que valem aviso às joiners. */
 const AVISO_STATUS: Partial<Record<CegStatus, string>> = {
-  EM_COMPRA: "a GOM está fazendo as compras 🛍️",
-  TRANSITO: "saiu para o Brasil ✈️",
-  CHEGOU_BR: "chegou no Brasil 🇧🇷",
-  FINALIZADA: "foi finalizada ✨",
+  EM_COMPRA: "a GOM está fazendo as compras",
+  TRANSITO: "saiu para o Brasil",
+  CHEGOU_BR: "chegou no Brasil",
+  FINALIZADA: "foi finalizada",
 };
 
 async function editar(ctx: Ctx) {
@@ -321,8 +323,8 @@ async function novidades({ db, user }: Ctx) {
 const TITULO_POST: Record<CegPostTipo, (ceg: string) => string> = {
   COMUNICADO: (ceg) => `novidade na ${ceg}`,
   AVISO: (ceg) => `aviso na ${ceg}`,
-  TAXACAO: (ceg) => `${ceg} foi taxada 🧾`,
-  ALFANDEGA: (ceg) => `${ceg} liberada na alfândega ✅`,
+  TAXACAO: (ceg) => `${ceg} foi taxada`,
+  ALFANDEGA: (ceg) => `${ceg} liberada na alfândega`,
 };
 
 const PostSchema = z.object({
@@ -369,121 +371,47 @@ async function excluirNovidade({ db, user, params }: Ctx) {
   return json({ ok: true });
 }
 
-// ── Pagamentos da CEG (modal "pagamentos") ──────────────────────────────────
+// ── Pagamentos da CEG ───────────────────────────────────────────────────────
 
+/**
+ * Quanto cada joiner deve e já pagou em cada CEG, somado dos claims confirmados e dos pedidos
+ * mercari (vw_compras, a mesma base do financeiro). O pagamento é marcado em cada item.
+ */
 async function pagamentos({ db, user }: Ctx) {
-  const comunidadeId = comunidadeDaSessao(user);
-  const daComunidade = `SELECT p.id FROM ceg_pagamentos p JOIN cegs c ON c.id = p.ceg_id
-                         WHERE c.comunidade_id = ?`;
-  const [{ results }, comprovantes] = await Promise.all([
-    db
-      .prepare(
-        `SELECT p.*, j.nome AS j_nome, j.username AS j_username, a.nome AS a_nome,
-                a.username AS a_username
-           FROM ceg_pagamentos p JOIN users j ON j.id = p.joiner_id
-           LEFT JOIN users a ON a.id = p.atualizado_por_id
-          WHERE p.id IN (${daComunidade}) ORDER BY j.nome COLLATE NOCASE`,
-      )
-      .bind(comunidadeId)
-      .all<{
-        id: string;
-        ceg_id: string;
-        j_nome: string;
-        j_username: string;
-        valor_total_cents: number;
-        valor_pago_cents: number;
-        status: Repasse["status"];
-        data_vencimento: string;
-        atualizado_por_id: string | null;
-        atualizado_em: string | null;
-        a_nome: string | null;
-        a_username: string | null;
-      }>(),
-    comprovantesPorRef(db, "CEG_PAGAMENTO", { sql: daComunidade, binds: [comunidadeId] }),
-  ]);
-  const porCeg: Record<string, Repasse[]> = {};
+  const { results } = await db
+    .prepare(
+      `SELECT v.ceg_id, v.joiner_id, j.nome, j.username, COUNT(*) AS itens,
+              SUM(v.valor_cents) AS total, SUM(CASE WHEN v.pago THEN v.valor_cents ELSE 0 END) AS pago,
+              MIN(CASE WHEN v.pago THEN NULL ELSE v.data END) AS desde
+         FROM vw_compras v JOIN users j ON j.id = v.joiner_id
+        WHERE v.comunidade_id = ? AND v.ceg_id IS NOT NULL
+        GROUP BY v.ceg_id, v.joiner_id ORDER BY j.nome COLLATE NOCASE`,
+    )
+    .bind(comunidadeDaSessao(user))
+    .all<{
+      ceg_id: string;
+      joiner_id: string;
+      nome: string;
+      username: string;
+      itens: number;
+      total: number;
+      pago: number;
+      desde: string | null;
+    }>();
+  const porCeg: Record<string, PagamentoJoiner[]> = {};
   for (const r of results) {
     (porCeg[r.ceg_id] ??= []).push({
-      id: r.id,
-      joinerNome: r.j_nome,
-      joinerUsername: r.j_username,
-      valorTotal: r.valor_total_cents / 100,
-      valorPago: r.valor_pago_cents / 100,
-      status: r.status,
-      dataVencimento: r.data_vencimento,
-      comprovantes: comprovantes.get(r.id) ?? [],
-      atualizadoPor: autoria(r.atualizado_por_id, r.a_nome, r.a_username, r.atualizado_em),
+      joinerId: r.joiner_id,
+      joinerNome: r.nome,
+      joinerUsername: r.username,
+      qtdItens: r.itens,
+      valorTotal: r.total / 100,
+      valorPago: r.pago / 100,
+      status: r.desde === null ? "PAGO" : r.pago > 0 ? "PARCIAL" : "PENDENTE",
+      emAbertoDesde: r.desde ?? undefined,
     });
   }
   return json(porCeg);
-}
-
-/** Multipart: `valor` (reais) + `arquivo`. O valor pago nunca passa do total. */
-async function registrarPagamento(ctx: Ctx) {
-  const { db, env, user, request, params } = ctx;
-  const p = await db
-    .prepare(
-      `SELECT p.id, p.joiner_id, p.valor_total_cents, p.valor_pago_cents, c.comunidade_id,
-              c.nome, j.username
-         FROM ceg_pagamentos p JOIN cegs c ON c.id = p.ceg_id JOIN users j ON j.id = p.joiner_id
-        WHERE p.id = ? AND c.comunidade_id = ?`,
-    )
-    .bind(params["id"], comunidadeDaSessao(user))
-    .first<{
-      id: string;
-      joiner_id: string;
-      valor_total_cents: number;
-      valor_pago_cents: number;
-      comunidade_id: string;
-      nome: string;
-      username: string;
-    }>();
-  if (!p) throw naoEncontrado();
-  const { arquivos, campos } = await lerArquivos(request);
-  const valor = centavos(Number(campos["valor"]));
-  if (!(valor > 0)) throw new ErroHttp(400, "informe o valor recebido.");
-  if (valor > p.valor_total_cents - p.valor_pago_cents) {
-    throw new ErroHttp(400, "o valor passa do que falta pagar.");
-  }
-  if (!arquivos[0]) throw new ErroHttp(400, "anexe o comprovante do pagamento.");
-  const id = novoId("cmp");
-  const chave = `comprovantes/${p.comunidade_id}/${id}`;
-  await comArquivos(env, [{ chave, arquivo: arquivos[0] }], () =>
-    transacao(
-      db,
-      {
-        sql: `EXISTS (SELECT 1 FROM ceg_pagamentos WHERE id = ? AND valor_pago_cents = ?)`,
-        binds: [p.id, p.valor_pago_cents],
-      },
-      "este pagamento acabou de ser alterado. confira e tente de novo.",
-      [
-        db
-          .prepare(
-            `UPDATE ceg_pagamentos SET valor_pago_cents = valor_pago_cents + ?1,
-                    status = CASE WHEN valor_pago_cents + ?1 >= valor_total_cents
-                                  THEN 'PAGO' ELSE 'PARCIAL' END,
-                    atualizado_por_id = ?2, atualizado_em = ?3 WHERE id = ?4`,
-          )
-          .bind(valor, user.id, agoraIso(), p.id),
-        inserirComprovante(ctx, {
-          id,
-          chave,
-          contexto: "CEG_PAGAMENTO",
-          refId: p.id,
-          joinerId: p.joiner_id,
-          arquivo: arquivos[0],
-        }),
-        auditar(
-          db,
-          user,
-          "PAGAMENTO",
-          `registrou ${brl(valor)} de ${p.username} em ${p.nome}`,
-          p.id,
-        ),
-      ],
-    ),
-  );
-  return json({ ok: true });
 }
 
 export const rotasCegs = [
@@ -494,5 +422,4 @@ export const rotasCegs = [
   rota("POST", "/api/cegs/:id/novidades", ["GOM"], publicar),
   rota("DELETE", "/api/novidades/:id", ["GOM"], excluirNovidade),
   rota("GET", "/api/ceg-pagamentos", ["GOM"], pagamentos),
-  rota("POST", "/api/ceg-pagamentos/:id/registrar", ["GOM"], registrarPagamento),
 ];

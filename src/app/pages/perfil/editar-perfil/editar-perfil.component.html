@@ -10,7 +10,7 @@
       (click)="fechar()"
       class="grid h-10 w-10 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted"
     >
-      <svg [appIcon]="icons.X" class="h-5 w-5"></svg>
+      <svg appIconeSolido="error" class="h-5 w-5"></svg>
     </button>
     <h2 class="min-w-0 flex-1 truncate text-base font-bold">editar perfil</h2>
     <button
@@ -47,18 +47,18 @@
           type="button"
           aria-label="trocar capa"
           (click)="capaInput.click()"
-          class="grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white transition hover:bg-black/70"
+          class="grid h-11 w-11 place-items-center rounded-circulo bg-black/55 text-white transition hover:bg-black/70"
         >
-          <svg [appIcon]="icons.ImagePlus" class="h-5 w-5"></svg>
+          <svg appIconeSolido="add-pic" class="h-5 w-5"></svg>
         </button>
         @if (form().capaUrl) {
           <button
             type="button"
             aria-label="remover capa"
             (click)="mudar({ capaUrl: null })"
-            class="grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white transition hover:bg-black/70"
+            class="grid h-11 w-11 place-items-center rounded-circulo bg-black/55 text-white transition hover:bg-black/70"
           >
-            <svg [appIcon]="icons.Trash2" class="h-5 w-5"></svg>
+            <svg appIconeSolido="delete" class="h-5 w-5"></svg>
           </button>
         }
       </div>
@@ -84,9 +84,9 @@
             type="button"
             aria-label="trocar foto"
             (click)="avatarInput.click()"
-            class="absolute -bottom-1 -right-1 grid h-9 w-9 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground"
+            class="absolute -bottom-1 -right-1 grid h-9 w-9 place-items-center rounded-circulo border-2 border-card bg-primary text-primary-foreground"
           >
-            <svg [appIcon]="icons.Camera" class="h-4 w-4"></svg>
+            <svg appIconeSolido="camera" class="h-4 w-4"></svg>
           </button>
           <input
             #avatarInput
@@ -183,7 +183,7 @@
       <!-- Dados privados -->
       <section class="space-y-4 rounded-2xl border border-border bg-muted/20 p-4">
         <p class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <svg [appIcon]="icons.Lock" class="h-3.5 w-3.5 shrink-0"></svg>
+          <svg appIconeSolido="lock" class="h-3.5 w-3.5 shrink-0"></svg>
           telefone e e-mail não aparecem no seu perfil público.
         </p>
         <div class="space-y-1.5">

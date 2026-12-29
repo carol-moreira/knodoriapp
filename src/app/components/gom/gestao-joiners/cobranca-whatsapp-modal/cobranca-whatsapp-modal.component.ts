@@ -1,5 +1,4 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from "@angular/core";
-import { CheckCircle2, ExternalLink, Phone, Send, X } from "lucide-angular";
 import { AuthService } from "@/services/auth.service";
 import { CobrancasService } from "@/services/cobrancas.service";
 import {
@@ -14,7 +13,7 @@ import { erroDe } from "@/services/api.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { inputValue } from "@/shared/dom";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
 /**
  * GOM escolhe o que cobrar (itens / frete / taxas). A cobrança é registrada e a joiner é avisada
@@ -22,7 +21,7 @@ import { IconDirective } from "@/shared/icon.directive";
  */
 @Component({
   selector: "app-cobranca-whatsapp-modal",
-  imports: [LinkPerfilComponent, DialogComponent, IconDirective],
+  imports: [LinkPerfilComponent, DialogComponent, IconeSolidoDirective],
   templateUrl: "./cobranca-whatsapp-modal.component.html",
   styleUrl: "./cobranca-whatsapp-modal.component.scss",
 })
@@ -33,8 +32,6 @@ export class CobrancaWhatsappModalComponent {
 
   private readonly auth = inject(AuthService);
   private readonly cobrancas = inject(CobrancasService);
-
-  protected readonly icons = { CheckCircle2, ExternalLink, Phone, Send, X };
   protected readonly TIPO_META = TIPO_DEBITO_META;
   protected readonly brl = brl;
   protected readonly val = inputValue;
