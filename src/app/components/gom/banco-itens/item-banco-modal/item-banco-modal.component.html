@@ -13,7 +13,7 @@
       @if (item()) {
         @if (vinculo(); as v) {
           <span class="cozy-pill bg-primary/10 text-[10px] font-semibold text-primary">
-            na {{ v.ceg?.codigo ?? "CEG" }}
+            {{ v.ceg?.avulsos ? "avulso com claim" : "na " + (v.ceg?.codigo ?? "CEG") }}
           </span>
         } @else {
           <span
@@ -37,8 +37,8 @@
   <form class="space-y-5 px-6 py-5" (submit)="$event.preventDefault(); salvar()">
     @if (!item()) {
       <p class="text-[11px] text-muted-foreground">
-        o código (ITM-…) é gerado ao salvar. depois é só atrelar o item a uma CEG — lá ele ganha o
-        código do claim.
+        o código (ITM-…) é gerado ao salvar. o item pode ser vendido direto na vitrine ou entrar em
+        uma CEG, onde ganha o código do claim.
       </p>
     }
 
@@ -84,6 +84,7 @@
           min="0"
           step="0.01"
           [appNumberValue]="valor()"
+          [disabled]="!!vinculo()?.ceg?.avulsos"
           (input)="valor.set(+val($event))"
           [class]="INPUT_CLS"
         />
@@ -101,9 +102,26 @@
       ></textarea>
     </label>
 
+    <label class="flex items-start gap-2 text-xs">
+      <input
+        type="checkbox"
+        [checked]="naVitrine()"
+        (change)="naVitrine.set(!naVitrine())"
+        class="mt-0.5 h-4 w-4 accent-primary"
+      />
+      <span>
+        <span class="block font-semibold">mostrar na vitrine</span>
+        <span class="block text-[11px] text-muted-foreground">
+          enquanto estiver fora de uma CEG, o item fica à venda como item avulso.
+        </span>
+      </span>
+    </label>
+
     @if (vinculo(); as v) {
       <div class="space-y-1 rounded-2xl bg-muted/50 p-3 text-xs">
-        <p class="font-semibold">{{ v.ceg?.codigo }} · {{ v.ceg?.nome }}</p>
+        <p class="font-semibold">
+          {{ v.ceg?.avulsos ? "item avulso" : v.ceg?.codigo + " · " + v.ceg?.nome }}
+        </p>
         <p class="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
           claim #{{ v.cegItem.codigo }}
           <span
@@ -115,7 +133,9 @@
             {{ ITEM_STATUS[v.cegItem.status].label }}
           </span>
         </p>
-        @if (v.cegItem.valor !== valor()) {
+        @if (v.ceg?.avulsos) {
+          <p class="text-[11px] text-muted-foreground">com claim, o valor não muda mais.</p>
+        } @else if (v.cegItem.valor !== valor()) {
           <p class="text-[11px] text-muted-foreground">
             o valor da CEG não muda ao editar o banco — edite pelo inventário da CEG.
           </p>

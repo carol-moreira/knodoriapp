@@ -54,6 +54,7 @@ interface CegRow {
   prazo: string | null;
   status: CegStatus;
   moeda: CegGOM["moeda"];
+  avulsos: number;
   qtd_itens: number;
   qtd_joiners: number;
   atualizado_por_id: string | null;
@@ -130,6 +131,7 @@ async function listar({ db, user }: Ctx) {
       moeda: r.moeda,
       qtdItens: r.qtd_itens,
       qtdJoiners: r.qtd_joiners,
+      ...(r.avulsos ? { avulsos: true } : {}),
       ...(r.tipo === "CAIXA_MERCARI" ? { tipo: "CAIXA_MERCARI" as const } : {}),
       cobranca: porCeg.get(r.id),
       atualizadoPor: autoria(r.atualizado_por_id, r.a_nome, r.a_username, r.atualizado_em),
@@ -137,12 +139,12 @@ async function listar({ db, user }: Ctx) {
   );
 }
 
-/** CEG da comunidade da GOM logada, ou 404. */
+/** CEG da comunidade da GOM logada, ou 404. A interna, de avulsos, não é editável. */
 export async function cegDaEquipe({ db, user }: Ctx, id: string) {
   const row = await db
     .prepare(
       `SELECT id, codigo, nome, tipo, status, comunidade_id FROM cegs
-        WHERE id = ? AND comunidade_id = ?`,
+        WHERE id = ? AND comunidade_id = ? AND avulsos = 0`,
     )
     .bind(id, comunidadeDaSessao(user))
     .first<{

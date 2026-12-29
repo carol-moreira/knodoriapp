@@ -2,7 +2,7 @@
   <div>
     <h1 class="sr-only text-2xl font-bold tracking-tight sm:not-sr-only">vitrine</h1>
     <p class="text-sm text-muted-foreground">
-      CEGs abertas
+      CEGs abertas e itens avulsos
       @if (comunidades().length > 0) {
         da {{ comunidades()[0].nome }}{{ comunidades().length > 1 ? " e outras" : "" }}
       }
@@ -77,7 +77,11 @@
         <!-- Itens -->
         @if (v.itens.length === 0) {
           <p class="border-t border-border/60 px-4 py-5 text-center text-xs text-muted-foreground">
-            a GOM ainda não cadastrou os itens desta CEG.
+            {{
+              v.temItens
+                ? "todos os itens desta CEG já têm claim confirmado."
+                : "a GOM ainda não cadastrou os itens desta CEG."
+            }}
           </p>
         } @else {
           <ul class="divide-y divide-border/60 border-t border-border/60">
@@ -102,11 +106,6 @@
                           ({{ claims.posicaoNaFila(meu) }}º na fila)
                         }
                       </span>
-                      @if (meu.status === "CONFIRMADO") {
-                        <span class="text-muted-foreground">
-                          pagamento {{ item.pagamento === "PAGO" ? "confirmado" : "pendente" }}
-                        </span>
-                      }
                     } @else {
                       <span
                         [class]="
@@ -123,7 +122,7 @@
                   </div>
                 </div>
 
-                @if (!claims.meuClaimNoItem(item.id) && item.status !== "CONFIRMADO") {
+                @if (!claims.meuClaimNoItem(item.id)) {
                   <button
                     type="button"
                     (click)="darClaim(v.ceg, item)"
@@ -140,10 +139,101 @@
           </ul>
         }
       </article>
-    } @empty {
+    }
+
+    @for (g of avulsos(); track g.comunidade.id) {
+      <section class="cozy-card overflow-hidden">
+        <div class="flex items-start justify-between gap-2 p-4 sm:p-5">
+          <div class="min-w-0">
+            <h2 class="text-[15px] font-bold leading-snug sm:text-sm">itens avulsos</h2>
+            <p class="mt-0.5 text-[11px] text-muted-foreground">
+              {{ g.comunidade.nome }} · à venda sem rodada, por ordem de chegada
+            </p>
+          </div>
+          @if (g.sala) {
+            <a
+              routerLink="/claims"
+              [queryParams]="{ ceg: g.sala }"
+              class="flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-border bg-muted/50 px-3 text-xs font-medium transition hover:bg-muted"
+            >
+              <svg appIconeSolido="comments" class="h-3.5 w-3.5"></svg>
+              chat
+            </a>
+          }
+        </div>
+
+        @if (feedback()["avulsos:" + g.comunidade.id]; as f) {
+          <p
+            role="status"
+            [class]="
+              'border-y px-4 py-2 text-[11px] font-medium sm:px-5 ' +
+              (f.ok
+                ? 'border-lime-200 bg-lime-50 text-lime-700'
+                : 'border-amber-200 bg-amber-50 text-amber-700')
+            "
+          >
+            {{ f.texto }}
+          </p>
+        }
+
+        <ul class="divide-y divide-border/60 border-t border-border/60">
+          @for (item of g.itens; track item.id) {
+            <li class="flex items-center gap-3 px-4 py-3 sm:px-5">
+              <div class="min-w-0 flex-1">
+                <p class="text-sm leading-snug">
+                  <span class="font-bold">#{{ item.codigo }}</span>
+                  {{ item.nome }}
+                </p>
+                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span class="font-semibold tabular-nums">{{ brl(item.valor) }}</span>
+                  @if (item.minhaPosicao) {
+                    <span
+                      [class]="
+                        'rounded-pill px-2 py-0.5 text-[10px] font-semibold ' +
+                        CLAIM_META.PENDENTE.badge
+                      "
+                    >
+                      meu claim · {{ CLAIM_META.PENDENTE.label }}
+                      @if (item.minhaPosicao > 1) {
+                        ({{ item.minhaPosicao }}º na fila)
+                      }
+                    </span>
+                  } @else {
+                    @let status = item.naFila > 0 ? "RESERVADO" : "DISPONIVEL";
+                    <span
+                      [class]="
+                        'rounded-pill px-2 py-0.5 text-[10px] font-semibold ' +
+                        ITEM_META[status].badge
+                      "
+                    >
+                      {{ ITEM_META[status].label }}
+                      @if (item.naFila > 0) {
+                        · {{ item.naFila }} na fila
+                      }
+                    </span>
+                  }
+                </div>
+              </div>
+              @if (!item.minhaPosicao) {
+                <button
+                  type="button"
+                  (click)="darClaimAvulso(item)"
+                  class="flex h-9 shrink-0 items-center gap-1.5 rounded-pill bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.98]"
+                >
+                  <svg appIconeSolido="five-five" class="h-3.5 w-3.5"></svg>
+                  {{ item.naFila > 0 ? "entrar na fila" : "dar claim" }}
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (vitrine().length === 0 && avulsos().length === 0) {
       <div class="cozy-card flex flex-col items-center gap-2 py-14 text-center">
         <svg appIconeSolido="shop" class="h-8 w-8 text-muted-foreground/40"></svg>
-        <p class="text-sm font-semibold">nenhuma CEG por aqui</p>
+        <p class="text-sm font-semibold">nada por aqui ainda</p>
         <p class="text-xs text-muted-foreground">
           tente outro filtro — ou aguarde a próxima abertura.
         </p>

@@ -27,6 +27,8 @@ export interface CegGOM {
   moeda: Moeda;
   /** Caixa mercari: CEG que agrupa os pedidos Mercari confirmados. */
   tipo?: "CAIXA_MERCARI";
+  /** CEG interna dos itens avulsos da comunidade: só aparece nas salas de claims. */
+  avulsos?: true;
   /** Frete internacional + taxas cobrados das joiners da caixa (após o fechamento). */
   cobranca?: CobrancaCaixa;
   /** Última alteração feita por alguém da equipe (criação, edição, status). */

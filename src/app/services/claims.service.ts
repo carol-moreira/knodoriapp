@@ -7,6 +7,7 @@ import {
   type Claim,
   type ClaimMensagem,
   type EstadoRodada,
+  type ItemAvulso,
   type PagamentoItem,
 } from "@/lib/claims-types";
 import { ApiService } from "./api.service";
@@ -64,6 +65,11 @@ export class ClaimsService {
     roles: ["GOM", "JOINER"],
     intervaloMs: 20_000,
   });
+  /** Itens avulsos à venda nas comunidades da joiner logada. */
+  readonly avulsos = this.api.recurso<ItemAvulso[]>("/api/vitrine/avulsos", [], {
+    roles: ["JOINER"],
+    intervaloMs: 20_000,
+  });
   private readonly dados = this.recurso.valor;
   private readonly itens = computed(() => this.dados().itens);
   readonly claims = computed(() => this.dados().claims);
@@ -78,9 +84,9 @@ export class ClaimsService {
   private readonly _versao = signal(0);
   readonly versao = this._versao.asReadonly();
 
-  /** CEGs que podem ter rodada de claims (caixas mercari não têm). */
+  /** Salas de claims: CEGs (caixas mercari não têm rodada) e a interna dos itens avulsos. */
   readonly cegsComClaims = computed(() =>
-    this.cegs.cegs().filter((c) => c.tipo !== "CAIXA_MERCARI"),
+    this.cegs.todas().filter((c) => c.tipo !== "CAIXA_MERCARI"),
   );
 
   /** CEGs que aceitam itens do banco: abertas e com a rodada ainda não encerrada. */
@@ -132,8 +138,10 @@ export class ClaimsService {
 
   /** Estado da rodada. Uma CEG que saiu de "aberta" encerra a rodada (não aceita mais claims). */
   estado(cegId: string): EstadoRodada {
-    const estado = estadoDaRodada(this.agendaDa(cegId), this._agora());
     const ceg = this.cegs.porId(cegId);
+    // Os avulsos não têm rodada: aceitam claim a qualquer hora
+    if (ceg?.avulsos) return "ABERTA";
+    const estado = estadoDaRodada(this.agendaDa(cegId), this._agora());
     if (ceg && ceg.status !== "ABERTA" && (estado === "ABERTA" || estado === "AGENDADA")) {
       return "ENCERRADA";
     }
@@ -182,9 +190,15 @@ export class ClaimsService {
       .sort((a, b) => a.claims[0].joinerNome.localeCompare(b.claims[0].joinerNome, "pt-BR"));
   }
 
-  /** CegItem criado a partir do item do banco (undefined = o item está livre no banco). */
+  /**
+   * CegItem criado a partir do item do banco (undefined = o item está livre no banco). Avulso sem
+   * claim ativo também é livre.
+   */
   itemDoBanco(bancoId: string): CegItem | undefined {
-    return this.itens().find((i) => i.bancoId === bancoId);
+    return this.itens().find(
+      (i) =>
+        i.bancoId === bancoId && !(i.status === "DISPONIVEL" && this.cegs.porId(i.cegId)?.avulsos),
+    );
   }
 
   /** Claim confirmado (dono) do item. */
@@ -259,6 +273,11 @@ export class ClaimsService {
   /** Claim pela vitrine: segue o mesmo caminho do chat. */
   darClaim(cegId: string, itemId: string): Promise<ResultadoEnvio> {
     return this.mudar(this.api.post(`/api/cegs/${cegId}/claims`, { itemId }, [this.recurso]));
+  }
+
+  /** Claim em um item avulso da vitrine (`id` do banco). */
+  darClaimAvulso(id: string): Promise<ResultadoEnvio> {
+    return this.mudar(this.api.post(`/api/vitrine/avulsos/${id}/claims`));
   }
 
   /** Por que a joiner logada não pode dar claim nesta CEG agora (null = pode). */

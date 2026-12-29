@@ -12,6 +12,7 @@
 import { rotasAdmin } from "./admin";
 import { enviarAlertas } from "./alertas";
 import { rotasAuth } from "./auth/rotas";
+import { rotasAvulsos } from "./avulsos";
 import { rotasCegs } from "./cegs";
 import { abrirRodadas, rotasClaims } from "./claims";
 import { rotasComprovantes } from "./comprovantes";
@@ -53,6 +54,7 @@ const ROTAS: Rota[] = [
   ...rotasComunidade,
   ...rotasItens,
   ...rotasClaims,
+  ...rotasAvulsos,
   ...rotasComprovantes,
   ...rotasPedidos,
   ...rotasRepasses,

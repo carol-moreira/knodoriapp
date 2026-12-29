@@ -18,7 +18,9 @@ export class CegsService {
   private readonly api = inject(ApiService);
 
   readonly recurso = this.api.recurso<CegGOM[]>("/api/cegs", [], { roles: ["GOM", "JOINER"] });
-  readonly cegs = this.recurso.valor;
+  /** Todas, com a interna dos itens avulsos de cada comunidade. */
+  readonly todas = this.recurso.valor;
+  readonly cegs = computed(() => this.todas().filter((c) => !c.avulsos));
 
   /** Quanto cada joiner deve e já pagou, por CEG. */
   readonly recursoPagamentos = this.api.recurso<Record<string, PagamentoJoiner[]>>(
@@ -36,7 +38,7 @@ export class CegsService {
   );
 
   porId(id: string): CegGOM | undefined {
-    return this.cegs().find((c) => c.id === id);
+    return this.todas().find((c) => c.id === id);
   }
 
   /** CEG pelo código legível ("CEG-004"), sem diferenciar maiúsculas. */

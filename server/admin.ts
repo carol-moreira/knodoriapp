@@ -13,7 +13,7 @@ const SELECT_USUARIO = `SELECT u.id, u.username, u.nome, u.email, u.role, u.stat
     ${avatarSql("u")} AS avatarUrl, u.criado_em AS cadastro,
     COALESCE(u.ultima_atividade, u.criado_em) AS ultimaAtividade,
     (SELECT COUNT(*) FROM comunidade_membros m JOIN cegs c ON c.comunidade_id = m.comunidade_id
-      WHERE m.user_id = u.id AND u.role = 'GOM' AND c.status <> 'FINALIZADA') AS totalCegs
+      WHERE m.user_id = u.id AND u.role = 'GOM' AND c.status <> 'FINALIZADA' AND c.avulsos = 0) AS totalCegs
   FROM users u`;
 
 async function listarUsuarios({ db }: Ctx) {
@@ -152,10 +152,10 @@ async function cegsDoUsuario({ db, params }: Ctx) {
       alvo.role === "GOM"
         ? `SELECT c.id, c.nome, c.status FROM cegs c
              JOIN comunidade_membros m ON m.comunidade_id = c.comunidade_id
-            WHERE m.user_id = ? ORDER BY c.criado_em DESC`
+            WHERE m.user_id = ? AND c.avulsos = 0 ORDER BY c.criado_em DESC`
         : `SELECT c.id, c.nome, c.status FROM cegs c
             WHERE c.id IN (SELECT ceg_id FROM vw_joiners_da_ceg WHERE joiner_id = ?)
-            ORDER BY c.criado_em DESC`,
+              AND c.avulsos = 0 ORDER BY c.criado_em DESC`,
     )
     .bind(alvo.id)
     .all();
@@ -200,7 +200,7 @@ async function sistema({ db }: Ctx) {
     )
     .all<ChaveApi>();
   const cegsAtivas = await db
-    .prepare(`SELECT COUNT(*) AS n FROM cegs WHERE status <> 'FINALIZADA'`)
+    .prepare(`SELECT COUNT(*) AS n FROM cegs WHERE status <> 'FINALIZADA' AND avulsos = 0`)
     .first<number>("n");
   return json({ banco: status, chaves: results, cegsAtivas });
 }

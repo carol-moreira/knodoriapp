@@ -41,6 +41,7 @@
           [value]="codigo()"
           (input)="codigo.set(val($event))"
           placeholder="07"
+          [disabled]="avulso()"
           [class]="INPUT_CLS"
         />
       </label>
@@ -61,6 +62,7 @@
         min="0"
         step="0.01"
         [appNumberValue]="valor()"
+        [disabled]="avulso()"
         (input)="valor.set(+val($event))"
         [class]="INPUT_CLS"
       />
@@ -203,7 +205,7 @@
     }
 
     <div class="flex gap-2 pt-1">
-      @if (item(); as i) {
+      @if (!avulso() && item(); as i) {
         <button
           type="button"
           (click)="remover()"

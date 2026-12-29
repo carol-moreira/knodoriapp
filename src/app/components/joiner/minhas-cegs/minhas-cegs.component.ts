@@ -86,7 +86,7 @@ export class MinhasCegsComponent {
     return [...porCeg]
       .map(([cegId, itens]): CegDaJoiner | null => {
         const ceg = this.cegs.porId(cegId);
-        return ceg
+        return ceg && !ceg.avulsos
           ? {
               ceg,
               itens,

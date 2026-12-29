@@ -10,6 +10,7 @@ import {
 } from "@angular/core";
 import { CLAIM_STATUS_META, ITEM_STATUS_META, type CegItem } from "@/lib/claims-types";
 import { erroDe } from "@/services/api.service";
+import { CegsService } from "@/services/cegs.service";
 import { ClaimsService } from "@/services/claims.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
@@ -44,6 +45,7 @@ export class ItemModalComponent {
   readonly closed = output<void>();
 
   protected readonly claims = inject(ClaimsService);
+  private readonly cegs = inject(CegsService);
   private readonly confirm = inject(ConfirmService);
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly ITEM_META = ITEM_STATUS_META;
@@ -65,6 +67,8 @@ export class ItemModalComponent {
     const id = this.itemId();
     return id ? this.claims.itensDa(this.cegId()).find((i) => i.id === id) : undefined;
   });
+  /** Item avulso: código e valor são os do banco de itens. */
+  protected readonly avulso = computed(() => !!this.cegs.porId(this.cegId())?.avulsos);
   protected readonly dono = computed(() => {
     const item = this.item();
     return item ? this.claims.donoDo(item) : undefined;

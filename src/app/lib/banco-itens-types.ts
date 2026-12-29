@@ -9,6 +9,9 @@
  * Cada item do banco é uma unidade: fica em no máximo uma CEG por vez. Tirar o item da CEG (só
  * enquanto está disponível, sem claims) devolve ele ao banco.
  *
+ * Livre e com `naVitrine`, o item também é vendido direto na vitrine (item avulso). No primeiro claim
+ * ele entra na CEG interna de avulsos da comunidade (server/avulsos.ts).
+ *
  * Códigos:
  *   ItemBanco.codigo  "ITM-0001"  único na comunidade, gerado no cadastro, não muda
  *   CegGOM.codigo     "CEG-001"   único na comunidade, gerado na criação, não muda
@@ -29,6 +32,8 @@ export interface ItemBanco {
   valor: number;
   categoria?: ItemKey;
   notas?: string;
+  /** Livre, aparece na vitrine como item avulso e aceita claim. */
+  naVitrine: boolean;
   criadoEm: string; // ISO
   /** Cadastro ou última edição, e quem fez. */
   atualizadoPor?: Autoria;
@@ -39,6 +44,7 @@ export interface NovoItemBanco {
   valor: number;
   categoria?: ItemKey;
   notas?: string;
+  naVitrine: boolean;
 }
 
 // ---------------------------------------------------------------------------

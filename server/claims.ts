@@ -9,6 +9,7 @@ import {
   type Claim,
   type ClaimMensagem,
 } from "../src/app/lib/claims-types";
+import { A_VENDA, abrirAvulso, cegDeAvulsos } from "./avulsos";
 import { cegsVisiveis } from "./cegs";
 import { comprovantesPorRef } from "./comprovantes";
 import { auditar, autoria, notificar, notificarEquipe, novoId, transacao } from "./comum";
@@ -142,6 +143,7 @@ interface Sala {
   nome: string;
   comunidade_id: string;
   status: string;
+  avulsos: number;
   abre_em: string | null;
   fecha_em: string | null;
 }
@@ -150,7 +152,7 @@ interface Sala {
 async function sala(db: D1Database, user: AuthUser, cegId: string): Promise<Sala> {
   const row = await db
     .prepare(
-      `SELECT c.id, c.nome, c.comunidade_id, c.status, s.abre_em, s.fecha_em FROM cegs c
+      `SELECT c.id, c.nome, c.comunidade_id, c.status, c.avulsos, s.abre_em, s.fecha_em FROM cegs c
          LEFT JOIN ceg_schedules s ON s.ceg_id = c.id
         WHERE c.id = ? AND c.tipo = 'CEG' AND ${
           user.role === "GOM"
@@ -166,6 +168,8 @@ async function sala(db: D1Database, user: AuthUser, cegId: string): Promise<Sala
 
 type Estado = "SEM_AGENDA" | "AGENDADA" | "ABERTA" | "ENCERRADA";
 function estadoDa(s: Sala, agora = agoraIso()): Estado {
+  // Os avulsos não têm rodada: aceitam claim a qualquer hora
+  if (s.avulsos) return "ABERTA";
   if (!s.abre_em) return "SEM_AGENDA";
   if (s.status !== "ABERTA" || (s.fecha_em && agora >= s.fecha_em)) return "ENCERRADA";
   return agora >= s.abre_em ? "ABERTA" : "AGENDADA";
@@ -214,6 +218,7 @@ async function mensagens({ db, user, params }: Ctx) {
 }
 
 interface ItemCitado {
+  /** Id do item da CEG ou, nos avulsos, do banco. */
   id: string;
   codigo: string;
   nome: string;
@@ -226,8 +231,11 @@ interface ItemCitado {
  */
 async function publicar({ db, user }: Ctx, s: Sala, texto: string, itens: ItemCitado[]) {
   const mensagemId = novoId("cmsg");
+  // Nos avulsos o item vem do banco e entra na CEG interna agora, na mesma transação
+  const abrir = s.avulsos ? itens.flatMap((i) => abrirAvulso(db, s.comunidade_id, i.id)) : [];
   const agoraSql = `strftime('%Y-%m-%dT%H:%M:%fZ','now')`;
   await db.batch([
+    ...abrir,
     db
       .prepare(
         `INSERT INTO claim_mensagens (id, ceg_id, autor_id, autor_username, texto, data, tipo)
@@ -241,9 +249,11 @@ async function publicar({ db, user }: Ctx, s: Sala, texto: string, itens: ItemCi
                                joiner_username, joiner_telefone, criado_em, seq)
            SELECT ?1, i.ceg_id, i.id, ?2, ?3, ?4, ?5, ?6, ${agoraSql},
                   (SELECT COALESCE(MAX(seq), 0) + 1 FROM claims WHERE ceg_id = i.ceg_id)
-             FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id JOIN ceg_schedules s ON s.ceg_id = c.id
-            WHERE i.id = ?7 AND i.ceg_id = ?8 AND i.status <> 'CONFIRMADO' AND c.status = 'ABERTA'
-              AND s.abre_em <= ${agoraSql} AND (s.fecha_em IS NULL OR s.fecha_em > ${agoraSql})
+             FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id
+             LEFT JOIN ceg_schedules s ON s.ceg_id = c.id
+            WHERE (i.id = ?7 OR i.banco_id = ?7) AND i.ceg_id = ?8 AND i.status <> 'CONFIRMADO'
+              AND (c.avulsos = 1 OR (c.status = 'ABERTA' AND s.abre_em <= ${agoraSql}
+                   AND (s.fecha_em IS NULL OR s.fecha_em > ${agoraSql})))
               AND NOT EXISTS (SELECT 1 FROM claims x WHERE x.item_id = i.id AND x.joiner_id = ?3
                                 AND x.status <> 'REJEITADO')`,
         )
@@ -259,7 +269,7 @@ async function publicar({ db, user }: Ctx, s: Sala, texto: string, itens: ItemCi
         ),
       db
         .prepare(
-          `UPDATE ceg_items SET status = 'RESERVADO' WHERE id = ? AND status = 'DISPONIVEL'
+          `UPDATE ceg_items SET status = 'RESERVADO' WHERE (id = ?1 OR banco_id = ?1) AND status = 'DISPONIVEL'
              AND EXISTS (SELECT 1 FROM claims WHERE item_id = ceg_items.id AND status = 'PENDENTE')`,
         )
         .bind(i.id),
@@ -273,10 +283,13 @@ async function publicar({ db, user }: Ctx, s: Sala, texto: string, itens: ItemCi
   ]);
 
   const { results: criados } = await db
-    .prepare(`SELECT item_id FROM claims WHERE mensagem_id = ?`)
+    .prepare(
+      `SELECT k.item_id, i.banco_id FROM claims k JOIN ceg_items i ON i.id = k.item_id
+        WHERE k.mensagem_id = ?`,
+    )
     .bind(mensagemId)
-    .all<{ item_id: string }>();
-  const comClaim = new Set(criados.map((c) => c.item_id));
+    .all<{ item_id: string; banco_id: string | null }>();
+  const comClaim = new Set(criados.flatMap((c) => [c.item_id, c.banco_id]));
   const feitos = itens.filter((i) => comClaim.has(i.id));
   if (feitos.length) {
     const rotulos = feitos.map((i) => `${i.codigo} (${i.nome})`).join(", ");
@@ -292,11 +305,12 @@ async function publicar({ db, user }: Ctx, s: Sala, texto: string, itens: ItemCi
   }
   const { results: meus } = await db
     .prepare(
-      `SELECT item_id FROM claims WHERE ceg_id = ? AND joiner_id = ? AND status <> 'REJEITADO'`,
+      `SELECT k.item_id, i.banco_id FROM claims k JOIN ceg_items i ON i.id = k.item_id
+        WHERE k.ceg_id = ? AND k.joiner_id = ? AND k.status <> 'REJEITADO'`,
     )
     .bind(s.id, user.id)
-    .all<{ item_id: string }>();
-  const jaPedi = new Set(meus.map((c) => c.item_id));
+    .all<{ item_id: string; banco_id: string | null }>();
+  const jaPedi = new Set(meus.flatMap((c) => [c.item_id, c.banco_id]));
   return {
     claims: feitos.length,
     ignorados: itens
@@ -308,13 +322,27 @@ async function publicar({ db, user }: Ctx, s: Sala, texto: string, itens: ItemCi
   };
 }
 
-const itensDaSala = async (db: D1Database, cegId: string) =>
+/** Itens que podem receber claim nesta sala; nos avulsos, os do banco que estão à venda. */
+const itensDaSala = async (db: D1Database, s: Sala) =>
   (
     await db
-      .prepare(`SELECT id, codigo, nome FROM ceg_items WHERE ceg_id = ?`)
-      .bind(cegId)
+      .prepare(
+        s.avulsos
+          ? `SELECT b.id, b.codigo, b.nome ${A_VENDA} AND b.comunidade_id = ?`
+          : `SELECT id, codigo, nome FROM ceg_items WHERE ceg_id = ?`,
+      )
+      .bind(s.avulsos ? s.comunidade_id : s.id)
       .all<ItemCitado>()
   ).results;
+
+/** O chat dos avulsos fica sempre aberto: só o código vira claim, para conversa não virar pedido. */
+const citadosNo = (texto: string, s: Sala, itens: ItemCitado[]) =>
+  s.avulsos
+    ? itensCitados(
+        texto,
+        itens.map((item) => ({ codigo: item.codigo, nome: "", item })),
+      ).map((c) => c.item)
+    : itensCitados(texto, itens);
 
 const MensagemSchema = z.object({
   texto: z.string().trim().min(1, "escreva a mensagem.").max(1000, "mensagem longa demais."),
@@ -329,7 +357,7 @@ async function enviarMensagem(ctx: Ctx) {
   if (estado === "ENCERRADA") throw new ErroHttp(409, "rodada encerrada — o chat é só leitura.");
   const citados =
     user.role === "JOINER" && estado === "ABERTA"
-      ? itensCitados(texto, await itensDaSala(db, s.id))
+      ? citadosNo(texto, s, await itensDaSala(db, s))
       : [];
   return json(await publicar(ctx, s, texto, citados), 201);
 }
@@ -339,7 +367,7 @@ async function darClaim(ctx: Ctx) {
   const { db, user, request, params } = ctx;
   const { itemId } = await corpo(request, z.object({ itemId: z.string().min(1).max(100) }));
   const s = await sala(db, user, params["id"]);
-  const item = (await itensDaSala(db, s.id)).find((i) => i.id === itemId);
+  const item = (await itensDaSala(db, s)).find((i) => i.id === itemId);
   if (!item) throw naoEncontrado();
   const estado = estadoDa(s);
   if (estado !== "ABERTA") {
@@ -354,6 +382,33 @@ async function darClaim(ctx: Ctx) {
     await publicar(ctx, s, `claim #${item.codigo} · ${item.nome} (pela vitrine)`, [item]),
     201,
   );
+}
+
+/** Claim em um item avulso (`:id` do banco): a CEG interna é criada junto, se for o primeiro. */
+async function darClaimAvulso(ctx: Ctx) {
+  const { db, user, params } = ctx;
+  const item = await db
+    .prepare(
+      `SELECT b.id, b.codigo, b.nome, b.comunidade_id FROM itens_banco b
+        WHERE b.id = ? AND b.na_vitrine = 1 AND b.comunidade_id IN
+              (SELECT comunidade_id FROM comunidade_joiners WHERE joiner_id = ?)`,
+    )
+    .bind(params["id"], user.id)
+    .first<ItemCitado & { comunidade_id: string }>();
+  if (!item) throw naoEncontrado();
+  const aVenda = await db.prepare(`SELECT 1 ${A_VENDA} AND b.id = ?`).bind(item.id).first();
+  if (!aVenda) throw new ErroHttp(409, "este item não está mais disponível.");
+  const s: Sala = {
+    id: cegDeAvulsos(item.comunidade_id),
+    nome: "itens avulsos",
+    comunidade_id: item.comunidade_id,
+    status: "CHEGOU_BR",
+    avulsos: 1,
+    abre_em: null,
+    fecha_em: null,
+  };
+  const texto = `claim #${item.codigo} · ${item.nome} (pela vitrine)`;
+  return json(await publicar(ctx, s, texto, [item]), 201);
 }
 
 // ── Decisão da GOM ──────────────────────────────────────────────────────────
@@ -583,6 +638,7 @@ export const rotasClaims = [
   rota("GET", "/api/cegs/:id/mensagens", EQUIPE_E_JOINER, mensagens),
   rota("POST", "/api/cegs/:id/mensagens", EQUIPE_E_JOINER, enviarMensagem),
   rota("POST", "/api/cegs/:id/claims", ["JOINER"], darClaim),
+  rota("POST", "/api/vitrine/avulsos/:id/claims", ["JOINER"], darClaimAvulso),
   rota("POST", "/api/claims/:id/confirmar", ["GOM"], confirmar),
   rota("POST", "/api/claims/:id/rejeitar", ["GOM"], rejeitar),
 ];

@@ -51,6 +51,7 @@ export class ItemBancoModalComponent {
   protected readonly valor = signal(0);
   protected readonly categoria = signal<ItemKey | "">("");
   protected readonly notas = signal("");
+  protected readonly naVitrine = signal(true);
   protected readonly continuar = signal(false);
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
@@ -78,6 +79,7 @@ export class ItemBancoModalComponent {
       this.valor.set(item?.valor ?? 0);
       this.categoria.set(item?.categoria ?? "");
       this.notas.set(item?.notas ?? "");
+      this.naVitrine.set(item?.naVitrine ?? true);
       this.erro.set("");
       this.cadastrado.set("");
     });
@@ -94,6 +96,7 @@ export class ItemBancoModalComponent {
       valor: this.valor() || 0,
       categoria: this.categoria() || undefined,
       notas: this.notas(),
+      naVitrine: this.naVitrine(),
     };
     const id = this.itemId();
     this.salvando.set(true);

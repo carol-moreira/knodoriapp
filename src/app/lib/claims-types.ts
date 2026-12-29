@@ -13,6 +13,7 @@
 
 import type { Autoria } from "./autoria";
 import type { Comprovante } from "./comprovante";
+import type { ItemKey } from "./gom-types";
 
 // ---------------------------------------------------------------------------
 // Entidades
@@ -48,6 +49,21 @@ export interface CegItem {
   abandonado?: boolean;
   /** Última alteração (cadastro, edição, pagamento…) e quem fez. */
   atualizadoPor?: Autoria;
+}
+
+/** Item livre do banco, à venda na vitrine sem CEG. O `id` é o do banco. */
+export interface ItemAvulso {
+  id: string;
+  comunidadeId: string;
+  /** "ITM-0001" — também vale como código de claim no chat dos avulsos. */
+  codigo: string;
+  nome: string;
+  valor: number;
+  categoria?: ItemKey;
+  /** Quantos claims estão na fila. */
+  naFila: number;
+  /** Lugar da própria conta na fila, se já deu claim. */
+  minhaPosicao?: number;
 }
 
 export interface CegSchedule {
