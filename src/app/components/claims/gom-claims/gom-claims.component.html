@@ -22,7 +22,7 @@
           </div>
           @if (s.pendentes > 0) {
             <span
-              class="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white"
+              class="grid h-5 min-w-5 shrink-0 place-items-center rounded-pill bg-amber-500 px-1 text-[10px] font-bold text-white"
             >
               {{ s.pendentes }}
             </span>
@@ -45,9 +45,9 @@
           type="button"
           (click)="selecionadaId.set(null)"
           aria-label="voltar para as salas"
-          class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted md:hidden"
+          class="grid h-8 w-8 shrink-0 place-items-center rounded-circulo text-muted-foreground transition hover:bg-muted md:hidden"
         >
-          <svg [appIcon]="icons.ArrowLeft" class="h-4 w-4"></svg>
+          <svg appIconeSolido="left-two" class="h-4 w-4"></svg>
         </button>
         <div class="min-w-0 flex-1 space-y-1">
           <p class="truncate text-sm font-semibold">{{ ceg.nome }}</p>
@@ -58,10 +58,10 @@
           (click)="painel.set('fila')"
           class="flex shrink-0 items-center gap-1.5 rounded-pill border border-border bg-muted/50 px-3 py-1.5 text-xs font-medium transition hover:bg-muted xl:hidden"
         >
-          <svg [appIcon]="icons.Hand" class="h-3.5 w-3.5"></svg>
+          <svg appIconeSolido="five-five" class="h-3.5 w-3.5"></svg>
           fila
           @if (claims.pendentesDa(ceg.id).length > 0) {
-            <span class="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">
+            <span class="rounded-pill bg-amber-500 px-1.5 text-[10px] font-bold text-white">
               {{ claims.pendentesDa(ceg.id).length }}
             </span>
           }
@@ -88,9 +88,9 @@
           type="button"
           (click)="painel.set('chat')"
           aria-label="voltar para o chat"
-          class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted xl:hidden"
+          class="grid h-8 w-8 shrink-0 place-items-center rounded-circulo text-muted-foreground transition hover:bg-muted xl:hidden"
         >
-          <svg [appIcon]="icons.ArrowLeft" class="h-4 w-4"></svg>
+          <svg appIconeSolido="left-two" class="h-4 w-4"></svg>
         </button>
         <div>
           <h2 class="text-sm font-semibold">moderação</h2>
@@ -134,7 +134,7 @@
                         >
                         @if (c.joinerTelefone) {
                           <span class="flex items-center gap-0.5">
-                            <svg [appIcon]="icons.Phone" class="h-2.5 w-2.5"></svg
+                            <svg appIconeSolido="phone-telephone" class="h-3 w-3"></svg
                             >{{ c.joinerTelefone }}
                           </span>
                         }
@@ -147,18 +147,18 @@
                         [disabled]="decidindoId() !== null"
                         [attr.aria-label]="'confirmar claim de ' + c.joinerUsername"
                         title="confirmar"
-                        class="grid h-7 w-7 place-items-center rounded-full bg-lime-600 text-white transition hover:opacity-90"
+                        class="grid h-7 w-7 place-items-center rounded-circulo bg-lime-600 text-white transition hover:opacity-90"
                       >
-                        <svg [appIcon]="icons.Check" class="h-3.5 w-3.5"></svg>
+                        <svg appIconeSolido="correct" class="h-3.5 w-3.5"></svg>
                       </button>
                       <button
                         type="button"
                         (click)="abrirRejeicao(c.id)"
                         [attr.aria-label]="'rejeitar claim de ' + c.joinerUsername"
                         title="rejeitar"
-                        class="grid h-7 w-7 place-items-center rounded-full border border-border bg-card text-muted-foreground transition hover:text-destructive"
+                        class="grid h-7 w-7 place-items-center rounded-circulo border border-border bg-card text-muted-foreground transition hover:text-destructive"
                       >
-                        <svg [appIcon]="icons.X" class="h-3.5 w-3.5"></svg>
+                        <svg appIconeSolido="error" class="h-3.5 w-3.5"></svg>
                       </button>
                     </div>
                   </div>
@@ -197,7 +197,10 @@
           </div>
         } @empty {
           <div class="py-8 text-center">
-            <svg [appIcon]="icons.Hand" class="mx-auto mb-2 h-6 w-6 text-muted-foreground/40"></svg>
+            <svg
+              appIconeSolido="five-five"
+              class="mx-auto mb-2 h-6 w-6 text-muted-foreground/40"
+            ></svg>
             <p class="text-xs text-muted-foreground">nenhum claim pendente.</p>
           </div>
         }
@@ -217,7 +220,7 @@
                 </span>
                 <span
                   [class]="
-                    'shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold ' +
+                    'shrink-0 rounded-pill px-2 py-0.5 text-[9px] font-semibold ' +
                     CLAIM_META[c.status].badge
                   "
                 >
@@ -232,7 +235,7 @@
   } @else {
     <div class="hidden place-items-center p-8 text-center md:grid xl:col-span-2">
       <div class="space-y-2">
-        <svg [appIcon]="icons.Hand" class="mx-auto h-8 w-8 text-muted-foreground/40"></svg>
+        <svg appIconeSolido="five-five" class="mx-auto h-8 w-8 text-muted-foreground/40"></svg>
         <p class="text-sm font-semibold">escolha uma rodada</p>
         <p class="text-xs text-muted-foreground">o chat e a fila de claims aparecem aqui.</p>
       </div>

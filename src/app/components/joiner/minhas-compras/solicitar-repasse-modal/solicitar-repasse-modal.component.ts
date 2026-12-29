@@ -1,17 +1,9 @@
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
-import {
-  AlertCircle,
-  CheckCircle2,
-  PackageCheck,
-  Receipt,
-  Send,
-  UserCheck,
-  X,
-} from "lucide-angular";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import type { JoinerCadastro } from "@/lib/repasse-types";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
 import { EnviosService } from "@/services/envios.service";
 import { RepassesService } from "@/services/repasses.service";
@@ -26,7 +18,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 
 @Component({
   selector: "app-solicitar-repasse-modal",
-  imports: [LinkPerfilComponent, DialogComponent, IconDirective],
+  imports: [LinkPerfilComponent, DialogComponent, IconeSolidoDirective],
   templateUrl: "./solicitar-repasse-modal.component.html",
   styleUrl: "./solicitar-repasse-modal.component.scss",
 })
@@ -40,17 +32,8 @@ export class SolicitarRepasseModalComponent {
 
   private readonly repasses = inject(RepassesService);
   private readonly comprovantes = inject(ComprovanteService);
+  private readonly avisos = inject(AvisosService);
   private readonly envios = inject(EnviosService);
-
-  protected readonly icons = {
-    AlertCircle,
-    CheckCircle2,
-    PackageCheck,
-    Receipt,
-    Send,
-    UserCheck,
-    X,
-  };
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly brl = brl;
   protected readonly val = inputValue;
@@ -64,7 +47,6 @@ export class SolicitarRepasseModalComponent {
   protected readonly obs = signal("");
   protected readonly comprovante = signal<File | null>(null);
   protected readonly sending = signal(false);
-  protected readonly sent = signal(false);
   protected readonly erro = signal("");
 
   /** CEGs em que a joiner tem claim. */
@@ -88,8 +70,7 @@ export class SolicitarRepasseModalComponent {
       !!this.destinatario() &&
       this.pagamentoOk() &&
       !!this.comprovante() &&
-      !this.sending() &&
-      !this.sent(),
+      !this.sending(),
   );
 
   constructor() {
@@ -125,7 +106,6 @@ export class SolicitarRepasseModalComponent {
       this.obs.set("");
       this.comprovante.set(null);
       this.erro.set("");
-      this.sent.set(false);
     });
   }
 
@@ -177,11 +157,12 @@ export class SolicitarRepasseModalComponent {
         observacao: this.obs().trim() || undefined,
         comprovante,
       });
-      this.sent.set(true);
-      setTimeout(() => {
-        this.sent.set(false);
-        this.closed.emit();
-      }, 1000);
+      this.closed.emit();
+      this.avisos.sucesso({
+        titulo: "repasse solicitado",
+        mensagem: "a GOM confere e te avisa.",
+        icone: "transfer",
+      });
     } catch (err) {
       this.erro.set(err instanceof Error ? err.message : "erro ao solicitar repasse.");
     } finally {

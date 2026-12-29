@@ -39,12 +39,8 @@ UPDATE ceg_items SET status = 'CONFIRMADO', claim_id = 'clm_e4', pagamento = 'PA
  WHERE id = 'it_e41' AND status = 'DISPONIVEL';
 
 INSERT OR IGNORE INTO ceg_posts (id, ceg_id, tipo, texto, autor, data, por_id) VALUES
- ('post_e1', 'ceg_e4', 'COMUNICADO', 'chegou tudo! 📦 podem pedir o envio nacional.', '@knodori_gom', strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 days'), 'usr_gom_01'),
+ ('post_e1', 'ceg_e4', 'COMUNICADO', 'chegou tudo! podem pedir o envio nacional.', '@knodori_gom', strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 days'), 'usr_gom_01'),
  ('post_e2', 'ceg_01', 'AVISO', 'o prazo de pagamento dos claims confirmados é sexta!', '@knodori_gom', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), 'usr_gom_01');
-
-INSERT OR IGNORE INTO ceg_pagamentos (id, ceg_id, joiner_id, valor_total_cents, valor_pago_cents, status, data_vencimento) VALUES
- ('pag_e1', 'ceg_e3', 'j1', 9000, 0, 'PENDENTE', date('now','+10 days')),
- ('pag_e2', 'ceg_e3', 'j3', 4500, 0, 'PENDENTE', date('now','+10 days'));
 
 -- ── Pedidos mercari, caixas, cobrança e repasse ───────────────────────
 INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, tipo, nome, loja, prazo, status, moeda, atualizado_por_id, atualizado_em) VALUES
@@ -85,6 +81,6 @@ INSERT OR IGNORE INTO envio_eventos (id, envio_id, status, nota, por_id, em) VAL
 INSERT OR IGNORE INTO conversas (id, joiner_id, gom_id) VALUES
  ('conv_e1', 'j1', 'usr_gom_01'), ('conv_e2', 'j2', 'usr_gom_01');
 INSERT OR IGNORE INTO mensagens (id, conversa_id, autor_id, texto, data, pedido_id, lida_em, enviado_por_id) VALUES
- ('msg_e1', 'conv_e1', 'j1', 'oi! consegue ver esse pedido pra mim? ✨', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'), 'req_e1', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'), 'j1'),
- ('msg_e2', 'conv_e1', 'usr_gom_01', 'oi, Bia! já estou conferindo com a vendedora 💖', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), NULL, strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), 'adm_lia'),
+ ('msg_e1', 'conv_e1', 'j1', 'oi! consegue ver esse pedido pra mim?', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'), 'req_e1', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'), 'j1'),
+ ('msg_e2', 'conv_e1', 'usr_gom_01', 'oi, Bia! já estou conferindo com a vendedora', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), NULL, strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), 'adm_lia'),
  ('msg_e3', 'conv_e2', 'j2', 'posso pagar o frete amanhã?', strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 hours'), NULL, NULL, 'j2');

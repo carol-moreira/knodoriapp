@@ -7,7 +7,7 @@
   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="relative max-w-xs w-full">
       <svg
-        [appIcon]="icons.Search"
+        appIconeSolido="search"
         class="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
       ></svg>
       <input
@@ -34,7 +34,7 @@
   <app-estado-lista [de]="usuarios.recurso">
     @if (filtrados().length === 0) {
       <div class="cozy-card flex flex-col items-center gap-2 py-14 text-center">
-        <svg [appIcon]="icons.Users" class="h-8 w-8 text-muted-foreground/40"></svg>
+        <svg appIconeSolido="peoples" class="h-8 w-8 text-muted-foreground/40"></svg>
         <p class="text-sm text-muted-foreground">nenhum usuário encontrado.</p>
       </div>
     } @else {
@@ -95,7 +95,7 @@
                       </select>
                       @if (!isSelf(u)) {
                         <svg
-                          [appIcon]="icons.Lock"
+                          appIconeSolido="lock"
                           class="h-3 w-3 text-muted-foreground/50"
                           aria-label="requer senha"
                         ></svg>
@@ -126,7 +126,7 @@
                         title="editar usuário"
                         class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted hover:text-foreground"
                       >
-                        <svg [appIcon]="icons.Pencil" class="h-3.5 w-3.5"></svg>
+                        <svg appIconeSolido="write" class="h-3.5 w-3.5"></svg>
                       </button>
 
                       @if (!isSelf(u)) {
@@ -142,7 +142,7 @@
                           "
                         >
                           <svg
-                            [appIcon]="u.status === 'ATIVO' ? icons.ShieldOff : icons.Shield"
+                            [appIconeSolido]="u.status === 'ATIVO' ? 'forbid' : 'shield'"
                             class="h-3.5 w-3.5"
                           ></svg>
                         </button>

@@ -11,12 +11,11 @@ import {
 } from "@angular/core";
 import { Title } from "@angular/platform-browser";
 import { Router, RouterLink } from "@angular/router";
-import { CalendarDays, Heart, Link2, Pencil, Settings2 } from "lucide-angular";
 import type { Subscription } from "rxjs";
 import { linkHttp, rotaPerfil, type PerfilPublico } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { EditarPerfilComponent } from "./editar-perfil/editar-perfil.component";
 
 type Estado = "carregando" | "pronto" | "nao-encontrado" | "erro";
@@ -24,7 +23,7 @@ type Estado = "carregando" | "pronto" | "nao-encontrado" | "erro";
 /** Rota "/perfil/:username" — perfil público; a dona também edita por aqui. */
 @Component({
   selector: "app-perfil-page",
-  imports: [AvatarComponent, EditarPerfilComponent, IconDirective, RouterLink],
+  imports: [AvatarComponent, EditarPerfilComponent, IconeSolidoDirective, RouterLink],
   templateUrl: "./perfil.page.html",
   styleUrl: "./perfil.page.scss",
 })
@@ -35,8 +34,6 @@ export class PerfilPage {
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly auth = inject(AuthService);
-
-  protected readonly icons = { CalendarDays, Heart, Link2, Pencil, Settings2 };
   protected readonly estado = signal<Estado>("carregando");
   protected readonly perfil = signal<PerfilPublico | null>(null);
   protected readonly editando = signal(false);

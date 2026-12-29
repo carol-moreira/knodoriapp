@@ -30,7 +30,11 @@
             (dados.totalPendente() > 0 ? 'text-amber-700' : 'text-lime-600')
           "
         >
-          {{ dados.totalPendente() > 0 ? brl(dados.totalPendente()) : "em dia ✓" }}
+          @if (dados.totalPendente() > 0) {
+            {{ brl(dados.totalPendente()) }}
+          } @else {
+            em dia <svg appIconeSolido="check-one" class="inline h-6 w-6 align-[-3px]"></svg>
+          }
         </p>
         <p class="mt-1 text-xs text-muted-foreground">
           {{
@@ -44,7 +48,7 @@
 
     <!-- Histórico de transações -->
     <app-extrato-section
-      [icon]="icons.TrendingUp"
+      icon="trend"
       titulo="histórico de compras"
       [badge]="entregues() + ' entregues'"
       [defaultOpen]="true"
@@ -68,7 +72,7 @@
                 </div>
                 @if (t.rastreio) {
                   <div class="flex items-center gap-1 text-[10px] font-medium text-lime-600">
-                    <svg [appIcon]="icons.Package" class="h-2.5 w-2.5"></svg>
+                    <svg appIconeSolido="box" class="h-3 w-3"></svg>
                     {{ t.rastreio }}
                   </div>
                 }
@@ -78,7 +82,7 @@
                 <span
                   class="cozy-pill bg-lime-50 text-[10px] font-semibold text-lime-700 ring-1 ring-lime-200"
                 >
-                  <svg [appIcon]="icons.CheckCircle2" class="mr-0.5 inline h-2.5 w-2.5"></svg
+                  <svg appIconeSolido="check-one" class="mr-0.5 inline h-3 w-3"></svg
                   >{{ t.entregue ? "entregue" : "pago" }}
                 </span>
               </div>
@@ -90,9 +94,9 @@
 
     <!-- Pagamentos pendentes -->
     <app-extrato-section
-      [icon]="icons.CreditCard"
+      icon="bank-card"
       titulo="pagamentos pendentes"
-      [badge]="dados.totalPendente() > 0 ? brl(dados.totalPendente()) : 'em dia ✓'"
+      [badge]="dados.totalPendente() > 0 ? brl(dados.totalPendente()) : 'em dia'"
       [defaultOpen]="true"
     >
       <div class="divide-y divide-border/50">
@@ -104,7 +108,7 @@
                 <span>desde {{ fmtDate(p.desde) }}</span>
                 <span
                   [class]="
-                    'rounded-full px-2 py-0.5 text-[10px] font-semibold ' + TIPO[p.tipo].badge
+                    'rounded-pill px-2 py-0.5 text-[10px] font-semibold ' + TIPO[p.tipo].badge
                   "
                 >
                   {{ TIPO[p.tipo].label }}
@@ -121,9 +125,9 @@
 
     <!-- Fretes e taxas -->
     <app-extrato-section
-      [icon]="icons.Truck"
+      icon="transporter"
       titulo="fretes e taxas"
-      [badge]="fretesPend() > 0 ? brl(fretesPend()) + ' pendente' : 'em dia ✓'"
+      [badge]="fretesPend() > 0 ? brl(fretesPend()) + ' pendente' : 'em dia'"
       [defaultOpen]="false"
     >
       @if (extrato().fretes.length === 0) {
@@ -145,10 +149,9 @@
                     "
                   >
                     @if (!f.pago) {
-                      <svg [appIcon]="icons.Clock" class="mr-0.5 inline h-2.5 w-2.5"></svg>pendente
+                      <svg appIconeSolido="time" class="mr-0.5 inline h-3 w-3"></svg>pendente
                     } @else {
-                      <svg [appIcon]="icons.CheckCircle2" class="mr-0.5 inline h-2.5 w-2.5"></svg
-                      >pago
+                      <svg appIconeSolido="check-one" class="mr-0.5 inline h-3 w-3"></svg>pago
                     }
                   </span>
                 </div>

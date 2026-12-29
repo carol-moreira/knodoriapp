@@ -1,9 +1,9 @@
 import { Component, computed, inject, input, output, signal } from "@angular/core";
-import { ShieldAlert, UserMinus, X, type LucideIconData } from "lucide-angular";
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { MOTIVO_MIN, TIPO_MODERACAO_META, type TipoModeracao } from "@/lib/moderacao-types";
 import { ModeracaoService } from "@/services/moderacao.service";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS } from "../../gerenciamento-cegs/cegs.model";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
@@ -11,7 +11,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 /** GOM solicita remoção ou banimento de uma joiner — com motivo obrigatório, para o admin. */
 @Component({
   selector: "app-moderacao-modal",
-  imports: [LinkPerfilComponent, DialogComponent, IconDirective],
+  imports: [IconeSolidoDirective, LinkPerfilComponent, DialogComponent],
   templateUrl: "./moderacao-modal.component.html",
   styleUrl: "./moderacao-modal.component.scss",
 })
@@ -20,15 +20,13 @@ export class ModeracaoModalComponent {
   readonly closed = output<void>();
 
   private readonly moderacao = inject(ModeracaoService);
-
-  protected readonly icons = { X };
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly META = TIPO_MODERACAO_META;
   protected readonly MOTIVO_MIN = MOTIVO_MIN;
   protected readonly val = inputValue;
-  protected readonly tipos: { value: TipoModeracao; icon: LucideIconData }[] = [
-    { value: "REMOCAO", icon: UserMinus },
-    { value: "BANIMENTO", icon: ShieldAlert },
+  protected readonly tipos: { value: TipoModeracao; icon: IconeNome }[] = [
+    { value: "REMOCAO", icon: "people-minus" },
+    { value: "BANIMENTO", icon: "shield" },
   ];
 
   protected readonly tipo = signal<TipoModeracao>("REMOCAO");

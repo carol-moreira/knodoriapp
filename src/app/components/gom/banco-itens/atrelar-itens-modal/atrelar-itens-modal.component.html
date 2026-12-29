@@ -7,7 +7,7 @@
     class="sticky top-0 z-10 flex items-center justify-between border-b border-border/60 bg-card px-6 py-4"
   >
     <h2 class="flex items-center gap-2 text-sm font-bold">
-      <svg [appIcon]="icons.Link2" class="h-4 w-4"></svg>
+      <svg appIconeSolido="copy-link" class="h-4 w-4"></svg>
       @if (cegFixa(); as c) {
         itens do banco → {{ c.codigo }}
       } @else {
@@ -20,7 +20,7 @@
       aria-label="fechar"
       class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted"
     >
-      <svg [appIcon]="icons.X" class="h-4 w-4"></svg>
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
     </button>
   </div>
 
@@ -66,7 +66,7 @@
 
       <div class="relative">
         <svg
-          [appIcon]="icons.Search"
+          appIconeSolido="search"
           class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
         ></svg>
         <input
@@ -98,7 +98,12 @@
                 <span class="block text-[11px] text-muted-foreground">
                   {{ i.codigo }}
                   @if (i.categoria) {
-                    · {{ ITEM_META[i.categoria].emoji }} {{ ITEM_META[i.categoria].label }}
+                    ·
+                    <svg
+                      [appIconeSolido]="ITEM_META[i.categoria].icone"
+                      class="inline h-3 w-3 align-[-2px]"
+                    ></svg>
+                    {{ ITEM_META[i.categoria].label }}
                   }
                 </span>
               </span>

@@ -12,7 +12,7 @@
       routerLink="/compras"
       class="flex items-center gap-2 rounded-2xl border border-dashed border-border px-4 py-3 text-xs text-muted-foreground transition hover:bg-muted/40"
     >
-      <svg [appIcon]="icons.Clock" class="h-4 w-4 shrink-0"></svg>
+      <svg appIconeSolido="time" class="h-4 w-4 shrink-0"></svg>
       {{ semCeg() }} pedido{{ semCeg() !== 1 ? "s" : "" }} ainda
       {{ semCeg() !== 1 ? "aguardam" : "aguarda" }} a compra ser confirmada para entrar numa CEG —
       ver em minhas compras
@@ -24,7 +24,7 @@
       @if (minhasCegs().length === 0) {
         <div class="cozy-card flex flex-col items-center gap-3 py-14 text-center">
           <div class="grid h-14 w-14 place-items-center rounded-2xl bg-muted text-muted-foreground">
-            <svg [appIcon]="icons.Layers" class="h-7 w-7"></svg>
+            <svg appIconeSolido="layers" class="h-7 w-7"></svg>
           </div>
           <p class="max-w-xs text-sm text-muted-foreground">
             você ainda não participa de nenhuma CEG. seus itens aparecem aqui quando a GOM confirma
@@ -78,7 +78,7 @@
                 <h3
                   class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
                 >
-                  <svg [appIcon]="icons.Package" class="h-3.5 w-3.5"></svg>
+                  <svg appIconeSolido="box" class="h-3.5 w-3.5"></svg>
                   seus itens
                 </h3>
                 <ul class="space-y-2">
@@ -104,7 +104,7 @@
                   @if (c.cobranca) {
                     <div class="flex justify-between text-sky-700">
                       <span class="flex items-center gap-1">
-                        <svg [appIcon]="icons.Truck" class="h-3 w-3"></svg>
+                        <svg appIconeSolido="transporter" class="h-3 w-3"></svg>
                         frete + taxas
                       </span>
                       <span class="font-bold">{{ brl(c.cobranca) }}</span>
@@ -118,7 +118,7 @@
                 <h3
                   class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
                 >
-                  <svg [appIcon]="icons.Megaphone" class="h-3.5 w-3.5"></svg>
+                  <svg appIconeSolido="announcement" class="h-3.5 w-3.5"></svg>
                   novidades
                 </h3>
                 @let feed = posts.daCeg(c.ceg.id);
@@ -144,10 +144,7 @@
                             "
                           >
                             @if (p.tipo === "AVISO") {
-                              <svg
-                                [appIcon]="icons.TriangleAlert"
-                                class="mr-0.5 inline h-2.5 w-2.5"
-                              ></svg>
+                              <svg appIconeSolido="caution" class="mr-0.5 inline h-3 w-3"></svg>
                             }
                             {{ POST_META[p.tipo].label }}
                           </span>

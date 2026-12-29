@@ -1,12 +1,11 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { BellRing, MessageCircle } from "lucide-angular";
 import { telefoneWhatsApp } from "@/lib/financeiro-types";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { PushService, type EstadoPush } from "@/services/push.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
 const TEXTO_PUSH: Record<EstadoPush, string> = {
   CARREGANDO: "verificando este aparelho…",
@@ -22,7 +21,7 @@ const TEXTO_PUSH: Record<EstadoPush, string> = {
 /** Como a pessoa quer ser avisada: push neste aparelho e pagamentos no WhatsApp (joiner). */
 @Component({
   selector: "app-avisos-settings",
-  imports: [IconDirective, RouterLink],
+  imports: [IconeSolidoDirective, RouterLink],
   templateUrl: "./avisos-settings.component.html",
   styleUrl: "./avisos-settings.component.scss",
 })
@@ -30,8 +29,6 @@ export class AvisosSettingsComponent {
   protected readonly auth = inject(AuthService);
   protected readonly push = inject(PushService);
   private readonly avisos = inject(AvisosService);
-
-  protected readonly icons = { BellRing, MessageCircle };
   protected readonly salvando = signal(false);
 
   protected readonly textoPush = computed(() => TEXTO_PUSH[this.push.estado()]);

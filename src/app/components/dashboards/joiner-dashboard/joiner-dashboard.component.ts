@@ -1,20 +1,8 @@
 import { Component, computed, effect, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import {
-  Calculator,
-  ChevronRight,
-  CreditCard,
-  Eye,
-  EyeOff,
-  FileText,
-  Gem,
-  MessageCircle,
-  Package,
-  ShoppingBag,
-  TrendingUp,
-  Truck,
-  type LucideIconData,
-} from "lucide-angular";
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
+
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ITEM_META, type ItemKey, type SolicitacaoGOM } from "@/lib/gom-types";
 import { AuthService } from "@/services/auth.service";
 import { ExtratoService } from "@/services/extrato.service";
@@ -22,7 +10,6 @@ import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { CadastrarComunidadeComponent } from "@/components/joiner/cadastrar-comunidade/cadastrar-comunidade.component";
 import { EntrarComunidadeComponent } from "@/components/joiner/entrar-comunidade/entrar-comunidade.component";
 import { ComunidadeService } from "@/services/comunidade.service";
-import { IconDirective } from "@/shared/icon.directive";
 
 /** Preferência "esconder valores" da tela inicial, lembrada entre visitas. */
 const OCULTAR_VALORES_KEY = "knodori-ocultar-valores";
@@ -37,7 +24,7 @@ const ACCENT: Record<Accent, { icon: string }> = {
 };
 
 interface MetricCard {
-  icon: LucideIconData;
+  icon: IconeNome;
   label: string;
   value: string;
   /** Valor em reais — fica escondido enquanto o olho estiver fechado. */
@@ -49,7 +36,7 @@ interface MetricCard {
 }
 
 interface ShortcutCard {
-  icon: LucideIconData;
+  icon: IconeNome;
   label: string;
   desc: string;
   to: string;
@@ -69,7 +56,12 @@ function lerOcultarValores(): boolean {
 
 @Component({
   selector: "app-joiner-dashboard",
-  imports: [CadastrarComunidadeComponent, EntrarComunidadeComponent, IconDirective, RouterLink],
+  imports: [
+    IconeSolidoDirective,
+    CadastrarComunidadeComponent,
+    EntrarComunidadeComponent,
+    RouterLink,
+  ],
   templateUrl: "./joiner-dashboard.component.html",
   styleUrl: "./joiner-dashboard.component.scss",
 })
@@ -83,8 +75,6 @@ export class JoinerDashboardComponent {
     () =>
       this.comunidade.recursoMinhas.estado() === "pronto" && this.comunidade.minhas().length === 0,
   );
-
-  protected readonly icons = { ChevronRight, CreditCard, Eye, EyeOff, Gem, Package, Truck };
 
   /** Valores em reais escondidos por padrão; o botão de olho alterna. */
   protected readonly ocultarValores = signal(lerOcultarValores());
@@ -111,7 +101,7 @@ export class JoinerDashboardComponent {
 
     return [
       {
-        icon: ShoppingBag,
+        icon: "shopping-bag",
         label: "ativos",
         value: String(ativos),
         money: false,
@@ -121,7 +111,7 @@ export class JoinerDashboardComponent {
         small: false,
       },
       {
-        icon: CreditCard,
+        icon: "bank-card",
         label: "aguardando PIX",
         value: String(aguardando),
         money: false,
@@ -131,7 +121,7 @@ export class JoinerDashboardComponent {
         small: false,
       },
       {
-        icon: Package,
+        icon: "box",
         label: "finalizados",
         value: String(finalizados),
         money: false,
@@ -141,7 +131,7 @@ export class JoinerDashboardComponent {
         small: false,
       },
       {
-        icon: TrendingUp,
+        icon: "trend",
         label: "total movimentado",
         value: brl(this.extrato.totalPago()),
         money: true,
@@ -155,24 +145,24 @@ export class JoinerDashboardComponent {
 
   protected readonly shortcuts: ShortcutCard[] = [
     {
-      icon: ShoppingBag,
+      icon: "shopping-bag",
       label: "minhas compras",
       desc: "pedidos em andamento",
       to: "/compras",
     },
     {
-      icon: Calculator,
+      icon: "calculator",
       label: "calculadora",
       desc: "simule o valor antes de solicitar",
       to: "/calculadora",
     },
     {
-      icon: MessageCircle,
+      icon: "message",
       label: "mensagens",
       desc: "fale com a sua GOM",
       to: "/mensagens",
     },
-    { icon: FileText, label: "extrato", desc: "histórico e pendências", to: "/extrato" },
+    { icon: "file-text", label: "extrato", desc: "histórico e pendências", to: "/extrato" },
   ];
 
   constructor() {

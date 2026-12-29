@@ -1,10 +1,9 @@
 import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
-import { ArrowLeft, Check, Hand, Phone, X } from "lucide-angular";
 import { CLAIM_STATUS_META, compararClaims, type Claim } from "@/lib/claims-types";
 import { AuthService } from "@/services/auth.service";
 import { ClaimsService } from "@/services/claims.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { ClaimChatComponent } from "../claim-chat/claim-chat.component";
 import { RodadaStatusComponent } from "../rodada-status/rodada-status.component";
@@ -24,7 +23,7 @@ interface FilaItem {
   selector: "app-gom-claims",
   imports: [
     LinkPerfilComponent,
-    IconDirective,
+    IconeSolidoDirective,
     ClaimChatComponent,
     RodadaStatusComponent,
     AssinaturaComponent,
@@ -39,8 +38,6 @@ export class GomClaimsComponent {
   protected readonly auth = inject(AuthService);
   protected readonly claims = inject(ClaimsService);
   private readonly avisos = inject(AvisosService);
-
-  protected readonly icons = { ArrowLeft, Check, Hand, Phone, X };
   protected readonly CLAIM_META = CLAIM_STATUS_META;
   protected readonly brl = brl;
 
@@ -116,7 +113,11 @@ export class GomClaimsComponent {
   protected async confirmar(id: string): Promise<void> {
     if (this.decidindoId()) return;
     this.decidindoId.set(id);
-    await this.avisos.tentar(this.claims.confirmar(id));
+    await this.avisos.tentar(this.claims.confirmar(id), {
+      titulo: "claim confirmado",
+      mensagem: "a joiner já foi avisada.",
+      icone: "five-five",
+    });
     this.decidindoId.set(null);
   }
 

@@ -19,12 +19,15 @@
         (click)="showPassword.set(!showPassword())"
         class="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
       >
-        <svg [appIcon]="showPassword() ? icons.EyeOff : icons.Eye" class="h-4 w-4"></svg>
+        <svg
+          [appIconeSolido]="showPassword() ? 'preview-off' : 'preview-open'"
+          class="h-4 w-4"
+        ></svg>
       </button>
     </div>
     @if (senhaErro()) {
       <p class="flex items-center gap-1 text-xs text-destructive">
-        <svg [appIcon]="icons.AlertCircle" class="h-3 w-3"></svg>
+        <svg appIconeSolido="attention" class="h-3 w-3"></svg>
         {{ senhaErro() }}
       </p>
     }
@@ -57,7 +60,7 @@
             "
           >
             @if (req.ok) {
-              <svg [appIcon]="icons.CheckCircle2" class="h-3 w-3"></svg>
+              <svg appIconeSolido="check-one" class="h-3 w-3"></svg>
             } @else {
               <div class="h-3 w-3 rounded-full border border-current"></div>
             }
@@ -82,13 +85,13 @@
     />
     @if (confirmaErro()) {
       <p class="flex items-center gap-1 text-xs text-destructive">
-        <svg [appIcon]="icons.AlertCircle" class="h-3 w-3"></svg>
+        <svg appIconeSolido="attention" class="h-3 w-3"></svg>
         {{ confirmaErro() }}
       </p>
     }
     @if (tocouConfirma() && !confirmaErro() && confirma().length > 0) {
       <p class="flex items-center gap-1 text-[10px] text-lime-600">
-        <svg [appIcon]="icons.CheckCircle2" class="h-3 w-3"></svg> senhas coincidem!
+        <svg appIconeSolido="check-one" class="h-3 w-3"></svg> senhas coincidem!
       </p>
     }
   </div>

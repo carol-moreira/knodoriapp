@@ -3,13 +3,10 @@
     [routerLink]="voltar()"
     class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
   >
-    <svg [appIcon]="icons.ArrowLeft" class="h-3.5 w-3.5"></svg> voltar
+    <svg appIconeSolido="left-two" class="h-3.5 w-3.5"></svg> voltar
   </a>
   @if (rascunho) {
-    <p
-      role="note"
-      class="mt-4 rounded-2xl border border-amber-400/50 bg-amber-100 px-4 py-3 text-sm text-amber-950"
-    >
+    <p role="note" class="mt-4 rounded-2xl border border-border bg-muted px-4 py-3 text-sm">
       <strong>Rascunho.</strong> Este texto ainda precisa de revisão jurídica e dos dados de quem
       responde pela plataforma.
     </p>

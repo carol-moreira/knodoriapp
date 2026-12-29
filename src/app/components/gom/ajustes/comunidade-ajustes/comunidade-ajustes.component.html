@@ -60,7 +60,7 @@
     <section class="cozy-card space-y-3 p-5">
       <div>
         <h3 class="flex items-center gap-1.5 text-sm font-semibold">
-          <svg [appIcon]="icons.KeyRound" class="h-4 w-4 text-primary"></svg>
+          <svg appIconeSolido="key" class="h-4 w-4 text-primary"></svg>
           código de entrada
         </h3>
         <p class="mt-0.5 text-xs text-muted-foreground">
@@ -77,7 +77,7 @@
           (click)="copiarCodigo()"
           class="flex h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold transition hover:bg-muted"
         >
-          <svg [appIcon]="codigoCopiado() ? icons.Check : icons.Copy" class="h-3.5 w-3.5"></svg>
+          <svg [appIconeSolido]="codigoCopiado() ? 'correct' : 'copy'" class="h-3.5 w-3.5"></svg>
           {{ codigoCopiado() ? "copiado!" : "copiar" }}
         </button>
         @if (ehDona()) {
@@ -86,7 +86,7 @@
             (click)="gerarCodigo()"
             class="flex h-10 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
           >
-            <svg [appIcon]="icons.RefreshCw" class="h-3.5 w-3.5"></svg> gerar outro
+            <svg appIconeSolido="refresh-one" class="h-3.5 w-3.5"></svg> gerar outro
           </button>
         }
       </div>
@@ -96,7 +96,7 @@
     <section class="cozy-card space-y-4 p-5">
       <div>
         <h3 class="flex items-center gap-1.5 text-sm font-semibold">
-          <svg [appIcon]="icons.Users" class="h-4 w-4 text-primary"></svg>
+          <svg appIconeSolido="peoples" class="h-4 w-4 text-primary"></svg>
           admins da comunidade ({{ membros().length }})
         </h3>
         <p class="mt-0.5 text-xs text-muted-foreground">
@@ -142,7 +142,7 @@
                   [attr.aria-label]="'remover ' + m.nome"
                   class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted hover:text-destructive"
                 >
-                  <svg [appIcon]="icons.Trash2" class="h-3.5 w-3.5"></svg>
+                  <svg appIconeSolido="delete" class="h-3.5 w-3.5"></svg>
                 </button>
               }
             </div>
@@ -157,7 +157,7 @@
           (submit)="$event.preventDefault(); cadastrar()"
         >
           <p class="flex items-center gap-1.5 text-xs font-semibold">
-            <svg [appIcon]="icons.UserPlus" class="h-3.5 w-3.5 text-primary"></svg>
+            <svg appIconeSolido="people-plus" class="h-3.5 w-3.5 text-primary"></svg>
             cadastrar admin
           </p>
           <div class="grid gap-2 sm:grid-cols-3">
@@ -188,7 +188,7 @@
             <p class="text-[11px] font-medium text-destructive">{{ erro() }}</p>
           } @else if (convidada()) {
             <p class="flex items-center gap-1 text-[11px] text-lime-700">
-              <svg [appIcon]="icons.Mail" class="h-3 w-3"></svg>
+              <svg appIconeSolido="mail" class="h-3 w-3"></svg>
               {{ convidada() }} cadastrada — ela precisa entrar com o Google usando esse e-mail.
             </p>
           }
@@ -207,7 +207,7 @@
         </form>
       } @else {
         <p class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <svg [appIcon]="icons.ShieldCheck" class="h-3.5 w-3.5"></svg>
+          <svg appIconeSolido="protect" class="h-3.5 w-3.5"></svg>
           só a dona da comunidade pode cadastrar ou remover admins.
         </p>
       }

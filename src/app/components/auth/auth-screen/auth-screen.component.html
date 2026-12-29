@@ -1,110 +1,148 @@
-<div class="flex min-h-screen">
-  <!-- ── Painel esquerdo (imagem, só desktop) ───────────────────────── -->
-  <div class="relative hidden overflow-hidden bg-primary lg:block lg:w-[45%]">
-    <img
-      src="/images/init/bg-login.png"
-      alt=""
-      aria-hidden="true"
-      class="absolute inset-0 h-full w-full object-cover"
-    />
-  </div>
+<div class="bg-background text-foreground">
+  <!-- ── Etapa 3: login / cadastro (fica por baixo da capa) ───────────── -->
+  <main
+    [inert]="!formulario()"
+    [class]="
+      'flex flex-col px-6 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] ' +
+      (formulario() ? 'min-h-dvh' : 'h-dvh overflow-hidden')
+    "
+  >
+    <button
+      type="button"
+      aria-label="voltar"
+      (click)="voltar.emit()"
+      class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-border bg-muted text-foreground transition hover:bg-border active:scale-95"
+    >
+      <svg appIconeSolido="left-one" class="h-5 w-5"></svg>
+    </button>
 
-  <!-- ── Painel direito (formulário) ──────────────────────────────────── -->
-  <div class="flex flex-1 items-center justify-center bg-background px-6 py-12 lg:px-12">
-    <div class="w-full max-w-md space-y-6">
-      <!-- Logo mobile -->
-      <div class="flex items-center gap-2.5 lg:hidden">
-        <span class="grid h-10 w-10 place-items-center">
-          @if (!logoMobileFailed()) {
-            <img
-              src="/images/init/icon.png"
-              alt="KNODORI"
-              class="h-full w-full object-contain"
-              (error)="logoMobileFailed.set(true)"
-            />
-          } @else {
-            <svg [appIcon]="icons.Heart" class="h-5 w-5 text-primary" fill="currentColor"></svg>
-          }
-        </span>
-        <span class="text-xl font-bold">KNODORI</span>
-      </div>
+    <div class="mx-auto w-full max-w-sm flex-1 pt-10 lg:flex-none lg:py-0 lg:my-auto">
+      <h1 #titulo tabindex="-1" class="text-3xl font-bold tracking-tight outline-none">
+        {{ tab() === "login" ? "entrar" : "criar conta" }}
+      </h1>
+      <p class="mt-2 text-sm text-muted-foreground">
+        {{ tab() === "login" ? "não tem conta?" : "já tem conta?" }}
+        <button
+          type="button"
+          (click)="tab.set(tab() === 'login' ? 'register' : 'login')"
+          class="font-semibold text-foreground underline underline-offset-4"
+        >
+          {{ tab() === "login" ? "criar conta" : "entrar" }}
+        </button>
+      </p>
 
-      <!-- Título -->
-      <div>
-        <h2 class="text-2xl font-bold tracking-tight text-foreground">
-          {{ tab() === "login" ? "olá, novamente!" : "criar sua conta" }}
-        </h2>
-        <p class="mt-1 text-sm text-muted-foreground">
-          {{
-            tab() === "login"
-              ? "entre para gerenciar sua coleção."
-              : "junte-se à comunidade KNODORI."
-          }}
-        </p>
-      </div>
-
-      <!-- Tab switcher -->
-      <div class="flex rounded-2xl border border-border bg-muted/60 p-1">
-        @for (t of tabs; track t) {
-          <button
-            type="button"
-            (click)="tab.set(t)"
-            [class]="
-              'flex-1 rounded-xl py-2.5 text-sm font-semibold transition-all ' +
-              (tab() === t
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-foreground/60 hover:text-foreground')
-            "
-          >
-            {{ t === "login" ? "entrar" : "criar conta" }}
-          </button>
+      <div class="mt-8">
+        @if (tab() === "login") {
+          <app-login-form
+            class="animate-in fade-in slide-in-from-left-4 duration-300 motion-reduce:animate-none"
+            (success)="authSuccess.emit()"
+          />
+        } @else {
+          <app-register-form
+            class="animate-in fade-in slide-in-from-right-4 duration-300 motion-reduce:animate-none"
+            (success)="authSuccess.emit()"
+          />
         }
       </div>
 
-      <!-- Google -->
+      <div class="my-6 flex items-center gap-3">
+        <div class="h-px flex-1 bg-border"></div>
+        <span class="text-xs text-muted-foreground">ou</span>
+        <div class="h-px flex-1 bg-border"></div>
+      </div>
+
       <app-google-button (success)="authSuccess.emit()" />
 
-      <!-- Divider -->
-      <div class="flex items-center gap-3">
-        <div class="h-px flex-1 bg-border"></div>
-        <span class="text-xs text-muted-foreground">ou continue com e-mail</span>
-        <div class="h-px flex-1 bg-border"></div>
-      </div>
-
-      <!-- Formulário -->
-      <div class="animate-in fade-in duration-200">
-        @if (tab() === "login") {
-          <app-login-form (success)="authSuccess.emit()" />
-        } @else {
-          <app-register-form (success)="authSuccess.emit()" />
-        }
-      </div>
-
-      <!-- Alternância de tab no rodapé -->
-      <p class="text-center text-xs text-muted-foreground">
-        @if (tab() === "login") {
-          não tem conta?
-          <button
-            type="button"
-            (click)="tab.set('register')"
-            class="font-semibold text-primary hover:underline underline-offset-2"
-          >
-            criar agora
-          </button>
-        } @else {
-          já tem conta?
-          <button
-            type="button"
-            (click)="tab.set('login')"
-            class="font-semibold text-primary hover:underline underline-offset-2"
-          >
-            entrar
-          </button>
-        }
-      </p>
+      @if (tab() === "register") {
+        <p class="mt-6 text-center text-xs text-muted-foreground">
+          na próxima etapa você lê e aceita os
+          <a href="/termos" target="_blank" class="underline">termos</a> e a
+          <a href="/privacidade" target="_blank" class="underline">política de privacidade</a>. só
+          para maiores de 18 anos.
+        </p>
+      }
     </div>
+  </main>
+
+  <!-- ── Etapas 1 e 2: capa preta com o nome e, depois, o logo ────────── -->
+  <div class="pointer-events-none fixed inset-0 z-40 overflow-hidden">
+    <section
+      aria-label="boas-vindas"
+      [inert]="formulario()"
+      [style.transform]="posicaoCapa()"
+      [class]="
+        'capa pointer-events-auto absolute inset-0 grid touch-none place-items-center bg-black text-white select-none ' +
+        (boasVindas() ? 'boas-vindas ' : '') +
+        (formulario() ? 'fora ' : '') +
+        (arraste() !== null ? 'arrastando' : '')
+      "
+      (pointerdown)="aoTocar($event)"
+      (pointermove)="aoMover($event)"
+      (pointerup)="aoSoltar($event)"
+      (pointercancel)="cancelarToque()"
+    >
+      <app-star-rain aria-hidden="true" class="estrelas" [count]="estrelas" />
+      <div aria-hidden="true" class="meteoros">
+        @for (m of meteoros; track $index) {
+          <span
+            class="meteoro"
+            [style.top.%]="m.top"
+            [style.left.%]="m.left"
+            [style.width.rem]="m.cauda"
+            [style.animation-duration.s]="m.ciclo"
+            [style.animation-delay.s]="m.espera"
+          ></span>
+        }
+      </div>
+
+      <div class="relative">
+        <img
+          src="/images/init/nome-branco.svg"
+          alt="KNODORI"
+          draggable="false"
+          class="nome w-(--largura-nome)"
+          (load)="iniciarAbertura()"
+          (error)="iniciarAbertura()"
+        />
+        <div aria-hidden="true" class="logo absolute bottom-full left-1/2">
+          <div class="flutua">
+            <div class="inclina relative">
+              <img
+                src="/images/init/gato-branco.webp"
+                alt=""
+                draggable="false"
+                class="w-full max-w-none"
+              />
+              <!-- Recortado na forma dos olhos: é a pálpebra que pisca -->
+              <div class="olhos absolute inset-0">
+                <span class="palpebra"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        aria-label="avançar para o login"
+        [disabled]="!boasVindas()"
+        (click)="avancar.emit()"
+        class="convite absolute bottom-[calc(min(2.5rem,3dvh)+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2"
+      >
+        <!-- Toque: dica do gesto (tocar também avança) -->
+        <span
+          class="hidden flex-col items-center gap-2 px-6 py-2 text-xs whitespace-nowrap text-neutral-400 pointer-coarse:flex"
+        >
+          <svg appIconeSolido="right-two" class="dica h-4 w-4 -rotate-90 text-white"></svg>
+          deslize para cima
+        </span>
+        <!-- Mouse: seta -->
+        <span
+          class="grid h-14 w-14 place-items-center rounded-2xl border border-neutral-600 bg-black transition hover:border-white hover:bg-white hover:text-black pointer-coarse:hidden"
+        >
+          <svg appIconeSolido="right-two" class="dica h-6 w-6"></svg>
+        </span>
+      </button>
+    </section>
   </div>
 </div>
-
-<!-- Chuva de estrelinhas (decorativa, não captura cliques) -->
-<app-star-rain aria-hidden="true" />

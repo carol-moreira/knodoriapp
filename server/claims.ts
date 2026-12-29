@@ -284,7 +284,7 @@ async function publicar({ db, user }: Ctx, s: Sala, texto: string, itens: ItemCi
       auditar(db, user, "CLAIM", `deu claim em ${rotulos} (${s.nome})`, s.id, s.comunidade_id),
       notificarEquipe(db, s.comunidade_id, {
         tipo: "CLAIM_NOVO",
-        titulo: `novo claim em ${s.nome} ✋`,
+        titulo: `novo claim em ${s.nome}`,
         mensagem: `${user.username} pediu ${rotulos}.`,
         link: `/claims?ceg=${s.id}`,
       }),
@@ -424,11 +424,11 @@ async function confirmar(ctx: Ctx) {
       mensagemSistema(
         db,
         c.ceg_id,
-        `${c.joiner_username} · claim do ${c.rotulo} confirmado por ${user.username} ✓`,
+        `${c.joiner_username} · claim do ${c.rotulo} confirmado por ${user.username}`,
       ),
       notificar(db, c.joiner_id, {
         tipo: "CLAIM_DECIDIDO",
-        titulo: "claim confirmado ✓",
+        titulo: "claim confirmado",
         mensagem: `seu claim do ${c.rotulo} foi confirmado por ${user.username}. o pagamento aparece em claims.`,
         link: `/claims?ceg=${c.ceg_id}`,
       }),
@@ -531,12 +531,12 @@ export async function abrirRodadas(db: D1Database): Promise<void> {
     const [tipo, titulo, mensagem] = r.aberta
       ? [
           "CLAIM_ABERTO",
-          `claims abertos: ${r.nome} ✋`,
+          `claims abertos: ${r.nome}`,
           "corre! digite o código do item no chat da rodada.",
         ]
       : [
           "CLAIM_ABRE_EM_BREVE",
-          `claim abre em breve: ${faltam} min ⏰`,
+          `claim abre em breve: ${faltam} min`,
           `a rodada de ${r.nome} abre às ${hora}. separe os códigos dos itens que você quer!`,
         ];
     try {
@@ -558,7 +558,7 @@ export async function abrirRodadas(db: D1Database): Promise<void> {
                 mensagemSistema(
                   db,
                   r.ceg_id,
-                  "claims abertos! digite o código ou o nome do item para dar claim ✦",
+                  "claims abertos! digite o código ou o nome do item para dar claim",
                 ),
               ]
             : []),

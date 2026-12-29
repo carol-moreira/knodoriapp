@@ -44,18 +44,17 @@ export interface CobrancaCaixa {
   por?: Autoria;
 }
 
-export interface Repasse {
-  id: string;
+/** O que uma joiner deve e já pagou em uma CEG (soma dos itens dela). */
+export interface PagamentoJoiner {
+  joinerId: string;
   joinerNome: string;
   joinerUsername: string;
+  qtdItens: number;
   valorTotal: number;
   valorPago: number;
   status: "PENDENTE" | "PARCIAL" | "PAGO";
-  dataVencimento: string;
-  /** Um comprovante por pagamento registrado. */
-  comprovantes?: Comprovante[];
-  /** Quem registrou o último pagamento. */
-  atualizadoPor?: Autoria;
+  /** ISO do item em aberto mais antigo. */
+  emAbertoDesde?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -82,7 +81,7 @@ export const CEG_STATUS_META: Record<CegStatus, { label: string; badge: string; 
   FINALIZADA: { label: "finalizada", badge: "bg-muted text-muted-foreground", step: 5 },
 };
 
-export const REPASSE_META = {
+export const PAGAMENTO_META = {
   PENDENTE: { label: "pendente", cls: "bg-amber-50 text-amber-700 ring-1 ring-amber-200" },
   PARCIAL: { label: "parcial", cls: "bg-blue-50 text-blue-700 ring-1 ring-blue-200" },
   PAGO: { label: "pago", cls: "bg-lime-50 text-lime-700 ring-1 ring-lime-200" },

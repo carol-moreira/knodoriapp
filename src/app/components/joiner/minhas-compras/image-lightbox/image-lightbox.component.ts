@@ -1,12 +1,11 @@
 import { Component, effect, input, output, signal } from "@angular/core";
-import { ChevronLeft, ChevronRight, X } from "lucide-angular";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
 /** Lightbox fullscreen com navegação e tira de miniaturas. */
 @Component({
   selector: "app-image-lightbox",
-  imports: [DialogComponent, IconDirective],
+  imports: [DialogComponent, IconeSolidoDirective],
   templateUrl: "./image-lightbox.component.html",
   styleUrl: "./image-lightbox.component.scss",
 })
@@ -15,8 +14,6 @@ export class ImageLightboxComponent {
   readonly images = input.required<string[]>();
   readonly initialIndex = input.required<number>();
   readonly closed = output<void>();
-
-  protected readonly icons = { ChevronLeft, ChevronRight, X };
   protected readonly idx = signal(0);
 
   constructor() {

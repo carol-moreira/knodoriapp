@@ -241,7 +241,7 @@ async function confirmar(ctx: Ctx) {
       ),
       notificar(db, r.destinatario_id, {
         tipo: "REPASSE",
-        titulo: "repasse confirmado 🎉",
+        titulo: "repasse confirmado",
         mensagem: `${r.item_descricao} da CEG ${r.ceg_nome} agora é seu! repassado por ${r.de} e confirmado por ${user.username}.`,
         link: "/compras",
       }),

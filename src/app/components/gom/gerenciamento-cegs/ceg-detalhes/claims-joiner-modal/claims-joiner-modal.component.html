@@ -14,7 +14,7 @@
       aria-label="fechar"
       class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted"
     >
-      <svg [appIcon]="icons.X" class="h-4 w-4"></svg>
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
     </button>
   </div>
 
@@ -57,7 +57,8 @@
               </p>
               @if (d.perfil.joinerTelefone) {
                 <p class="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                  <svg [appIcon]="icons.Phone" class="h-3 w-3"></svg>{{ d.perfil.joinerTelefone }}
+                  <svg appIconeSolido="phone-telephone" class="h-3 w-3"></svg
+                  >{{ d.perfil.joinerTelefone }}
                 </p>
               }
             </div>
@@ -86,7 +87,7 @@
                   <span class="shrink-0 text-xs tabular-nums">{{ brl(l.item?.valor ?? 0) }}</span>
                   <span
                     [class]="
-                      'shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold ' +
+                      'shrink-0 rounded-pill px-2 py-0.5 text-[9px] font-semibold ' +
                       CLAIM_META[l.claim.status].badge
                     "
                   >
@@ -117,14 +118,14 @@
                   }
                   @if (l.claim.status === "CONFIRMADO" && l.item?.avaria) {
                     <span class="flex items-center gap-1 font-medium text-amber-700">
-                      <svg [appIcon]="icons.ShieldAlert" class="h-3 w-3"></svg>avaria{{
+                      <svg appIconeSolido="shield" class="h-3 w-3"></svg>avaria{{
                         l.item?.avariaNota ? ": " + l.item?.avariaNota : ""
                       }}
                     </span>
                   }
                   @if (l.claim.status === "CONFIRMADO" && l.item?.abandonado) {
                     <span class="flex items-center gap-1 font-medium text-rose-700">
-                      <svg [appIcon]="icons.PackageX" class="h-3 w-3"></svg>abandonado
+                      <svg appIconeSolido="forbid" class="h-3 w-3"></svg>abandonado
                     </span>
                   }
                 </div>
@@ -156,7 +157,7 @@
                       (click)="editarItem.emit(item.id)"
                       class="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
                     >
-                      <svg [appIcon]="icons.Pencil" class="h-3 w-3"></svg>
+                      <svg appIconeSolido="write" class="h-3 w-3"></svg>
                       editar item
                     </button>
                   </div>

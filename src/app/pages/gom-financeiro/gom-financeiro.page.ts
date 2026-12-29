@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from "@angular/core";
+import { SUCESSO_PEDIDO } from "@/lib/sucesso";
 import {
   ComunicadoModalComponent,
   type ComunicadoConfirm,
@@ -31,6 +32,10 @@ export class GomFinanceiroPage {
     const s = this.comunicandoSol();
     this.comunicandoId.set(null);
     const r = s && (await this.pedidos.conferirPagamento(s));
-    if (r) await this.avisos.tentar(this.pedidos.alterarStatus(id, "PAGO", r.arquivo, mensagem));
+    if (r)
+      await this.avisos.tentar(
+        this.pedidos.alterarStatus(id, "PAGO", r.arquivo, mensagem),
+        SUCESSO_PEDIDO.PAGO,
+      );
   }
 }

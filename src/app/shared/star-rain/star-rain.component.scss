@@ -27,16 +27,16 @@
   }
 }
 
-.star--primary {
-  color: var(--color-primary);
-}
-
-.star--gold {
-  color: oklch(0.88 0.14 90);
-}
-
 .star--white {
-  color: oklch(0.98 0.02 90);
+  color: #fff;
+}
+
+.star--silver {
+  color: #bdbdbd;
+}
+
+.star--gray {
+  color: #7a7a7a;
 }
 
 @keyframes star-fall {

@@ -204,7 +204,7 @@ async function criar({ db, user, request }: Ctx) {
     ),
     notificarEquipe(db, comunidadeId, {
       tipo: "PEDIDO_NOVO",
-      titulo: "novo pedido mercari 🛒",
+      titulo: "novo pedido mercari",
       mensagem: `${user.username} enviou ${resumo} (${brl(opcao.totalCents)}) para a fila.`,
       link: "/fila",
     }),
@@ -255,7 +255,7 @@ const avisoPagamento = (
 ) =>
   notificar(db, p.joiner_id, {
     tipo: "PAGAMENTO_CONFIRMADO",
-    titulo: "pagamento confirmado ✓",
+    titulo: "pagamento confirmado",
     mensagem:
       comunicado ?? `a GOM conferiu o pagamento de ${p.resumo} (${brl(p.valor_brl_cents)}).`,
     link: "/compras",
@@ -308,7 +308,7 @@ async function mudarStatus(ctx: Ctx) {
         ? [
             notificar(db, p.joiner_id, {
               tipo: "PEDIDO_STATUS",
-              titulo: "pedido feito 🛍️",
+              titulo: "pedido feito",
               mensagem: `a GOM fez a compra de ${p.resumo} com a proxy. assim que a compra for confirmada você recebe o proof.`,
               link: "/compras",
             }),
@@ -318,7 +318,7 @@ async function mudarStatus(ctx: Ctx) {
         ? [
             notificar(db, p.joiner_id, {
               tipo: "PEDIDO_STATUS",
-              titulo: "chegou na warehouse 📦",
+              titulo: "chegou na warehouse",
               mensagem: `${p.resumo} chegou na warehouse e está aguardando o fechamento da ${p.ceg_nome ?? "caixa"}.`,
               link: "/compras",
             }),
@@ -417,7 +417,7 @@ async function confirmarCompra(ctx: Ctx) {
         ...(pagou ? [avisoPagamento(db, p)] : []),
         notificar(db, p.joiner_id, {
           tipo: "PEDIDO_STATUS",
-          titulo: "compra confirmada ✅",
+          titulo: "compra confirmada",
           mensagem: `a compra de ${p.resumo} foi confirmada e o proof já está disponível. seu pedido entrou na ${caixa.nome}.`,
           link: "/compras",
         }),
@@ -483,7 +483,7 @@ async function fechar(ctx: Ctx) {
       auditar(db, user, "CAIXA", `fechou a ${c.nome}`, c.id),
       notificarJoinersDaCeg(db, c.id, {
         tipo: "CEG_STATUS",
-        titulo: `${c.nome} fechada 📦`,
+        titulo: `${c.nome} fechada`,
         mensagem: `a ${c.nome} foi fechada e vai sair da warehouse. em breve você recebe a cobrança do frete internacional e das taxas.`,
         link: "/cegs",
       }),
@@ -540,7 +540,7 @@ async function cobrar(ctx: Ctx) {
             .bind(c.id, joinerId, doFrete + taxa),
           notificar(db, joinerId, {
             tipo: "COBRANCA",
-            titulo: "frete e taxas da caixa 💸",
+            titulo: "frete e taxas da caixa",
             mensagem: `cobrança da ${c.nome}: ${brl(doFrete + taxa)} (frete internacional ${brl(doFrete)} + taxas ${brl(taxa)}).`,
             link: "/compras",
           }),
@@ -577,7 +577,7 @@ async function chegou(ctx: Ctx) {
       auditar(db, user, "CAIXA", `marcou que a ${c.nome} chegou na GOM`, c.id),
       notificarJoinersDaCeg(db, c.id, {
         tipo: "CEG_STATUS",
-        titulo: `${c.nome} chegou no Brasil 🇧🇷`,
+        titulo: `${c.nome} chegou no Brasil`,
         mensagem:
           "a caixa passou pela alfândega e está com a GOM. o envio nacional é liberado em breve.",
         link: "/cegs",
@@ -599,7 +599,7 @@ async function liberarEnvio(ctx: Ctx) {
       auditar(db, user, "CAIXA", `liberou o envio nacional da ${c.nome}`, c.id),
       notificarJoinersDaCeg(db, c.id, {
         tipo: "CEG_STATUS",
-        titulo: "envio nacional liberado 🚚",
+        titulo: "envio nacional liberado",
         mensagem: `seus itens da ${c.nome} chegaram na GOM! já pode solicitar o envio nacional em minhas compras.`,
         link: "/envios",
       }),
@@ -646,7 +646,7 @@ async function confirmarFrete(ctx: Ctx) {
       ),
       notificar(db, joiner.id, {
         tipo: "PAGAMENTO_CONFIRMADO",
-        titulo: "frete + taxas confirmados ✓",
+        titulo: "frete + taxas confirmados",
         mensagem: `${user.username} conferiu o pagamento do frete internacional + taxas da ${c.nome}.`,
         link: "/compras",
       }),

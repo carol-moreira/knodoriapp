@@ -1,10 +1,9 @@
 import { Component, computed, inject, signal } from "@angular/core";
-import { CheckCircle2, CircleAlert, Clock, Megaphone, Send } from "lucide-angular";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { TIPO_DEBITO_META, brl, type Devedor } from "@/lib/financeiro-types";
 import { CobrancasService } from "@/services/cobrancas.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
-import { IconDirective } from "@/shared/icon.directive";
 import { CobrancaWhatsappModalComponent } from "../cobranca-whatsapp-modal/cobranca-whatsapp-modal.component";
 import { DisparoModalComponent } from "../disparo-modal/disparo-modal.component";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
@@ -14,9 +13,9 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 @Component({
   selector: "app-devedores",
   imports: [
+    IconeSolidoDirective,
     AvatarComponent,
     LinkPerfilComponent,
-    IconDirective,
     CobrancaWhatsappModalComponent,
     DisparoModalComponent,
     AssinaturaComponent,
@@ -27,8 +26,6 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 })
 export class DevedoresComponent {
   protected readonly cobrancas = inject(CobrancasService);
-
-  protected readonly icons = { CheckCircle2, CircleAlert, Clock, Megaphone, Send };
   protected readonly TIPO_META = TIPO_DEBITO_META;
   protected readonly brl = brl;
 

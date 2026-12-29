@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { Link2, Search, X } from "lucide-angular";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { sugerirCodigosClaim } from "@/lib/banco-itens-types";
 import { ITEM_META } from "@/lib/gom-types";
 import { erroDe } from "@/services/api.service";
@@ -16,7 +16,6 @@ import { BancoItensService } from "@/services/banco-itens.service";
 import { CegsService } from "@/services/cegs.service";
 import { ClaimsService, type VinculoBanco } from "@/services/claims.service";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS, brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
@@ -30,7 +29,7 @@ import { INPUT_CLS, brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
  */
 @Component({
   selector: "app-atrelar-itens-modal",
-  imports: [DialogComponent, IconDirective, NumberValueDirective],
+  imports: [IconeSolidoDirective, DialogComponent, NumberValueDirective],
   templateUrl: "./atrelar-itens-modal.component.html",
   styleUrl: "./atrelar-itens-modal.component.scss",
 })
@@ -47,8 +46,6 @@ export class AtrelarItensModalComponent {
   private readonly banco = inject(BancoItensService);
   protected readonly claims = inject(ClaimsService);
   private readonly cegs = inject(CegsService);
-
-  protected readonly icons = { Link2, Search, X };
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly ITEM_META = ITEM_META;
   protected readonly brl = brl;

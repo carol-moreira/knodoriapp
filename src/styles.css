@@ -22,7 +22,7 @@
  */
 
 @theme inline {
-  /* Todos os raios passam por --radius-scale (0.65 = 35% menos arredondado) */
+  /* Todos os raios passam por --radius-scale (1 = original; menor = mais reto) */
   --radius-sm:  calc((var(--radius) - 4px) * var(--radius-scale));
   --radius-md:  calc((var(--radius) - 2px) * var(--radius-scale));
   --radius-lg:  calc(var(--radius) * var(--radius-scale));
@@ -169,8 +169,8 @@
 :root,
 [data-theme] {
   --radius: 1.25rem;
-  --radius-scale: 0.65;
-  /* Pílulas (botões/badges): ~35% menos que o formato totalmente redondo */
+  --radius-scale: 0.39;
+  /* Pílulas (botões/badges) */
   --radius-pill: calc(1.2em * var(--radius-scale));
 
   --background:           var(--bg-color);
@@ -213,6 +213,33 @@ html.dark[data-theme="classic-elegance"],
   --input:  color-mix(in oklch, #1b2433, #b4c6d7 18%);
 }
 
+/* Visual padrão, usado antes de entrar no app: preto, branco e cinza. Não entra no seletor de
+ * temas; quem liga e desliga é ThemeService.setNeutro(), que também tira o .dark. */
+[data-theme="mono"] {
+  --bg-color:           #ffffff;
+  --text-color:         #0a0a0a;
+  --primary-color:      #0a0a0a;
+  --on-primary-color:   #ffffff;
+  --secondary-color:    #404040;
+  --on-secondary-color: #ffffff;
+  --card:               #ffffff;
+  --muted:              #f5f5f5;
+  --muted-foreground:   #636363;
+  --border:             #dcdcdc;
+  --input:              #dcdcdc;
+  --destructive:        #0a0a0a;
+  --destructive-foreground: #ffffff;
+  color-scheme: light;
+  --estrela-cor:       #a3a3a3;
+  /* Cores soltas do medidor de senha */
+  --color-red-400:    #a3a3a3;
+  --color-orange-400: #8a8a8a;
+  --color-amber-400:  #737373;
+  --color-lime-400:   #404040;
+  --color-lime-500:   #0a0a0a;
+  --color-lime-600:   #0a0a0a;
+}
+
 /* ── Base layer ─────────────────────────────────────────────────────────── */
 @layer base {
   /*
@@ -221,6 +248,8 @@ html.dark[data-theme="classic-elegance"],
    * Manter em sincronia com layout.component.html.
    */
   :root {
+    /* Nome na abertura: app-splash e auth-screen usam a mesma medida, para a troca não aparecer */
+    --largura-nome: min(68vw, 54dvh, max(22rem, 42dvh));
     --app-chrome: calc(9.75rem + 1px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
   }
   @media (min-width: 40rem) {
@@ -264,6 +293,11 @@ html.dark[data-theme="classic-elegance"],
 
 @utility rounded-pill {
   border-radius: var(--radius-pill);
+}
+
+/* Botões e ícones quadrados que seriam um círculo (50%): 40% menos arredondados */
+@utility rounded-circulo {
+  border-radius: 30%;
 }
 
 /* ── Utility layer ──────────────────────────────────────────────────────── */

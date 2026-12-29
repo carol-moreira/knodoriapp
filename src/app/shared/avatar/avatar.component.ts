@@ -1,8 +1,9 @@
 import { Component, computed, input, signal } from "@angular/core";
 import { AVATAR_PRESETS, iniciais } from "@/lib/avatar";
+import { IconeSolidoDirective } from "../icone-solido/icone-solido.directive";
 
 /**
- * Avatar de uma pessoa: foto enviada (`data:`), foto do Google (`https:`), emoji pronto ou as
+ * Avatar de uma pessoa: foto enviada (`data:`), foto do Google (`https:`), ícone pronto ou as
  * iniciais (também quando a foto não carrega). Decorativo: o nome vem do texto ao lado.
  * Tamanho, raio e fonte vêm das classes de quem usa:
  *
@@ -10,6 +11,7 @@ import { AVATAR_PRESETS, iniciais } from "@/lib/avatar";
  */
 @Component({
   selector: "app-avatar",
+  imports: [IconeSolidoDirective],
   templateUrl: "./avatar.component.html",
   styleUrl: "./avatar.component.scss",
   host: {

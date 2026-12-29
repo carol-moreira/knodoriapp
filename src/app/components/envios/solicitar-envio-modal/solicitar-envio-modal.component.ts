@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, output, signal } from "@angular/core";
-import { Home, MapPin, Package, Send, X } from "lucide-angular";
+
 import {
   BR_ESTADOS,
   ENDERECO_VAZIO,
@@ -11,14 +11,15 @@ import {
 } from "@/lib/envios-types";
 import { EnviosService } from "@/services/envios.service";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
+
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
 
 /** Joiner pede o envio nacional dos itens escolhidos: modalidade + endereço. */
 @Component({
   selector: "app-solicitar-envio-modal",
-  imports: [DialogComponent, IconDirective],
+  imports: [DialogComponent, IconeSolidoDirective],
   templateUrl: "./solicitar-envio-modal.component.html",
   styleUrl: "./solicitar-envio-modal.component.scss",
 })
@@ -29,8 +30,6 @@ export class SolicitarEnvioModalComponent {
   readonly enviado = output<void>();
 
   private readonly envios = inject(EnviosService);
-
-  protected readonly icons = { Home, MapPin, Package, Send, X };
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly estados = BR_ESTADOS;
   protected readonly MODALIDADE = MODALIDADE_META;

@@ -163,7 +163,7 @@ async function cobrar({ db, user, request }: Ctx) {
       auditar(db, user, "COBRANCA", `cobrou ${joiner?.username}: ${brl(total)} (${lista})`, id),
       notificar(db, d.joinerId, {
         tipo: "COBRANCA",
-        titulo: "pagamento pendente 💸",
+        titulo: "pagamento pendente",
         mensagem: `${user.username} enviou uma cobrança de ${brl(total)}: ${lista}.`,
         link: "/extrato",
       }),
@@ -246,7 +246,7 @@ async function disparar({ db, env, user, request }: Ctx) {
         auditar(db, user, "COBRANCA", `avisou ${j.username}: ${brl(total)} liberado`, id),
         notificar(db, j.id, {
           tipo: "COBRANCA",
-          titulo: "pagamento liberado 💸",
+          titulo: "pagamento liberado",
           mensagem: `${comunidade!.nome}: ${brl(total)} em aberto. confira os itens e anexe o comprovante.`,
           link: "/extrato",
         }),

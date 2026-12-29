@@ -1,6 +1,8 @@
 import { Component, computed, inject, signal } from "@angular/core";
-import { Boxes, CheckCircle2, Lock, Truck, Wallet, Warehouse } from "lucide-angular";
-import { IconDirective } from "@/shared/icon.directive";
+
+import type { Sucesso } from "@/lib/sucesso";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
+
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { CegsService } from "@/services/cegs.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
@@ -13,9 +15,23 @@ const ETAPAS_CAIXA = ["aberta", "fechada", "frete cobrado", "chegou na GOM", "en
 
 type Acao = "fechar" | "chegou" | "liberar";
 
+const SUCESSO_CAIXA: Record<Acao, Sucesso> = {
+  fechar: { titulo: "caixa fechada", mensagem: "as joiners já foram avisadas.", icone: "box" },
+  chegou: {
+    titulo: "chegou no Brasil",
+    mensagem: "as joiners já foram avisadas.",
+    icone: "airplane",
+  },
+  liberar: {
+    titulo: "envio liberado",
+    mensagem: "as joiners já podem pedir o envio.",
+    icone: "transporter",
+  },
+};
+
 @Component({
   selector: "app-caixas-mercari",
-  imports: [IconDirective, NumberValueDirective, AssinaturaComponent],
+  imports: [IconeSolidoDirective, NumberValueDirective, AssinaturaComponent],
   templateUrl: "./caixas-mercari.component.html",
   styleUrl: "./caixas-mercari.component.scss",
 })
@@ -23,8 +39,6 @@ export class CaixasMercariComponent {
   private readonly cegsService = inject(CegsService);
   protected readonly pedidos = inject(PedidosMercariService);
   private readonly avisos = inject(AvisosService);
-
-  protected readonly icons = { Boxes, CheckCircle2, Lock, Truck, Wallet, Warehouse };
   protected readonly CEG_STATUS_META = CEG_STATUS_META;
   protected readonly etapas = ETAPAS_CAIXA;
   protected readonly brl = brl;
@@ -78,7 +92,7 @@ export class CaixasMercariComponent {
       chegou: () => this.pedidos.caixaChegou(cegId),
       liberar: () => this.pedidos.liberarEnvio(cegId),
     };
-    await this.avisos.tentar(acoes[acao]());
+    await this.avisos.tentar(acoes[acao](), SUCESSO_CAIXA[acao]);
     this.enviando.set(false);
     this.confirmando.set(null);
   }
@@ -100,7 +114,11 @@ export class CaixasMercariComponent {
     const taxa = this.taxaPorJoiner();
     if ((frete <= 0 && taxa <= 0) || this.enviando()) return;
     this.enviando.set(true);
-    const ok = await this.avisos.tentar(this.pedidos.cobrarFreteTaxas(cegId, frete, taxa));
+    const ok = await this.avisos.tentar(this.pedidos.cobrarFreteTaxas(cegId, frete, taxa), {
+      titulo: "cobrança enviada",
+      mensagem: "as joiners da caixa já foram avisadas.",
+      icone: "bill",
+    });
     this.enviando.set(false);
     if (ok) this.cobrandoId.set(null);
   }

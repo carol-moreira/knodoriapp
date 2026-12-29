@@ -12,10 +12,10 @@
         <h1 class="text-sm font-semibold">mensagens</h1>
         @if (semConversa().length > 0) {
           <label
-            class="relative grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+            class="relative grid h-8 w-8 place-items-center rounded-circulo text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
             title="nova conversa"
           >
-            <svg [appIcon]="icons.SquarePen" class="h-4 w-4"></svg>
+            <svg appIconeSolido="edit-two" class="h-4 w-4"></svg>
             <select
               class="absolute inset-0 cursor-pointer opacity-0"
               aria-label="nova conversa com…"
@@ -33,7 +33,7 @@
       </div>
       <div class="relative">
         <svg
-          [appIcon]="icons.Search"
+          appIconeSolido="search"
           class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
         ></svg>
         <input
@@ -75,13 +75,19 @@
                   "
                 >
                   @if (item.ultima?.sobrePedido) {
-                    <svg [appIcon]="icons.Link2" class="mr-0.5 inline h-3 w-3 align-[-2px]"></svg>
+                    <svg
+                      appIconeSolido="copy-link"
+                      class="mr-0.5 inline h-3 w-3 align-[-2px]"
+                    ></svg>
+                  }
+                  @if (item.ultima && !item.ultima.texto) {
+                    <svg appIconeSolido="pic" class="inline h-3 w-3 align-[-2px]"></svg>
                   }
                   {{ previa(item) }}
                 </p>
                 @if (item.naoLidas > 0) {
                   <span
-                    class="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground"
+                    class="grid h-4 min-w-4 shrink-0 place-items-center rounded-pill bg-primary px-1 text-[9px] font-bold text-primary-foreground"
                   >
                     {{ item.naoLidas }}
                   </span>
@@ -106,9 +112,9 @@
           type="button"
           (click)="selecionadaId.set(null)"
           aria-label="voltar para as conversas"
-          class="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-muted/60 hover:text-foreground md:hidden"
+          class="grid h-8 w-8 place-items-center rounded-circulo text-muted-foreground transition hover:bg-muted/60 hover:text-foreground md:hidden"
         >
-          <svg [appIcon]="icons.ArrowLeft" class="h-4 w-4"></svg>
+          <svg appIconeSolido="left-two" class="h-4 w-4"></svg>
         </button>
         <app-avatar [src]="c.avatarUrl" [nome]="c.nome" class="h-10 w-10 rounded-2xl text-xs" />
         <div class="min-w-0">
@@ -138,7 +144,7 @@
           <div
             class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary"
           >
-            <svg [appIcon]="icons.MessageCircle" class="h-6 w-6"></svg>
+            <svg appIconeSolido="message" class="h-6 w-6"></svg>
           </div>
           <p class="text-sm font-semibold">selecione uma conversa</p>
           <p class="text-xs text-muted-foreground">

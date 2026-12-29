@@ -1,15 +1,15 @@
 import { Component, inject, input, linkedSignal } from "@angular/core";
 import { Router } from "@angular/router";
-import { Percent, Users, type LucideIconData } from "lucide-angular";
-import { IconDirective } from "@/shared/icon.directive";
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { PainelTaxasComponent } from "../painel-taxas/painel-taxas.component";
 import { ComunidadeAjustesComponent } from "./comunidade-ajustes/comunidade-ajustes.component";
 
 type Aba = "comunidade" | "taxas";
 
-const ABAS: { value: Aba; label: string; icon: LucideIconData }[] = [
-  { value: "comunidade", label: "comunidade & admins", icon: Users },
-  { value: "taxas", label: "taxas", icon: Percent },
+const ABAS: { value: Aba; label: string; icon: IconeNome }[] = [
+  { value: "comunidade", label: "comunidade & admins", icon: "peoples" },
+  { value: "taxas", label: "taxas", icon: "percentage" },
 ];
 
 /**
@@ -18,7 +18,7 @@ const ABAS: { value: Aba; label: string; icon: LucideIconData }[] = [
  */
 @Component({
   selector: "app-ajustes",
-  imports: [IconDirective, PainelTaxasComponent, ComunidadeAjustesComponent],
+  imports: [IconeSolidoDirective, PainelTaxasComponent, ComunidadeAjustesComponent],
   templateUrl: "./ajustes.component.html",
   styleUrl: "./ajustes.component.scss",
 })

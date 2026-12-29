@@ -5,7 +5,7 @@
   @if (detalhe()) {
     <span class="flex items-center gap-1 tabular-nums">
       @if (estado() === "AGENDADA") {
-        <svg [appIcon]="icons.Timer" class="h-3 w-3"></svg>
+        <svg appIconeSolido="timer" class="h-3 w-3"></svg>
       }
       {{ detalhe() }}
     </span>

@@ -1,18 +1,5 @@
 import { Component, computed, input, signal } from "@angular/core";
 import {
-  Check,
-  ChevronDown,
-  Clock,
-  Copy,
-  ExternalLink,
-  MapPin,
-  MessageCircle,
-  Package,
-  Star,
-  TriangleAlert,
-  Truck,
-} from "lucide-angular";
-import {
   MODALIDADE_META,
   STATUS_ENVIO_META,
   etapaAntesDeAguardar,
@@ -25,7 +12,7 @@ import {
 } from "@/lib/envios-types";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /**
@@ -34,7 +21,12 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
  */
 @Component({
   selector: "app-envio-card",
-  imports: [LinkPerfilComponent, IconDirective, AssinaturaComponent, ComprovanteChipComponent],
+  imports: [
+    LinkPerfilComponent,
+    IconeSolidoDirective,
+    AssinaturaComponent,
+    ComprovanteChipComponent,
+  ],
   templateUrl: "./envio-card.component.html",
   styleUrl: "./envio-card.component.scss",
 })
@@ -42,20 +34,6 @@ export class EnvioCardComponent {
   readonly envio = input.required<EnvioNacional>();
   /** GOM vê a joiner e o endereço completo com botão de copiar. */
   readonly visao = input<"gom" | "joiner">("joiner");
-
-  protected readonly icons = {
-    Check,
-    ChevronDown,
-    Clock,
-    Copy,
-    ExternalLink,
-    MapPin,
-    MessageCircle,
-    Package,
-    Star,
-    TriangleAlert,
-    Truck,
-  };
   protected readonly MODALIDADE = MODALIDADE_META;
   protected readonly STATUS = STATUS_ENVIO_META;
   protected readonly rotulo = rotuloEtapa;

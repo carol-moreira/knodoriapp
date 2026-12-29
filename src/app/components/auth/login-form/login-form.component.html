@@ -1,8 +1,9 @@
 <form (submit)="handleSubmit($event)" class="space-y-4" novalidate>
   <!-- E-mail -->
   <div class="space-y-1.5">
-    <label [class]="labelCls">e-mail</label>
+    <label for="login-email" [class]="labelCls">e-mail</label>
     <input
+      id="login-email"
       type="email"
       [value]="email()"
       (input)="email.set(val($event))"
@@ -13,7 +14,7 @@
     />
     @if (emailError()) {
       <p class="flex items-center gap-1 text-xs text-destructive">
-        <svg [appIcon]="icons.AlertCircle" class="h-3 w-3"></svg>
+        <svg appIconeSolido="attention" class="h-3 w-3"></svg>
         {{ emailError() }}
       </p>
     }
@@ -22,13 +23,14 @@
   <!-- Senha -->
   <div class="space-y-1.5">
     <div class="flex items-center justify-between">
-      <label [class]="labelCls">senha</label>
+      <label for="login-senha" [class]="labelCls">senha</label>
       <a routerLink="/esqueci-senha" class="text-xs text-primary hover:underline underline-offset-2"
         >esqueceu a senha?</a
       >
     </div>
     <div class="relative">
       <input
+        id="login-senha"
         [type]="showPassword() ? 'text' : 'password'"
         [value]="password()"
         (input)="password.set(val($event))"
@@ -43,12 +45,15 @@
         (click)="showPassword.set(!showPassword())"
         class="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
       >
-        <svg [appIcon]="showPassword() ? icons.EyeOff : icons.Eye" class="h-4 w-4"></svg>
+        <svg
+          [appIconeSolido]="showPassword() ? 'preview-off' : 'preview-open'"
+          class="h-4 w-4"
+        ></svg>
       </button>
     </div>
     @if (passwordError()) {
       <p class="flex items-center gap-1 text-xs text-destructive">
-        <svg [appIcon]="icons.AlertCircle" class="h-3 w-3"></svg>
+        <svg appIconeSolido="attention" class="h-3 w-3"></svg>
         {{ passwordError() }}
       </p>
     }
@@ -59,7 +64,7 @@
     <div
       class="flex items-center gap-2 rounded-xl bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive"
     >
-      <svg [appIcon]="icons.AlertCircle" class="h-4 w-4 shrink-0"></svg>
+      <svg appIconeSolido="attention" class="h-4 w-4 shrink-0"></svg>
       {{ error() }}
     </div>
   }
@@ -71,7 +76,7 @@
   >
     @if (loading()) {
       <span class="flex items-center justify-center gap-2">
-        <svg [appIcon]="icons.Loader2" class="h-4 w-4 animate-spin"></svg> entrando…
+        <svg appIconeSolido="ring-one" class="h-4 w-4 animate-spin"></svg> entrando…
       </span>
     } @else {
       entrar

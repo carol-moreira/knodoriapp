@@ -1,12 +1,12 @@
-<div class="flex min-h-dvh items-center justify-center bg-background px-4 py-12">
-  <div class="w-full max-w-md space-y-4">
-    <div class="mb-4 text-center">
-      <h1 class="text-2xl font-bold tracking-tight">antes de continuar</h1>
+<div class="flex min-h-dvh items-center justify-center bg-background px-6 py-12">
+  <div class="w-full max-w-sm space-y-4">
+    <div class="mb-8">
+      <h1 class="text-3xl font-bold tracking-tight">antes de continuar</h1>
       <p class="mt-2 text-sm text-muted-foreground">
         leia como a KNODORI funciona e o que fazemos com os seus dados.
       </p>
     </div>
-    <div class="cozy-card space-y-5 p-6">
+    <div class="space-y-5">
       <app-aceite-campos [documentos]="documentos()" (aceitoChange)="aceito.set($event)" />
       @if (erro()) {
         <p role="alert" class="text-xs font-medium text-destructive">{{ erro() }}</p>

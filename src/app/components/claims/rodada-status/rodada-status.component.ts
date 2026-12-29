@@ -1,13 +1,13 @@
 import { Component, computed, inject, input } from "@angular/core";
-import { Timer } from "lucide-angular";
+
 import { RODADA_META } from "@/lib/claims-types";
 import { ClaimsService } from "@/services/claims.service";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
 /** Badge do estado da rodada + contagem regressiva até a abertura. */
 @Component({
   selector: "app-rodada-status",
-  imports: [IconDirective],
+  imports: [IconeSolidoDirective],
   templateUrl: "./rodada-status.component.html",
   styleUrl: "./rodada-status.component.scss",
 })
@@ -15,8 +15,6 @@ export class RodadaStatusComponent {
   readonly cegId = input.required<string>();
 
   private readonly claims = inject(ClaimsService);
-
-  protected readonly icons = { Timer };
   protected readonly META = RODADA_META;
 
   protected readonly estado = computed(() => this.claims.estado(this.cegId()));

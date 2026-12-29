@@ -1,20 +1,20 @@
 import { Component, computed, effect, inject, signal, untracked } from "@angular/core";
-import { AlertCircle, ArrowRight, Calculator, Link2, Loader2, RefreshCw } from "lucide-angular";
+
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ITEM_META, type ItemKey } from "@/lib/gom-types";
 import { centsToDisplay, type InstallmentOption } from "@/lib/pricing";
 import { PricingService } from "@/services/pricing.service";
-import { IconDirective } from "@/shared/icon.directive";
+
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
 
 @Component({
   selector: "app-simulador-cotacao",
-  imports: [IconDirective, NumberValueDirective],
+  imports: [IconeSolidoDirective, NumberValueDirective],
   templateUrl: "./simulador-cotacao.component.html",
   styleUrl: "./simulador-cotacao.component.scss",
 })
 export class SimuladorCotacaoComponent {
-  protected readonly icons = { AlertCircle, ArrowRight, Calculator, Link2, Loader2, RefreshCw };
   protected readonly centsToDisplay = centsToDisplay;
   protected readonly val = inputValue;
   protected readonly itemEntries = Object.entries(ITEM_META) as [

@@ -1,9 +1,9 @@
 import { Component, computed, inject } from "@angular/core";
-import { Activity, ShoppingBag, TrendingUp, type LucideIconData } from "lucide-angular";
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import type { PontoMetrica } from "@/lib/admin-types";
 import { ApiService } from "@/services/api.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
-import { IconDirective } from "@/shared/icon.directive";
 
 // ---------------------------------------------------------------------------
 // Métricas globais
@@ -16,7 +16,7 @@ import { IconDirective } from "@/shared/icon.directive";
 type KpiColor = "primary" | "blue" | "emerald";
 
 interface Kpi {
-  icon: LucideIconData;
+  icon: IconeNome;
   label: string;
   value: string;
   /** Variação sobre o mês anterior; null sem base de comparação. */
@@ -41,7 +41,7 @@ function pct(current?: number, previous?: number): number | null {
 
 @Component({
   selector: "app-metricas-globais",
-  imports: [IconDirective, EstadoListaComponent],
+  imports: [IconeSolidoDirective, EstadoListaComponent],
   templateUrl: "./metricas-globais.component.html",
   styleUrl: "./metricas-globais.component.scss",
 })
@@ -66,21 +66,21 @@ export class MetricasGlobaisComponent {
 
     return [
       {
-        icon: TrendingUp,
+        icon: "trend",
         label: "faturamento global",
         value: brl(totalFaturamento),
         trend: tendFat,
         color: "primary",
       },
       {
-        icon: ShoppingBag,
+        icon: "shopping-bag",
         label: "volume de vendas",
         value: `${totalVendas} pedidos`,
         trend: tendVend,
         color: "blue",
       },
       {
-        icon: Activity,
+        icon: "electrocardiogram",
         label: "tráfego total",
         value: `${totalSolicits} solicit.`,
         trend: tendSol,
@@ -98,6 +98,6 @@ export class MetricasGlobaisComponent {
   }
 
   protected trendText(trend: number): string {
-    return `${trend >= 0 ? "▲" : "▼"} ${Math.abs(trend).toFixed(1)}% vs. mês anterior`;
+    return `${Math.abs(trend).toFixed(1)}% vs. mês anterior`;
   }
 }

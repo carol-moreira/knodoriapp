@@ -13,7 +13,7 @@
       (click)="criarOpen.set(true)"
       class="flex h-10 items-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.98]"
     >
-      <svg [appIcon]="icons.Plus" class="h-4 w-4"></svg>
+      <svg appIconeSolido="add-one" class="h-4 w-4"></svg>
       nova CEG
     </button>
   </div>
@@ -31,7 +31,7 @@
   <app-estado-lista [de]="cegsService.recurso">
     @if (filtradas().length === 0) {
       <div class="cozy-card flex flex-col items-center justify-center gap-3 py-16 text-center">
-        <svg [appIcon]="icons.Layers" class="h-8 w-8 text-muted-foreground/40"></svg>
+        <svg appIconeSolido="layers" class="h-8 w-8 text-muted-foreground/40"></svg>
         <div>
           <p class="text-sm font-semibold">nenhuma CEG encontrada</p>
           <p class="mt-0.5 text-xs text-muted-foreground">
@@ -72,19 +72,19 @@
 
                 <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                   <span class="flex items-center gap-1">
-                    <svg [appIcon]="icons.Layers" class="h-3 w-3"></svg>
+                    <svg appIconeSolido="layers" class="h-3 w-3"></svg>
                     {{ ceg.loja }} · {{ ceg.moeda }}
                   </span>
                   <span class="flex items-center gap-1">
-                    <svg [appIcon]="icons.Users" class="h-3 w-3"></svg>
+                    <svg appIconeSolido="peoples" class="h-3 w-3"></svg>
                     {{ ceg.qtdJoiners }} joiners
                   </span>
                   <span class="flex items-center gap-1">
-                    <svg [appIcon]="icons.Package" class="h-3 w-3"></svg>
+                    <svg appIconeSolido="box" class="h-3 w-3"></svg>
                     {{ ceg.qtdItens }} itens
                   </span>
                   <span class="flex items-center gap-1">
-                    <svg [appIcon]="icons.Clock" class="h-3 w-3"></svg>
+                    <svg appIconeSolido="time" class="h-3 w-3"></svg>
                     {{ fmtDate(ceg.prazo) }}
                   </span>
                 </div>
@@ -109,10 +109,10 @@
               </div>
 
               <span
-                class="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-muted/60 text-muted-foreground transition group-hover:text-foreground"
+                class="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-circulo bg-muted/60 text-muted-foreground transition group-hover:text-foreground"
               >
                 <svg
-                  [appIcon]="icons.ChevronDown"
+                  appIconeSolido="down-one"
                   [class]="'h-4 w-4 transition ' + (expandidas().has(ceg.id) ? 'rotate-180' : '')"
                 ></svg>
                 <span class="sr-only">
@@ -126,11 +126,11 @@
               class="flex items-center gap-2 overflow-x-auto border-t border-border/60 px-4 py-2.5 no-scrollbar sm:flex-wrap sm:px-5"
             >
               <button type="button" (click)="editarCeg.set(ceg)" [class]="ACAO_CLS">
-                <svg [appIcon]="icons.Pencil" class="h-3.5 w-3.5"></svg>
+                <svg appIconeSolido="write" class="h-3.5 w-3.5"></svg>
                 editar
               </button>
               <button type="button" (click)="novidadesCeg.set(ceg)" [class]="ACAO_CLS">
-                <svg [appIcon]="icons.Megaphone" class="h-3.5 w-3.5"></svg>
+                <svg appIconeSolido="announcement" class="h-3.5 w-3.5"></svg>
                 novidades
                 @if (posts.daCeg(ceg.id).length > 0) {
                   <span class="text-[10px] font-bold text-muted-foreground">
@@ -138,20 +138,20 @@
                   </span>
                 }
               </button>
-              <button type="button" (click)="repassesCeg.set(ceg)" [class]="ACAO_CLS">
-                <svg [appIcon]="icons.BarChart3" class="h-3.5 w-3.5"></svg>
+              <button type="button" (click)="pagamentosCeg.set(ceg)" [class]="ACAO_CLS">
+                <svg appIconeSolido="chart-histogram-two" class="h-3.5 w-3.5"></svg>
                 pagamentos
-                @if (repassesPend(ceg.id) > 0) {
-                  <span class="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">
-                    {{ repassesPend(ceg.id) }}
+                @if (pagamentosPend(ceg.id) > 0) {
+                  <span class="rounded-pill bg-amber-500 px-1.5 text-[10px] font-bold text-white">
+                    {{ pagamentosPend(ceg.id) }}
                   </span>
                 }
               </button>
               <button type="button" (click)="verRepasses(ceg.id)" [class]="ACAO_CLS">
-                <svg [appIcon]="icons.Repeat2" class="h-3.5 w-3.5"></svg>
+                <svg appIconeSolido="exchange-four" class="h-3.5 w-3.5"></svg>
                 repasses
                 @if (repasseService.pendentesDaCeg(ceg.id) > 0) {
-                  <span class="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">
+                  <span class="rounded-pill bg-amber-500 px-1.5 text-[10px] font-bold text-white">
                     {{ repasseService.pendentesDaCeg(ceg.id) }}
                   </span>
                 }
@@ -177,9 +177,11 @@
               <app-ceg-detalhes
                 [id]="'detalhes-' + ceg.id"
                 [ceg]="ceg"
-                [repasses]="repassesDa(ceg.id)"
+                [pagamentos]="pagamentosDa(ceg.id)"
+                [joinerAberta]="joinerAberta()"
+                (joinerFechada)="joinerAberta.set(null)"
                 (abrirNovidades)="novidadesCeg.set(ceg)"
-                (abrirPagamentos)="repassesCeg.set(ceg)"
+                (abrirPagamentos)="pagamentosCeg.set(ceg)"
                 (abrirRepasses)="verRepasses(ceg.id)"
               />
             }
@@ -209,9 +211,10 @@
   [ceg]="novidadesCeg()"
   (closed)="novidadesCeg.set(null)"
 />
-<app-repasses-modal
-  [open]="!!repassesCeg()"
-  [ceg]="repassesCeg()"
-  [repasses]="repassesDoModal()"
-  (closed)="repassesCeg.set(null)"
+<app-pagamentos-modal
+  [open]="!!pagamentosCeg()"
+  [ceg]="pagamentosCeg()"
+  [pagamentos]="pagamentosDoModal()"
+  (verItens)="verItens($event.cegId, $event.joinerId)"
+  (closed)="pagamentosCeg.set(null)"
 />

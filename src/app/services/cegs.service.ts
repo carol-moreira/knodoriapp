@@ -1,5 +1,5 @@
 import { Injectable, computed, inject } from "@angular/core";
-import type { CegGOM, Repasse } from "@/components/gom/gerenciamento-cegs/cegs.model";
+import type { CegGOM, PagamentoJoiner } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { ApiService } from "./api.service";
 
 type DadosCeg = Pick<CegGOM, "nome" | "loja" | "moeda" | "prazo" | "status">;
@@ -18,8 +18,8 @@ export class CegsService {
   readonly recurso = this.api.recurso<CegGOM[]>("/api/cegs", [], { roles: ["GOM", "JOINER"] });
   readonly cegs = this.recurso.valor;
 
-  /** Pagamentos registrados pela equipe, por CEG. */
-  readonly recursoPagamentos = this.api.recurso<Record<string, Repasse[]>>(
+  /** Quanto cada joiner deve e já pagou, por CEG. */
+  readonly recursoPagamentos = this.api.recurso<Record<string, PagamentoJoiner[]>>(
     "/api/ceg-pagamentos",
     {},
     { roles: ["GOM"] },
@@ -51,11 +51,5 @@ export class CegsService {
   /** Edição pela equipe. Mudança de status avisa as joiners da CEG (no servidor). */
   editar(id: string, patch: Partial<DadosCeg>): Promise<void> {
     return this.api.patch(`/api/cegs/${id}`, patch);
-  }
-
-  registrarPagamento(id: string, valor: number, comprovante: File): Promise<void> {
-    return this.api.enviarArquivo(`/api/ceg-pagamentos/${id}/registrar`, comprovante, {
-      valor: String(valor),
-    });
   }
 }

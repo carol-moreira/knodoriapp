@@ -1,22 +1,10 @@
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
 import { Router } from "@angular/router";
-import {
-  Bell,
-  BellOff,
-  CheckCheck,
-  Hand,
-  Layers,
-  MessageCircle,
-  ShieldAlert,
-  Trash2,
-  TriangleAlert,
-  Truck,
-  Volume2,
-  VolumeX,
-  Wallet,
-  X,
-  type LucideIconData,
-} from "lucide-angular";
+
+import { IconeAnimadoComponent } from "@/shared/icone-animado/icone-animado.component";
+import { semEmojiFinal } from "@/lib/utils";
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import {
   CATEGORIA_DO_TIPO,
   FILTROS_NOTIFICACAO,
@@ -29,42 +17,52 @@ import {
 import { NotificacoesService } from "@/services/notificacoes.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+
 import { VisivelDirective } from "@/shared/visivel.directive";
 
 /** Itens por "página" da lista infinita. */
 const PAGINA = 15;
 
-const VISUAL_CATEGORIA: Record<CategoriaNotificacao, { icon: LucideIconData; cls: string }> = {
-  CLAIMS: { icon: Hand, cls: "bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300" },
-  PACOTES: { icon: Truck, cls: "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300" },
-  CEGS: {
-    icon: Layers,
-    cls: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
-  },
-  FINANCEIRO: {
-    icon: Wallet,
-    cls: "bg-lime-100 text-lime-700 dark:bg-lime-500/15 dark:text-lime-300",
-  },
-  GERAL: { icon: Bell, cls: "bg-muted text-muted-foreground" },
+const COR_CATEGORIA: Record<CategoriaNotificacao, string> = {
+  CLAIMS: "bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300",
+  PACOTES: "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
+  CEGS: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
+  FINANCEIRO: "bg-lime-100 text-lime-700 dark:bg-lime-500/15 dark:text-lime-300",
+  GERAL: "bg-muted text-muted-foreground",
 };
 
-/** Tipos com ícone próprio (alertas pedem atenção, mensagens e moderação não têm categoria). */
-const VISUAL_TIPO: Partial<Record<TipoNotificacao, { icon: LucideIconData; cls: string }>> = {
-  PACOTE_AGUARDANDO: {
-    icon: TriangleAlert,
-    cls: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
-  },
-  CONSOLIDACAO_PRAZO: {
-    icon: TriangleAlert,
-    cls: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
-  },
-  PRAZO_PAGAMENTO: {
-    icon: TriangleAlert,
-    cls: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
-  },
-  MENSAGEM: { icon: MessageCircle, cls: "bg-primary/10 text-primary" },
-  MODERACAO: { icon: ShieldAlert, cls: "bg-muted text-muted-foreground" },
+const COR_ALERTA = "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300";
+
+/** Tipos que fogem da cor da categoria (alertas pedem atenção). */
+const COR_TIPO: Partial<Record<TipoNotificacao, string>> = {
+  PACOTE_AGUARDANDO: COR_ALERTA,
+  CONSOLIDACAO_PRAZO: COR_ALERTA,
+  PRAZO_PAGAMENTO: COR_ALERTA,
+  MENSAGEM: "bg-primary/10 text-primary",
+};
+
+const ICONE_TIPO: Record<TipoNotificacao, IconeNome> = {
+  CLAIM_ABRE_EM_BREVE: "alarm-clock",
+  CLAIM_ABERTO: "five-five",
+  CLAIM_NOVO: "five-five",
+  CLAIM_DECIDIDO: "five-five",
+  CLAIM_ITEM: "gift",
+  REPASSE: "transfer",
+  PACOTE_NOVO: "box",
+  PACOTE_STATUS: "transporter",
+  PACOTE_AGUARDANDO: "caution",
+  CEG_STATUS: "airplane",
+  CEG_NOVIDADE: "announcement",
+  CONSOLIDACAO_PRAZO: "alarm-clock",
+  PEDIDO_NOVO: "shopping",
+  PEDIDO_STATUS: "shopping-bag",
+  COTACAO_FRETE: "wallet",
+  PRAZO_PAGAMENTO: "alarm-clock",
+  COMPROVANTE_ENVIADO: "bill",
+  PAGAMENTO_CONFIRMADO: "success",
+  COBRANCA: "wallet",
+  MENSAGEM: "message",
+  MODERACAO: "shield",
 };
 
 /**
@@ -74,7 +72,7 @@ const VISUAL_TIPO: Partial<Record<TipoNotificacao, { icon: LucideIconData; cls: 
  */
 @Component({
   selector: "app-central-notificacoes",
-  imports: [DialogComponent, IconDirective, VisivelDirective],
+  imports: [IconeAnimadoComponent, IconeSolidoDirective, DialogComponent, VisivelDirective],
   templateUrl: "./central-notificacoes.component.html",
   styleUrl: "./central-notificacoes.component.scss",
 })
@@ -85,9 +83,8 @@ export class CentralNotificacoesComponent {
   protected readonly notificacoes = inject(NotificacoesService);
   private readonly avisos = inject(AvisosService);
   private readonly router = inject(Router);
-
-  protected readonly icons = { BellOff, CheckCheck, Trash2, Volume2, VolumeX, X };
   protected readonly filtros = FILTROS_NOTIFICACAO;
+  protected readonly semEmojiFinal = semEmojiFinal;
 
   protected readonly filtro = signal<FiltroNotificacao>("TODAS");
   private readonly limite = signal(PAGINA);
@@ -134,8 +131,11 @@ export class CentralNotificacoesComponent {
     if (n.linkUrl) void this.router.navigateByUrl(n.linkUrl);
   }
 
-  protected visual(n: Notificacao): { icon: LucideIconData; cls: string } {
-    return VISUAL_TIPO[n.type] ?? VISUAL_CATEGORIA[CATEGORIA_DO_TIPO[n.type]];
+  protected visual(n: Notificacao): { icone: IconeNome; cls: string } {
+    return {
+      icone: ICONE_TIPO[n.type] ?? "remind",
+      cls: COR_TIPO[n.type] ?? COR_CATEGORIA[CATEGORIA_DO_TIPO[n.type]],
+    };
   }
 
   protected quando(n: Notificacao): string {

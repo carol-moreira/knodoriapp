@@ -1,9 +1,8 @@
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
-import { CheckCircle2, X } from "lucide-angular";
 import type { GlobalUser } from "@/lib/admin-types";
 import { UsuariosService } from "@/services/usuarios.service";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
 import { DIALOG_CONTENT_CLS, DIALOG_OVERLAY_CLS } from "../controle-usuarios.model";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
@@ -11,7 +10,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 /** Modal de edição de nome/e-mail do usuário. */
 @Component({
   selector: "app-edit-user-dialog",
-  imports: [LinkPerfilComponent, DialogComponent, IconDirective],
+  imports: [LinkPerfilComponent, DialogComponent, IconeSolidoDirective],
   templateUrl: "./edit-user-dialog.component.html",
   styleUrl: "./edit-user-dialog.component.scss",
 })
@@ -20,8 +19,6 @@ export class EditUserDialogComponent {
   readonly closed = output<void>();
 
   private readonly usuarios = inject(UsuariosService);
-
-  protected readonly icons = { CheckCircle2, X };
   protected readonly overlayCls = DIALOG_OVERLAY_CLS;
   protected readonly contentCls = DIALOG_CONTENT_CLS;
   protected readonly val = inputValue;

@@ -1,12 +1,11 @@
 import { Component, computed, inject, input, linkedSignal } from "@angular/core";
-import { MessageCircle } from "lucide-angular";
 import type { NovaMensagem } from "@/lib/mensagens-types";
 import { MensagensService } from "@/services/mensagens.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ChatThreadComponent } from "../chat-thread/chat-thread.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
@@ -17,7 +16,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
     EstadoListaComponent,
     AvatarComponent,
     LinkPerfilComponent,
-    IconDirective,
+    IconeSolidoDirective,
     ChatThreadComponent,
   ],
   templateUrl: "./joiner-mensagens.component.html",
@@ -33,8 +32,6 @@ export class JoinerMensagensComponent {
   private readonly pedidosService = inject(PedidosMercariService);
   private readonly avisos = inject(AvisosService);
   protected readonly mensagensService = inject(MensagensService);
-
-  protected readonly icons = { MessageCircle };
 
   protected readonly conversas = this.mensagensService.conversas;
   protected readonly escolhidaId = linkedSignal<string | null>(() => this.com() ?? null);

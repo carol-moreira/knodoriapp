@@ -4,17 +4,15 @@
   <app-onboarding-screen />
 } @else if (!auth.user()?.temSenha) {
   <!-- Contas que só entraram com o Google: a mesma conta passa a entrar por e-mail + senha -->
-  <div class="flex min-h-dvh items-center justify-center bg-background px-4 py-12">
-    <div class="w-full max-w-md">
-      <div class="mb-8 text-center">
-        <h1 class="text-2xl font-bold tracking-tight">crie sua senha</h1>
+  <div class="flex min-h-dvh items-center justify-center bg-background px-6 py-12">
+    <div class="w-full max-w-sm">
+      <div class="mb-8">
+        <h1 class="text-3xl font-bold tracking-tight">crie sua senha</h1>
         <p class="mt-2 text-sm text-muted-foreground">
           assim você entra pelo google ou com {{ auth.user()?.email }} e a senha.
         </p>
       </div>
-      <div class="cozy-card p-6">
-        <app-senha-form />
-      </div>
+      <app-senha-form />
       <button
         type="button"
         (click)="sair()"

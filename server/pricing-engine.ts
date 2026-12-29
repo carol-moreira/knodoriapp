@@ -51,7 +51,7 @@ const TAXAS_CARTAO = [
 
 export const PricingInputSchema = z.object({
   valorJpy: z
-    .number({ invalid_type_error: "valorJpy deve ser número" })
+    .number({ error: "valorJpy deve ser número" })
     .int("valorJpy deve ser inteiro")
     .positive("valorJpy deve ser positivo")
     .max(9_999_999, "valorJpy excessivamente alto"),

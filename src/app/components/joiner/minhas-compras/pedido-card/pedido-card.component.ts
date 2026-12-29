@@ -1,19 +1,7 @@
 import { Component, computed, inject, input, output, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import {
-  AlertCircle,
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  Home,
-  Images,
-  MessageCircle,
-  PackageCheck,
-  Receipt,
-  Truck,
-  ZoomIn,
-} from "lucide-angular";
-import { IconDirective } from "@/shared/icon.directive";
+import { COMPROVANTE_ENVIADO } from "@/lib/sucesso";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { RepassesService } from "@/services/repasses.service";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
@@ -37,8 +25,8 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 @Component({
   selector: "app-pedido-card",
   imports: [
+    IconeSolidoDirective,
     LinkPerfilComponent,
-    IconDirective,
     ImageLightboxComponent,
     RouterLink,
     ComprovanteChipComponent,
@@ -52,20 +40,6 @@ export class PedidoCardComponent {
   readonly envioEtapa = input<string | null>(null);
   readonly solicitarRepasse = output<void>();
   readonly solicitarEnvio = output<void>();
-
-  protected readonly icons = {
-    AlertCircle,
-    ChevronDown,
-    ChevronUp,
-    ExternalLink,
-    Home,
-    Images,
-    MessageCircle,
-    PackageCheck,
-    Receipt,
-    Truck,
-    ZoomIn,
-  };
   protected readonly steps = STEPS;
   protected readonly ITEM_LABELS = ITEM_LABELS;
   protected readonly STATUS_BADGE = STATUS_BADGE;
@@ -86,7 +60,8 @@ export class PedidoCardComponent {
       mensagem: `${this.resumoItens()} — faça o pix para a GOM e anexe o comprovante.`,
       valor: p.valorBrl,
     });
-    if (r?.arquivo) await this.avisos.tentar(this.fila.enviarComprovante(p.id, r.arquivo));
+    if (r?.arquivo)
+      await this.avisos.tentar(this.fila.enviarComprovante(p.id, r.arquivo), COMPROVANTE_ENVIADO);
   }
 
   /** Frete internacional + taxas da caixa. */
@@ -98,7 +73,10 @@ export class PedidoCardComponent {
       valor: p.cobrancaCaixa,
     });
     if (r?.arquivo) {
-      await this.avisos.tentar(this.fila.enviarComprovanteCaixa(p.cegId, r.arquivo));
+      await this.avisos.tentar(
+        this.fila.enviarComprovanteCaixa(p.cegId, r.arquivo),
+        COMPROVANTE_ENVIADO,
+      );
     }
   }
   /** Repasse aguardando confirmação da GOM para este pedido. */
@@ -140,7 +118,7 @@ export class PedidoCardComponent {
   // ── StepBar ──────────────────────────────────────────────────────────────
   protected stepCircleClass(i: number): string {
     const current = this.currentStep();
-    return `grid h-6 w-6 place-items-center rounded-full border-2 transition-all ${
+    return `grid h-6 w-6 place-items-center rounded-circulo border-2 transition-all ${
       i < current
         ? "border-primary bg-primary"
         : i === current

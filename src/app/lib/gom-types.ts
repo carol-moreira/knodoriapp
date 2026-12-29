@@ -1,3 +1,5 @@
+import type { IconeNome } from "../shared/icone-solido/icones.gerado";
+
 /**
  * Tipos canônicos da visão GOM.
  * Usados pelos 4 componentes do painel e derivados direto do que a API retornará.
@@ -157,12 +159,12 @@ export interface ConfigTaxasGOM {
 export type ItemKey =
   "photocard" | "postcard" | "adesivo" | "pequeno" | "pelucia_pequena" | "album" | "grande";
 
-export const ITEM_META: Record<ItemKey, { label: string; emoji: string }> = {
-  photocard: { label: "photocard", emoji: "🃏" },
-  postcard: { label: "postcard", emoji: "📮" },
-  adesivo: { label: "adesivo (cartela)", emoji: "✨" },
-  pequeno: { label: "item peq. (outros merchs)", emoji: "📦" },
-  pelucia_pequena: { label: "pelúcia pequena", emoji: "🧸" },
-  album: { label: "álbum", emoji: "💿" },
-  grande: { label: "item grande (>15cm)", emoji: "🎁" },
+export const ITEM_META: Record<ItemKey, { label: string; icone: IconeNome }> = {
+  photocard: { label: "photocard", icone: "poker" },
+  postcard: { label: "postcard", icone: "mail" },
+  adesivo: { label: "adesivo (cartela)", icone: "stickers" },
+  pequeno: { label: "item peq. (outros merchs)", icone: "box" },
+  pelucia_pequena: { label: "pelúcia pequena", icone: "bear" },
+  album: { label: "álbum", icone: "music-cd" },
+  grande: { label: "item grande (>15cm)", icone: "gift" },
 };

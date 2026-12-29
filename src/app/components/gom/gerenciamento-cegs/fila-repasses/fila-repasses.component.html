@@ -3,7 +3,7 @@
   <div class="flex flex-wrap items-end justify-between gap-3">
     <div>
       <h2 class="flex items-center gap-2 text-lg font-bold tracking-tight">
-        <svg [appIcon]="icons.Repeat2" class="h-5 w-5 text-primary"></svg>
+        <svg appIconeSolido="exchange-four" class="h-5 w-5 text-primary"></svg>
         fila de repasses
       </h2>
       <p class="mt-0.5 text-sm text-muted-foreground">
@@ -58,7 +58,7 @@
   <!-- Tabela -->
   @if (linhas().length === 0) {
     <div class="cozy-card flex flex-col items-center gap-2 py-12 text-center">
-      <svg [appIcon]="icons.Repeat2" class="h-8 w-8 text-muted-foreground/40"></svg>
+      <svg appIconeSolido="exchange-four" class="h-8 w-8 text-muted-foreground/40"></svg>
       <p class="text-sm text-muted-foreground">nenhuma solicitação de repasse aqui.</p>
     </div>
   } @else {
@@ -81,7 +81,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
               <span class="font-medium"><app-link-perfil [username]="s.remetente.username" /></span>
-              <svg [appIcon]="icons.ArrowRight" class="h-3 w-3 text-muted-foreground"></svg>
+              <svg appIconeSolido="right-two" class="h-3 w-3 text-muted-foreground"></svg>
               <span class="font-medium"
                 ><app-link-perfil [username]="s.destinatario.username"
               /></span>
@@ -105,7 +105,7 @@
                       [disabled]="enviando()"
                       class="flex h-9 items-center gap-1 rounded-pill bg-lime-600 px-3 text-xs font-bold text-white"
                     >
-                      <svg [appIcon]="icons.CheckCircle2" class="h-3.5 w-3.5"></svg>
+                      <svg appIconeSolido="check-one" class="h-3.5 w-3.5"></svg>
                       confirmar
                     </button>
                     <button
@@ -180,7 +180,7 @@
                     <span class="font-medium"
                       ><app-link-perfil [username]="s.remetente.username"
                     /></span>
-                    <svg [appIcon]="icons.ArrowRight" class="h-3 w-3 text-muted-foreground"></svg>
+                    <svg appIconeSolido="right-two" class="h-3 w-3 text-muted-foreground"></svg>
                     <span class="font-medium"
                       ><app-link-perfil [username]="s.destinatario.username"
                     /></span>
@@ -199,7 +199,11 @@
                     {{ STATUS_META[s.status].label }}
                   </span>
                   @if (s.status === "PENDENTE") {
-                    <p class="mt-1 text-[10px] text-muted-foreground">pagamento ✓ remetente</p>
+                    <p class="mt-1 text-[10px] text-muted-foreground">
+                      pagamento
+                      <svg appIconeSolido="check-one" class="inline h-3 w-3 align-[-1px]"></svg>
+                      remetente
+                    </p>
                   } @else if (s.dataConfirmacao) {
                     <p class="mt-1 text-[10px] text-muted-foreground">
                       em {{ fmtDate(s.dataConfirmacao) }}
@@ -219,7 +223,7 @@
                           [disabled]="enviando()"
                           class="flex items-center gap-1 rounded-pill bg-lime-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-lime-700"
                         >
-                          <svg [appIcon]="icons.CheckCircle2" class="h-3 w-3"></svg>
+                          <svg appIconeSolido="check-one" class="h-3 w-3"></svg>
                           sim, confirmar
                         </button>
                         <button

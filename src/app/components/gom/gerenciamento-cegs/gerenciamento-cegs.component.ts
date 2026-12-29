@@ -1,17 +1,5 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from "@angular/core";
-import {
-  BarChart3,
-  ChevronDown,
-  Clock,
-  Layers,
-  Megaphone,
-  Package,
-  Pencil,
-  Plus,
-  Repeat2,
-  Users,
-} from "lucide-angular";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { CegPostsService } from "@/services/ceg-posts.service";
 import { CegsService } from "@/services/cegs.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -25,7 +13,7 @@ import {
   fmtDate,
   type CegGOM,
   type CegStatus,
-  type Repasse,
+  type PagamentoJoiner,
 } from "./cegs.model";
 import { CegDetalhesComponent } from "./ceg-detalhes/ceg-detalhes.component";
 import { EditarCegModalComponent } from "./editar-ceg-modal/editar-ceg-modal.component";
@@ -35,15 +23,15 @@ import {
   FilaRepassesComponent,
   type FiltroRepasseCeg,
 } from "./fila-repasses/fila-repasses.component";
-import { RepassesModalComponent } from "./repasses-modal/repasses-modal.component";
+import { PagamentosModalComponent } from "./pagamentos-modal/pagamentos-modal.component";
 
 @Component({
   selector: "app-gerenciamento-cegs",
   imports: [
     EstadoListaComponent,
-    IconDirective,
+    IconeSolidoDirective,
     CriarCegModalComponent,
-    RepassesModalComponent,
+    PagamentosModalComponent,
     FilaRepassesComponent,
     NovidadesModalComponent,
     CegDetalhesComponent,
@@ -58,19 +46,6 @@ export class GerenciamentoCegsComponent {
 
   protected readonly posts = inject(CegPostsService);
   protected readonly claims = inject(ClaimsService);
-
-  protected readonly icons = {
-    BarChart3,
-    ChevronDown,
-    Clock,
-    Layers,
-    Megaphone,
-    Package,
-    Pencil,
-    Plus,
-    Repeat2,
-    Users,
-  };
   protected readonly filtros = FILTROS;
   protected readonly STATUS_META = CEG_STATUS_META;
   protected readonly steps = Object.keys(CEG_STATUS_META) as CegStatus[];
@@ -81,10 +56,12 @@ export class GerenciamentoCegsComponent {
 
   protected readonly cegsService = inject(CegsService);
   protected readonly cegs = this.cegsService.cegs;
-  protected readonly repasses = this.cegsService.pagamentos;
+  protected readonly pagamentos = this.cegsService.pagamentos;
   protected readonly filtro = signal<CegStatus | "TODAS">("TODAS");
   protected readonly criarOpen = signal(false);
-  protected readonly repassesCeg = signal<CegGOM | null>(null);
+  protected readonly pagamentosCeg = signal<CegGOM | null>(null);
+  /** Joiner aberta no painel de claims a partir dos pagamentos. */
+  protected readonly joinerAberta = signal<{ cegId: string; joinerId: string } | null>(null);
   protected readonly novidadesCeg = signal<CegGOM | null>(null);
   protected readonly editarCeg = signal<CegGOM | null>(null);
   protected readonly filaCeg = signal<FiltroRepasseCeg>("TODAS");
@@ -97,9 +74,9 @@ export class GerenciamentoCegsComponent {
     return filtro === "TODAS" ? this.cegs() : this.cegs().filter((c) => c.status === filtro);
   });
 
-  protected readonly repassesDoModal = computed(() => {
-    const ceg = this.repassesCeg();
-    return ceg ? (this.repasses()[ceg.id] ?? []) : [];
+  protected readonly pagamentosDoModal = computed(() => {
+    const ceg = this.pagamentosCeg();
+    return ceg ? (this.pagamentos()[ceg.id] ?? []) : [];
   });
 
   protected filtroClass(value: CegStatus | "TODAS"): string {
@@ -111,12 +88,19 @@ export class GerenciamentoCegsComponent {
   }
 
   /** Pagamentos da CEG (nem toda CEG tem). */
-  protected repassesDa(cegId: string): Repasse[] {
-    return this.repasses()[cegId] ?? [];
+  protected pagamentosDa(cegId: string): PagamentoJoiner[] {
+    return this.pagamentos()[cegId] ?? [];
   }
 
-  protected repassesPend(cegId: string): number {
-    return (this.repasses()[cegId] ?? []).filter((r) => r.status !== "PAGO").length;
+  protected pagamentosPend(cegId: string): number {
+    return (this.pagamentos()[cegId] ?? []).filter((r) => r.status !== "PAGO").length;
+  }
+
+  /** Abre os claims da joiner, onde cada item é marcado como pago. */
+  protected verItens(cegId: string, joinerId: string): void {
+    this.pagamentosCeg.set(null);
+    this.expandidas.update((prev) => new Set(prev).add(cegId));
+    this.joinerAberta.set({ cegId, joinerId });
   }
 
   /** Abre a fila de repasses filtrada pela CEG. */
@@ -137,7 +121,7 @@ export class GerenciamentoCegsComponent {
   }
 
   protected stepClass(ceg: CegGOM, s: CegStatus): string {
-    return `h-1.5 flex-1 rounded-full transition-all ${
+    return `h-1.5 flex-1 rounded-pill transition-all ${
       CEG_STATUS_META[s].step <= CEG_STATUS_META[ceg.status].step ? "bg-primary" : "bg-muted"
     }`;
   }

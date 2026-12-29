@@ -1,9 +1,8 @@
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
-import { X } from "lucide-angular";
 import { erroDe } from "@/services/api.service";
 import { CegsService } from "@/services/cegs.service";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
 import {
   CEG_STATUS_META,
@@ -18,7 +17,7 @@ import {
 /** GOM edita os dados gerais da CEG (nome, loja, moeda, prazo e status). */
 @Component({
   selector: "app-editar-ceg-modal",
-  imports: [DialogComponent, IconDirective],
+  imports: [DialogComponent, IconeSolidoDirective],
   templateUrl: "./editar-ceg-modal.component.html",
   styleUrl: "./editar-ceg-modal.component.scss",
 })
@@ -28,8 +27,6 @@ export class EditarCegModalComponent {
   readonly closed = output<void>();
 
   private readonly cegs = inject(CegsService);
-
-  protected readonly icons = { X };
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly moedas = MOEDAS;
   protected readonly STATUS_META = CEG_STATUS_META;

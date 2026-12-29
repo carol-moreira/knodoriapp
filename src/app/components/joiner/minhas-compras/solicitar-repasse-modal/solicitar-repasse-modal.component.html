@@ -7,7 +7,7 @@
   <div class="flex items-center justify-between border-b border-border/60 px-6 py-4">
     <div class="flex items-center gap-2.5">
       <div class="grid h-8 w-8 place-items-center rounded-xl bg-primary/10">
-        <svg [appIcon]="icons.PackageCheck" class="h-4 w-4 text-primary"></svg>
+        <svg appIconeSolido="inbox-success-r" class="h-4 w-4 text-primary"></svg>
       </div>
       <div>
         <h2 class="text-sm font-bold">solicitar repasse</h2>
@@ -20,7 +20,7 @@
       (click)="onOpenChange(false)"
       class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted"
     >
-      <svg [appIcon]="icons.X" class="h-4 w-4"></svg>
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
     </button>
   </div>
 
@@ -31,7 +31,7 @@
       <select
         id="repasse-ceg"
         (change)="onCegChange($event)"
-        [disabled]="sending() || sent()"
+        [disabled]="sending()"
         [class]="INPUT_CLS"
       >
         <option value="" [selected]="!cegId()" disabled>selecione a CEG</option>
@@ -47,7 +47,7 @@
       <select
         id="repasse-item"
         (change)="pedidoId.set(val($event))"
-        [disabled]="!cegId() || sending() || sent()"
+        [disabled]="!cegId() || sending()"
         [class]="INPUT_CLS + ' disabled:opacity-60'"
       >
         <option value="" [selected]="!pedidoId()" disabled>
@@ -81,13 +81,13 @@
         [value]="username()"
         (input)="username.set(val($event))"
         autocapitalize="none"
-        [disabled]="sending() || sent()"
+        [disabled]="sending()"
         placeholder="ex: @bunbun"
         [class]="INPUT_CLS"
       />
       @if (destinatario(); as d) {
         <p class="flex items-center gap-1.5 text-[11px] font-medium text-lime-700">
-          <svg [appIcon]="icons.UserCheck" class="h-3.5 w-3.5"></svg>
+          <svg appIconeSolido="people-safe" class="h-3.5 w-3.5"></svg>
           {{ d.nome }} · <app-link-perfil [username]="d.username" />
         </p>
       } @else if (naoEncontrada()) {
@@ -105,7 +105,7 @@
         type="checkbox"
         [checked]="pagamentoOk()"
         (change)="pagamentoOk.set($any($event.target).checked)"
-        [disabled]="sending() || sent()"
+        [disabled]="sending()"
         class="mt-0.5 h-4 w-4 shrink-0 accent-primary"
       />
       <span class="text-xs text-muted-foreground">
@@ -126,10 +126,10 @@
       <button
         type="button"
         (click)="anexarComprovante()"
-        [disabled]="sending() || sent()"
+        [disabled]="sending()"
         class="flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-primary/50 text-xs font-semibold text-primary transition hover:bg-primary/5 disabled:opacity-50"
       >
-        <svg [appIcon]="icons.Receipt" class="h-3.5 w-3.5"></svg>
+        <svg appIconeSolido="bill" class="h-3.5 w-3.5"></svg>
         {{ comprovante() ? "trocar comprovante" : "anexar comprovante" }}
       </button>
     </div>
@@ -141,7 +141,7 @@
         [value]="obs()"
         (input)="obs.set(val($event))"
         rows="2"
-        [disabled]="sending() || sent()"
+        [disabled]="sending()"
         placeholder="ex: já combinamos o PIX entre a gente…"
         [class]="INPUT_CLS + ' resize-none disabled:opacity-60'"
       ></textarea>
@@ -149,7 +149,7 @@
 
     @if (erro()) {
       <p class="flex items-center gap-1.5 text-xs font-medium text-destructive">
-        <svg [appIcon]="icons.AlertCircle" class="h-3.5 w-3.5"></svg>
+        <svg appIconeSolido="attention" class="h-3.5 w-3.5"></svg>
         {{ erro() }}
       </p>
     }
@@ -173,12 +173,10 @@
         [disabled]="!podeEnviar()"
         class="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
       >
-        @if (sent()) {
-          <svg [appIcon]="icons.CheckCircle2" class="h-4 w-4"></svg> solicitado!
-        } @else if (sending()) {
+        @if (sending()) {
           enviando…
         } @else {
-          <svg [appIcon]="icons.Send" class="h-4 w-4"></svg> solicitar repasse
+          <svg appIconeSolido="navigation" class="h-4 w-4"></svg> solicitar repasse
         }
       </button>
     </div>

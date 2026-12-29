@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from "@angular/core";
+import { SUCESSO_PEDIDO } from "@/lib/sucesso";
 import { CaixasMercariComponent } from "@/components/gom/fila-mercari/caixas-mercari/caixas-mercari.component";
 import {
   ConfirmarCompraModalComponent,
@@ -9,7 +10,7 @@ import {
   type StatusChange,
 } from "@/components/gom/fila-mercari/fila-mercari.component";
 import { ImageLightboxComponent } from "@/components/joiner/minhas-compras/image-lightbox/image-lightbox.component";
-import type { SolicitacaoGOM } from "@/lib/gom-types";
+import { etapaMercari, type SolicitacaoGOM } from "@/lib/gom-types";
 import { CegsService } from "@/services/cegs.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -64,7 +65,12 @@ export class GomFilaPage {
       this.confirmandoId.set(id);
       return;
     }
-    await this.avisos.tentar(this.pedidos.alterarStatus(id, novoStatus, comprovante));
+    // Voltar uma etapa é correção: não comemora
+    const avancou = etapaMercari(novoStatus) > etapaMercari(atual.status);
+    await this.avisos.tentar(
+      this.pedidos.alterarStatus(id, novoStatus, comprovante),
+      avancou ? SUCESSO_PEDIDO[novoStatus] : undefined,
+    );
   }
 
   protected async handleConfirmarCompra({ id, proofs, cegId }: ConfirmarCompra): Promise<void> {
@@ -74,6 +80,7 @@ export class GomFilaPage {
     // O comprovante sobe antes da compra: se ela falhar, a nova tentativa não o envia de novo
     const ok = await this.avisos.tentar(
       this.pedidos.confirmarCompra(id, proofs, cegId, comprovante),
+      SUCESSO_PEDIDO.COMPRADO,
     );
     this.enviando.set(false);
     if (ok) this.fecharCompra();
