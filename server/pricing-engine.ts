@@ -29,6 +29,14 @@ export const CONFIG_TAXAS_DEFAULT: ConfigTaxasGOM = {
   },
 };
 
+/**
+ * A partir de quantas peças do mesmo tipo, no mesmo anúncio, elas contam como um set: o acréscimo
+ * do tipo é cobrado uma vez só. Tipo fora daqui é cobrado por unidade.
+ */
+export const MINIMO_PARA_SET: Partial<Record<ItemKey, number>> = { photocard: 2 };
+
+const contaComoSet = (key: ItemKey, qtd: number) => qtd >= (MINIMO_PARA_SET[key] ?? Infinity);
+
 // ---------------------------------------------------------------------------
 // Tabela de taxas de cartão — NUNCA exposta ao client
 // Indexada pelo número de parcelas (1x a 7x).
@@ -100,11 +108,11 @@ function pricingEngine(
 
   // ── Etapa 5: Markup por item ───────────────────────────────────────────────
   // Cada markup unitário é convertido para centavos ANTES de multiplicar pela
-  // quantidade. Evita: R$ 2.50 × 3 = 7.499999… em float.
+  // quantidade. Evita: R$ 2.50 × 3 = 7.499999… em float. Um set conta como uma unidade.
   const markupCents = (Object.entries(itens) as [ItemKey, number][]).reduce((acc, [key, qty]) => {
     if (!qty || qty <= 0) return acc;
     const unitCents = Math.round((config.markupItens[key] ?? 0) * 100);
-    return acc + unitCents * qty; // unitCents × inteiro = inteiro
+    return acc + unitCents * (contaComoSet(key, qty) ? 1 : qty); // inteiro × inteiro
   }, 0);
 
   // ── Etapa 6: Preço final à vista (PIX) ────────────────────────────────────
@@ -114,6 +122,9 @@ function pricingEngine(
     baseJpy: valorJpy,
     baseCents,
     installments: buildInstallments(baseCents),
+    sets: (Object.entries(itens) as [ItemKey, number][])
+      .filter(([key, qtd]) => contaComoSet(key, qtd))
+      .map(([key]) => key),
   };
 }
 

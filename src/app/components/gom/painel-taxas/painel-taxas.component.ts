@@ -10,17 +10,20 @@ import { inputValue } from "@/shared/dom";
 // ---------------------------------------------------------------------------
 // Fórmula de conversão (espelhada do SimuladorCotacao)
 // BRL = ((JPY + acrescimoBaseJpy) * fatorIdrJpy * taxaIdrBrl) * (1 + spreadWise/100) + markup
+// Um set (minimoParaSet, enviado pelo servidor) paga o markup do tipo uma vez só.
 // ---------------------------------------------------------------------------
 
 function calcularValorBrl(
   valorJpy: number,
   config: ConfigTaxasGOM,
   itens: Partial<Record<ItemKey, number>> = {},
+  minimoParaSet: Partial<Record<ItemKey, number>> = {},
 ): number {
   const base = (valorJpy + config.acrescimoBaseJpy) * config.fatorIdrJpy * config.taxaIdrBrl;
   const comSpread = base * (1 + config.spreadWise / 100);
   const markupTotal = (Object.entries(itens) as [ItemKey, number][]).reduce(
-    (sum, [k, q]) => sum + (config.markupItens[k] ?? 0) * q,
+    (sum, [k, q]) =>
+      sum + (config.markupItens[k] ?? 0) * (q >= (minimoParaSet[k] ?? Infinity) ? 1 : q),
     0,
   );
   return comSpread + markupTotal;
@@ -97,7 +100,11 @@ export class PainelTaxasComponent {
   /** Taxas salvas e as padrão, para "restaurar". Só a equipe da comunidade recebe. */
   protected readonly taxas = this.api.recurso(
     "/api/comunidade/taxas",
-    { config: ZERADAS, padrao: ZERADAS },
+    {
+      config: ZERADAS,
+      padrao: ZERADAS,
+      minimoParaSet: {} as Partial<Record<ItemKey, number>>,
+    },
     { roles: ["GOM"] },
   );
   protected readonly cambioFields = CAMBIO_FIELDS;
@@ -110,7 +117,7 @@ export class PainelTaxasComponent {
   protected readonly saved = signal(false);
 
   protected readonly preview = computed(() =>
-    calcularValorBrl(3000, this.form(), { photocard: 1 }),
+    calcularValorBrl(3000, this.form(), { photocard: 1 }, this.taxas.valor().minimoParaSet),
   );
 
   protected brl(v: number): string {

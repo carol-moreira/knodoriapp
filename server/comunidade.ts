@@ -12,7 +12,7 @@ import {
 } from "../src/app/lib/gom-types";
 import { auditar, autoria, avatarSql, novoId } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
-import { CONFIG_TAXAS_DEFAULT } from "./pricing-engine";
+import { CONFIG_TAXAS_DEFAULT, MINIMO_PARA_SET } from "./pricing-engine";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 /** Débito em aberto há mais que isso deixa a joiner "inadimplente". */
@@ -362,6 +362,7 @@ async function verTaxas({ db, user }: Ctx) {
   return json({
     config: await taxasDaComunidade(db, comunidadeDaSessao(user)),
     padrao: CONFIG_TAXAS_DEFAULT,
+    minimoParaSet: MINIMO_PARA_SET,
   });
 }
 

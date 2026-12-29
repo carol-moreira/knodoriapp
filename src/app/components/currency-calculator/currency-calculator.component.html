@@ -96,7 +96,12 @@
         <div class="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
           @for (entry of itemEntries; track entry[0]; let index = $index) {
             <div [class]="itemRowClass(entry[0], index)">
-              <span [class]="itemLabelClass(entry[0])">{{ entry[1] }}</span>
+              <div class="min-w-0">
+                <span [class]="itemLabelClass(entry[0])">{{ entry[1] }}</span>
+                @if (sets().includes(entry[0])) {
+                  <p class="text-[11px] text-muted-foreground">conta como set</p>
+                }
+              </div>
 
               <div
                 class="flex items-center gap-3 bg-background rounded-xl border border-border p-1 shadow-sm"
