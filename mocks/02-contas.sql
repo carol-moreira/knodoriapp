@@ -78,3 +78,6 @@ INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES
 INSERT OR IGNORE INTO comunidade_membros
  (id, comunidade_id, email, nome, username, papel, status, adicionado_por_id) VALUES
  ('adm_duda', 'com_01', 'duda@knodori.app', 'Duda Lima', '@dudalima', 'ADMIN', 'CONVIDADO', 'usr_gom_01');
+
+-- Contas de teste entram sem o tutorial abrir sozinho (para ver a abertura, crie uma conta nova)
+INSERT OR IGNORE INTO tutoriais (user_id, role) SELECT id, role FROM users WHERE onboarding_ok = 1;

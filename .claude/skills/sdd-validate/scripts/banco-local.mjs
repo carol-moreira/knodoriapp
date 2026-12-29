@@ -222,6 +222,26 @@ async function contas() {
     igual((await c.gom.get("/api/comunidade/joiners")).length, 5, "joiners na comunidade");
     igual((await c.j1.get("/api/minhas-comunidades")).length, 1, "comunidades da joiner");
   });
+  await passo("tutorial: progresso por conta e role", async () => {
+    const ver = async (conta) => (await conta.get("/api/auth/me")).user.tutorial;
+    const gravar = (conta, corpo, esperado) =>
+      conta.api("PUT", "/api/auth/tutorial", corpo, esperado);
+    exigir((await ver(c.j1)) === undefined, "conta nova já veio com o tutorial visto");
+    await gravar(c.j1, { role: "JOINER", vistos: [], passo: "inicio" });
+    await gravar(c.j1, { role: "JOINER", vistos: ["inicio"], passo: "vitrine" });
+    await gravar(c.j1, { role: "JOINER", vistos: ["pagar", "inicio"] });
+    const t = await ver(c.j1);
+    igual(t.vistos.sort().join(), "inicio,pagar", "assuntos vistos somados");
+    igual(t.passo, "vitrine", "assunto avulso mexeu no ponto de parada");
+    await gravar(c.j1, { role: "JOINER", vistos: [], passo: null });
+    igual((await ver(c.j1)).passo, null, "tutorial concluído");
+    await gravar(c.j1, { role: "GOM", vistos: [], passo: null }, 409);
+    await gravar(c.j1, { role: "JOINER", vistos: ["inventado"] }, 400);
+    await gravar(c.j1, { role: "JOINER", vistos: [], passo: "fila" }, 400);
+    exigir((await ver(c.j2)) === undefined, "o progresso vazou para outra conta");
+    exigir((await ver(c.gom)) === undefined, "quem virou GOM não vai ver o tutorial de GOM");
+    igual((await c.j1.get("/api/auth/dados")).tutorial?.length, 1, "tutorial na cópia dos dados");
+  });
 }
 
 async function claims() {

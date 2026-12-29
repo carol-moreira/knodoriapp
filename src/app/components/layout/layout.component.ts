@@ -15,6 +15,7 @@ import { EnviosService } from "@/services/envios.service";
 import { MensagensService } from "@/services/mensagens.service";
 import { ModeracaoService } from "@/services/moderacao.service";
 import { NotificacoesService } from "@/services/notificacoes.service";
+import { TutorialService } from "@/services/tutorial.service";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
@@ -119,6 +120,7 @@ export class LayoutComponent {
 
   protected readonly notificacoes = inject(NotificacoesService);
   protected readonly mensagens = inject(MensagensService);
+  protected readonly tutorial = inject(TutorialService);
   private readonly claims = inject(ClaimsService);
   private readonly moderacao = inject(ModeracaoService);
   private readonly envios = inject(EnviosService);

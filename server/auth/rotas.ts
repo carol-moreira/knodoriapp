@@ -11,6 +11,7 @@
  *   POST  /api/auth/senha/esqueci   ·  POST /api/auth/senha/redefinir  (recuperacao.ts)
  *   POST  /api/auth/aceite  ·  GET /api/auth/dados  ·  GET /api/auth/exclusao  ·  POST /api/auth/excluir
  *                                                                (../privacidade.ts)
+ *   PUT   /api/auth/tutorial         { role, vistos, passo? }     (../tutorial.ts)
  *   GET   /api/auth/google  ·  GET /api/auth/google/callback
  */
 
@@ -30,6 +31,7 @@ import {
   situacaoExclusao,
   versaoAtual,
 } from "../privacidade";
+import { salvarTutorial } from "../tutorial";
 import { esqueciSenha, redefinirSenha } from "./recuperacao";
 import { LIMITES, bloqueado, contar, tentar, zerar } from "./limite";
 import { cookieApagado, criarSessao, encerrarSessao, lerSessao, type SessaoAtual } from "./sessao";
@@ -464,6 +466,8 @@ export async function rotasAuth(
     case "POST /api/auth/aceite":
       await aceitar(request, env, sessao);
       return respostaDaConta(env, sessao.user.id);
+    case "PUT /api/auth/tutorial":
+      return salvarTutorial(request, env, sessao);
     case "GET /api/auth/dados":
       return exportarDados(env, sessao);
     case "GET /api/auth/exclusao":

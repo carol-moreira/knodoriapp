@@ -44,6 +44,7 @@
               @for (item of navDesktop(); track item.to) {
                 <a
                   [routerLink]="item.to"
+                  [attr.data-tutorial]="'nav:' + item.to"
                   [attr.aria-current]="isActive(item) ? 'page' : null"
                   [class]="navItemClass(isActive(item))"
                 >
@@ -61,6 +62,7 @@
               @if (navDesktopMais().length > 0) {
                 <button
                   type="button"
+                  data-tutorial="nav:mais"
                   [cdkMenuTriggerFor]="navMaisMenu"
                   [cdkMenuPosition]="navMaisPosition"
                   aria-label="mais páginas"
@@ -139,6 +141,7 @@
             @if (mensagensRota(); as rota) {
               <a
                 [routerLink]="rota"
+                data-tutorial="topo:mensagens"
                 aria-label="mensagens"
                 title="mensagens"
                 [class]="
@@ -162,6 +165,7 @@
             <!-- Notificações (central: bottom sheet no celular, painel no desktop) -->
             <button
               type="button"
+              data-tutorial="topo:avisos"
               (click)="notifOpen.set(!notifOpen())"
               [attr.aria-expanded]="notifOpen()"
               [attr.aria-label]="
@@ -194,6 +198,7 @@
             <div class="shrink-0">
               <button
                 type="button"
+                data-tutorial="topo:perfil"
                 aria-label="menu do perfil"
                 class="grid h-10 w-10 place-items-center rounded-xl outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-primary"
                 [cdkMenuTriggerFor]="profileMenu"
@@ -231,6 +236,17 @@
                     <svg appIconeSolido="people" class="h-4 w-4 text-muted-foreground"></svg>
                     meu perfil
                   </a>
+                  @if (tutorial.interrompido()) {
+                    <button
+                      type="button"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="tutorial.retomar()"
+                      class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium outline-none transition hover:bg-muted"
+                    >
+                      <svg appIconeSolido="navigation" class="h-4 w-4 text-muted-foreground"></svg>
+                      continuar tutorial
+                    </button>
+                  }
 
                   <div role="separator" class="my-1 h-px bg-border/60"></div>
 
@@ -278,6 +294,7 @@
           @for (item of navBarra(); track item.to) {
             <a
               [routerLink]="item.to"
+              [attr.data-tutorial]="'nav:' + item.to"
               [attr.aria-current]="isActive(item) ? 'page' : null"
               [class]="
                 'flex min-w-0 flex-col items-center gap-0.5 py-2 text-[10px] font-medium transition ' +
@@ -305,6 +322,7 @@
           @if (navMais().length > 0) {
             <button
               type="button"
+              data-tutorial="nav:mais"
               (click)="maisOpen.set(true)"
               [attr.aria-expanded]="maisOpen()"
               [class]="

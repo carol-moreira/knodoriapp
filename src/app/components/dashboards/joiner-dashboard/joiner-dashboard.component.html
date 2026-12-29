@@ -36,7 +36,7 @@
   }
 
   <!-- 4 cards de métricas -->
-  <section class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+  <section data-tutorial="inicio" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
     @for (card of metricCards(); track card.label) {
       <a
         [routerLink]="card.to"

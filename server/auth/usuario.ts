@@ -2,6 +2,7 @@
  * Usuária autenticada: leitura do banco no formato AuthUser que o Angular usa.
  */
 
+import type { ProgressoTutorial } from "../../src/app/lib/tutorial";
 import { DIAS_TROCA_USERNAME, type AuthUser, type UserRole } from "../../src/app/lib/auth";
 import { VERSOES, type DocumentoAceite } from "../../src/app/lib/legal";
 import type { PapelComunidade } from "../../src/app/lib/comunidade-types";
@@ -26,6 +27,8 @@ export interface UserRow {
   email_verificado: number;
   aceitou_termos: number;
   aceitou_gom: number;
+  /** JSON do progresso no role atual; null se o tutorial ainda não abriu. */
+  tutorial: string | null;
 }
 
 const aceitou = (doc: DocumentoAceite) =>
@@ -35,7 +38,9 @@ const aceitou = (doc: DocumentoAceite) =>
 export const COLUNAS_USER =
   "id, email, username, username_trocado_em, nome, role, status, avatar_url, telefone, whatsapp_pagamentos_em, faves, wishlist_url, " +
   `onboarding_ok, password_hash, google_sub, email_verificado, ${aceitou("TERMOS")} AS aceitou_termos, ` +
-  `${aceitou("GOM")} AS aceitou_gom`;
+  `${aceitou("GOM")} AS aceitou_gom, ` +
+  `(SELECT json_object('vistos', json(t.vistos), 'passo', t.passo) FROM tutoriais t
+     WHERE t.user_id = users.id AND t.role = users.role) AS tutorial`;
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -82,6 +87,7 @@ export async function montarSessaoUsuaria(db: D1Database, row: UserRow): Promise
     role: row.role,
     temSenha: !!row.password_hash,
     aceitesPendentes,
+    ...(row.tutorial ? { tutorial: JSON.parse(row.tutorial) as ProgressoTutorial } : {}),
     ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),
     ...(row.telefone ? { telefone: row.telefone } : {}),
     ...(row.whatsapp_pagamentos_em ? { whatsappPagamentos: true } : {}),

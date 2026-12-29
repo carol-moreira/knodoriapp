@@ -70,6 +70,8 @@ const PARTES: Record<string, string> = {
   capa_do_perfil: `SELECT imagem, atualizado_em FROM perfil_capas WHERE user_id = ?1`,
   aceites: `SELECT documento, versao, maior_idade, em FROM aceites WHERE user_id = ?1`,
   usernames_anteriores: `SELECT de, para, em FROM username_historico WHERE user_id = ?1 ORDER BY em`,
+  tutorial: `SELECT role AS papel, vistos AS assuntos_vistos, passo AS parou_em, em
+               FROM tutoriais WHERE user_id = ?1`,
   sessoes: `SELECT criada_em, ultimo_uso, expira_em, ip, user_agent AS navegador
               FROM sessoes WHERE user_id = ?1 ORDER BY criada_em`,
   aparelhos_com_push: `SELECT user_agent AS navegador, criado_em FROM push_subscriptions WHERE user_id = ?1`,
@@ -127,7 +129,7 @@ const PARTES: Record<string, string> = {
 };
 
 /** Colunas que o SQLite devolve como texto JSON. */
-const JSON_COLS = ["itens", "imagens"];
+const JSON_COLS = ["itens", "imagens", "assuntos_vistos"];
 
 /** GET /api/auth/dados: arquivo JSON com o que o app guarda sobre a conta. */
 export async function exportarDados({ DB }: WorkerEnv, { user }: SessaoAtual) {
@@ -352,6 +354,7 @@ export async function excluirConta(
            WHERE user_id = ?1 OR (type = 'MENSAGEM' AND instr(link_url, ?1) > 0)`),
       da(`DELETE FROM push_subscriptions WHERE user_id = ?1`),
       da(`DELETE FROM perfil_capas WHERE user_id = ?1`),
+      da(`DELETE FROM tutoriais WHERE user_id = ?1`),
       da(`DELETE FROM username_historico WHERE user_id = ?1`),
       da(`DELETE FROM senha_tokens WHERE user_id = ?1`),
       da(`DELETE FROM mercari_wishlist WHERE joiner_id = ?1`),

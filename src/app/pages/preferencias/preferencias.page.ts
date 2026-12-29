@@ -5,6 +5,7 @@ import { CadastrarComunidadeComponent } from "@/components/joiner/cadastrar-comu
 import { AvisosSettingsComponent } from "@/components/auth/avisos-settings/avisos-settings.component";
 import { MeusDadosComponent } from "@/components/auth/meus-dados/meus-dados.component";
 import { SenhaFormComponent } from "@/components/auth/senha-form/senha-form.component";
+import { TutorialSettingsComponent } from "@/components/tutorial/tutorial-settings/tutorial-settings.component";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
@@ -20,6 +21,7 @@ import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directi
     MeusDadosComponent,
     RouterLink,
     SenhaFormComponent,
+    TutorialSettingsComponent,
   ],
   templateUrl: "./preferencias.page.html",
   styleUrl: "./preferencias.page.scss",

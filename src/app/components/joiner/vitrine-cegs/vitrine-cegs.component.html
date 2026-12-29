@@ -1,5 +1,5 @@
 <div class="space-y-5">
-  <div>
+  <div data-tutorial="vitrine">
     <h1 class="sr-only text-2xl font-bold tracking-tight sm:not-sr-only">vitrine</h1>
     <p class="text-sm text-muted-foreground">
       CEGs abertas e itens avulsos
@@ -10,7 +10,7 @@
     </p>
   </div>
 
-  <app-entrar-comunidade />
+  <app-entrar-comunidade data-tutorial="entrar-comunidade" />
 
   <div class="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0">
     @for (f of filtros; track f.value) {

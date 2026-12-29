@@ -4,6 +4,7 @@
 // ---------------------------------------------------------------------------
 
 import type { DocumentoAceite } from "./legal";
+import type { ProgressoTutorial } from "./tutorial";
 import type { DadosCadastroComunidade, PapelComunidade } from "./comunidade-types";
 
 export type UserRole = "ADMIN" | "GOM" | "JOINER";
@@ -21,6 +22,8 @@ export interface AuthUser {
   temSenha: boolean;
   /** Documentos em vigor que a conta ainda não aceitou; enquanto houver, a API não libera dados. */
   aceitesPendentes: DocumentoAceite[];
+  /** Tutorial do role atual; ausente se ele ainda não abriu para a conta. */
+  tutorial?: ProgressoTutorial;
   avatarUrl?: string;
   telefone?: string;
   /** Aceitou receber avisos de pagamento no WhatsApp. */
