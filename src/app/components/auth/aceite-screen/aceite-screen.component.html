@@ -1,0 +1,35 @@
+<div class="flex min-h-dvh items-center justify-center bg-background px-4 py-12">
+  <div class="w-full max-w-md space-y-4">
+    <div class="mb-4 text-center">
+      <h1 class="text-2xl font-bold tracking-tight">antes de continuar</h1>
+      <p class="mt-2 text-sm text-muted-foreground">
+        leia como a KNODORI funciona e o que fazemos com os seus dados.
+      </p>
+    </div>
+    <div class="cozy-card space-y-5 p-6">
+      <app-aceite-campos [documentos]="documentos()" (aceitoChange)="aceito.set($event)" />
+      @if (erro()) {
+        <p role="alert" class="text-xs font-medium text-destructive">{{ erro() }}</p>
+      }
+      <button
+        type="button"
+        (click)="continuar()"
+        [disabled]="!aceito() || enviando()"
+        class="w-full rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground shadow-sm transition hover:opacity-90 disabled:opacity-50"
+      >
+        {{ enviando() ? "salvando…" : "aceitar e continuar" }}
+      </button>
+    </div>
+    @if (naoAceita()) {
+      <app-meus-dados />
+    }
+    <div class="flex justify-center gap-6 text-xs text-muted-foreground">
+      @if (!naoAceita()) {
+        <button type="button" (click)="naoAceita.set(true)" class="hover:underline">
+          não concordo
+        </button>
+      }
+      <button type="button" (click)="sair()" class="hover:underline">sair</button>
+    </div>
+  </div>
+</div>

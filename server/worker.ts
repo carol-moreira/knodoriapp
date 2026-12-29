@@ -18,6 +18,7 @@ import { rotasComprovantes } from "./comprovantes";
 import { comunidadeDaJoiner, rotasComunidade, taxasDaComunidade } from "./comunidade";
 import { ErroHttp, corpo, erro, json, origemPermitida, type WorkerEnv } from "./http";
 import { calcularPreco, PricingInputSchema } from "./pricing-engine";
+import { limparTentativas } from "./auth/limite";
 import { rotasCadastroComunidade } from "./cadastro-comunidade";
 import { rotasEntrada } from "./entrada";
 import { rotasEnvios } from "./envios";
@@ -91,9 +92,11 @@ export default {
 
   /** Cron Trigger (a cada minuto, ver wrangler.jsonc): lembretes que dependem do tempo. */
   async scheduled(_evento: ScheduledController, env: WorkerEnv): Promise<void> {
-    await Promise.allSettled([abrirRodadas(env.DB), enviarAlertas(env.DB)]).then((rs) =>
-      rs.forEach((r) => r.status === "rejected" && console.error("cron", r.reason)),
-    );
+    await Promise.allSettled([
+      abrirRodadas(env.DB),
+      enviarAlertas(env.DB),
+      limparTentativas(env.DB),
+    ]).then((rs) => rs.forEach((r) => r.status === "rejected" && console.error("cron", r.reason)));
     await enviarPushes(env, 5);
   },
 };

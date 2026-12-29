@@ -1,0 +1,405 @@
+/**
+ * Privacidade da própria conta: aceite dos documentos, cópia dos dados e exclusão.
+ *
+ * Fica em /api/auth porque precisa funcionar também para quem ainda não aceitou os termos: quem
+ * discorda deles continua podendo levar os dados e excluir a conta.
+ */
+
+import { z } from "zod";
+import { VERSOES, type DocumentoAceite, type SituacaoExclusao } from "../src/app/lib/legal";
+import { conferirSenha } from "./auth/cripto";
+import { LIMITES, tentar, zerar } from "./auth/limite";
+import { cookieApagado, type SessaoAtual } from "./auth/sessao";
+import { auditar, transacao } from "./comum";
+import { ErroHttp, agoraIso, corpo, json, type WorkerEnv } from "./http";
+
+// ── Aceite ──────────────────────────────────────────────────────────────────
+
+export const MSG_VERSAO = "os termos mudaram. recarregue a página e leia a versão nova.";
+
+/** A versão enviada tem que ser a que está em vigor: ninguém aceita um texto que não viu. */
+export const versaoAtual = (doc: DocumentoAceite) =>
+  z.literal(VERSOES[doc], { errorMap: () => ({ message: MSG_VERSAO }) });
+
+export const maiorDeIdade = z.literal(true, {
+  errorMap: () => ({ message: "a KNODORI é só para maiores de 18 anos." }),
+});
+
+/** Grava o aceite da versão em vigor. `se` limita a gravação (ex.: só se o cadastro valeu). */
+export const gravarAceite = (
+  db: D1Database,
+  userId: string,
+  doc: DocumentoAceite,
+  maior: boolean,
+  se: { sql: string; binds: unknown[] } = { sql: "1", binds: [] },
+): D1PreparedStatement =>
+  db
+    .prepare(
+      `INSERT OR IGNORE INTO aceites (user_id, documento, versao, maior_idade, em)
+       SELECT ?, ?, ?, ?, ? WHERE ${se.sql}`,
+    )
+    .bind(userId, doc, VERSOES[doc], maior ? 1 : 0, agoraIso(), ...se.binds);
+
+const AceiteSchema = z.object({
+  versoes: z.object({
+    TERMOS: versaoAtual("TERMOS").optional(),
+    GOM: versaoAtual("GOM").optional(),
+  }),
+  maiorDeIdade: z.boolean().default(false),
+});
+
+/** POST /api/auth/aceite: contas antigas ou versão nova dos documentos. */
+export async function aceitar(request: Request, env: WorkerEnv, { user }: SessaoAtual) {
+  const { versoes, maiorDeIdade: maior } = await corpo(request, AceiteSchema);
+  const docs = user.aceitesPendentes;
+  if (docs.some((d) => !versoes[d]))
+    throw new ErroHttp(400, "aceite os documentos para continuar.");
+  if (docs.includes("TERMOS") && !maior) {
+    throw new ErroHttp(400, "a KNODORI é só para maiores de 18 anos.");
+  }
+  if (docs.length) await env.DB.batch(docs.map((d) => gravarAceite(env.DB, user.id, d, maior)));
+}
+
+// ── Cópia dos dados ─────────────────────────────────────────────────────────
+
+/** Cada parte do arquivo: ?1 é sempre a própria conta. Nunca traz dados de outras pessoas. */
+const PARTES: Record<string, string> = {
+  conta: `SELECT nome, username, email, email_verificado, telefone, faves, wishlist_url, avatar_url,
+            role AS papel, criado_em, ultima_atividade, whatsapp_pagamentos_em,
+            google_sub IS NOT NULL AS entra_com_google FROM users WHERE id = ?1`,
+  capa_do_perfil: `SELECT imagem, atualizado_em FROM perfil_capas WHERE user_id = ?1`,
+  aceites: `SELECT documento, versao, maior_idade, em FROM aceites WHERE user_id = ?1`,
+  usernames_anteriores: `SELECT de, para, em FROM username_historico WHERE user_id = ?1 ORDER BY em`,
+  sessoes: `SELECT criada_em, ultimo_uso, expira_em, ip, user_agent AS navegador
+              FROM sessoes WHERE user_id = ?1 ORDER BY criada_em`,
+  aparelhos_com_push: `SELECT user_agent AS navegador, criado_em FROM push_subscriptions WHERE user_id = ?1`,
+  comunidades: `SELECT c.nome, j.desde FROM comunidade_joiners j
+                  JOIN comunidades c ON c.id = j.comunidade_id WHERE j.joiner_id = ?1`,
+  equipe: `SELECT c.nome AS comunidade, m.papel, m.adicionado_em FROM comunidade_membros m
+             JOIN comunidades c ON c.id = m.comunidade_id WHERE m.user_id = ?1`,
+  pedidos_de_entrada: `SELECT c.nome AS comunidade, p.status, p.criado_em, p.decidido_em
+                         FROM comunidade_pedidos p JOIN comunidades c ON c.id = p.comunidade_id
+                        WHERE p.joiner_id = ?1`,
+  cadastros_de_comunidade: `SELECT nome, instagram, mensagem, status, resposta, criado_em, decidido_em
+                              FROM comunidade_cadastros WHERE user_id = ?1`,
+  claims: `SELECT c.nome AS ceg, i.codigo, i.nome AS item, i.valor_cents AS valor_centavos, k.status,
+             k.motivo, k.criado_em, k.joiner_nome AS nome_no_claim, k.joiner_telefone AS telefone_no_claim
+             FROM claims k JOIN ceg_items i ON i.id = k.item_id JOIN cegs c ON c.id = k.ceg_id
+            WHERE k.joiner_id = ?1 ORDER BY k.criado_em`,
+  mensagens_nas_salas_de_claims: `SELECT c.nome AS ceg, m.texto, m.data FROM claim_mensagens m
+             JOIN cegs c ON c.id = m.ceg_id WHERE m.autor_id = ?1 ORDER BY m.data`,
+  pedidos_mercari: `SELECT p.id, p.link_mercari, p.nome_item, p.valor_jpy, p.valor_brl_cents AS valor_centavos,
+             p.forma_pagamento, p.parcelas, p.status, p.data_solicitacao, p.rastreio,
+             (SELECT json_group_array(json_object('tipo', x.item_key, 'quantidade', x.quantidade))
+                FROM pedido_mercari_itens x WHERE x.pedido_id = p.id) AS itens
+             FROM pedidos_mercari p WHERE p.joiner_id = ?1 ORDER BY p.data_solicitacao`,
+  fretes_e_taxas_de_caixas: `SELECT c.nome AS caixa, j.valor_cents AS valor_centavos, j.pago_em
+             FROM caixa_cobranca_joiners j JOIN cegs c ON c.id = j.ceg_id WHERE j.joiner_id = ?1`,
+  pagamentos_por_ceg: `SELECT c.nome AS ceg, p.valor_total_cents AS total_centavos,
+             p.valor_pago_cents AS pago_centavos, p.status, p.data_vencimento
+             FROM ceg_pagamentos p JOIN cegs c ON c.id = p.ceg_id WHERE p.joiner_id = ?1`,
+  comprovantes: `SELECT contexto, nome, tipo, tamanho, em, '/api/comprovantes/' || id AS arquivo
+             FROM comprovantes WHERE joiner_id = ?1 ORDER BY em`,
+  cobrancas_recebidas: `SELECT valor_cents AS valor_centavos, mensagem, canal, data
+             FROM cobrancas WHERE joiner_id = ?1 ORDER BY data`,
+  repasses: `SELECT item_descricao AS item, valor_cents AS valor_centavos, status, data_solicitacao,
+             data_confirmacao, CASE WHEN remetente_id = ?1 THEN 'enviado' ELSE 'recebido' END AS sentido,
+             CASE WHEN remetente_id = ?1 THEN observacao END AS observacao
+             FROM repasses WHERE remetente_id = ?1 OR destinatario_id = ?1 ORDER BY data_solicitacao`,
+  envios: `SELECT e.modalidade, e.joiner_nome AS nome, e.joiner_telefone AS telefone, e.cep, e.rua,
+             e.numero, e.complemento, e.bairro, e.cidade, e.estado, e.observacao,
+             e.frete_cents AS frete_centavos, e.rastreio, e.status, e.criado_em,
+             (SELECT json_group_array(i.descricao) FROM envio_itens i WHERE i.envio_id = e.id) AS itens,
+             f.nota AS avaliacao, f.texto AS comentario
+             FROM envios e LEFT JOIN envio_feedbacks f ON f.envio_id = e.id
+            WHERE e.joiner_id = ?1 ORDER BY e.criado_em`,
+  mensagens_diretas_enviadas: `SELECT m.texto, m.data,
+             (SELECT json_group_array('/api/mensagens/imagens/' || i.id) FROM mensagem_imagens i
+               WHERE i.mensagem_id = m.id) AS imagens
+             FROM mensagens m WHERE COALESCE(m.enviado_por_id, m.autor_id) = ?1 ORDER BY m.data`,
+  notificacoes: `SELECT title AS titulo, message AS mensagem, created_at AS data
+             FROM notifications WHERE user_id = ?1 ORDER BY created_at`,
+};
+
+/** Colunas que o SQLite devolve como texto JSON. */
+const JSON_COLS = ["itens", "imagens"];
+
+/** GET /api/auth/dados: arquivo JSON com o que o app guarda sobre a conta. */
+export async function exportarDados({ DB }: WorkerEnv, { user }: SessaoAtual) {
+  if (!(await tentar(DB, `dados:${user.id}`, LIMITES.dados))) {
+    throw new ErroHttp(429, "você já baixou seus dados há pouco. tente de novo mais tarde.");
+  }
+  const nomes = Object.keys(PARTES);
+  const partes = await DB.batch<Record<string, unknown>>(
+    nomes.map((n) => DB.prepare(PARTES[n]).bind(user.id)),
+  );
+  const dados = Object.fromEntries(
+    nomes.map((n, i) => [
+      n,
+      partes[i].results.map((linha) => {
+        for (const c of JSON_COLS) {
+          if (typeof linha[c] === "string") linha[c] = JSON.parse(linha[c]);
+        }
+        return linha;
+      }),
+    ]),
+  );
+  const arquivo = {
+    gerado_em: agoraIso(),
+    leia_me: [
+      "Estes são os dados que a KNODORI guarda sobre a sua conta. Valores estão em centavos e datas em UTC.",
+      "Os endereços que começam com /api abrem no site da KNODORI, com a sua conta conectada.",
+      "Não estão aqui, porque envolvem outras pessoas: mensagens que você recebeu, pedidos de moderação e o registro de ações da equipe. Peça pelo contato da política de privacidade.",
+    ],
+    ...dados,
+  };
+  return new Response(JSON.stringify(arquivo, null, 2), {
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "content-disposition": `attachment; filename="knodori-meus-dados-${agoraIso().slice(0, 10)}.json"`,
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
+// ── Exclusão ────────────────────────────────────────────────────────────────
+
+const ENTREGUE = (origem: "MERCARI" | "CLAIM", ref: string) => `EXISTS (
+  SELECT 1 FROM envio_itens x JOIN envios v ON v.id = x.envio_id
+   WHERE x.origem = '${origem}' AND x.ref_id = ${ref} AND v.status IN ('ENTREGUE','FEEDBACK_FEITO'))`;
+
+/** O que impede a exclusão (?1 = conta). Tudo aqui envolve dinheiro ou entrega com outra pessoa. */
+const IMPEDIMENTOS: { se: string; texto: string }[] = [
+  {
+    se: `EXISTS (SELECT 1 FROM users WHERE id = ?1 AND role = 'ADMIN')`,
+    texto: "contas de admin da plataforma não são excluídas por aqui.",
+  },
+  {
+    se: `EXISTS (SELECT 1 FROM comunidades WHERE gom_id = ?1)`,
+    texto:
+      "você é dona de uma comunidade, com registros de outras pessoas. peça o encerramento pelo contato da política de privacidade.",
+  },
+  {
+    se: `EXISTS (SELECT 1 FROM vw_debitos WHERE joiner_id = ?1)`,
+    texto: "há pagamentos em aberto. veja em extrato.",
+  },
+  {
+    se: `EXISTS (SELECT 1 FROM pedidos_mercari p WHERE p.joiner_id = ?1 AND p.status = 'PENDENTE'
+           AND EXISTS (SELECT 1 FROM comprovantes k
+                        WHERE k.contexto = 'PEDIDO_MERCARI' AND k.ref_id = p.id))`,
+    texto: "há um comprovante esperando a conferência da GOM.",
+  },
+  {
+    se: `(EXISTS (SELECT 1 FROM pedidos_mercari p WHERE p.joiner_id = ?1
+            AND p.status NOT IN ('PENDENTE','AGUARDANDO_PAGAMENTO')
+            AND NOT ${ENTREGUE("MERCARI", "p.id")})
+          OR EXISTS (SELECT 1 FROM ceg_items i JOIN claims k ON k.id = i.claim_id
+            WHERE k.joiner_id = ?1 AND i.status = 'CONFIRMADO' AND i.abandonado = 0
+              AND i.pagamento = 'PAGO' AND NOT ${ENTREGUE("CLAIM", "i.id")}))`,
+    texto: "há itens pagos que ainda não foram entregues.",
+  },
+  {
+    se: `EXISTS (SELECT 1 FROM envios WHERE joiner_id = ?1
+           AND status NOT IN ('ENTREGUE','FEEDBACK_FEITO'))`,
+    texto: "há um envio em andamento.",
+  },
+  {
+    se: `EXISTS (SELECT 1 FROM repasses WHERE status = 'PENDENTE'
+           AND (remetente_id = ?1 OR destinatario_id = ?1))`,
+    texto: "há um repasse esperando a confirmação da GOM.",
+  },
+  {
+    se: `EXISTS (SELECT 1 FROM moderacao_solicitacoes WHERE joiner_id = ?1 AND status = 'PENDENTE')`,
+    texto: "há uma análise em aberto sobre a conta. fale com a gente pelo contato da política.",
+  },
+];
+
+/** GET /api/auth/exclusao: o que falta resolver antes de excluir. */
+export async function situacaoExclusao({ DB }: WorkerEnv, { user }: SessaoAtual) {
+  const row = await DB.prepare(
+    `SELECT ${IMPEDIMENTOS.map((i, n) => `(${i.se}) AS i${n}`).join(", ")}`,
+  )
+    .bind(user.id)
+    .first<Record<string, number>>();
+  const pendencias = IMPEDIMENTOS.filter((_, n) => row?.[`i${n}`]).map((i) => i.texto);
+  return json({ pendencias } satisfies SituacaoExclusao);
+}
+
+const ExcluirSchema = z.object({ senha: z.string().max(200).default("") });
+
+/** Troca o @ e o e-mail da pessoa nos textos (sem pegar um @ maior que comece igual). */
+function semIdentidade(texto: string, termos: string[]): string {
+  return termos.reduce((t, termo) => {
+    const literal = termo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return t.replace(new RegExp(`${literal}(?![\\w.]*\\w)`, "gi"), "@removida");
+  }, texto);
+}
+
+/** UPDATE dos textos de uma tabela que citam a pessoa. */
+async function limparTextos(
+  db: D1Database,
+  tabela: "auditoria" | "notifications",
+  coluna: "texto" | "title" | "message",
+  termos: string[],
+): Promise<D1PreparedStatement> {
+  const { results } = await db
+    .prepare(
+      `SELECT id, ${coluna} AS t FROM ${tabela}
+        WHERE EXISTS (SELECT 1 FROM json_each(?) j WHERE instr(lower(${coluna}), j.value) > 0)`,
+    )
+    .bind(JSON.stringify(termos.map((t) => t.toLowerCase())))
+    .all<{ id: string; t: string }>();
+  const novos = results.map((r) => ({ id: r.id, t: semIdentidade(r.t, termos) }));
+  return db
+    .prepare(
+      `UPDATE ${tabela} SET ${coluna} = n.t
+         FROM (SELECT value ->> 'id' AS id, value ->> 't' AS t FROM json_each(?)) n
+        WHERE ${tabela}.id = n.id`,
+    )
+    .bind(JSON.stringify(novos));
+}
+
+/**
+ * POST /api/auth/excluir { senha }: apaga o que identifica a pessoa. Compras, pagamentos e
+ * comprovantes continuam com a comunidade, ligados a uma conta sem nome ("conta removida").
+ */
+export async function excluirConta(
+  request: Request,
+  env: WorkerEnv,
+  url: URL,
+  { user, row }: SessaoAtual,
+) {
+  const db = env.DB;
+  const id = user.id;
+  const { senha } = await corpo(request, ExcluirSchema);
+  if (row.password_hash) {
+    if (!(await tentar(db, `senha:${id}`, LIMITES.senhaConta))) {
+      throw new ErroHttp(429, "muitas tentativas. aguarde alguns minutos e tente de novo.");
+    }
+    if (!(await conferirSenha(senha, row.password_hash)))
+      throw new ErroHttp(400, "senha incorreta.");
+    await zerar(db, `senha:${id}`);
+  }
+
+  const { results: antigos } = await db
+    .prepare(`SELECT de FROM username_historico WHERE user_id = ?`)
+    .bind(id)
+    .all<{ de: string }>();
+  const termos = [...new Set([row.username, row.email, ...antigos.map((a) => a.de)])];
+  const agora = agoraIso();
+  const da = (sql: string) => db.prepare(sql).bind(id);
+  const textos = await Promise.all([
+    limparTextos(db, "auditoria", "texto", termos),
+    limparTextos(db, "notifications", "title", termos),
+    limparTextos(db, "notifications", "message", termos),
+  ]);
+
+  const resultados = await transacao(
+    db,
+    { sql: `NOT (${IMPEDIMENTOS.map((i) => i.se).join(" OR ")})`, binds: [id] },
+    "sua conta tem pendências. resolva antes de excluir.",
+    [
+      // Primeiro comando: o resultado traz as imagens a apagar do R2
+      da(`DELETE FROM mensagem_imagens WHERE mensagem_id IN
+            (SELECT id FROM mensagens WHERE autor_id = ?1) RETURNING r2_key`),
+      da(`UPDATE mensagens SET texto = '[mensagem apagada]' WHERE autor_id = ?1`),
+      // Claims ainda na fila são retirados, e o item sem fila volta a ficar disponível
+      db
+        .prepare(
+          `UPDATE claims SET status = 'REJEITADO', motivo = 'conta excluída', decidido_em = ?2,
+                  decidido_por_id = ?1 WHERE joiner_id = ?1 AND status = 'PENDENTE'`,
+        )
+        .bind(id, agora),
+      da(`UPDATE ceg_items SET status = 'DISPONIVEL' WHERE status = 'RESERVADO'
+            AND id IN (SELECT item_id FROM claims WHERE joiner_id = ?1)
+            AND NOT EXISTS (SELECT 1 FROM claims k
+                             WHERE k.item_id = ceg_items.id AND k.status = 'PENDENTE')`),
+      da(`UPDATE claims SET joiner_nome = 'conta removida', joiner_username = '@removida',
+                 joiner_telefone = NULL WHERE joiner_id = ?1`),
+      da(`UPDATE claim_mensagens SET autor_username = '@removida', texto = '[mensagem apagada]'
+           WHERE autor_id = ?1`),
+      db
+        .prepare(
+          `UPDATE claim_mensagens SET texto = n.t FROM (
+             SELECT value ->> 'id' AS id, value ->> 't' AS t FROM json_each(?)) n
+            WHERE claim_mensagens.id = n.id`,
+        )
+        .bind(JSON.stringify(await avisosDeSala(db, id, termos))),
+      // Pedido ainda na fila, sem pagamento: deixa de existir
+      da(`DELETE FROM pedidos_mercari WHERE joiner_id = ?1 AND status = 'PENDENTE'`),
+      // O CEP não pode ser nulo em PAC e SEDEX
+      da(`UPDATE envios SET joiner_nome = 'conta removida', joiner_username = '@removida',
+                 joiner_telefone = NULL, cep = CASE WHEN cep IS NULL THEN NULL ELSE '' END,
+                 rua = NULL, numero = NULL, complemento = NULL, bairro = NULL, cidade = NULL,
+                 estado = NULL, observacao = NULL WHERE joiner_id = ?1`),
+      da(`UPDATE envio_feedbacks SET texto = NULL WHERE por_id = ?1`),
+      da(`UPDATE repasses SET observacao = NULL WHERE remetente_id = ?1`),
+      da(`UPDATE cobrancas SET mensagem = '' WHERE joiner_id = ?1`),
+      da(`UPDATE comprovantes SET nome = 'comprovante.' ||
+            CASE tipo WHEN 'application/pdf' THEN 'pdf' ELSE substr(tipo, 7) END
+           WHERE joiner_id = ?1`),
+      da(`UPDATE ceg_posts SET autor = '@removida' WHERE por_id = ?1`),
+      ...textos,
+      // As dela e os avisos de mensagem, que mostram um trecho do que ela escreveu
+      da(`DELETE FROM notifications
+           WHERE user_id = ?1 OR (type = 'MENSAGEM' AND instr(link_url, ?1) > 0)`),
+      da(`DELETE FROM push_subscriptions WHERE user_id = ?1`),
+      da(`DELETE FROM perfil_capas WHERE user_id = ?1`),
+      da(`DELETE FROM username_historico WHERE user_id = ?1`),
+      da(`DELETE FROM senha_tokens WHERE user_id = ?1`),
+      da(`DELETE FROM mercari_wishlist WHERE joiner_id = ?1`),
+      da(`DELETE FROM comunidade_cadastros WHERE user_id = ?1`),
+      da(`DELETE FROM comunidade_pedidos WHERE joiner_id = ?1`),
+      da(`DELETE FROM comunidade_joiners WHERE joiner_id = ?1`),
+      db
+        .prepare(
+          `DELETE FROM comunidade_membros WHERE user_id = ? OR (user_id IS NULL AND email = ?)`,
+        )
+        .bind(id, row.email),
+      db
+        .prepare(`DELETE FROM tentativas_login WHERE chave IN (SELECT value FROM json_each(?))`)
+        .bind(
+          JSON.stringify([
+            `email:${row.email}`,
+            ...["senha", "esqueci", "comunidade", "entrada", "dados"].map((c) => `${c}:${id}`),
+          ]),
+        ),
+      auditar(db, user, "MODERACAO", "excluiu a própria conta", id),
+      da(`DELETE FROM sessoes WHERE user_id = ?1`),
+      db
+        .prepare(
+          `UPDATE users SET nome = 'conta removida', username = '@removida_' || lower(hex(randomblob(5))),
+             email = 'removida-' || lower(hex(randomblob(12))) || '@invalido', email_verificado = 0,
+             telefone = NULL, avatar_url = NULL, faves = NULL, wishlist_url = NULL,
+             password_hash = NULL, google_sub = NULL, auth_uid = NULL, codigo_cadastro = NULL,
+             whatsapp_pagamentos_em = NULL, username_trocado_em = NULL, ultima_atividade = NULL,
+             role = 'JOINER', status = 'SUSPENSO', excluida_em = ?2, atualizado_em = ?2
+           WHERE id = ?1`,
+        )
+        .bind(id, agora),
+    ],
+  );
+
+  const imagens = (resultados[0].results as { r2_key: string }[]).map((i) => i.r2_key);
+  for (let i = 0; i < imagens.length; i += 1000) {
+    // A conta já foi excluída: uma falha aqui fica no log, para apagar à mão
+    await env.ARQUIVOS.delete(imagens.slice(i, i + 1000)).catch((e) =>
+      console.error("exclusão: imagens que sobraram no R2", imagens.slice(i, i + 1000), e),
+    );
+  }
+  return json({ ok: true }, 200, { "set-cookie": cookieApagado(env, url) });
+}
+
+/** Avisos automáticos das salas que citam o @ da pessoa, já sem ele. */
+async function avisosDeSala(db: D1Database, id: string, termos: string[]) {
+  const { results } = await db
+    .prepare(
+      `SELECT m.id, m.texto AS t FROM claim_mensagens m
+        WHERE m.autor_id <> ?1 AND m.ceg_id IN (SELECT ceg_id FROM claims WHERE joiner_id = ?1)
+          AND EXISTS (SELECT 1 FROM json_each(?2) j WHERE instr(lower(m.texto), j.value) > 0)`,
+    )
+    .bind(id, JSON.stringify(termos.map((t) => t.toLowerCase())))
+    .all<{ id: string; t: string }>();
+  return results.map((r) => ({ id: r.id, t: semIdentidade(r.t, termos) }));
+}

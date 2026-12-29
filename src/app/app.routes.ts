@@ -38,6 +38,12 @@ const antiga = (path: string, nova: string): Route => ({
     inject(Router).createUrlTree([nova], { queryParams, fragment: fragment ?? undefined }),
 });
 
+const TITULO_LEGAL = {
+  termos: "termos de uso",
+  privacidade: "política de privacidade",
+  "termo-gom": "termo da GOM",
+};
+
 export const routes: Routes = [
   {
     path: "",
@@ -71,6 +77,13 @@ export const routes: Routes = [
     data: { seo: seo("personalize seu perfil para começar.") },
     loadComponent: () => import("./pages/onboarding/onboarding.page").then((m) => m.OnboardingPage),
   },
+  ...(["termos", "privacidade", "termo-gom"] as const).map((pagina) => ({
+    path: pagina,
+    title: `${TITULO_LEGAL[pagina]} · KNODORI`,
+    data: { pagina, seo: seo(`${TITULO_LEGAL[pagina]} da KNODORI.`) },
+    loadComponent: () =>
+      import("./pages/documento-legal/documento-legal.page").then((m) => m.DocumentoLegalPage),
+  })),
   // ── Qualquer pessoa logada ───────────────────────────────────────────────
   area(
     ["ADMIN", "GOM", "JOINER"],

@@ -19,14 +19,16 @@ const SELECT_USUARIO = `SELECT u.id, u.username, u.nome, u.email, u.role, u.stat
 async function listarUsuarios({ db }: Ctx) {
   // Quem ainda não escolheu o @ aparece sem o provisório
   const { results } = await db
-    .prepare(`${SELECT_USUARIO} WHERE u.onboarding_ok = 1 ORDER BY u.criado_em DESC, u.id`)
+    .prepare(
+      `${SELECT_USUARIO} WHERE u.onboarding_ok = 1 AND u.excluida_em IS NULL ORDER BY u.criado_em DESC, u.id`,
+    )
     .all<GlobalUser>();
   return json(results);
 }
 
 const buscarUsuario = async (db: D1Database, id: string) => {
   const row = await db
-    .prepare(`${SELECT_USUARIO} WHERE u.id = ? AND u.onboarding_ok = 1`)
+    .prepare(`${SELECT_USUARIO} WHERE u.id = ? AND u.onboarding_ok = 1 AND u.excluida_em IS NULL`)
     .bind(id)
     .first<GlobalUser>();
   if (!row) throw naoEncontrado();

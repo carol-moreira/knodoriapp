@@ -1,5 +1,7 @@
 import { Component, inject, signal } from "@angular/core";
 import { Clock, House } from "lucide-angular";
+import { AceiteCamposComponent } from "@/components/auth/aceite-campos/aceite-campos.component";
+import { VERSOES, type DocumentoAceite } from "@/lib/legal";
 import { erroDe } from "@/services/api.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -10,7 +12,7 @@ import { IconDirective } from "@/shared/icon.directive";
 /** Quem é GOM pede o cadastro da própria comunidade; a admin da plataforma aprova. */
 @Component({
   selector: "app-cadastrar-comunidade",
-  imports: [IconDirective],
+  imports: [AceiteCamposComponent, IconDirective],
   templateUrl: "./cadastrar-comunidade.component.html",
   styleUrl: "./cadastrar-comunidade.component.scss",
 })
@@ -27,6 +29,8 @@ export class CadastrarComunidadeComponent {
   protected readonly nome = signal("");
   protected readonly instagram = signal("");
   protected readonly mensagem = signal("");
+  protected readonly documentos: DocumentoAceite[] = ["GOM"];
+  protected readonly aceito = signal(false);
   protected readonly enviando = signal(false);
   protected readonly erro = signal("");
 
@@ -34,13 +38,14 @@ export class CadastrarComunidadeComponent {
     "w-full rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
   protected async enviar(): Promise<void> {
-    if (this.nome().trim().length < 3 || this.enviando()) return;
+    if (this.nome().trim().length < 3 || !this.aceito() || this.enviando()) return;
     this.enviando.set(true);
     const erro = await erroDe(
       this.comunidade.pedirCadastro({
         nome: this.nome().trim(),
         instagram: this.instagram().trim(),
         mensagem: this.mensagem().trim(),
+        aceite: VERSOES.GOM,
       }),
     );
     this.enviando.set(false);

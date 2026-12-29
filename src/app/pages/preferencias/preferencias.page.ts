@@ -4,12 +4,13 @@ import { ArrowLeft, CheckCircle2, KeyRound } from "lucide-angular";
 import { AparenciaSettingsComponent } from "@/components/auth/aparencia-settings/aparencia-settings.component";
 import { CadastrarComunidadeComponent } from "@/components/joiner/cadastrar-comunidade/cadastrar-comunidade.component";
 import { AvisosSettingsComponent } from "@/components/auth/avisos-settings/avisos-settings.component";
+import { MeusDadosComponent } from "@/components/auth/meus-dados/meus-dados.component";
 import { SenhaFormComponent } from "@/components/auth/senha-form/senha-form.component";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { IconDirective } from "@/shared/icon.directive";
 
-/** Rota "/preferencias" — aparência, avisos e senha, para todos os roles (link no próprio perfil). */
+/** Rota "/preferencias" — aparência, avisos, senha e privacidade, para todos os roles (link no próprio perfil). */
 @Component({
   selector: "app-preferencias-page",
   imports: [
@@ -17,6 +18,7 @@ import { IconDirective } from "@/shared/icon.directive";
     AparenciaSettingsComponent,
     AvisosSettingsComponent,
     IconDirective,
+    MeusDadosComponent,
     RouterLink,
     SenhaFormComponent,
   ],

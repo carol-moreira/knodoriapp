@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { firstValueFrom } from "rxjs";
 import type { AuthStatus, AuthUser, OnboardingData } from "@/lib/auth";
+import { VERSOES, type SituacaoExclusao } from "@/lib/legal";
 
 /** Resposta das rotas /api/auth/* que devolvem a conta. */
 interface SessaoResposta {
@@ -108,6 +109,48 @@ export class AuthService {
     } catch (err) {
       throw new Error(mensagemDeErro(err, "erro ao salvar a senha. tente novamente."));
     }
+  }
+
+  /** Aceita a versão em vigor dos documentos pendentes (a tela só envia com tudo marcado). */
+  async aceitarDocumentos(): Promise<void> {
+    const pendentes = this._user()?.aceitesPendentes ?? [];
+    await this.autenticar(
+      "/api/auth/aceite",
+      {
+        versoes: Object.fromEntries(pendentes.map((d) => [d, VERSOES[d]])),
+        maiorDeIdade: pendentes.includes("TERMOS"),
+      },
+      "não deu para salvar. tente novamente.",
+    );
+  }
+
+  /** Arquivo JSON com os dados da própria conta. */
+  async baixarDados(): Promise<Blob> {
+    try {
+      return await firstValueFrom(this.http.get("/api/auth/dados", { responseType: "blob" }));
+    } catch (err) {
+      // Com responseType blob, a mensagem de erro também chega como Blob
+      const limite = err instanceof HttpErrorResponse && err.status === 429;
+      throw new Error(
+        limite
+          ? "você já baixou seus dados há pouco. tente de novo mais tarde."
+          : "não deu para baixar. tente novamente.",
+      );
+    }
+  }
+
+  async situacaoExclusao(): Promise<SituacaoExclusao> {
+    try {
+      return await firstValueFrom(this.http.get<SituacaoExclusao>("/api/auth/exclusao"));
+    } catch (err) {
+      throw new Error(mensagemDeErro(err, "não deu certo. tente novamente."));
+    }
+  }
+
+  /** Exclui a própria conta; a sessão termina no servidor e aqui. */
+  async excluirConta(senha: string): Promise<void> {
+    await this.enviar("/api/auth/excluir", { senha });
+    this.limpar();
   }
 
   /** Pede o link de recuperação. A resposta é a mesma para e-mail sem conta. */
