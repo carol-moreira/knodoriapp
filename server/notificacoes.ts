@@ -13,11 +13,14 @@ import { TODAS, rota, type Ctx } from "./rotas";
 
 const MAX_LISTA = 300;
 
-/** Linhas que a conta enxerga: ?1 = usuária, ?2 = role atual. */
+/**
+ * Linhas que a conta enxerga: ?1 = conta, ?2 = role atual. As de tipo MENSAGEM existem só para o
+ * push (push.ts): o chat tem o próprio contador.
+ */
 const MINHAS = `FROM notifications n
   JOIN users u ON u.id = ?1
   LEFT JOIN notification_reads r ON r.notification_id = n.id AND r.user_id = ?1
-  WHERE n.role = ?2 AND (n.user_id = ?1 OR
+  WHERE n.role = ?2 AND n.type <> 'MENSAGEM' AND (n.user_id = ?1 OR
     (n.user_id IS NULL AND r.cleared_at IS NULL AND n.created_at >= u.criado_em))`;
 
 async function listar({ db, user }: Ctx) {
