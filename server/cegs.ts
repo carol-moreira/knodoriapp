@@ -13,7 +13,7 @@ import { moedaDaOrigem, type Origem, type Pais } from "../src/app/lib/origem";
 import type { CegPostTipo } from "../src/app/lib/ceg-posts-types";
 import {
   AgendaSchema,
-  NovoItemSchema,
+  ItensNovosSchema,
   codigoRepetido,
   comandoAgenda,
   comandosItensNovos,
@@ -220,7 +220,7 @@ const origemValida = (d: { origem?: Origem; pais?: Pais }) =>
 const ORIGEM_INVALIDA = "escolha o país de origem.";
 
 const CriarSchema = DadosSchema.extend({
-  itens: z.array(NovoItemSchema).max(300, "itens demais de uma vez.").default([]),
+  itens: ItensNovosSchema.default([]),
   agenda: AgendaSchema.optional(),
 }).refine(origemValida, ORIGEM_INVALIDA);
 

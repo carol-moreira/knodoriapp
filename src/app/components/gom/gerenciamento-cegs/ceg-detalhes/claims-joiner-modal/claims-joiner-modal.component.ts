@@ -1,10 +1,15 @@
 import { Component, computed, inject, input, linkedSignal, output } from "@angular/core";
-import { CLAIM_STATUS_META, type CegItem, type PagamentoItem } from "@/lib/claims-types";
+import {
+  CLAIM_STATUS_META,
+  aguardaConferencia,
+  type CegItem,
+  type PagamentoItem,
+} from "@/lib/claims-types";
 import { ClaimsService } from "@/services/claims.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
-import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
+import { VerComprovantesComponent } from "@/shared/ver-comprovantes/ver-comprovantes.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { brl } from "../../cegs.model";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
@@ -18,7 +23,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
     DialogComponent,
     IconeSolidoDirective,
     AssinaturaComponent,
-    ComprovanteChipComponent,
+    VerComprovantesComponent,
   ],
   templateUrl: "./claims-joiner-modal.component.html",
   styleUrl: "./claims-joiner-modal.component.scss",
@@ -38,6 +43,7 @@ export class ClaimsJoinerModalComponent {
   private readonly avisos = inject(AvisosService);
   protected readonly CLAIM_META = CLAIM_STATUS_META;
   protected readonly brl = brl;
+  protected readonly aguardaConferencia = aguardaConferencia;
 
   protected readonly grupos = computed(() => this.claims.claimsPorJoiner(this.cegId()));
 
@@ -99,6 +105,11 @@ export class ClaimsJoinerModalComponent {
       confirmar: "marcar como pago",
     });
     if (r) await this.avisos.tentar(this.claims.marcarPagamento(item.id, "PAGO", r.arquivo));
+  }
+
+  /** Depois de ver os comprovantes enviados. */
+  protected async confirmarPago(item: CegItem): Promise<void> {
+    await this.avisos.tentar(this.claims.marcarPagamento(item.id, "PAGO"));
   }
 
   protected fmtDataHora(iso: string): string {

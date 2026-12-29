@@ -12,6 +12,7 @@ import { RouterLink } from "@angular/router";
 import {
   CLAIM_STATUS_META,
   ITEM_STATUS_META,
+  aguardaConferencia,
   type CegItem,
   type PagamentoItem,
 } from "@/lib/claims-types";
@@ -35,6 +36,11 @@ import { inputValue } from "@/shared/dom";
 import { RodadaStatusComponent } from "@/components/claims/rodada-status/rodada-status.component";
 import { ClaimsJoinerModalComponent } from "./claims-joiner-modal/claims-joiner-modal.component";
 import { ItemModalComponent } from "./item-modal/item-modal.component";
+import { VerComprovantesComponent } from "@/shared/ver-comprovantes/ver-comprovantes.component";
+import {
+  ColarListaModalComponent,
+  type ItemColado,
+} from "../colar-lista-modal/colar-lista-modal.component";
 import { AtrelarItensModalComponent } from "@/components/gom/banco-itens/atrelar-itens-modal/atrelar-itens-modal.component";
 import {
   CEG_STATUS_META,
@@ -66,6 +72,8 @@ export const AVISO_OPCOES = [0, 5, 15, 30, 60];
     ClaimsJoinerModalComponent,
     AssinaturaComponent,
     ComprovanteChipComponent,
+    VerComprovantesComponent,
+    ColarListaModalComponent,
   ],
   templateUrl: "./ceg-detalhes.component.html",
   styleUrl: "./ceg-detalhes.component.scss",
@@ -116,6 +124,11 @@ export class CegDetalhesComponent {
   protected readonly itemModal = signal<{ id: string | null } | null>(null);
   /** Modal "do banco de itens" aberto. */
   protected readonly atrelarOpen = signal(false);
+  protected readonly colarOpen = signal(false);
+  protected readonly codigos = computed(() => this.linhas().map((l) => l.item.codigo));
+  protected readonly incluirColados = (itens: ItemColado[]): Promise<string | null> =>
+    erroDe(this.claims.adicionarItens(this.ceg().id, itens));
+
   /** CEG aberta com rodada não encerrada — pode receber itens do banco. */
   protected readonly aceitaDoBanco = computed(() =>
     this.claims.cegsParaAtrelar().some((c) => c.id === this.ceg().id),
@@ -199,7 +212,15 @@ export class CegDetalhesComponent {
       item,
       dono: this.claims.donoDo(item),
       fila: this.claims.filaDoItem(item.id),
+      aguardando: aguardaConferencia(item),
     })),
+  );
+  protected readonly porConferir = computed(() => this.linhas().filter((l) => l.aguardando).length);
+  /** Mostra só os itens com comprovante para conferir (volta ao normal quando acabam). */
+  private readonly querSoConferir = signal(false);
+  protected readonly soConferir = computed(() => this.querSoConferir() && this.porConferir() > 0);
+  protected readonly linhasVisiveis = computed(() =>
+    this.soConferir() ? this.linhas().filter((l) => l.aguardando) : this.linhas(),
   );
 
   protected readonly resumo = computed(() => {
@@ -296,6 +317,19 @@ export class CegDetalhesComponent {
       confirmar: "marcar como pago",
     });
     if (r) await this.avisos.tentar(this.claims.marcarPagamento(item.id, "PAGO", r.arquivo));
+  }
+
+  protected alternarConferir(): void {
+    this.querSoConferir.set(!this.soConferir());
+  }
+
+  protected tituloPagamento(item: CegItem): string {
+    return `#${item.codigo} ${item.nome} · ${brl(item.valor)}`;
+  }
+
+  /** Depois de ver os comprovantes enviados. */
+  protected async confirmarPago(item: CegItem): Promise<void> {
+    await this.avisos.tentar(this.claims.marcarPagamento(item.id, "PAGO"));
   }
 
   protected fmtDataHora(iso: string): string {

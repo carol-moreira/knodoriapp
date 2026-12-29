@@ -90,15 +90,27 @@
                   </span>
                 </div>
 
-                @if (claims.pendentesDa(ceg.id).length > 0) {
-                  <span
-                    class="cozy-pill inline-block bg-amber-50 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200"
-                  >
-                    {{ claims.pendentesDa(ceg.id).length }} claim{{
-                      claims.pendentesDa(ceg.id).length !== 1 ? "s" : ""
-                    }}
-                    pendente{{ claims.pendentesDa(ceg.id).length !== 1 ? "s" : "" }}
-                  </span>
+                @let pendentes = claims.pendentesDa(ceg.id).length;
+                @let conferir = porConferir(ceg);
+                @if (pendentes > 0 || conferir > 0) {
+                  <div class="flex flex-wrap gap-1.5">
+                    @if (conferir > 0) {
+                      <span
+                        class="cozy-pill bg-sky-50 text-[10px] font-semibold text-sky-700 ring-1 ring-sky-200"
+                      >
+                        {{ conferir }} comprovante{{ conferir !== 1 ? "s" : "" }} para conferir
+                      </span>
+                    }
+                    @if (pendentes > 0) {
+                      <span
+                        class="cozy-pill bg-amber-50 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200"
+                      >
+                        {{ pendentes }} claim{{ pendentes !== 1 ? "s" : "" }} pendente{{
+                          pendentes !== 1 ? "s" : ""
+                        }}
+                      </span>
+                    }
+                  </div>
                 }
 
                 <!-- Barra de progresso das etapas -->

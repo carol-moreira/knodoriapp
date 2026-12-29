@@ -5,9 +5,15 @@ import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
+import { CATEGORIAS, MAX_ITENS_POR_VEZ } from "@/lib/colar-lista";
+import type { ItemKey } from "@/lib/gom-types";
 import type { Origem, Pais } from "@/lib/origem";
 import { AVISO_OPCOES } from "../ceg-detalhes/ceg-detalhes.component";
 import { CEG_STATUS_META, INPUT_CLS, brl, type CegStatus } from "../cegs.model";
+import {
+  ColarListaModalComponent,
+  type ItemColado,
+} from "../colar-lista-modal/colar-lista-modal.component";
 import { OrigemCamposComponent } from "../origem-campos/origem-campos.component";
 
 interface LinhaItem {
@@ -15,18 +21,31 @@ interface LinhaItem {
   codigo: string;
   nome: string;
   valor: number;
+  categoria: ItemKey | "";
 }
 
-const linhaVazia = (key: number): LinhaItem => ({ key, codigo: "", nome: "", valor: 0 });
+const linhaVazia = (key: number): LinhaItem => ({
+  key,
+  codigo: "",
+  nome: "",
+  valor: 0,
+  categoria: "",
+});
 
 /**
  * Nova CEG com os mesmos campos da visualização detalhada: dados (origem, prazo, status),
  * itens (código, nome, valor) e a rodada de claims (abertura, encerramento, aviso prévio).
- * Cria tudo de uma vez — a CEG já nasce pronta para a vitrine das joiners.
+ * Itens e rodada são opcionais: dá para criar a CEG só com os dados e completar depois.
  */
 @Component({
   selector: "app-criar-ceg-modal",
-  imports: [DialogComponent, IconeSolidoDirective, NumberValueDirective, OrigemCamposComponent],
+  imports: [
+    DialogComponent,
+    IconeSolidoDirective,
+    NumberValueDirective,
+    OrigemCamposComponent,
+    ColarListaModalComponent,
+  ],
   templateUrl: "./criar-ceg-modal.component.html",
   styleUrl: "./criar-ceg-modal.component.scss",
 })
@@ -58,16 +77,29 @@ export class CriarCegModalComponent {
   protected readonly itens = signal<LinhaItem[]>([linhaVazia(0)]);
 
   // Rodada de claims
-  protected readonly agendar = signal(true);
+  private readonly querAgendar = signal(false);
+  /** Sem item não há o que agendar: tirar o último desliga a rodada. */
+  protected readonly agendar = computed(
+    () => this.querAgendar() && this.itensPreenchidos().length > 0,
+  );
   protected readonly abreEm = signal("");
   protected readonly fechaEm = signal("");
   protected readonly avisoMinutos = signal(15);
+
+  protected readonly categorias = CATEGORIAS;
+  protected readonly colarOpen = signal(false);
+  protected readonly codigos = computed(() =>
+    this.itens()
+      .map((i) => i.codigo.trim())
+      .filter(Boolean),
+  );
+  protected readonly vagas = computed(() => MAX_ITENS_POR_VEZ - this.itensPreenchidos().length);
 
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
 
   /** Linhas preenchidas (as totalmente vazias são ignoradas). */
-  private readonly itensPreenchidos = computed(() =>
+  protected readonly itensPreenchidos = computed(() =>
     this.itens().filter((i) => i.codigo.trim() || i.nome.trim() || i.valor > 0),
   );
 
@@ -86,7 +118,8 @@ export class CriarCegModalComponent {
       this.status.set("ABERTA");
       this.proximaKey = 1;
       this.itens.set([linhaVazia(0)]);
-      this.agendar.set(true);
+      this.querAgendar.set(false);
+      this.colarOpen.set(false);
       this.abreEm.set("");
       this.fechaEm.set("");
       this.avisoMinutos.set(15);
@@ -105,6 +138,24 @@ export class CriarCegModalComponent {
   protected atualizarLinha(key: number, patch: Partial<LinhaItem>): void {
     this.itens.update((prev) => prev.map((i) => (i.key === key ? { ...i, ...patch } : i)));
   }
+
+  protected alternarAgenda(): void {
+    this.querAgendar.set(!this.agendar());
+  }
+
+  /** A lista colada entra depois do que já foi preenchido; as linhas vazias dão lugar a ela. */
+  protected readonly incluirColados = async (novos: ItemColado[]): Promise<string | null> => {
+    this.itens.set([
+      ...this.itensPreenchidos(),
+      ...novos.map((i) => ({
+        ...i,
+        categoria: i.categoria ?? ("" as const),
+        key: this.proximaKey++,
+      })),
+    ]);
+    this.erro.set("");
+    return null;
+  };
 
   protected async removerLinha(linha: LinhaItem): Promise<void> {
     const preenchida = linha.codigo.trim() || linha.nome.trim() || linha.valor > 0;
@@ -126,6 +177,7 @@ export class CriarCegModalComponent {
     if (this.origem() === "INTER" && !this.pais()) return "escolha o país de origem.";
     if (!this.prazo()) return "escolha o prazo de encerramento.";
 
+    if (this.vagas() < 0) return `são ${MAX_ITENS_POR_VEZ} itens no máximo por vez.`;
     const codigos = new Set<string>();
     for (const [n, i] of this.itensPreenchidos().entries()) {
       const linha = `item ${n + 1}`;
@@ -138,9 +190,6 @@ export class CriarCegModalComponent {
     }
 
     if (this.agendar()) {
-      if (this.itensPreenchidos().length === 0) {
-        return "cadastre pelo menos um item para agendar os claims.";
-      }
       const abre = this.abreEm() ? new Date(this.abreEm()) : null;
       if (!abre || Number.isNaN(abre.getTime())) return "escolha quando os claims abrem.";
       if (this.fechaEm() && new Date(this.fechaEm()) <= abre) {
@@ -164,7 +213,12 @@ export class CriarCegModalComponent {
         pais: (this.origem() === "INTER" && this.pais()) || undefined,
         prazo: this.prazo(),
         status: this.status(),
-        itens: this.itensPreenchidos().map(({ codigo, nome, valor }) => ({ codigo, nome, valor })),
+        itens: this.itensPreenchidos().map(({ codigo, nome, valor, categoria }) => ({
+          codigo,
+          nome,
+          valor,
+          categoria: categoria || undefined,
+        })),
         agenda: this.agendar()
           ? {
               abreEm: new Date(this.abreEm()).toISOString(),

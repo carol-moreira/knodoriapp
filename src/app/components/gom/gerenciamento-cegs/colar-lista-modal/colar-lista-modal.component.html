@@ -1,0 +1,175 @@
+<app-dialog
+  [open]="open()"
+  (openChange)="onOpenChange($event)"
+  overlayClass="fixed inset-0 z-[55] bg-black/40 backdrop-blur-sm animate-in fade-in duration-150"
+  contentClass="fixed inset-x-0 bottom-0 z-[55] flex max-h-[92dvh] flex-col rounded-t-3xl border-t border-border bg-card shadow-2xl animate-in slide-in-from-bottom duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-[calc(100%-2rem)] sm:max-w-3xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border"
+>
+  <div class="flex items-center justify-between border-b border-border/60 px-5 py-4 sm:px-6">
+    <h2 id="colar-titulo" class="text-sm font-bold">colar lista de itens</h2>
+    <button
+      type="button"
+      (click)="onOpenChange(false)"
+      aria-label="fechar"
+      class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted"
+    >
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
+    </button>
+  </div>
+
+  <div
+    tabindex="-1"
+    data-foco-inicial
+    class="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 outline-none no-scrollbar sm:px-6"
+  >
+    @if (linhas(); as lista) {
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-xs font-semibold">
+          {{ lista.length }} {{ lista.length === 1 ? "item" : "itens" }} · {{ total() }}
+        </p>
+        <select
+          (change)="categoriaParaTodos(val($event)); $any($event.target).value = '-'"
+          aria-label="usar a mesma categoria em todos os itens"
+          class="h-9 rounded-pill border border-border bg-muted/40 px-3 text-xs outline-none focus:border-primary"
+        >
+          <option value="-" selected disabled>categoria para todos…</option>
+          <option value="">sem categoria</option>
+          @for (c of categorias; track c[0]) {
+            <option [value]="c[0]">{{ c[1].label }}</option>
+          }
+        </select>
+      </div>
+
+      <ul class="space-y-2">
+        @for (l of lista; track l.key; let n = $index) {
+          <li
+            [class]="
+              'space-y-1.5 rounded-2xl border p-2.5 ' +
+              (erros()[n]
+                ? 'border-destructive/50 bg-destructive/5'
+                : 'border-border/60 bg-muted/20')
+            "
+          >
+            <div
+              class="grid grid-cols-[4.5rem_1fr_auto] gap-2 sm:grid-cols-[5rem_1fr_6.5rem_10rem_auto]"
+            >
+              <input
+                [value]="l.codigo"
+                (input)="mudar(l.key, { codigo: val($event) })"
+                placeholder="cód."
+                [attr.aria-label]="'código do item ' + (n + 1)"
+                [class]="INPUT_CLS"
+              />
+              <input
+                [value]="l.nome"
+                (input)="mudar(l.key, { nome: val($event) })"
+                placeholder="nome / descrição"
+                [attr.aria-label]="'nome do item ' + (n + 1)"
+                [class]="INPUT_CLS"
+              />
+              <button
+                type="button"
+                (click)="remover(l.key, l.codigo)"
+                [attr.aria-label]="'tirar da lista o item ' + (n + 1)"
+                class="grid h-10 w-10 place-items-center self-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-destructive sm:order-last"
+              >
+                <svg appIconeSolido="delete" class="h-4 w-4"></svg>
+              </button>
+              <input
+                inputmode="decimal"
+                [value]="l.valor"
+                (input)="mudar(l.key, { valor: val($event) })"
+                placeholder="R$"
+                [attr.aria-label]="'valor do item ' + (n + 1)"
+                [class]="INPUT_CLS"
+              />
+              <select
+                (change)="mudarCategoria(l.key, val($event))"
+                [attr.aria-label]="'categoria do item ' + (n + 1)"
+                [class]="INPUT_CLS + ' col-span-2 sm:col-span-1'"
+              >
+                <option value="" [selected]="!l.categoria">sem categoria</option>
+                @for (c of categorias; track c[0]) {
+                  <option [value]="c[0]" [selected]="l.categoria === c[0]">{{ c[1].label }}</option>
+                }
+              </select>
+            </div>
+            @if (erros()[n]; as e) {
+              <p class="px-1 text-[11px] font-medium text-destructive">
+                linha {{ n + 1 }}: {{ e }}
+              </p>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <label class="block space-y-1.5">
+        <span class="text-xs font-semibold">um item por linha: código, nome, valor</span>
+        <textarea
+          rows="9"
+          [value]="texto()"
+          (input)="texto.set(val($event))"
+          placeholder="01, photocard Jimin, 25&#10;02, photocard Wonwoo, 25,90&#10;03, álbum lacrado, R$ 120, álbum"
+          [class]="INPUT_CLS + ' resize-none leading-relaxed'"
+        ></textarea>
+      </label>
+      <p class="text-[11px] text-muted-foreground">
+        a categoria pode ir no fim da linha, se quiser. também dá para copiar as colunas direto de
+        uma planilha.
+      </p>
+    }
+  </div>
+
+  <div
+    class="space-y-2 border-t border-border/60 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-4"
+  >
+    @if (erro()) {
+      <p role="alert" class="text-[11px] font-medium text-destructive">{{ erro() }}</p>
+    }
+    @if (excesso() > 0) {
+      <p role="alert" class="text-[11px] font-medium text-destructive">
+        são itens demais: tire {{ excesso() }} para incluir.
+      </p>
+    } @else if (comErro() > 0) {
+      <p role="status" class="text-[11px] font-medium text-destructive">
+        {{
+          comErro() === 1 ? "falta corrigir 1 linha." : "falta corrigir " + comErro() + " linhas."
+        }}
+      </p>
+    }
+    <div class="flex gap-2">
+      @if (linhas(); as lista) {
+        <button
+          type="button"
+          (click)="linhas.set(null)"
+          class="h-11 flex-1 rounded-2xl border border-border text-sm font-medium text-muted-foreground transition hover:text-foreground"
+        >
+          voltar ao texto
+        </button>
+        <button
+          type="button"
+          (click)="salvar()"
+          [disabled]="salvando() || comErro() > 0 || excesso() > 0"
+          class="h-11 flex-1 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
+        >
+          incluir {{ lista.length }} {{ lista.length === 1 ? "item" : "itens" }}
+        </button>
+      } @else {
+        <button
+          type="button"
+          (click)="onOpenChange(false)"
+          class="h-11 flex-1 rounded-2xl border border-border text-sm font-medium text-muted-foreground transition hover:text-foreground"
+        >
+          cancelar
+        </button>
+        <button
+          type="button"
+          (click)="conferir()"
+          [disabled]="!texto().trim()"
+          class="h-11 flex-1 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
+        >
+          conferir lista
+        </button>
+      }
+    </div>
+  </div>
+</app-dialog>

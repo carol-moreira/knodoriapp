@@ -336,6 +336,76 @@ async function claims() {
   });
 }
 
+/** Depois de claims e mercari, que contam as dívidas da comunidade enquanto rodam juntos. */
+async function cegEChat() {
+  await passo("CEG sem itens, itens em lote e categoria só no banco", async () => {
+    const dados = { nome: "CEG vazia", prazo: "2099-12-31", origem: "NACIONAL", status: "ABERTA" };
+    const agenda = { abreEm: new Date().toISOString(), avisoMinutos: 0 };
+    await c.gom.post("/api/cegs", { ...dados, itens: [], agenda }, 400);
+    const { id } = await c.gom.post("/api/cegs", dados);
+    f.cegVazia = id;
+    const lote = `/api/cegs/${id}/itens-em-lote`;
+    const item = (n, extra) => ({ codigo: `L${n}`, nome: `Lote ${n}`, valor: 25.9, ...extra });
+    await c.gom.post(lote, [], 400);
+    await c.gom.post(lote, [item(1), item(1)], 400);
+    await c.gom.post(lote, [item(1, { categoria: "inventada" })], 400);
+    await c.gom.post(
+      lote,
+      Array.from({ length: 301 }, (_, n) => item(n)),
+      400,
+    );
+    await c.j1.post(lote, [item(1)], 403);
+    await c.gom.post(lote, [item(1, { categoria: "album" }), item(2)]);
+    // Um código repetido desfaz o lote inteiro
+    await c.gom.post(lote, [item(3), item(2)], 409);
+    const naCeg = async () => (await c.gom.get("/api/claims")).itens.filter((i) => i.cegId === id);
+    const [l1, l2, ...resto] = (await naCeg()).sort((a, b) => a.codigo.localeCompare(b.codigo));
+    igual(resto.length, 0, "itens a mais depois do lote recusado");
+    const categoria = async (i) =>
+      (await c.gom.get("/api/banco-itens")).find((b) => b.id === i.bancoId).categoria;
+    igual(`${await categoria(l1)}/${await categoria(l2)}`, "album/undefined", "categorias");
+    const editar = (extra) => c.gom.api("PATCH", `/api/itens/${l1.id}`, { ...item(1), ...extra });
+    await editar({});
+    igual(await categoria(l1), "album", "editar sem mandar a categoria apagou a que existia");
+    await editar({ categoria: "photocard" });
+    igual(await categoria(l1), "photocard", "categoria trocada pela CEG");
+    await editar({ categoria: null });
+    igual(await categoria(l1), undefined, "categoria tirada pela CEG");
+  });
+  await passo(
+    "chat: reenvio não duplica mensagem nem claim, e a leitura é incremental",
+    async () => {
+      const sala = `/api/cegs/${f.cegVazia}/mensagens`;
+      await c.gom.api("PUT", `/api/cegs/${f.cegVazia}/agenda`, {
+        abreEm: new Date(Date.now() - 60_000).toISOString(),
+        avisoMinutos: 0,
+      });
+      const envioId = crypto.randomUUID();
+      const enviar = () => c.j1.post(sala, { envioId, texto: "L2" });
+      const [um, dois] = await Promise.all([enviar(), enviar()]);
+      igual(`${um.claims}/${dois.claims}`, "1/1", "claims do envio repetido");
+      igual(um.mensagem.id, dois.mensagem.id, "mensagem do envio repetido");
+      igual(um.mensagem.tipo, "CLAIM", "tipo da mensagem");
+      const { claims: lista, itens: todos } = await c.gom.get("/api/claims");
+      const l2 = todos.find((i) => i.cegId === f.cegVazia && i.codigo === "L2").id;
+      const meus = lista.filter((x) => x.itemId === l2);
+      igual(meus.length, 1, "claims no banco depois do reenvio");
+      igual(um.mensagem.claimIds?.join(), meus[0].id, "claim ligado à mensagem");
+      // O id de outra conta não devolve a mensagem dela
+      await c.j2.post(sala, { envioId, texto: "oi" }, 404);
+      const novas = await c.gom.get(`${sala}?desde=${um.mensagem.data}`);
+      exigir(novas.length >= 1 && novas.every((m) => m.data >= um.mensagem.data), "desde ignorado");
+      igual((await c.gom.get(`${sala}?desde=2099-01-01T00:00:00.000Z`)).length, 0, "nada novo");
+      await c.gom.get(`${sala}?desde=ontem`, 400);
+      const avisos = (await c.gom.get("/api/notificacoes")).filter(
+        (n) => n.type === "CLAIM_NOVO" && JSON.stringify(n).includes("L2 (Lote 2)"),
+      );
+      igual(avisos.length, 1, "avisos de claim depois do reenvio");
+      await c.gom.post(`/api/claims/${meus[0].id}/rejeitar`, { motivo: "teste" });
+    },
+  );
+}
+
 async function mercari() {
   const pedir = (j, valorJpy) =>
     j.post("/api/pedidos", {
@@ -631,6 +701,25 @@ async function mensagens() {
     await c.gom.post(`/api/conversas/${c.j1.id}/mensagens`, formulario({ texto: "oi!" }, 0));
     igual((await c.j1.get("/api/conversas"))[0].naoLidas, 1, "não lidas da joiner");
   });
+  await passo("reenvio não duplica, e a leitura traz só o que é novo", async () => {
+    const conversa = `/api/conversas/${c.gom.id}/mensagens`;
+    const envioId = crypto.randomUUID();
+    const enviar = (conta, url, anexos) =>
+      conta.post(url, formulario({ texto: "de novo", envioId }, anexos));
+    const um = await enviar(c.j1, conversa);
+    const dois = await enviar(c.j1, conversa);
+    igual(JSON.stringify(dois), JSON.stringify(um), "resposta do reenvio");
+    igual(um.minha, true, "lado da mensagem devolvida");
+    await c.gom.get(um.imagens[0]);
+    const desde = await c.gom.get(`/api/conversas/${c.j1.id}/mensagens?desde=${um.data}`);
+    igual(desde.map((m) => m.id).join(), um.id, "mensagens novas");
+    await enviar(c.j4, conversa, 0).then(
+      () => exigir(false, "o id de outra conta foi aceito"),
+      (e) => exigir(e.message.includes("404"), `resposta inesperada: ${e.message}`),
+    );
+    await c.j2.get(`/api/conversas/${c.j1.id}/mensagens`, 404);
+    await c.gom.get(`/api/conversas/${c.j1.id}/mensagens?desde=x`, 400);
+  });
 }
 
 async function equipeEModeracao() {
@@ -869,6 +958,7 @@ try {
       fluxo("mensagens", mensagens),
       leituras(rotas),
     ]);
+    await fluxo("CEG e chat", cegEChat);
     if (a && b) await fluxo("envios", envios);
     else registrar("envios", "não rodou: depende de claims e mercari");
     await fluxo("equipe e moderação", equipeEModeracao);

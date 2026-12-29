@@ -389,6 +389,14 @@
         </button>
         <button
           type="button"
+          (click)="colarOpen.set(true)"
+          class="flex items-center gap-1.5 rounded-pill border border-border bg-card px-3 py-1.5 text-xs font-medium transition hover:bg-muted"
+        >
+          <svg appIconeSolido="file-text" class="h-3.5 w-3.5"></svg>
+          colar lista
+        </button>
+        <button
+          type="button"
           (click)="atrelarOpen.set(true)"
           [disabled]="!aceitaDoBanco()"
           [title]="
@@ -418,10 +426,35 @@
           nenhum item cadastrado — adicione os itens antes de abrir os claims.
         </p>
       } @else {
+        @if (porConferir() > 0) {
+          <button
+            type="button"
+            [attr.aria-pressed]="soConferir()"
+            (click)="alternarConferir()"
+            class="flex w-full items-center gap-2 rounded-2xl border border-sky-300 bg-sky-50 px-3 py-2 text-left text-xs font-semibold text-sky-800 transition hover:opacity-90 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-200"
+          >
+            <svg appIconeSolido="bill" class="h-3.5 w-3.5 shrink-0"></svg>
+            <span class="flex-1">
+              {{ porConferir() }}
+              {{ porConferir() === 1 ? "comprovante" : "comprovantes" }} para conferir
+            </span>
+            <span class="font-medium underline underline-offset-2">
+              {{ soConferir() ? "mostrar todos" : "mostrar só esses" }}
+            </span>
+          </button>
+        }
+
         <!-- Celular: cards -->
         <ul class="space-y-2 sm:hidden">
-          @for (l of linhas(); track l.item.id) {
-            <li class="rounded-2xl border border-border/60 bg-card p-3 text-xs">
+          @for (l of linhasVisiveis(); track l.item.id) {
+            <li
+              [class]="
+                'rounded-2xl border p-3 text-xs ' +
+                (l.aguardando
+                  ? 'border-sky-300 bg-sky-50/70 dark:border-sky-500/40 dark:bg-sky-500/10'
+                  : 'border-border/60 bg-card')
+              "
+            >
               <div class="flex items-start gap-2">
                 <span class="font-bold">#{{ l.item.codigo }}</span>
                 <div class="min-w-0 flex-1">
@@ -491,7 +524,7 @@
               </div>
 
               @if (l.dono?.joinerTelefone || l.item.pagamento) {
-                <div class="mt-2 flex items-center gap-2">
+                <div class="mt-2 flex flex-wrap items-center gap-2">
                   @if (l.dono?.joinerTelefone; as tel) {
                     <a
                       [href]="whatsapp(tel)"
@@ -519,8 +552,13 @@
                       </option>
                       <option value="PAGO" [selected]="l.item.pagamento === 'PAGO'">pago</option>
                     </select>
-                    @if (l.item.comprovantes?.at(-1); as c) {
-                      <app-comprovante-chip [comprovante]="c" [compacto]="true" />
+                    @if (l.item.comprovantes; as cs) {
+                      <app-ver-comprovantes
+                        [comprovantes]="cs"
+                        [titulo]="tituloPagamento(l.item)"
+                        [aguardando]="l.aguardando"
+                        (marcarPago)="confirmarPago(l.item)"
+                      />
                     }
                   }
                 </div>
@@ -546,8 +584,8 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-border/60">
-              @for (l of linhas(); track l.item.id) {
-                <tr>
+              @for (l of linhasVisiveis(); track l.item.id) {
+                <tr [class]="l.aguardando ? 'bg-sky-50/70 dark:bg-sky-500/10' : ''">
                   <td class="px-3 py-2.5 font-bold">#{{ l.item.codigo }}</td>
                   <td class="px-3 py-2.5">
                     <p>{{ l.item.nome }}</p>
@@ -643,8 +681,15 @@
                         </option>
                         <option value="PAGO" [selected]="l.item.pagamento === 'PAGO'">pago</option>
                       </select>
-                      @if (l.item.comprovantes?.at(-1); as c) {
-                        <app-comprovante-chip class="mt-1" [comprovante]="c" [compacto]="true" />
+                      @if (l.item.comprovantes; as cs) {
+                        <div class="mt-1.5">
+                          <app-ver-comprovantes
+                            [comprovantes]="cs"
+                            [titulo]="tituloPagamento(l.item)"
+                            [aguardando]="l.aguardando"
+                            (marcarPago)="confirmarPago(l.item)"
+                          />
+                        </div>
                       }
                     } @else {
                       <span class="text-muted-foreground/60">—</span>
@@ -689,6 +734,12 @@
 @if (itemModal(); as m) {
   <app-item-modal [open]="true" [cegId]="ceg().id" [itemId]="m.id" (closed)="itemModal.set(null)" />
 }
+<app-colar-lista-modal
+  [open]="colarOpen()"
+  [existentes]="codigos()"
+  [incluir]="incluirColados"
+  (closed)="colarOpen.set(false)"
+/>
 @if (atrelarOpen()) {
   <app-atrelar-itens-modal [open]="true" [cegId]="ceg().id" (closed)="atrelarOpen.set(false)" />
 }

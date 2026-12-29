@@ -131,7 +131,7 @@
                 </div>
 
                 @if (l.item; as item) {
-                  <div class="flex items-center justify-end gap-2">
+                  <div class="flex flex-wrap items-center justify-end gap-2">
                     @if (l.claim.status === "CONFIRMADO" && item.pagamento) {
                       <select
                         (change)="onPagamento(item, $event)"
@@ -148,8 +148,13 @@
                         </option>
                         <option value="PAGO" [selected]="item.pagamento === 'PAGO'">pago</option>
                       </select>
-                      @if (item.comprovantes?.at(-1); as c) {
-                        <app-comprovante-chip [comprovante]="c" [compacto]="true" />
+                      @if (item.comprovantes; as cs) {
+                        <app-ver-comprovantes
+                          [comprovantes]="cs"
+                          [titulo]="'#' + item.codigo + ' ' + item.nome + ' · ' + brl(item.valor)"
+                          [aguardando]="aguardaConferencia(item)"
+                          (marcarPago)="confirmarPago(item)"
+                        />
                       }
                     }
                     <button

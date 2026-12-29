@@ -227,7 +227,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["nova-ceg"],
           titulo: "crie uma CEG",
           texto:
-            "informe os dados, os itens e o horário da rodada. depois, tudo da CEG fica no cartão dela: itens, status, novidades e pagamentos.",
+            "informe os dados e, se já tiver, os itens (dá para colar a lista inteira) e o horário da rodada. depois, tudo da CEG fica no cartão dela: itens, status, novidades e pagamentos.",
         },
         {
           id: "itens",

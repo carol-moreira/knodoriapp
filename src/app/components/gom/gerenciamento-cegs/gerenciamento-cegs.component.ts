@@ -98,6 +98,16 @@ export class GerenciamentoCegsComponent {
     return (this.pagamentos()[cegId] ?? []).filter((r) => r.status !== "PAGO").length;
   }
 
+  /** Comprovantes esperando conferência: itens da CEG ou, na caixa mercari, frete + taxas. */
+  protected porConferir(ceg: CegGOM): number {
+    const { comprovantes = {}, pagoPor = [] } = ceg.cobranca ?? {};
+    return (
+      this.claims.comprovantesPorConferir(ceg.id) +
+      Object.entries(comprovantes).filter(([id, cs]) => cs.length > 0 && !pagoPor.includes(id))
+        .length
+    );
+  }
+
   /** Abre os claims da joiner, onde cada item é marcado como pago. */
   protected verItens(cegId: string, joinerId: string): void {
     this.pagamentosCeg.set(null);

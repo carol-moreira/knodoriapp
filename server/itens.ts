@@ -31,14 +31,22 @@ const codigo = z
   .regex(/^\S+$/, "o código não pode ter espaços.");
 const nome = z.string().trim().min(1, "preencha código e nome.").max(200, "nome longo demais.");
 
+const categoria = z.enum([
+  "photocard",
+  "postcard",
+  "adesivo",
+  "pequeno",
+  "pelucia_pequena",
+  "album",
+  "grande",
+]);
+
 // ── Banco de itens ──────────────────────────────────────────────────────────
 
 const BancoSchema = z.object({
   nome: z.string().trim().min(1, "dê um nome para o item.").max(200, "nome longo demais."),
   valor: dinheiro,
-  categoria: z
-    .enum(["photocard", "postcard", "adesivo", "pequeno", "pelucia_pequena", "album", "grande"])
-    .optional(),
+  categoria: categoria.optional(),
   notas: z.string().trim().max(1000).optional(),
   naVitrine: z.boolean().default(true),
 });
@@ -191,6 +199,8 @@ export const NovoItemSchema = z.object({
   codigo,
   nome,
   valor: dinheiro,
+  /** Fica só no item do banco (`itens_banco.categoria`). */
+  categoria: categoria.optional(),
   avaria: z.boolean().optional(),
   avariaNota: z.string().trim().max(500).optional(),
 });
@@ -240,12 +250,12 @@ export function comandosItensNovos(
   return [
     db
       .prepare(
-        `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents,
+        `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria,
                                   atualizado_por_id, atualizado_em)
          SELECT value ->> 'id',
                 'ITM-' || printf('%04d', key + 1 + (SELECT COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0)
                                                       FROM itens_banco WHERE comunidade_id = ?1)),
-                ?1, value ->> 'nome', value ->> 'cents', ?2, ?3
+                ?1, value ->> 'nome', value ->> 'cents', value ->> 'categoria', ?2, ?3
            FROM json_each(?4)`,
       )
       .bind(
@@ -253,7 +263,12 @@ export function comandosItensNovos(
         user.id,
         agoraIso(),
         JSON.stringify(
-          itens.map((i) => ({ id: i.bancoId, nome: i.nome, cents: centavos(i.valor) })),
+          itens.map((i) => ({
+            id: i.bancoId,
+            nome: i.nome,
+            cents: centavos(i.valor),
+            categoria: i.categoria ?? null,
+          })),
         ),
       ),
     comandoAtrelar(db, user, ceg.id, itens),
@@ -291,6 +306,33 @@ async function criarItem(ctx: Ctx) {
     if (violouUnique(e)) {
       throw new ErroHttp(409, `já existe um item com o código ${item.codigo}.`);
     }
+    throw e;
+  }
+  return json({ ok: true }, 201);
+}
+
+export const ItensNovosSchema = z.array(NovoItemSchema).max(300, "itens demais de uma vez.");
+
+/** Vários itens novos na CEG de uma vez (lista colada): todos ou nenhum. */
+async function criarItens(ctx: Ctx) {
+  const { db, user, request } = ctx;
+  const itens = await corpo(request, ItensNovosSchema.min(1, "inclua pelo menos um item."));
+  const ceg = await cegComItens(ctx);
+  const repetido = codigoRepetido(itens.map((i) => i.codigo));
+  if (repetido) throw new ErroHttp(400, `o código ${repetido} está repetido.`);
+  try {
+    await db.batch([
+      ...comandosItensNovos(db, user, { id: ceg.id, comunidadeId: ceg.comunidade_id }, itens),
+      auditar(
+        db,
+        user,
+        "ITEM",
+        `cadastrou ${itens.length} item(ns) em ${ceg.codigo}: ${itens.map((i) => `#${i.codigo}`).join(", ")}`,
+        ceg.id,
+      ),
+    ]);
+  } catch (e) {
+    if (violouUnique(e)) throw new ErroHttp(409, "um dos códigos já existe nesta CEG.");
     throw e;
   }
   return json({ ok: true }, 201);
@@ -385,7 +427,11 @@ async function itemDaEquipe({ db, user, params }: Ctx): Promise<ItemRow> {
   return row;
 }
 
-const EditarItemSchema = NovoItemSchema.extend({ abandonado: z.boolean().optional() });
+const EditarItemSchema = NovoItemSchema.extend({
+  abandonado: z.boolean().optional(),
+  /** null tira a categoria; ausente, ela fica como está. */
+  categoria: categoria.nullable().optional(),
+});
 
 async function editarItem(ctx: Ctx) {
   const { db, user, request } = ctx;
@@ -425,13 +471,21 @@ async function editarItem(ctx: Ctx) {
             agoraIso(),
             item.id,
           ),
-        // O nome é um só: vale também no banco. O valor é de cada CEG.
+        // O nome é um só: vale também no banco, como a categoria. O valor é de cada CEG.
         db
           .prepare(
-            `UPDATE itens_banco SET nome = ?1, atualizado_por_id = ?2, atualizado_em = ?3
-              WHERE id = ?4 AND nome <> ?1`,
+            `UPDATE itens_banco SET nome = ?1, atualizado_por_id = ?2, atualizado_em = ?3,
+                    categoria = CASE WHEN ?5 = 1 THEN ?6 ELSE categoria END
+              WHERE id = ?4 AND (nome <> ?1 OR (?5 = 1 AND categoria IS NOT ?6))`,
           )
-          .bind(d.nome, user.id, agoraIso(), item.banco_id),
+          .bind(
+            d.nome,
+            user.id,
+            agoraIso(),
+            item.banco_id,
+            d.categoria === undefined ? 0 : 1,
+            d.categoria ?? null,
+          ),
         auditar(
           db,
           user,
@@ -674,6 +728,7 @@ export const rotasItens = [
   rota("PATCH", "/api/banco-itens/:id", ["GOM"], editarBanco),
   rota("DELETE", "/api/banco-itens/:id", ["GOM"], excluirBanco),
   rota("POST", "/api/cegs/:id/itens", ["GOM"], criarItem),
+  rota("POST", "/api/cegs/:id/itens-em-lote", ["GOM"], criarItens),
   rota("POST", "/api/cegs/:id/itens-do-banco", ["GOM"], atrelar),
   rota("PUT", "/api/cegs/:id/agenda", ["GOM"], agendar),
   rota("POST", "/api/cegs/:id/encerrar-claims", ["GOM"], encerrar),
