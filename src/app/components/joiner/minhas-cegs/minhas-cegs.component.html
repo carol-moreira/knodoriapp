@@ -40,7 +40,7 @@
                 <div class="min-w-0">
                   <h2 class="truncate text-base font-bold">{{ c.ceg.nome }}</h2>
                   <p class="text-xs text-muted-foreground">
-                    {{ c.ceg.loja }} · {{ c.ceg.qtdJoiners }} joiners · prazo
+                    {{ rotuloOrigem(c.ceg) }} · {{ c.ceg.qtdJoiners }} joiners · prazo
                     {{ fmtDate(c.ceg.prazo) }}
                   </p>
                 </div>

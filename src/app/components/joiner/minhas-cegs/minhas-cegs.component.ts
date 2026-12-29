@@ -1,6 +1,7 @@
 import { Component, computed, inject } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
+import { rotuloOrigem } from "@/lib/origem";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { AuthService } from "@/services/auth.service";
 import { CegsService } from "@/services/cegs.service";
@@ -49,6 +50,7 @@ export class MinhasCegsComponent {
   protected readonly POST_META = CEG_POST_META;
   protected readonly steps = Object.keys(CEG_STATUS_META) as CegStatus[];
   protected readonly brl = brl;
+  protected readonly rotuloOrigem = rotuloOrigem;
   protected readonly fmtDate = fmtDate;
 
   private readonly meusPedidos = computed(() => {

@@ -100,7 +100,7 @@ Corpos validados com Zod, como em `/api/pricing`.
 | ------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | GET    | `/api/cegs/:id/claims`                    | snapshot: `{ itens, agenda, claims, mensagens }`                                                               |
 | POST   | `/api/gom/cegs/:id/itens`                 | `{ codigo, nome, valorCents }` → `CegItem` (409 se o código repetir)                                           |
-| PATCH  | `/api/gom/cegs/:id`                       | dados gerais da CEG: `{ nome?, loja?, moeda?, prazo?, status? }`                                               |
+| PATCH  | `/api/gom/cegs/:id`                       | dados gerais da CEG: `{ nome?, origem?, pais?, prazo?, status? }`                                              |
 | PATCH  | `/api/gom/cegs/:id/itens/:itemId`         | `{ codigo?, nome?, valorCents?, pagamento?, avaria?, avariaNota?, abandonado? }` (avaria nova notifica a dona) |
 | POST   | `/api/gom/cegs/:id/itens/:itemId/liberar` | item abandonado volta ao estoque: claim → `REJEITADO` ("item abandonado")                                      |
 | DELETE | `/api/gom/cegs/:id/itens/:itemId`         | 409 se o item tiver claims                                                                                     |

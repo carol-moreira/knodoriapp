@@ -26,6 +26,7 @@ import { BancoItensService } from "@/services/banco-itens.service";
 import { ClaimsService } from "@/services/claims.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { RepassesService } from "@/services/repasses.service";
+import { rotuloOrigem } from "@/lib/origem";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
@@ -94,6 +95,7 @@ export class CegDetalhesComponent {
   protected readonly PAGAMENTO_META = PAGAMENTO_META;
   protected readonly POST_META = CEG_POST_META;
   protected readonly MERCARI_META = MERCARI_STATUS_META;
+  protected readonly rotuloOrigem = rotuloOrigem;
   protected readonly fmtDate = fmtDate;
   protected readonly resumoItens = resumoItens;
   protected readonly INPUT_CLS = INPUT_CLS;

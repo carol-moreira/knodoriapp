@@ -9,6 +9,7 @@ import {
   type PagamentoJoiner,
 } from "../src/app/components/gom/gerenciamento-cegs/cegs.model";
 import type { AuthUser } from "../src/app/lib/auth";
+import { moedaDaOrigem, type Origem, type Pais } from "../src/app/lib/origem";
 import type { CegPostTipo } from "../src/app/lib/ceg-posts-types";
 import { AgendaSchema, NovoItemSchema, comandoAgenda, comandoItem, codigoRepetido } from "./itens";
 import { auditar, autoria, novoId, type Aviso } from "./comum";
@@ -42,7 +43,8 @@ interface CegRow {
   comunidade_id: string;
   tipo: "CEG" | "CAIXA_MERCARI";
   nome: string;
-  loja: string;
+  origem: Origem;
+  pais: Pais | null;
   prazo: string | null;
   status: CegStatus;
   moeda: CegGOM["moeda"];
@@ -115,7 +117,8 @@ async function listar({ db, user }: Ctx) {
       codigo: r.codigo,
       comunidadeId: r.comunidade_id,
       nome: r.nome,
-      loja: r.loja,
+      origem: r.origem,
+      pais: r.pais ?? undefined,
       prazo: r.prazo ?? "",
       status: r.status,
       moeda: r.moeda,
@@ -167,18 +170,18 @@ export const comandoCriarCeg = (
     comunidadeId: string;
     tipo: "CEG" | "CAIXA_MERCARI";
     nome: string;
-    loja: string;
+    origem: Origem;
+    pais?: Pais | null;
     prazo: string;
     status: CegStatus;
-    moeda: string;
   },
 ) =>
   db
     .prepare(
-      `INSERT INTO cegs (id, codigo, comunidade_id, tipo, nome, loja, prazo, status, moeda,
+      `INSERT INTO cegs (id, codigo, comunidade_id, tipo, nome, origem, pais, moeda, prazo, status,
                          atualizado_por_id, atualizado_em)
        SELECT ?1, 'CEG-' || printf('%03d', COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0) + 1),
-              ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+              ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
          FROM cegs WHERE comunidade_id = ?2`,
     )
     .bind(
@@ -186,28 +189,32 @@ export const comandoCriarCeg = (
       c.comunidadeId,
       c.tipo,
       c.nome,
-      c.loja,
+      c.origem,
+      c.origem === "INTER" ? c.pais : null,
+      moedaDaOrigem(c.origem, c.pais),
       c.prazo,
       c.status,
-      c.moeda,
       user.id,
       agoraIso(),
     );
 
 const DadosSchema = z.object({
   nome: z.string().trim().min(1, "dê um nome para a CEG.").max(120),
-  loja: z.string().trim().max(60),
+  origem: z.enum(["INTER", "NACIONAL"], { error: "escolha a origem." }),
+  pais: z.enum(["INA", "JP", "KR", "CH", "PH"], { error: "escolha o país de origem." }).optional(),
   prazo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "escolha o prazo de encerramento."),
-  moeda: z.enum(["KRW", "JPY", "USD", "IDR"]),
   status: z.enum(["ABERTA", "EM_COMPRA", "TRANSITO", "CHEGOU_BR", "FINALIZADA"]),
 });
 
+/** Inter exige o país. A moeda sai da origem: a que vier no corpo é ignorada. */
+const origemValida = (d: { origem?: Origem; pais?: Pais }) =>
+  d.origem ? !!moedaDaOrigem(d.origem, d.pais) : !d.pais;
+const ORIGEM_INVALIDA = "escolha o país de origem.";
+
 const CriarSchema = DadosSchema.extend({
-  // O padrão fica só aqui: no PATCH ele apagaria a loja de quem não a enviou
-  loja: DadosSchema.shape.loja.default(""),
   itens: z.array(NovoItemSchema).max(300, "itens demais de uma vez.").default([]),
   agenda: AgendaSchema.optional(),
-});
+}).refine(origemValida, ORIGEM_INVALIDA);
 
 /** CEG + itens + agenda em uma transação. */
 async function criar({ db, user, request }: Ctx) {
@@ -240,27 +247,34 @@ async function editar(ctx: Ctx) {
   const { db, user, request, params } = ctx;
   const dados = await corpo(
     request,
-    DadosSchema.partial().refine((d) => Object.keys(d).length > 0, "nada para alterar."),
+    DadosSchema.partial()
+      .refine((d) => Object.keys(d).length > 0, "nada para alterar.")
+      .refine(origemValida, ORIGEM_INVALIDA),
   );
   const ceg = await cegDaEquipe(ctx, params["id"]);
   const mudou = dados.status !== undefined && dados.status !== ceg.status;
   if (mudou && ceg.tipo === "CAIXA_MERCARI") {
     throw new ErroHttp(409, "o status da caixa mercari muda pelas ações da fila.");
   }
+  if (dados.origem && ceg.tipo === "CAIXA_MERCARI") {
+    throw new ErroHttp(409, "a caixa mercari é sempre inter, do Japão.");
+  }
   const texto = mudou ? AVISO_STATUS[dados.status!] : undefined;
   await db.batch([
     db
       .prepare(
-        `UPDATE cegs SET nome = COALESCE(?, nome), loja = COALESCE(?, loja),
-                prazo = COALESCE(?, prazo), moeda = COALESCE(?, moeda), status = COALESCE(?, status),
-                atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`,
+        `UPDATE cegs SET nome = COALESCE(?1, nome), prazo = COALESCE(?2, prazo),
+                status = COALESCE(?3, status), origem = COALESCE(?4, origem),
+                pais = CASE WHEN ?4 IS NULL THEN pais ELSE ?5 END, moeda = COALESCE(?6, moeda),
+                atualizado_por_id = ?7, atualizado_em = ?8 WHERE id = ?9`,
       )
       .bind(
         dados.nome ?? null,
-        dados.loja ?? null,
         dados.prazo ?? null,
-        dados.moeda ?? null,
         dados.status ?? null,
+        dados.origem ?? null,
+        dados.origem === "INTER" ? dados.pais : null,
+        (dados.origem && moedaDaOrigem(dados.origem, dados.pais)) ?? null,
         user.id,
         agoraIso(),
         ceg.id,

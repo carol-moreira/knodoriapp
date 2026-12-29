@@ -45,22 +45,7 @@
         />
       </label>
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <label class="block space-y-1.5">
-          <span class="text-[11px] font-medium text-muted-foreground">loja</span>
-          <select (change)="loja.set(val($event))" [class]="INPUT_CLS">
-            @for (l of lojas; track l) {
-              <option [selected]="l === loja()">{{ l }}</option>
-            }
-          </select>
-        </label>
-        <label class="block space-y-1.5">
-          <span class="text-[11px] font-medium text-muted-foreground">moeda</span>
-          <select (change)="moeda.set($any(val($event)))" [class]="INPUT_CLS">
-            @for (m of moedas; track m) {
-              <option [selected]="m === moeda()">{{ m }}</option>
-            }
-          </select>
-        </label>
+        <app-origem-campos [(origem)]="origem" [(pais)]="pais" />
         <label class="block space-y-1.5">
           <span class="text-[11px] font-medium text-muted-foreground">prazo</span>
           <input

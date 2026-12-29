@@ -1,8 +1,10 @@
 import { Injectable, computed, inject } from "@angular/core";
 import type { CegGOM, PagamentoJoiner } from "@/components/gom/gerenciamento-cegs/cegs.model";
+import type { Origem, Pais } from "@/lib/origem";
 import { ApiService } from "./api.service";
 
-type DadosCeg = Pick<CegGOM, "nome" | "loja" | "moeda" | "prazo" | "status">;
+/** A moeda não vai: o servidor a tira da origem. */
+type DadosCeg = Pick<CegGOM, "nome" | "prazo" | "status"> & { origem: Origem; pais?: Pais };
 
 /** CEG nova com os itens e, se houver, a agenda dos claims. */
 export interface NovaCeg extends DadosCeg {

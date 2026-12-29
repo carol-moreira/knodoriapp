@@ -5,16 +5,10 @@ import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
+import type { Origem, Pais } from "@/lib/origem";
 import { AVISO_OPCOES } from "../ceg-detalhes/ceg-detalhes.component";
-import {
-  CEG_STATUS_META,
-  INPUT_CLS,
-  LOJAS,
-  MOEDAS,
-  brl,
-  type CegStatus,
-  type Moeda,
-} from "../cegs.model";
+import { CEG_STATUS_META, INPUT_CLS, brl, type CegStatus } from "../cegs.model";
+import { OrigemCamposComponent } from "../origem-campos/origem-campos.component";
 
 interface LinhaItem {
   key: number;
@@ -26,13 +20,13 @@ interface LinhaItem {
 const linhaVazia = (key: number): LinhaItem => ({ key, codigo: "", nome: "", valor: 0 });
 
 /**
- * Nova CEG com os mesmos campos da visualização detalhada: dados (loja, moeda, prazo, status),
+ * Nova CEG com os mesmos campos da visualização detalhada: dados (origem, prazo, status),
  * itens (código, nome, valor) e a rodada de claims (abertura, encerramento, aviso prévio).
  * Cria tudo de uma vez — a CEG já nasce pronta para a vitrine das joiners.
  */
 @Component({
   selector: "app-criar-ceg-modal",
-  imports: [DialogComponent, IconeSolidoDirective, NumberValueDirective],
+  imports: [DialogComponent, IconeSolidoDirective, NumberValueDirective, OrigemCamposComponent],
   templateUrl: "./criar-ceg-modal.component.html",
   styleUrl: "./criar-ceg-modal.component.scss",
 })
@@ -45,8 +39,6 @@ export class CriarCegModalComponent {
   private readonly cegs = inject(CegsService);
   private readonly confirm = inject(ConfirmService);
   protected readonly INPUT_CLS = INPUT_CLS;
-  protected readonly lojas = LOJAS;
-  protected readonly moedas = MOEDAS;
   protected readonly STATUS_META = CEG_STATUS_META;
   protected readonly statusList = Object.keys(CEG_STATUS_META) as CegStatus[];
   protected readonly avisoOpcoes = AVISO_OPCOES;
@@ -56,8 +48,8 @@ export class CriarCegModalComponent {
 
   // Dados
   protected readonly nome = signal("");
-  protected readonly loja = signal("Mercari");
-  protected readonly moeda = signal<Moeda>("JPY");
+  protected readonly origem = signal<Origem>("INTER");
+  protected readonly pais = signal<Pais | "">("");
   protected readonly prazo = signal("");
   protected readonly status = signal<CegStatus>("ABERTA");
 
@@ -88,8 +80,8 @@ export class CriarCegModalComponent {
     effect(() => {
       if (!this.open()) return;
       this.nome.set("");
-      this.loja.set("Mercari");
-      this.moeda.set("JPY");
+      this.origem.set("INTER");
+      this.pais.set("");
       this.prazo.set("");
       this.status.set("ABERTA");
       this.proximaKey = 1;
@@ -131,6 +123,7 @@ export class CriarCegModalComponent {
   /** Mesmas regras do cadastro de item (ClaimsService) + as da agenda. */
   private validar(): string | null {
     if (!this.nome().trim()) return "dê um nome para a CEG.";
+    if (this.origem() === "INTER" && !this.pais()) return "escolha o país de origem.";
     if (!this.prazo()) return "escolha o prazo de encerramento.";
 
     const codigos = new Set<string>();
@@ -167,9 +160,9 @@ export class CriarCegModalComponent {
     try {
       const id = await this.cegs.criar({
         nome: this.nome().trim(),
-        loja: this.loja(),
+        origem: this.origem(),
+        pais: (this.origem() === "INTER" && this.pais()) || undefined,
         prazo: this.prazo(),
-        moeda: this.moeda(),
         status: this.status(),
         itens: this.itensPreenchidos().map(({ codigo, nome, valor }) => ({ codigo, nome, valor })),
         agenda: this.agendar()

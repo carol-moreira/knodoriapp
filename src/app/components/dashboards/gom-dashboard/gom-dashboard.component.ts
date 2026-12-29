@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { SUCESSO_PEDIDO } from "@/lib/sucesso";
+import { rotuloOrigem } from "@/lib/origem";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { etapaMercari } from "@/lib/gom-types";
 import { AuthService } from "@/services/auth.service";
@@ -27,6 +28,7 @@ interface PipelineRow {
 })
 export class GomDashboardComponent {
   protected readonly auth = inject(AuthService);
+  protected readonly rotuloOrigem = rotuloOrigem;
   private readonly cegsService = inject(CegsService);
   protected readonly cegs = computed(() =>
     this.cegsService.cegs().filter((c) => c.status !== "FINALIZADA"),

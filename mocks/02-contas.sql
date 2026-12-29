@@ -54,8 +54,8 @@ INSERT OR IGNORE INTO comunidade_membros
 INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES
  ('com_01', 'j2'), ('com_02', 'j5');
 
-INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, loja, moeda)
-VALUES ('ceg_s1', 'CEG-001', 'com_02', 'twice with you-th', 'jyp shop', 'KRW');
+INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, origem, pais, moeda)
+VALUES ('ceg_s1', 'CEG-001', 'com_02', 'twice with you-th', 'INTER', 'KR', 'KRW');
 
 -- Administração: uma chave de API (só o prefixo aparece na tela) e um pedido de moderação
 INSERT OR IGNORE INTO api_keys (id, label, key_hash, key_prefix, ultimo_uso)

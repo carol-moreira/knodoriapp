@@ -8,10 +8,10 @@
 -- =====================================================================
 
 -- ── CEGs, itens, banco, agenda e novidades ────────────────────────────
-INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, loja, prazo, status, moeda, atualizado_por_id, atualizado_em) VALUES
- ('ceg_e2', 'CEG-002', 'com_01', 'spring box ktown4u',  'Ktown4u', date('now','+20 days'), 'ABERTA',    'USD', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
- ('ceg_e3', 'CEG-003', 'com_01', 'wts álbuns dopamine', 'Mercari', date('now','+5 days'),  'EM_COMPRA', 'JPY', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
- ('ceg_e4', 'CEG-004', 'com_01', 'haul golden hour',    'Mercari', date('now','-20 days'), 'CHEGOU_BR', 'JPY', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, origem, pais, moeda, prazo, status, atualizado_por_id, atualizado_em) VALUES
+ ('ceg_e2', 'CEG-002', 'com_01', 'spring box ktown4u',  'INTER', 'KR', 'KRW', date('now','+20 days'), 'ABERTA', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+ ('ceg_e3', 'CEG-003', 'com_01', 'wts álbuns dopamine', 'INTER', 'JP', 'JPY', date('now','+5 days'), 'EM_COMPRA', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+ ('ceg_e4', 'CEG-004', 'com_01', 'haul golden hour',    'INTER', 'JP', 'JPY', date('now','-20 days'), 'CHEGOU_BR', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
 
 INSERT OR IGNORE INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria, notas, atualizado_por_id, atualizado_em) VALUES
  ('bi_e1', 'ITM-0001', 'com_01', 'pc sunghoon',       2990, 'photocard', NULL, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
@@ -43,9 +43,9 @@ INSERT OR IGNORE INTO ceg_posts (id, ceg_id, tipo, texto, autor, data, por_id) V
  ('post_e2', 'ceg_01', 'AVISO', 'o prazo de pagamento dos claims confirmados é sexta!', '@knodori_gom', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), 'usr_gom_01');
 
 -- ── Pedidos mercari, caixas, cobrança e repasse ───────────────────────
-INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, tipo, nome, loja, prazo, status, moeda, atualizado_por_id, atualizado_em) VALUES
- ('ceg_x1', 'CEG-901', 'com_01', 'CAIXA_MERCARI', 'caixa mercari 1', 'Mercari', date('now','-15 days'), 'FINALIZADA', 'JPY', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-5 days')),
- ('ceg_x2', 'CEG-902', 'com_01', 'CAIXA_MERCARI', 'caixa mercari 2', 'Mercari', date('now','+2 days'),  'ABERTA',     'JPY', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'));
+INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, tipo, nome, origem, pais, moeda, prazo, status, atualizado_por_id, atualizado_em) VALUES
+ ('ceg_x1', 'CEG-901', 'com_01', 'CAIXA_MERCARI', 'caixa mercari 1', 'INTER', 'JP', 'JPY', date('now','-15 days'), 'FINALIZADA', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-5 days')),
+ ('ceg_x2', 'CEG-902', 'com_01', 'CAIXA_MERCARI', 'caixa mercari 2', 'INTER', 'JP', 'JPY', date('now','+2 days'), 'ABERTA', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'));
 
 INSERT OR IGNORE INTO pedidos_mercari (id, comunidade_id, joiner_id, link_mercari, valor_jpy, valor_brl_cents, forma_pagamento, parcelas, status, data_solicitacao, ceg_id, atualizado_por_id, atualizado_em) VALUES
  ('req_e1', 'com_01', 'j1', 'https://jp.mercari.com/item/m10000000001', 2200, 9403,  'pix',    1, 'PENDENTE',             strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'),   NULL,     'j1', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day')),

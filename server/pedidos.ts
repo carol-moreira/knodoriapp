@@ -359,10 +359,10 @@ async function confirmarCompra(ctx: Ctx) {
         ...caixa,
         comunidadeId: p.comunidade_id,
         tipo: "CAIXA_MERCARI",
-        loja: "Mercari",
+        origem: "INTER",
+        pais: "JP",
         prazo: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
         status: "ABERTA",
-        moeda: "JPY",
       }),
     ];
   } else {

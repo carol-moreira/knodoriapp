@@ -12,8 +12,8 @@ VALUES ('usr_gom_01', 'com_01', 'usr_gom_01', 'gom@knodori.app',
  'Knodori', '@knodori_gom', 'DONA', 'ATIVO');
 INSERT INTO comunidade_joiners (comunidade_id, joiner_id) VALUES ('com_01', 'j1');
 -- 3) uma CEG com um item (R$ 34,50 = 3450 centavos)
-INSERT INTO cegs (id, codigo, comunidade_id, nome, loja, moeda)
-VALUES ('ceg_01', 'CEG-001', 'com_01', 'enhypen dark blood', 'weverse shop', 'KRW');
+INSERT INTO cegs (id, codigo, comunidade_id, nome, origem, pais, moeda)
+VALUES ('ceg_01', 'CEG-001', 'com_01', 'enhypen dark blood', 'INTER', 'KR', 'KRW');
 INSERT INTO ceg_items (id, ceg_id, codigo, nome, valor_cents)
 VALUES ('it_01', 'ceg_01', '01', 'pc jungwon', 3450);
 -- 4) a joiner manda "01" no chat: mensagem + claim, e o item fica reservado

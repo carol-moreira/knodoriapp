@@ -8,6 +8,7 @@ import { AuthService } from "@/services/auth.service";
 import { ClaimsService } from "@/services/claims.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
+import { rotuloOrigem } from "@/lib/origem";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { brl, fmtDate, type CegGOM } from "@/components/gom/gerenciamento-cegs/cegs.model";
 
@@ -39,6 +40,7 @@ export class VitrineCegsComponent {
   protected readonly CLAIM_META = CLAIM_STATUS_META;
   protected readonly filtros = FILTROS;
   protected readonly brl = brl;
+  protected readonly rotuloOrigem = rotuloOrigem;
   protected readonly fmtDate = fmtDate;
 
   protected readonly filtro = signal<Filtro>("TODAS");
