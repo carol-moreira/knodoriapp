@@ -1,8 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
-import { CheckCircle2, X } from "lucide-angular";
 import { UsuariosService } from "@/services/usuarios.service";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
 import {
   DIALOG_CONTENT_CLS,
@@ -14,7 +13,7 @@ import {
 /** Modal de confirmação de cargo com senha de administrador. */
 @Component({
   selector: "app-role-change-dialog",
-  imports: [DialogComponent, IconDirective],
+  imports: [DialogComponent, IconeSolidoDirective],
   templateUrl: "./role-change-dialog.component.html",
   styleUrl: "./role-change-dialog.component.scss",
 })
@@ -23,8 +22,6 @@ export class RoleChangeDialogComponent {
   readonly closed = output<void>();
 
   private readonly usuarios = inject(UsuariosService);
-
-  protected readonly icons = { CheckCircle2, X };
   protected readonly ROLE_META = ROLE_META;
   protected readonly overlayCls = DIALOG_OVERLAY_CLS;
   protected readonly contentCls = DIALOG_CONTENT_CLS;

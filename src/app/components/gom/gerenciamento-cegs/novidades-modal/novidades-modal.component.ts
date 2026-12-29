@@ -1,7 +1,7 @@
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
-import { Landmark, Megaphone, Receipt, Send, Trash2, TriangleAlert, X } from "lucide-angular";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { CEG_POST_META, type CegPostTipo } from "@/lib/ceg-posts-types";
@@ -13,7 +13,7 @@ import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 /** GOM publica comunicados e avisos (postagens) para as joiners da CEG. */
 @Component({
   selector: "app-novidades-modal",
-  imports: [DialogComponent, IconDirective, AssinaturaComponent],
+  imports: [DialogComponent, IconeSolidoDirective, AssinaturaComponent],
   templateUrl: "./novidades-modal.component.html",
   styleUrl: "./novidades-modal.component.scss",
 })
@@ -25,19 +25,17 @@ export class NovidadesModalComponent {
   protected readonly posts = inject(CegPostsService);
   private readonly confirm = inject(ConfirmService);
   private readonly avisos = inject(AvisosService);
-
-  protected readonly icons = { Megaphone, Send, Trash2, TriangleAlert, X };
-  protected readonly iconeTipo: Record<CegPostTipo, typeof Megaphone> = {
-    COMUNICADO: Megaphone,
-    AVISO: TriangleAlert,
-    TAXACAO: Receipt,
-    ALFANDEGA: Landmark,
+  protected readonly iconeTipo: Record<CegPostTipo, IconeNome> = {
+    COMUNICADO: "announcement",
+    AVISO: "caution",
+    TAXACAO: "bill",
+    ALFANDEGA: "museum-one",
   };
   protected readonly placeholder: Record<CegPostTipo, string> = {
-    COMUNICADO: "ex: caixa fechada! já saiu da warehouse 📦",
+    COMUNICADO: "ex: caixa fechada! já saiu da warehouse",
     AVISO: "ex: o prazo de pagamento do frete vence sexta!",
     TAXACAO: "ex: a caixa foi taxada em R$ 180 — o rateio sai junto com o frete.",
-    ALFANDEGA: "ex: liberada pela receita! agora é com os correios 🚚",
+    ALFANDEGA: "ex: liberada pela receita! agora é com os correios",
   };
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly POST_META = CEG_POST_META;
@@ -72,7 +70,12 @@ export class NovidadesModalComponent {
     const ceg = this.ceg();
     if (!ceg || !this.texto().trim() || this.publicando()) return;
     this.publicando.set(true);
-    if (await this.avisos.tentar(this.posts.publicar(ceg.id, this.tipo(), this.texto()))) {
+    if (
+      await this.avisos.tentar(this.posts.publicar(ceg.id, this.tipo(), this.texto()), {
+        titulo: "novidade publicada",
+        icone: "announcement",
+      })
+    ) {
       this.texto.set("");
     }
     this.publicando.set(false);

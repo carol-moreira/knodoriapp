@@ -1,7 +1,7 @@
 <section class="cozy-card space-y-3 p-5">
   <div>
     <h2 class="flex items-center gap-1.5 text-sm font-semibold">
-      <svg [appIcon]="icons.House" class="h-4 w-4 text-primary"></svg>
+      <svg appIconeSolido="home" class="h-4 w-4 text-primary"></svg>
       é GOM? cadastre sua comunidade
     </h2>
     <p class="mt-0.5 text-xs text-muted-foreground">
@@ -11,7 +11,7 @@
 
   @if (pedido()?.status === "PENDENTE") {
     <div class="flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2 text-xs">
-      <svg [appIcon]="icons.Clock" class="h-3.5 w-3.5 shrink-0 text-muted-foreground"></svg>
+      <svg appIconeSolido="time" class="h-3.5 w-3.5 shrink-0 text-muted-foreground"></svg>
       <p class="min-w-0 flex-1">
         <span class="font-semibold">{{ pedido()?.nome }}</span> · em análise. avisamos aqui no app.
       </p>

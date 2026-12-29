@@ -1,8 +1,9 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { Router } from "@angular/router";
-import { Package, PackageCheck } from "lucide-angular";
+
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
+
 import { AuthService } from "@/services/auth.service";
 import { CegsService } from "@/services/cegs.service";
 import { EnviosService } from "@/services/envios.service";
@@ -16,7 +17,7 @@ import { SolicitarRepasseModalComponent } from "./solicitar-repasse-modal/solici
   selector: "app-minhas-compras",
   imports: [
     EstadoListaComponent,
-    IconDirective,
+    IconeSolidoDirective,
     PedidoCardComponent,
     SolicitarRepasseModalComponent,
   ],
@@ -29,8 +30,6 @@ export class MinhasComprasComponent {
   protected readonly fila = inject(PedidosMercariService);
   private readonly router = inject(Router);
   private readonly envios = inject(EnviosService);
-
-  protected readonly icons = { Package, PackageCheck };
 
   /** Pedidos da joiner logada na fila Mercari da GOM (um repasse confirmado muda a dona). */
   protected readonly pedidos = computed<PedidoJoiner[]>(() => {

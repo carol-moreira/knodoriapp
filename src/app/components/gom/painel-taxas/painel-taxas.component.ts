@@ -1,10 +1,9 @@
 import { Component, computed, inject, linkedSignal, signal } from "@angular/core";
-import { CheckCircle2, Info, RefreshCw, Save } from "lucide-angular";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ITEM_META, type ConfigTaxasGOM, type ItemKey } from "@/lib/gom-types";
 import { ApiService } from "@/services/api.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
-import { IconDirective } from "@/shared/icon.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
 
@@ -87,7 +86,7 @@ const CAMBIO_FIELDS: NumberFieldDef[] = [
 
 @Component({
   selector: "app-painel-taxas",
-  imports: [EstadoListaComponent, IconDirective, NumberValueDirective],
+  imports: [IconeSolidoDirective, EstadoListaComponent, NumberValueDirective],
   templateUrl: "./painel-taxas.component.html",
   styleUrl: "./painel-taxas.component.scss",
 })
@@ -101,8 +100,6 @@ export class PainelTaxasComponent {
     { config: ZERADAS, padrao: ZERADAS },
     { roles: ["GOM"] },
   );
-
-  protected readonly icons = { CheckCircle2, Info, RefreshCw, Save };
   protected readonly cambioFields = CAMBIO_FIELDS;
   protected readonly itemKeys = Object.keys(ITEM_META) as ItemKey[];
   protected readonly ITEM_META = ITEM_META;

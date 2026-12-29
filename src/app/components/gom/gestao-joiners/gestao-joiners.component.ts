@@ -1,17 +1,5 @@
 import { Component, computed, inject, signal } from "@angular/core";
-import {
-  AlertCircle,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  Package,
-  ShieldAlert,
-  ShoppingBag,
-  Truck,
-  User,
-  type LucideIconData,
-} from "lucide-angular";
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 import {
   MERCARI_STATUS_META,
   type HistoricoPedido,
@@ -25,7 +13,7 @@ import { ModeracaoService } from "@/services/moderacao.service";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ModeracaoModalComponent } from "./moderacao-modal/moderacao-modal.component";
 import { PedidosEntradaComponent } from "./pedidos-entrada/pedidos-entrada.component";
 import { DevedoresComponent } from "./devedores/devedores.component";
@@ -35,21 +23,21 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 // Status conta
 // ---------------------------------------------------------------------------
 
-const CONTA_META: Record<StatusConta, { label: string; badge: string; icon: LucideIconData }> = {
+const CONTA_META: Record<StatusConta, { label: string; badge: string; icon: IconeNome }> = {
   EM_DIA: {
     label: "em dia",
     badge: "bg-lime-50 text-lime-700 ring-1 ring-lime-200",
-    icon: CheckCircle2,
+    icon: "check-one",
   },
   PENDENTE: {
     label: "pendente",
     badge: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
-    icon: Clock,
+    icon: "time",
   },
   INADIMPLENTE: {
     label: "inadimplente",
     badge: "bg-red-50 text-red-700 ring-1 ring-red-200",
-    icon: AlertCircle,
+    icon: "attention",
   },
 };
 
@@ -66,7 +54,7 @@ const PEDIDO_LABEL: Record<string, string> = Object.fromEntries(
     AvatarComponent,
     EstadoListaComponent,
     LinkPerfilComponent,
-    IconDirective,
+    IconeSolidoDirective,
     DevedoresComponent,
     PedidosEntradaComponent,
     AssinaturaComponent,
@@ -93,17 +81,6 @@ export class GestaoJoinersComponent {
   protected solicitacaoDe(joinerId: string) {
     return this.moderacao.ultimaDoJoiner(joinerId, this.comunidadeId());
   }
-
-  protected readonly icons = {
-    AlertCircle,
-    ChevronDown,
-    ChevronUp,
-    Package,
-    ShieldAlert,
-    ShoppingBag,
-    Truck,
-    User,
-  };
   protected readonly CONTA_META = CONTA_META;
   protected readonly PEDIDO_BADGE = PEDIDO_BADGE;
   protected readonly PEDIDO_LABEL = PEDIDO_LABEL;

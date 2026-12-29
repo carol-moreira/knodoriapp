@@ -1,12 +1,13 @@
 import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
-import { ArrowLeft, Hand, IdCard, Receipt } from "lucide-angular";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { COMPROVANTE_ENVIADO } from "@/lib/sucesso";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { CLAIM_STATUS_META, type CegItem } from "@/lib/claims-types";
 import { AuthService } from "@/services/auth.service";
 import { erroDe } from "@/services/api.service";
 import { ClaimsService, type ResultadoEnvio } from "@/services/claims.service";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
-import { IconDirective } from "@/shared/icon.directive";
 import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { ClaimChatComponent } from "../claim-chat/claim-chat.component";
 import { RodadaStatusComponent } from "../rodada-status/rodada-status.component";
@@ -16,8 +17,8 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 @Component({
   selector: "app-joiner-claims",
   imports: [
+    IconeSolidoDirective,
     LinkPerfilComponent,
-    IconDirective,
     ClaimChatComponent,
     RodadaStatusComponent,
     ComprovanteChipComponent,
@@ -32,8 +33,7 @@ export class JoinerClaimsComponent {
   protected readonly auth = inject(AuthService);
   protected readonly claims = inject(ClaimsService);
   private readonly comprovantes = inject(ComprovanteService);
-
-  protected readonly icons = { ArrowLeft, Hand, IdCard, Receipt };
+  private readonly avisos = inject(AvisosService);
   protected readonly CLAIM_META = CLAIM_STATUS_META;
   protected readonly brl = brl;
 
@@ -96,11 +96,8 @@ export class JoinerClaimsComponent {
     });
     if (!r?.arquivo) return;
     const erro = await erroDe(this.claims.enviarComprovante(item.id, r.arquivo));
-    this.feedback.set(
-      erro
-        ? { tipo: "aviso", texto: erro }
-        : { tipo: "ok", texto: "comprovante enviado! a GOM confere e confirma o pagamento." },
-    );
+    this.feedback.set(erro ? { tipo: "aviso", texto: erro } : null);
+    if (!erro) this.avisos.sucesso(COMPROVANTE_ENVIADO);
   }
 
   protected selecionar(id: string | null): void {

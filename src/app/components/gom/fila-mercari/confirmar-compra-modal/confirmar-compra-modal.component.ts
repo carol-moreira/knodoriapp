@@ -9,9 +9,8 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { CheckCircle2, ImagePlus, Package, X } from "lucide-angular";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { COMPROVANTE_MAX_BYTES } from "@/lib/comprovante";
@@ -36,7 +35,7 @@ interface Proof {
 
 @Component({
   selector: "app-confirmar-compra-modal",
-  imports: [LinkPerfilComponent, DialogComponent, IconDirective],
+  imports: [LinkPerfilComponent, DialogComponent, IconeSolidoDirective],
   templateUrl: "./confirmar-compra-modal.component.html",
   styleUrl: "./confirmar-compra-modal.component.scss",
 })
@@ -52,8 +51,6 @@ export class ConfirmarCompraModalComponent {
   readonly enviando = input(false);
   readonly closed = output<void>();
   readonly confirmed = output<ConfirmarCompra>();
-
-  protected readonly icons = { CheckCircle2, ImagePlus, Package, X };
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly val = inputValue;
 

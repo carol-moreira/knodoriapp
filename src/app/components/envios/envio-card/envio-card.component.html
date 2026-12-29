@@ -53,7 +53,7 @@
         role="status"
         class="flex items-start gap-2 rounded-2xl border border-orange-200 bg-orange-50/70 p-3 text-xs text-orange-800 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-300"
       >
-        <svg [appIcon]="icons.TriangleAlert" class="mt-0.5 h-3.5 w-3.5 shrink-0"></svg>
+        <svg appIconeSolido="caution" class="mt-0.5 h-3.5 w-3.5 shrink-0"></svg>
         <p class="min-w-0 flex-1">
           <span class="font-semibold">aguardando:</span> {{ motivo() ?? "pendência no envio." }}
         </p>
@@ -62,7 +62,7 @@
 
     @if (envio().status === "COTACAO_ENVIADA" && envio().prazoPagamento; as prazo) {
       <p class="flex items-center gap-1.5 text-[11px] font-medium text-amber-700">
-        <svg [appIcon]="icons.Clock" class="h-3 w-3"></svg>
+        <svg appIconeSolido="time" class="h-3 w-3"></svg>
         pagar o frete até {{ fmtPrazo(prazo) }}
       </p>
     }
@@ -71,7 +71,7 @@
     <ul class="space-y-1">
       @for (i of envio().itens; track i.refId) {
         <li class="flex items-center gap-2 text-xs">
-          <svg [appIcon]="icons.Package" class="h-3 w-3 shrink-0 text-muted-foreground"></svg>
+          <svg appIconeSolido="box" class="h-3 w-3 shrink-0 text-muted-foreground"></svg>
           <span class="min-w-0 flex-1 truncate">{{ i.descricao }}</span>
           <span class="shrink-0 text-[10px] text-muted-foreground">{{ i.cegNome }}</span>
         </li>
@@ -81,7 +81,7 @@
     <!-- Endereço -->
     @if (envio().endereco) {
       <div class="flex items-start gap-2 rounded-2xl bg-muted/50 p-3 text-xs">
-        <svg [appIcon]="icons.MapPin" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"></svg>
+        <svg appIconeSolido="local-two" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"></svg>
         <p class="min-w-0 flex-1 leading-snug">{{ endereco() }}</p>
         @if (visao() === "gom") {
           <button
@@ -91,7 +91,7 @@
             class="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-card hover:text-foreground"
           >
             <svg
-              [appIcon]="copiado() === 'endereco' ? icons.Check : icons.Copy"
+              [appIconeSolido]="copiado() === 'endereco' ? 'correct' : 'copy'"
               class="h-3.5 w-3.5"
             ></svg>
           </button>
@@ -112,7 +112,7 @@
       <div
         class="flex items-center gap-2 rounded-2xl border border-blue-200 bg-blue-50/60 p-3 text-xs dark:border-blue-500/30 dark:bg-blue-500/10"
       >
-        <svg [appIcon]="icons.Truck" class="h-3.5 w-3.5 shrink-0 text-blue-600"></svg>
+        <svg appIconeSolido="transporter" class="h-3.5 w-3.5 shrink-0 text-blue-600"></svg>
         <span class="font-mono font-semibold">{{ codigo }}</span>
         <button
           type="button"
@@ -121,7 +121,7 @@
           class="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-card hover:text-foreground"
         >
           <svg
-            [appIcon]="copiado() === 'rastreio' ? icons.Check : icons.Copy"
+            [appIconeSolido]="copiado() === 'rastreio' ? 'correct' : 'copy'"
             class="h-3.5 w-3.5"
           ></svg>
         </button>
@@ -132,7 +132,7 @@
           class="ml-auto flex items-center gap-1 font-semibold text-blue-700 hover:underline"
         >
           rastrear
-          <svg [appIcon]="icons.ExternalLink" class="h-3 w-3"></svg>
+          <svg appIconeSolido="share-two" class="h-3 w-3"></svg>
         </a>
       </div>
     }
@@ -154,9 +154,8 @@
         >
           @for (n of estrelas; track n) {
             <svg
-              [appIcon]="icons.Star"
+              appIconeSolido="star"
               [class]="'h-3.5 w-3.5 ' + (n <= f.nota ? '' : 'opacity-25')"
-              fill="currentColor"
             ></svg>
           }
         </p>
@@ -179,7 +178,7 @@
       >
         etapas ({{ envio().eventos.length }})
         <svg
-          [appIcon]="icons.ChevronDown"
+          appIconeSolido="down-one"
           [class]="'h-3.5 w-3.5 transition ' + (etapasAberto() ? 'rotate-180' : '')"
         ></svg>
       </button>
@@ -190,7 +189,7 @@
           rel="noopener"
           class="flex h-8 items-center gap-1 text-[11px] font-medium text-primary hover:underline"
         >
-          <svg [appIcon]="icons.MessageCircle" class="h-3 w-3"></svg>
+          <svg appIconeSolido="message" class="h-3 w-3"></svg>
           whatsapp
         </a>
       }

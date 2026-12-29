@@ -1,12 +1,15 @@
 import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
-import { CheckCircle2, Hourglass, Package, Receipt, Star, Truck, X } from "lucide-angular";
+
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { COMPROVANTE_ENVIADO } from "@/lib/sucesso";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import type { EnvioNacional } from "@/lib/envios-types";
 import { EnviosService } from "@/services/envios.service";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { inputValue } from "@/shared/dom";
-import { IconDirective } from "@/shared/icon.directive";
+
 import { EnvioCardComponent } from "../envio-card/envio-card.component";
 import { SolicitarEnvioModalComponent } from "../solicitar-envio-modal/solicitar-envio-modal.component";
 
@@ -15,7 +18,12 @@ type Aba = "ATIVOS" | "CONCLUIDOS";
 /** Rota "/envios" — itens prontos para envio + os envios nacionais da joiner. */
 @Component({
   selector: "app-joiner-envios",
-  imports: [EstadoListaComponent, IconDirective, EnvioCardComponent, SolicitarEnvioModalComponent],
+  imports: [
+    IconeSolidoDirective,
+    EstadoListaComponent,
+    EnvioCardComponent,
+    SolicitarEnvioModalComponent,
+  ],
   templateUrl: "./joiner-envios.component.html",
   styleUrl: "./joiner-envios.component.scss",
 })
@@ -26,8 +34,7 @@ export class JoinerEnviosComponent {
   protected readonly envios = inject(EnviosService);
   private readonly confirm = inject(ConfirmService);
   private readonly comprovantes = inject(ComprovanteService);
-
-  protected readonly icons = { CheckCircle2, Hourglass, Package, Receipt, Star, Truck, X };
+  private readonly avisos = inject(AvisosService);
   protected readonly estrelas = [1, 2, 3, 4, 5];
   protected readonly val = inputValue;
 
@@ -46,7 +53,6 @@ export class JoinerEnviosComponent {
 
   protected readonly modalAberto = signal(false);
   protected readonly aba = signal<Aba>("ATIVOS");
-  protected readonly aviso = signal("");
   /** Feedback sendo escrito, por envio. */
   protected readonly notas = signal<Partial<Record<string, number>>>({});
   protected readonly textos = signal<Partial<Record<string, string>>>({});
@@ -70,7 +76,11 @@ export class JoinerEnviosComponent {
 
   protected onEnviado(): void {
     this.aba.set("ATIVOS");
-    this.aviso.set("pedido de envio enviado! a GOM te avisa o frete por aqui e nas notificações.");
+    this.avisos.sucesso({
+      titulo: "envio solicitado",
+      mensagem: "a GOM te avisa o valor do frete.",
+      icone: "box",
+    });
   }
 
   /** Paga o frete: o comprovante é obrigatório. */
@@ -83,7 +93,7 @@ export class JoinerEnviosComponent {
     const arquivo = r?.arquivo;
     if (!arquivo) return;
     if (await this.agir(e.id, () => this.envios.pagarFrete(e.id, arquivo)))
-      this.aviso.set("comprovante enviado! a GOM confere e te avisa quando postar.");
+      this.avisos.sucesso(COMPROVANTE_ENVIADO);
   }
 
   /** Espera a ação do envio e mostra o erro no card. Um clique por vez. */
@@ -100,11 +110,16 @@ export class JoinerEnviosComponent {
     const nota = this.notas()[e.id] ?? 0;
     const texto = this.textos()[e.id] ?? "";
     if (await this.agir(e.id, () => this.envios.darFeedback(e.id, nota, texto)))
-      this.aviso.set("obrigada pelo feedback! 💖");
+      this.avisos.sucesso({ titulo: "obrigada pelo feedback!", icone: "like" });
   }
 
-  protected recebi(id: string): void {
-    void this.agir(id, () => this.envios.marcarEntregue(id));
+  protected async recebi(id: string): Promise<void> {
+    if (await this.agir(id, () => this.envios.marcarEntregue(id)))
+      this.avisos.sucesso({
+        titulo: "pacote recebido",
+        mensagem: "conta pra gente como chegou!",
+        icone: "gift",
+      });
   }
 
   protected setNota(id: string, nota: number): void {
@@ -120,6 +135,7 @@ export class JoinerEnviosComponent {
       titulo: "cancelar este envio?",
       mensagem: "os itens voltam para “prontos para envio”.",
       confirmar: "cancelar envio",
+      icone: "forbid",
       cancelar: "voltar",
     });
     if (ok) await this.agir(id, () => this.envios.cancelar(id));

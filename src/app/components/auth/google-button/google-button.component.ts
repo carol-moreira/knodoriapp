@@ -1,8 +1,8 @@
 import { Component, inject, output, signal } from "@angular/core";
 import { ActivatedRoute } from "@angular/router";
-import { Loader2 } from "lucide-angular";
+
 import { AuthService } from "@/services/auth.service";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
 /** Códigos de ?erro= devolvidos pelo Worker em /api/auth/google/callback. */
 const ERROS_GOOGLE: Record<string, string> = {
@@ -16,7 +16,7 @@ const ERROS_GOOGLE: Record<string, string> = {
 
 @Component({
   selector: "app-google-button",
-  imports: [IconDirective],
+  imports: [IconeSolidoDirective],
   templateUrl: "./google-button.component.html",
   styleUrl: "./google-button.component.scss",
 })
@@ -26,8 +26,6 @@ export class GoogleButtonComponent {
 
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute, { optional: true });
-
-  protected readonly icons = { Loader2 };
   protected readonly loading = signal(false);
   protected readonly error = signal(this.erroDaUrl());
 

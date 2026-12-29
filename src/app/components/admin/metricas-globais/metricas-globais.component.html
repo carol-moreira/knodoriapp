@@ -10,13 +10,19 @@
         @for (kpi of kpis(); track kpi.label) {
           <div class="cozy-card flex items-center gap-4 p-4">
             <div [class]="iconClass(kpi)">
-              <svg [appIcon]="kpi.icon" class="h-5 w-5"></svg>
+              <svg [appIconeSolido]="kpi.icon" class="h-5 w-5"></svg>
             </div>
             <div class="min-w-0">
               <p class="text-xs text-muted-foreground">{{ kpi.label }}</p>
               <p class="text-lg font-bold leading-tight">{{ kpi.value }}</p>
               @if (kpi.trend !== null) {
-                <p [class]="trendClass(kpi.trend)">{{ trendText(kpi.trend) }}</p>
+                <p [class]="trendClass(kpi.trend)">
+                  <svg
+                    [appIconeSolido]="kpi.trend >= 0 ? 'up-one' : 'down-one'"
+                    class="inline h-3.5 w-3.5 align-[-3px]"
+                  ></svg>
+                  {{ trendText(kpi.trend) }}
+                </p>
               }
             </div>
           </div>

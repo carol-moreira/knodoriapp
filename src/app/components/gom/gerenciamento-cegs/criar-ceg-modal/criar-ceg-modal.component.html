@@ -17,7 +17,7 @@
       aria-label="fechar"
       class="grid h-9 w-9 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted"
     >
-      <svg [appIcon]="icons.X" class="h-4 w-4"></svg>
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
     </button>
   </div>
 
@@ -31,7 +31,7 @@
     <!-- ── Dados da CEG ──────────────────────────────────────────────── -->
     <section class="space-y-3">
       <h3 class="flex items-center gap-1.5 text-xs font-semibold">
-        <svg [appIcon]="icons.Layers" class="h-3.5 w-3.5 text-primary"></svg>
+        <svg appIconeSolido="layers" class="h-3.5 w-3.5 text-primary"></svg>
         dados da CEG
       </h3>
       <label class="block space-y-1.5">
@@ -131,7 +131,7 @@
               [attr.aria-label]="'excluir item ' + (n + 1)"
               class="row-start-1 col-start-3 grid h-10 w-10 place-items-center self-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-destructive sm:col-start-4"
             >
-              <svg [appIcon]="icons.Trash2" class="h-4 w-4"></svg>
+              <svg appIconeSolido="delete" class="h-4 w-4"></svg>
             </button>
           </li>
         }
@@ -141,7 +141,7 @@
         (click)="adicionarLinha()"
         class="flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary"
       >
-        <svg [appIcon]="icons.Plus" class="h-3.5 w-3.5"></svg>
+        <svg appIconeSolido="add-one" class="h-3.5 w-3.5"></svg>
         adicionar item
       </button>
     </section>
@@ -155,7 +155,7 @@
         (click)="agendar.set(!agendar())"
         class="flex w-full items-center gap-3 rounded-2xl border border-border/60 p-3 text-left transition hover:bg-muted/40"
       >
-        <svg [appIcon]="icons.CalendarClock" class="h-4 w-4 shrink-0 text-primary"></svg>
+        <svg appIconeSolido="schedule" class="h-4 w-4 shrink-0 text-primary"></svg>
         <span class="flex-1">
           <span class="block text-xs font-semibold">agendar a rodada de claims</span>
           <span class="block text-[11px] text-muted-foreground">
@@ -210,7 +210,7 @@
         </div>
       } @else {
         <p class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <svg [appIcon]="icons.Hand" class="h-3 w-3"></svg>
+          <svg appIconeSolido="five-five" class="h-3 w-3"></svg>
           dá para agendar depois em “itens & claims” no card da CEG.
         </p>
       }

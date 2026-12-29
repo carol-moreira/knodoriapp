@@ -13,7 +13,8 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
-import { ImagePlus, Link2, MessageCircle, SendHorizontal, X } from "lucide-angular";
+
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ImageLightboxComponent } from "@/components/joiner/minhas-compras/image-lightbox/image-lightbox.component";
 import { MERCARI_STATUS_META, type SolicitacaoGOM } from "@/lib/gom-types";
 import {
@@ -25,7 +26,7 @@ import {
   type Mensagem,
   type NovaMensagem,
 } from "@/lib/mensagens-types";
-import { IconDirective } from "@/shared/icon.directive";
+
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 
@@ -40,7 +41,7 @@ interface LinhaMensagem {
 /** Thread de mensagens + campo de envio (com vínculo opcional a um pedido). */
 @Component({
   selector: "app-chat-thread",
-  imports: [IconDirective, ImageLightboxComponent, AssinaturaComponent],
+  imports: [IconeSolidoDirective, ImageLightboxComponent, AssinaturaComponent],
   templateUrl: "./chat-thread.component.html",
   styleUrl: "./chat-thread.component.scss",
 })
@@ -63,8 +64,6 @@ export class ChatThreadComponent {
   /** Envia e devolve se deu certo; se falhar, o rascunho continua no campo. */
   readonly enviar = input.required<(nova: NovaMensagem) => Promise<boolean>>();
   readonly tentarDeNovo = output<void>();
-
-  protected readonly icons = { ImagePlus, Link2, MessageCircle, SendHorizontal, X };
   protected readonly STATUS_META = MERCARI_STATUS_META;
   protected readonly resumoItens = resumoItens;
   protected readonly MAX_IMAGENS = MAX_IMAGENS_MENSAGEM;

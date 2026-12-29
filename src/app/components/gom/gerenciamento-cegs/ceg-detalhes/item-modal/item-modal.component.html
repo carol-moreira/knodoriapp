@@ -22,7 +22,7 @@
       aria-label="fechar"
       class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted"
     >
-      <svg [appIcon]="icons.X" class="h-4 w-4"></svg>
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
     </button>
   </div>
 
@@ -76,7 +76,7 @@
         (click)="avaria.set(!avaria())"
         [class]="toggleClass(avaria(), 'amber')"
       >
-        <svg [appIcon]="icons.ShieldAlert" class="mt-0.5 h-4 w-4 shrink-0"></svg>
+        <svg appIconeSolido="shield" class="mt-0.5 h-4 w-4 shrink-0"></svg>
         <span class="flex-1">
           <span class="block text-xs font-semibold">item com avaria</span>
           <span class="block text-[11px] opacity-80">
@@ -107,7 +107,7 @@
         (click)="abandonado.set(!abandonado())"
         [class]="toggleClass(abandonado(), 'rose')"
       >
-        <svg [appIcon]="icons.PackageX" class="mt-0.5 h-4 w-4 shrink-0"></svg>
+        <svg appIconeSolido="forbid" class="mt-0.5 h-4 w-4 shrink-0"></svg>
         <span class="flex-1">
           <span class="block text-xs font-semibold">item abandonado</span>
           <span class="block text-[11px] opacity-80">
@@ -126,7 +126,7 @@
           (click)="liberar()"
           class="flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-card py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
         >
-          <svg [appIcon]="icons.Undo2" class="h-3.5 w-3.5"></svg>
+          <svg appIconeSolido="back" class="h-3.5 w-3.5"></svg>
           salvar e devolver ao estoque (libera para novo claim)
         </button>
       }
@@ -144,7 +144,7 @@
               </p>
               @if (d.joinerTelefone) {
                 <p class="flex items-center gap-1 text-[11px] text-muted-foreground">
-                  <svg [appIcon]="icons.Phone" class="h-3 w-3"></svg>{{ d.joinerTelefone }}
+                  <svg appIconeSolido="phone-telephone" class="h-3 w-3"></svg>{{ d.joinerTelefone }}
                 </p>
               }
             </div>
@@ -173,7 +173,7 @@
             </span>
             <span
               [class]="
-                'shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold ' +
+                'shrink-0 rounded-pill px-2 py-0.5 text-[9px] font-semibold ' +
                 CLAIM_META[c.status].badge
               "
             >
@@ -206,7 +206,7 @@
           aria-label="remover item"
           class="grid w-11 place-items-center rounded-2xl border border-border text-muted-foreground transition hover:text-destructive disabled:opacity-30 disabled:hover:text-muted-foreground"
         >
-          <svg [appIcon]="icons.Trash2" class="h-4 w-4"></svg>
+          <svg appIconeSolido="delete" class="h-4 w-4"></svg>
         </button>
       }
       <button

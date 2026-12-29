@@ -99,7 +99,7 @@ export async function pedirComunidade(
         auditar(db, user, "COMUNIDADE", `pediu o cadastro da comunidade ${d.nome}`, id),
         notificarAdmins(db, {
           tipo: "MODERACAO",
-          titulo: "nova comunidade para aprovar 🏡",
+          titulo: "nova comunidade para aprovar",
           mensagem: `${user.username} quer cadastrar a comunidade ${d.nome}.`,
           link: "/usuarios",
         }),
@@ -238,7 +238,7 @@ const decidir = (aprovar: boolean) =>
               s.user_id,
               {
                 tipo: "MODERACAO",
-                titulo: `a ${s.nome} está no ar 🎉`,
+                titulo: `a ${s.nome} está no ar`,
                 mensagem:
                   "sua comunidade foi aprovada. confira as taxas e passe o código de entrada para as suas joiners.",
                 link: "/ajustes",

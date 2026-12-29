@@ -197,7 +197,7 @@ async function enviar(ctx: Ctx) {
     ? texto.length > 90
       ? `${texto.slice(0, 90)}…`
       : texto
-    : `📷 ${n} ${n > 1 ? "imagens" : "imagem"}`;
+    : `${n} ${n > 1 ? "imagens" : "imagem"}`;
   const link = `/mensagens?com=${encodeURIComponent(equipe ? p.gomId : p.joinerId)}`;
   // Quem recebe: a joiner ou cada pessoa da equipe
   const destino = equipe
@@ -252,7 +252,7 @@ async function enviar(ctx: Ctx) {
           .prepare(
             `INSERT INTO notifications (id, user_id, role, type, title, message, link_url)
              SELECT 'ntf_' || lower(hex(randomblob(16))), d.id, ?, 'MENSAGEM',
-                    'nova mensagem de ' || (SELECT username FROM users WHERE id = ?) || ' 💬', ?, ?
+                    'nova mensagem de ' || (SELECT username FROM users WHERE id = ?) || '', ?, ?
                FROM (${destino.sql}) d`,
           )
           .bind(

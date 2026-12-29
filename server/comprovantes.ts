@@ -284,7 +284,7 @@ async function enviar(ctx: Ctx) {
           ? [
               notificarEquipe(db, alvo.comunidade_id, {
                 tipo: "COMPROVANTE_ENVIADO",
-                titulo: "comprovante para conferir 🧾",
+                titulo: "comprovante para conferir",
                 mensagem: `${user.username} enviou o comprovante: ${alvo.rotulo}.`,
                 link: alvoSql.link,
               }),

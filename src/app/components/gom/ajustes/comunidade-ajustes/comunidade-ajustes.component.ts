@@ -1,23 +1,11 @@
 import { Component, computed, effect, inject, signal } from "@angular/core";
-import {
-  AtSign,
-  Check,
-  Copy,
-  KeyRound,
-  Mail,
-  RefreshCw,
-  ShieldCheck,
-  Trash2,
-  UserPlus,
-  Users,
-} from "lucide-angular";
 import { PAPEL_META, STATUS_MEMBRO_META } from "@/lib/comunidade-types";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
@@ -30,7 +18,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
   imports: [
     AvatarComponent,
     LinkPerfilComponent,
-    IconDirective,
+    IconeSolidoDirective,
     AssinaturaComponent,
     EstadoListaComponent,
   ],
@@ -42,19 +30,6 @@ export class ComunidadeAjustesComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly avisos = inject(AvisosService);
   protected readonly comunidadeService = inject(ComunidadeService);
-
-  protected readonly icons = {
-    AtSign,
-    Check,
-    Copy,
-    KeyRound,
-    RefreshCw,
-    Mail,
-    ShieldCheck,
-    Trash2,
-    UserPlus,
-    Users,
-  };
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly PAPEL_META = PAPEL_META;
   protected readonly STATUS_META = STATUS_MEMBRO_META;
@@ -116,6 +91,7 @@ export class ComunidadeAjustesComponent {
       titulo: "gerar outro código?",
       mensagem: "o código atual para de funcionar. os pedidos já enviados continuam valendo.",
       confirmar: "gerar outro",
+      icone: "caution",
     });
     if (!ok) return;
     await this.avisos.tentar(this.comunidadeService.gerarCodigo());
@@ -150,6 +126,7 @@ export class ComunidadeAjustesComponent {
       titulo: `remover ${nome}?`,
       mensagem: "ela perde o acesso à comunidade na hora.",
       confirmar: "remover",
+      icone: "people-delete-one",
     });
     if (ok) await this.avisos.tentar(this.comunidadeService.removerAdmin(id));
   }

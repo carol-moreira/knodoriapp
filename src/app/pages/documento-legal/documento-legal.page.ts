@@ -1,15 +1,14 @@
 import { Component, computed, inject, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { ArrowLeft } from "lucide-angular";
 import { RASCUNHO, VERSOES } from "@/lib/legal";
 import { DOCUMENTOS, type PaginaLegal } from "@/lib/legal-textos";
 import { AuthService } from "@/services/auth.service";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
 /** Rotas públicas "/termos", "/privacidade" e "/termo-gom". */
 @Component({
   selector: "app-documento-legal-page",
-  imports: [IconDirective, RouterLink],
+  imports: [IconeSolidoDirective, RouterLink],
   templateUrl: "./documento-legal.page.html",
   styleUrl: "./documento-legal.page.scss",
 })
@@ -18,8 +17,6 @@ export class DocumentoLegalPage {
   readonly pagina = input.required<PaginaLegal>();
 
   private readonly auth = inject(AuthService);
-
-  protected readonly icons = { ArrowLeft };
   protected readonly rascunho = RASCUNHO;
   protected readonly doc = computed(() => DOCUMENTOS[this.pagina()]);
   protected readonly versao = computed(() =>

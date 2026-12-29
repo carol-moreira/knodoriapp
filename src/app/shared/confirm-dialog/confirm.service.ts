@@ -1,5 +1,5 @@
 import { Injectable, signal } from "@angular/core";
-import { Trash2, type LucideIconData } from "lucide-angular";
+import type { IconeNome } from "../icone-solido/icones.gerado";
 
 export interface ConfirmOptions {
   titulo: string;
@@ -8,7 +8,7 @@ export interface ConfirmOptions {
   confirmar?: string;
   cancelar?: string;
   /** Ícone do pop-up (padrão: lixeira). */
-  icone?: LucideIconData;
+  icone?: IconeNome;
 }
 
 interface PedidoConfirmacao extends Required<Omit<ConfirmOptions, "mensagem">> {
@@ -36,7 +36,7 @@ export class ConfirmService {
         mensagem: opcoes.mensagem,
         confirmar: opcoes.confirmar ?? "excluir",
         cancelar: opcoes.cancelar ?? "cancelar",
-        icone: opcoes.icone ?? Trash2,
+        icone: opcoes.icone ?? "delete",
         resolver,
       });
     });

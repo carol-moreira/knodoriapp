@@ -1,9 +1,8 @@
 import { Component, computed, inject } from "@angular/core";
-import { AlertTriangle, Database, KeyRound, Wifi } from "lucide-angular";
 import type { ChaveApi, DbStatus } from "@/lib/admin-types";
 import { ApiService } from "@/services/api.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
 function fmtDatetime(iso: string): string {
   return new Date(iso).toLocaleString("pt-BR", {
@@ -17,7 +16,7 @@ function fmtDatetime(iso: string): string {
 /** Sistema (admin): banco, logs e chaves. Só o prefixo de cada chave chega ao navegador. */
 @Component({
   selector: "app-configuracoes-core",
-  imports: [EstadoListaComponent, IconDirective],
+  imports: [EstadoListaComponent, IconeSolidoDirective],
   templateUrl: "./configuracoes-core.component.html",
   styleUrl: "./configuracoes-core.component.scss",
 })
@@ -26,8 +25,6 @@ export class ConfiguracoesCoreComponent {
     banco: DbStatus | null;
     chaves: ChaveApi[];
   }>("/api/admin/sistema", { banco: null, chaves: [] }, { roles: ["ADMIN"] });
-
-  protected readonly icons = { AlertTriangle, Database, KeyRound, Wifi };
   protected readonly fmtDatetime = fmtDatetime;
 
   protected readonly stats = computed(() => {

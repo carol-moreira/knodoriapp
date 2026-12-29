@@ -30,7 +30,7 @@
       aria-label="fechar"
       class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted"
     >
-      <svg [appIcon]="icons.X" class="h-4 w-4"></svg>
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
     </button>
   </div>
 
@@ -46,7 +46,7 @@
       <p
         class="flex items-center gap-1.5 rounded-xl bg-lime-50 px-3 py-2 text-[11px] font-medium text-lime-800 ring-1 ring-lime-200"
       >
-        <svg [appIcon]="icons.Check" class="h-3.5 w-3.5 shrink-0"></svg>
+        <svg appIconeSolido="correct" class="h-3.5 w-3.5 shrink-0"></svg>
         {{ cadastrado() }} cadastrado. pode seguir com o próximo.
       </p>
     }
@@ -72,7 +72,7 @@
           <option value="" [selected]="categoria() === ''">sem categoria</option>
           @for (c of categorias; track c[0]) {
             <option [value]="c[0]" [selected]="categoria() === c[0]">
-              {{ c[1].emoji }} {{ c[1].label }}
+              {{ c[1].label }}
             </option>
           }
         </select>
@@ -108,7 +108,7 @@
           claim #{{ v.cegItem.codigo }}
           <span
             [class]="
-              'rounded-full px-2 py-0.5 text-[9px] font-semibold ' +
+              'rounded-pill px-2 py-0.5 text-[9px] font-semibold ' +
               ITEM_STATUS[v.cegItem.status].badge
             "
           >

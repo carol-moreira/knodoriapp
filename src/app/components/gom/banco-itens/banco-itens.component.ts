@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { Boxes, Link2, Pencil, Plus, Search, Trash2, Unlink } from "lucide-angular";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ITEM_STATUS_META, type CegItem } from "@/lib/claims-types";
 import type { ItemBanco } from "@/lib/banco-itens-types";
 import { ITEM_META } from "@/lib/gom-types";
@@ -10,7 +10,6 @@ import { ClaimsService } from "@/services/claims.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
-import { IconDirective } from "@/shared/icon.directive";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS, brl, type CegGOM } from "@/components/gom/gerenciamento-cegs/cegs.model";
@@ -33,8 +32,8 @@ interface Linha {
 @Component({
   selector: "app-banco-itens",
   imports: [
+    IconeSolidoDirective,
     EstadoListaComponent,
-    IconDirective,
     RouterLink,
     AssinaturaComponent,
     ItemBancoModalComponent,
@@ -50,8 +49,6 @@ export class BancoItensComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly avisos = inject(AvisosService);
   protected readonly recursos = [this.banco.recurso, this.claims.recurso];
-
-  protected readonly icons = { Boxes, Link2, Pencil, Plus, Search, Trash2, Unlink };
   protected readonly ITEM_META = ITEM_META;
   protected readonly ITEM_STATUS = ITEM_STATUS_META;
   protected readonly INPUT_CLS = INPUT_CLS;
@@ -126,6 +123,7 @@ export class BancoItensComponent {
       titulo: `tirar ${l.item.codigo} da ${l.ceg?.codigo ?? "CEG"}?`,
       mensagem: `o #${l.cegItem.codigo} sai do inventário de ${l.ceg?.nome ?? "CEG"} e o item volta livre para o banco.`,
       confirmar: "tirar da CEG",
+      icone: "caution",
     });
     if (ok) await this.avisos.tentar(this.claims.removerItem(l.cegItem.id));
   }

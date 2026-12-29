@@ -1,9 +1,8 @@
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
-import { CalendarClock, Hand, Layers, Plus, Trash2, X } from "lucide-angular";
 import { CegsService } from "@/services/cegs.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
 import { AVISO_OPCOES } from "../ceg-detalhes/ceg-detalhes.component";
@@ -33,7 +32,7 @@ const linhaVazia = (key: number): LinhaItem => ({ key, codigo: "", nome: "", val
  */
 @Component({
   selector: "app-criar-ceg-modal",
-  imports: [DialogComponent, IconDirective, NumberValueDirective],
+  imports: [DialogComponent, IconeSolidoDirective, NumberValueDirective],
   templateUrl: "./criar-ceg-modal.component.html",
   styleUrl: "./criar-ceg-modal.component.scss",
 })
@@ -45,8 +44,6 @@ export class CriarCegModalComponent {
 
   private readonly cegs = inject(CegsService);
   private readonly confirm = inject(ConfirmService);
-
-  protected readonly icons = { CalendarClock, Hand, Layers, Plus, Trash2, X };
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly lojas = LOJAS;
   protected readonly moedas = MOEDAS;

@@ -1,5 +1,4 @@
 import { Component, computed, inject, input, output, signal, type OnInit } from "@angular/core";
-import { AtSign, Camera, ImagePlus, Lock, Trash2, X } from "lucide-angular";
 import { DIAS_TROCA_USERNAME } from "@/lib/auth";
 import { lerImagem, linkHttp } from "@/lib/perfil";
 import { AuthService, type PerfilEditavel } from "@/services/auth.service";
@@ -7,7 +6,7 @@ import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { inputValue } from "@/shared/dom";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
 interface Formulario {
   nome: string;
@@ -26,7 +25,7 @@ const INPUT_CLS =
 /** Edição do próprio perfil, sobre a página de perfil. Tela cheia no celular. */
 @Component({
   selector: "app-editar-perfil",
-  imports: [AvatarComponent, DialogComponent, IconDirective],
+  imports: [AvatarComponent, DialogComponent, IconeSolidoDirective],
   templateUrl: "./editar-perfil.component.html",
   styleUrl: "./editar-perfil.component.scss",
   host: { "(window:beforeunload)": "aoFecharAba($event)" },
@@ -38,8 +37,6 @@ export class EditarPerfilComponent implements OnInit {
 
   private readonly auth = inject(AuthService);
   private readonly confirm = inject(ConfirmService);
-
-  protected readonly icons = { AtSign, Camera, ImagePlus, Lock, Trash2, X };
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly val = inputValue;
   protected readonly dias = DIAS_TROCA_USERNAME;
@@ -110,7 +107,7 @@ export class EditarPerfilComponent implements OnInit {
         titulo: `trocar para @${para}?`,
         mensagem: `você só poderá trocar de novo daqui a ${DIAS_TROCA_USERNAME} dias. @${de} continua reservado para você.`,
         confirmar: "trocar",
-        icone: AtSign,
+        icone: "at-sign",
       });
       if (!ok) return;
     }
@@ -140,6 +137,7 @@ export class EditarPerfilComponent implements OnInit {
       titulo: "descartar alterações?",
       mensagem: "o que você mudou no perfil ainda não foi salvo.",
       confirmar: "descartar",
+      icone: "caution",
       cancelar: "continuar editando",
     });
   }

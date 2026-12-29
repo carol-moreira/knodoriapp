@@ -1,12 +1,14 @@
 @if (enviado()) {
   <div class="mx-auto max-w-xl text-center cozy-card p-8 space-y-4">
-    <div class="grid h-16 w-16 place-items-center rounded-full bg-lime-100 text-lime-600 mx-auto">
-      <svg [appIcon]="icons.CheckCircle2" class="h-10 w-10"></svg>
-    </div>
+    <app-icone-animado
+      nome="shopping-bag"
+      festa
+      class="h-20 w-20 rounded-circulo bg-primary/10 text-primary"
+    />
     <h2 class="text-2xl font-bold">solicitação enviada!</h2>
     <p class="text-sm text-muted-foreground">
       seu pedido foi para a fila de análise da GOM. você receberá uma notificação assim que o status
-      mudar ♡
+      mudar <svg appIconeSolido="like" class="inline h-3 w-3 align-[-1px] text-primary"></svg>
     </p>
     <button
       (click)="novaSolicitacao()"
@@ -18,7 +20,9 @@
 } @else {
   <div class="mx-auto max-w-2xl">
     <header class="mb-6 text-center">
-      <p class="cozy-pill bg-primary/10 text-primary inline-block">✿ mercari</p>
+      <p class="cozy-pill bg-primary/10 text-primary inline-block">
+        <svg appIconeSolido="lotus" class="inline h-3 w-3 align-[-2px]"></svg> mercari
+      </p>
       <h1 class="mt-3 text-3xl font-bold">solicitar compra mercari</h1>
       <p class="mt-2 text-sm text-muted-foreground">
         cole o link e informe os itens que compõem o anúncio para calcularmos tudo.
@@ -51,7 +55,7 @@
           <label
             class="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1"
           >
-            <svg [appIcon]="icons.Link2" class="h-3.5 w-3.5"></svg> link do anúncio (mercari)
+            <svg appIconeSolido="copy-link" class="h-3.5 w-3.5"></svg> link do anúncio (mercari)
           </label>
           <input
             type="url"
@@ -103,7 +107,7 @@
                   [disabled]="quantidades()[entry[0]] === 0"
                   class="grid h-8 w-8 place-items-center rounded-lg bg-transparent text-muted-foreground transition hover:bg-muted disabled:opacity-30"
                 >
-                  <svg [appIcon]="icons.Minus" class="h-4 w-4"></svg>
+                  <svg appIconeSolido="reduce-one" class="h-4 w-4"></svg>
                 </button>
                 <span class="w-5 text-center text-sm font-bold text-foreground">
                   {{ quantidades()[entry[0]] }}
@@ -113,7 +117,7 @@
                   (click)="handleQuantidade(entry[0], 1)"
                   class="grid h-8 w-8 place-items-center rounded-lg bg-transparent text-foreground transition hover:bg-muted"
                 >
-                  <svg [appIcon]="icons.Plus" class="h-4 w-4"></svg>
+                  <svg appIconeSolido="add-one" class="h-4 w-4"></svg>
                 </button>
               </div>
             </div>
@@ -126,7 +130,7 @@
         <label
           class="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1"
         >
-          <svg [appIcon]="icons.CreditCard" class="h-3.5 w-3.5"></svg> forma de pagamento
+          <svg appIconeSolido="bank-card" class="h-3.5 w-3.5"></svg> forma de pagamento
         </label>
         <div class="grid gap-3 sm:grid-cols-2">
           <button type="button" (click)="selecionarPix()" [class]="formaClass('pix')">
@@ -159,7 +163,7 @@
           [disabled]="carregando()"
           class="w-full inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-primary/40 bg-card py-3.5 text-sm font-bold text-primary transition hover:bg-primary/5 active:scale-[0.99]"
         >
-          <svg [appIcon]="icons.Calculator" class="h-4 w-4"></svg>
+          <svg appIconeSolido="calculator" class="h-4 w-4"></svg>
           {{ carregando() ? "aguarde…" : "simular cotação" }}
         </button>
       </div>
@@ -171,7 +175,7 @@
             <div
               class="flex items-center gap-3 text-xs font-semibold uppercase tracking-widest opacity-90"
             >
-              <svg [appIcon]="icons.ShoppingBag" class="h-4 w-4"></svg> total do seu pedido
+              <svg appIconeSolido="shopping-bag" class="h-4 w-4"></svg> total do seu pedido
             </div>
             <div class="mt-3 flex items-baseline gap-2">
               <span class="text-5xl font-bold">{{ centsToDisplay(o.totalCents) }}</span>
@@ -186,7 +190,7 @@
           <div
             class="flex items-start gap-2.5 p-4 rounded-xl bg-card border border-border text-xs text-muted-foreground"
           >
-            <svg [appIcon]="icons.AlertCircle" class="h-4 w-4 text-primary shrink-0 mt-0.5"></svg>
+            <svg appIconeSolido="attention" class="h-4 w-4 text-primary shrink-0 mt-0.5"></svg>
             <p class="leading-relaxed">
               <span class="font-bold text-foreground">nota importante:</span> este valor em reais é
               apenas uma estimativa baseada nas taxas atuais. o total exato cobrado será enviado
@@ -203,7 +207,7 @@
       <!-- Botão de Envio -->
       @if (podePedir()) {
         <button type="submit" [disabled]="!simulado() || carregando()" [class]="submitClass()">
-          enviar solicitação de compra <svg [appIcon]="icons.ArrowRight" class="h-4 w-4"></svg>
+          enviar solicitação de compra <svg appIconeSolido="right-two" class="h-4 w-4"></svg>
         </button>
       }
     </form>

@@ -6,11 +6,10 @@
 >
   @if (confirm.pedido(); as p) {
     <div class="space-y-4 text-center" role="alertdialog" aria-labelledby="confirm-titulo">
-      <div
-        class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-destructive/10 text-destructive"
-      >
-        <svg [appIcon]="p.icone" class="h-5 w-5"></svg>
-      </div>
+      <app-icone-animado
+        [nome]="p.icone"
+        class="mx-auto h-16 w-16 rounded-circulo bg-destructive/10 text-destructive"
+      />
       <div class="space-y-1">
         <h2 id="confirm-titulo" class="text-base font-bold">{{ p.titulo }}</h2>
         @if (p.mensagem) {

@@ -4,7 +4,7 @@
     <!-- Busca -->
     <div class="relative w-full sm:w-64 sm:shrink-0">
       <svg
-        [appIcon]="icons.Search"
+        appIconeSolido="search"
         class="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground pointer-events-none"
       ></svg>
       <input
@@ -32,7 +32,7 @@
   @if (filtradas().length === 0) {
     <div class="flex flex-col items-center gap-3 py-16 text-center">
       <div class="grid h-12 w-12 place-items-center rounded-2xl bg-muted text-muted-foreground">
-        <svg [appIcon]="icons.Package" class="h-6 w-6"></svg>
+        <svg appIconeSolido="box" class="h-6 w-6"></svg>
       </div>
       <p class="text-sm font-medium text-muted-foreground">
         {{
@@ -95,7 +95,7 @@
                   rel="noreferrer"
                   class="mt-1 inline-flex items-center gap-0.5 text-[10px] font-medium text-primary hover:underline underline-offset-2"
                 >
-                  mercari <svg [appIcon]="icons.ExternalLink" class="h-2.5 w-2.5"></svg>
+                  mercari <svg appIconeSolido="share-two" class="h-3 w-3"></svg>
                 </a>
               </td>
 
@@ -123,7 +123,7 @@
                       STATUS_META[req.status].badge
                     "
                   >
-                    <svg [appIcon]="icons.Lock" class="h-3 w-3 shrink-0"></svg>
+                    <svg appIconeSolido="lock" class="h-3 w-3 shrink-0"></svg>
                     {{ STATUS_META[req.status].label }}
                   </span>
                   <p class="mt-1 text-[10px] text-muted-foreground">controlado pela caixa</p>
@@ -145,7 +145,7 @@
                       }
                     </select>
                     <svg
-                      [appIcon]="icons.ChevronDown"
+                      appIconeSolido="down-one"
                       class="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 opacity-70"
                     ></svg>
                   </div>
@@ -170,7 +170,7 @@
                       (click)="verProof.emit(req)"
                       class="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-primary hover:underline underline-offset-2"
                     >
-                      <svg [appIcon]="icons.Image" class="h-2.5 w-2.5"></svg>
+                      <svg appIconeSolido="pic" class="h-3 w-3"></svg>
                       proof ({{ req.proofs?.length }})
                     </button>
                   }
@@ -216,7 +216,7 @@
                 {{ STATUS_META[req.status].label }}
               </span>
               <svg
-                [appIcon]="expandedId() === req.id ? icons.ChevronUp : icons.ChevronDown"
+                [appIconeSolido]="expandedId() === req.id ? 'up-one' : 'down-one'"
                 class="h-4 w-4 text-muted-foreground"
               ></svg>
             </div>
@@ -245,7 +245,7 @@
                 rel="noreferrer"
                 class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline underline-offset-2"
               >
-                ver no mercari <svg [appIcon]="icons.ExternalLink" class="h-3 w-3"></svg>
+                ver no mercari <svg appIconeSolido="share-two" class="h-3 w-3"></svg>
               </a>
 
               @if (req.cegNome) {
@@ -257,7 +257,7 @@
                       (click)="verProof.emit(req)"
                       class="inline-flex items-center gap-1 font-medium text-primary hover:underline underline-offset-2"
                     >
-                      <svg [appIcon]="icons.Image" class="h-3 w-3"></svg>
+                      <svg appIconeSolido="pic" class="h-3 w-3"></svg>
                       proof
                     </button>
                   }
@@ -270,7 +270,7 @@
 
               @if (gerenciadoPelaCaixa(req)) {
                 <p class="flex items-center gap-1 text-[11px] text-muted-foreground">
-                  <svg [appIcon]="icons.Lock" class="h-3 w-3"></svg>
+                  <svg appIconeSolido="lock" class="h-3 w-3"></svg>
                   etapa controlada pela caixa
                 </p>
               } @else {
@@ -291,7 +291,7 @@
                     }
                   </select>
                   <svg
-                    [appIcon]="icons.ChevronDown"
+                    appIconeSolido="down-one"
                     class="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 opacity-70"
                   ></svg>
                 </div>

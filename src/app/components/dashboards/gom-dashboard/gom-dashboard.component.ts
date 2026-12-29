@@ -1,12 +1,12 @@
 import { Component, computed, inject, signal } from "@angular/core";
-import { AlertCircle, CheckCircle2, Clock, Layers, Package, Users } from "lucide-angular";
+import { SUCESSO_PEDIDO } from "@/lib/sucesso";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { etapaMercari } from "@/lib/gom-types";
 import { AuthService } from "@/services/auth.service";
 import { CegsService } from "@/services/cegs.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
-import { IconDirective } from "@/shared/icon.directive";
 import { CEG_STATUS_META } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { DashboardSectionComponent } from "./dashboard-section/dashboard-section.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
@@ -21,14 +21,12 @@ interface PipelineRow {
 
 @Component({
   selector: "app-gom-dashboard",
-  imports: [LinkPerfilComponent, IconDirective, DashboardSectionComponent],
+  imports: [IconeSolidoDirective, LinkPerfilComponent, DashboardSectionComponent],
   templateUrl: "./gom-dashboard.component.html",
   styleUrl: "./gom-dashboard.component.scss",
 })
 export class GomDashboardComponent {
   protected readonly auth = inject(AuthService);
-
-  protected readonly icons = { AlertCircle, CheckCircle2, Clock, Layers, Package, Users };
   private readonly cegsService = inject(CegsService);
   protected readonly cegs = computed(() =>
     this.cegsService.cegs().filter((c) => c.status !== "FINALIZADA"),
@@ -93,7 +91,11 @@ export class GomDashboardComponent {
   protected async handleConfirmarPagamento(id: string): Promise<void> {
     const s = this.solicitacoes().find((x) => x.id === id);
     const r = s && (await this.pedidos.conferirPagamento(s));
-    if (r) await this.avisos.tentar(this.pedidos.alterarStatus(id, "PAGO", r.arquivo));
+    if (r)
+      await this.avisos.tentar(
+        this.pedidos.alterarStatus(id, "PAGO", r.arquivo),
+        SUCESSO_PEDIDO.PAGO,
+      );
   }
 
   protected pct(count: number): number {

@@ -1,5 +1,4 @@
 import { Component, computed, inject } from "@angular/core";
-import { MessageSquare, ShieldCheck, UserPlus } from "lucide-angular";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { UsuariosService } from "@/services/usuarios.service";
@@ -20,8 +19,6 @@ export class AdminDashboardComponent {
   protected readonly auth = inject(AuthService);
   protected readonly usuarios = inject(UsuariosService);
   protected readonly comunidade = inject(ComunidadeService);
-
-  protected readonly icons = { MessageSquare, ShieldCheck, UserPlus };
   protected readonly fmtDate = fmtDate;
 
   protected readonly gomsAtivas = computed(() =>

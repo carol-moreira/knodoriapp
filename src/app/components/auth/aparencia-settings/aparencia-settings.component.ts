@@ -1,24 +1,23 @@
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 import { NgTemplateOutlet } from "@angular/common";
 import { Component, inject } from "@angular/core";
-import { Moon, Palette, Sun } from "lucide-angular";
+
 import { THEME_META, ThemeService, type AppMode, type ColorTheme } from "@/services/theme.service";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
 /** Modo claro/escuro + tema de cores (aplica na hora, sem botão de salvar). */
 @Component({
   selector: "app-aparencia-settings",
-  imports: [IconDirective, NgTemplateOutlet],
+  imports: [IconeSolidoDirective, NgTemplateOutlet],
   templateUrl: "./aparencia-settings.component.html",
   styleUrl: "./aparencia-settings.component.scss",
 })
 export class AparenciaSettingsComponent {
   protected readonly theme = inject(ThemeService);
-
-  protected readonly icons = { Moon, Palette, Sun };
   protected readonly THEME_META = THEME_META;
-  protected readonly modes: { value: AppMode; label: string; icon: typeof Sun }[] = [
-    { value: "light", label: "claro", icon: Sun },
-    { value: "dark", label: "escuro", icon: Moon },
+  protected readonly modes: { value: AppMode; label: string; icon: IconeNome }[] = [
+    { value: "light", label: "claro", icon: "sun-one" },
+    { value: "dark", label: "escuro", icon: "moon" },
   ];
   protected readonly themes = Object.keys(THEME_META) as ColorTheme[];
 

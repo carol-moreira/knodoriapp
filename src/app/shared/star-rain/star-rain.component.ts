@@ -10,14 +10,14 @@ interface Star {
   spin: number; // graus de rotação durante a queda
   opacity: number;
   twinkle: number; // s
-  tone: "primary" | "gold" | "white";
+  tone: "white" | "silver" | "gray";
 }
 
-const TONES: Star["tone"][] = ["primary", "primary", "gold", "white"];
+const TONES: Star["tone"][] = ["white", "silver", "silver", "gray"];
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
-/** Chuva de mini estrelinhas caindo em posições/velocidades aleatórias (decorativo). */
+/** Chuva de mini estrelinhas caindo em posições/velocidades aleatórias (decorativo). Tons de cinza, para fundo preto. */
 @Component({
   selector: "app-star-rain",
   templateUrl: "./star-rain.component.html",

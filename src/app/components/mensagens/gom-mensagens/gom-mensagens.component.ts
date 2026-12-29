@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
-import { ArrowLeft, Link2, MessageCircle, Search, SquarePen } from "lucide-angular";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import type { Conversa, NovaMensagem } from "@/lib/mensagens-types";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { MensagensService } from "@/services/mensagens.service";
@@ -7,7 +7,6 @@ import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
-import { IconDirective } from "@/shared/icon.directive";
 import { ChatThreadComponent } from "../chat-thread/chat-thread.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
@@ -15,10 +14,10 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 @Component({
   selector: "app-gom-mensagens",
   imports: [
+    IconeSolidoDirective,
     EstadoListaComponent,
     AvatarComponent,
     LinkPerfilComponent,
-    IconDirective,
     ChatThreadComponent,
   ],
   templateUrl: "./gom-mensagens.component.html",
@@ -32,8 +31,6 @@ export class GomMensagensComponent {
   private readonly pedidosService = inject(PedidosMercariService);
   private readonly avisos = inject(AvisosService);
   protected readonly mensagensService = inject(MensagensService);
-
-  protected readonly icons = { ArrowLeft, Link2, MessageCircle, Search, SquarePen };
 
   protected readonly busca = signal("");
   protected readonly selecionadaId = linkedSignal<string | null>(() => this.com() ?? null);
@@ -92,7 +89,7 @@ export class GomMensagensComponent {
   protected previa(c: Conversa): string {
     const m = c.ultima;
     if (!m) return "nenhuma mensagem ainda";
-    return (m.minha ? "você: " : "") + (m.texto || `📷 ${m.imagens === 1 ? "imagem" : "imagens"}`);
+    return (m.minha ? "você: " : "") + (m.texto || (m.imagens === 1 ? "imagem" : "imagens"));
   }
 
   protected fmtQuando(iso: string): string {

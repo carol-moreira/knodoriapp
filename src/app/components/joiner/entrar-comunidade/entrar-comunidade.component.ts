@@ -1,16 +1,15 @@
 import { Component, computed, inject, signal } from "@angular/core";
-import { Clock, KeyRound } from "lucide-angular";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { erroDe } from "@/services/api.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { inputValue } from "@/shared/dom";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
 /** A joiner digita o código que pediu à GOM; ela entra quando a equipe aprova. */
 @Component({
   selector: "app-entrar-comunidade",
-  imports: [IconDirective],
+  imports: [IconeSolidoDirective],
   templateUrl: "./entrar-comunidade.component.html",
   styleUrl: "./entrar-comunidade.component.scss",
 })
@@ -18,8 +17,6 @@ export class EntrarComunidadeComponent {
   protected readonly comunidade = inject(ComunidadeService);
   private readonly avisos = inject(AvisosService);
   private readonly confirm = inject(ConfirmService);
-
-  protected readonly icons = { Clock, KeyRound };
   protected readonly val = inputValue;
 
   protected readonly codigo = signal("");
@@ -45,6 +42,7 @@ export class EntrarComunidadeComponent {
     const ok = await this.confirm.confirmar({
       titulo: `cancelar o pedido para entrar na ${nome}?`,
       confirmar: "cancelar pedido",
+      icone: "forbid",
     });
     if (ok) await this.avisos.tentar(this.comunidade.cancelarEntrada(id));
   }

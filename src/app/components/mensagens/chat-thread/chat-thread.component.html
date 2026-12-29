@@ -20,12 +20,12 @@
                 (linha.minha ? 'bg-primary-foreground/15' : 'bg-card')
               "
             >
-              <svg [appIcon]="icons.Link2" class="h-3 w-3 shrink-0"></svg>
+              <svg appIconeSolido="copy-link" class="h-3 w-3 shrink-0"></svg>
               @if (linha.pedido; as p) {
                 <span class="min-w-0 truncate font-semibold">{{ resumoItens(p.itens) }}</span>
                 <span
                   [class]="
-                    'ml-auto shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold ' +
+                    'ml-auto shrink-0 rounded-pill px-2 py-0.5 text-[9px] font-semibold ' +
                     STATUS_META[p.status].badge
                   "
                 >
@@ -83,7 +83,7 @@
           <div
             class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary"
           >
-            <svg [appIcon]="icons.MessageCircle" class="h-6 w-6"></svg>
+            <svg appIconeSolido="message" class="h-6 w-6"></svg>
           </div>
           @if (falhou()) {
             <p class="text-sm font-semibold">não deu para carregar a conversa</p>
@@ -98,7 +98,12 @@
             <p class="text-xs text-muted-foreground">carregando…</p>
           } @else {
             <p class="text-sm font-semibold">nenhuma mensagem ainda</p>
-            <p class="text-xs text-muted-foreground">mande um oi ── .✦</p>
+            <p class="text-xs text-muted-foreground">
+              mande um oi ── .<svg
+                appIconeSolido="star"
+                class="inline h-3 w-3 align-baseline"
+              ></svg>
+            </p>
           }
         </div>
       </div>
@@ -121,7 +126,7 @@
         <div
           class="flex items-center gap-2 rounded-xl bg-primary/10 px-3 py-1.5 text-xs text-primary"
         >
-          <svg [appIcon]="icons.Link2" class="h-3.5 w-3.5 shrink-0"></svg>
+          <svg appIconeSolido="copy-link" class="h-3.5 w-3.5 shrink-0"></svg>
           <span class="min-w-0 flex-1 truncate">
             sobre: <span class="font-semibold">{{ resumoItens(p.itens) }}</span>
           </span>
@@ -129,9 +134,9 @@
             type="button"
             (click)="pedidoId.set(null)"
             aria-label="desvincular pedido"
-            class="grid h-5 w-5 place-items-center rounded-full transition hover:bg-primary/15"
+            class="grid h-5 w-5 place-items-center rounded-circulo transition hover:bg-primary/15"
           >
-            <svg [appIcon]="icons.X" class="h-3 w-3"></svg>
+            <svg appIconeSolido="error" class="h-3 w-3"></svg>
           </button>
         </div>
       }
@@ -149,9 +154,9 @@
                 type="button"
                 (click)="removerAnexo(i)"
                 [attr.aria-label]="'remover imagem ' + (i + 1)"
-                class="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-foreground text-background shadow transition hover:opacity-80"
+                class="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-circulo bg-foreground text-background shadow transition hover:opacity-80"
               >
-                <svg [appIcon]="icons.X" class="h-3 w-3"></svg>
+                <svg appIconeSolido="error" class="h-3 w-3"></svg>
               </button>
             </div>
           }
@@ -165,14 +170,14 @@
       <div class="flex items-end gap-2">
         <label
           [class]="
-            'relative grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-muted/40 text-muted-foreground transition ' +
+            'relative grid h-10 w-10 shrink-0 place-items-center rounded-circulo border border-border bg-muted/40 text-muted-foreground transition ' +
             (anexos().length >= MAX_IMAGENS
               ? 'cursor-not-allowed opacity-40'
               : 'cursor-pointer hover:text-foreground')
           "
           title="anexar imagens"
         >
-          <svg [appIcon]="icons.ImagePlus" class="h-4 w-4"></svg>
+          <svg appIconeSolido="add-pic" class="h-4 w-4"></svg>
           <input
             type="file"
             [accept]="ACEITA"
@@ -186,10 +191,10 @@
 
         @if (pedidos().length > 0) {
           <label
-            class="relative grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-muted/40 text-muted-foreground transition hover:text-foreground"
+            class="relative grid h-10 w-10 shrink-0 place-items-center rounded-circulo border border-border bg-muted/40 text-muted-foreground transition hover:text-foreground"
             title="vincular a um pedido"
           >
-            <svg [appIcon]="icons.Link2" class="h-4 w-4"></svg>
+            <svg appIconeSolido="copy-link" class="h-4 w-4"></svg>
             <select
               class="absolute inset-0 cursor-pointer opacity-0"
               aria-label="vincular a um pedido"
@@ -220,9 +225,9 @@
           type="submit"
           [disabled]="!podeEnviar() || enviando()"
           aria-label="enviar"
-          class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-95 disabled:opacity-40"
+          class="grid h-10 w-10 shrink-0 place-items-center rounded-circulo bg-primary text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-95 disabled:opacity-40"
         >
-          <svg [appIcon]="icons.SendHorizontal" class="h-4 w-4"></svg>
+          <svg appIconeSolido="right-two" class="h-4 w-4"></svg>
         </button>
       </div>
     </form>

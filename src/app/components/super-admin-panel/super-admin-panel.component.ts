@@ -4,20 +4,7 @@
 // =====================================================================
 import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import {
-  Ban,
-  Eye,
-  Globe2,
-  LayoutDashboard,
-  Plus,
-  RotateCcw,
-  Search,
-  Settings2,
-  ShieldAlert,
-  UserCog,
-  Users,
-  X,
-} from "lucide-angular";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import type { GlobalUser } from "@/lib/admin-types";
 import { ApiService } from "@/services/api.service";
 import { UsuariosService } from "@/services/usuarios.service";
@@ -27,19 +14,18 @@ import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.compone
 import { fmtDate } from "../admin/controle-usuarios/controle-usuarios.model";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
-import { IconDirective } from "@/shared/icon.directive";
 import { inputValue } from "@/shared/dom";
 
 type Role = "GOM" | "JOINER";
 type CegDaPessoa = Awaited<ReturnType<UsuariosService["cegsDe"]>>[number];
 
 const SIDEBAR = [
-  { id: "dashboard", label: "dashboard", icon: LayoutDashboard },
-  { id: "goms", label: "gerenciar GOMs", icon: UserCog },
-  { id: "joiners", label: "gerenciar joiners", icon: Users },
-  { id: "cegs", label: "todas CEGs global", icon: Globe2 },
-  { id: "disputas", label: "moderação de disputas", icon: ShieldAlert },
-  { id: "config", label: "configurações do sistema", icon: Settings2 },
+  { id: "dashboard", label: "dashboard", icon: "all-application" as const },
+  { id: "goms", label: "gerenciar GOMs", icon: "edit-name" as const },
+  { id: "joiners", label: "gerenciar joiners", icon: "peoples" as const },
+  { id: "cegs", label: "todas CEGs global", icon: "globe" as const },
+  { id: "disputas", label: "moderação de disputas", icon: "shield" as const },
+  { id: "config", label: "configurações do sistema", icon: "setting-two" as const },
 ] as const;
 
 type SidebarId = (typeof SIDEBAR)[number]["id"];
@@ -47,7 +33,13 @@ type RoleFilter = Role | "ALL";
 
 @Component({
   selector: "app-super-admin-panel",
-  imports: [RouterLink, EstadoListaComponent, LinkPerfilComponent, AvatarComponent, IconDirective],
+  imports: [
+    IconeSolidoDirective,
+    RouterLink,
+    EstadoListaComponent,
+    LinkPerfilComponent,
+    AvatarComponent,
+  ],
   templateUrl: "./super-admin-panel.component.html",
   styleUrl: "./super-admin-panel.component.scss",
 })
@@ -61,8 +53,6 @@ export class SuperAdminPanelComponent {
     { roles: ["ADMIN"] },
   );
   protected readonly fmtDate = fmtDate;
-
-  protected readonly icons = { Ban, Eye, Globe2, Plus, RotateCcw, Search, UserCog, Users, X };
   protected readonly sidebar = SIDEBAR;
   protected readonly roleFilters: RoleFilter[] = ["ALL", "GOM", "JOINER"];
   protected readonly val = inputValue;
@@ -96,17 +86,17 @@ export class SuperAdminPanelComponent {
     const users = this.users();
     return [
       {
-        icon: UserCog,
+        icon: "edit-name" as const,
         label: "GOMs registradas",
         value: users.filter((u) => u.role === "GOM").length,
       },
       {
-        icon: Users,
+        icon: "peoples" as const,
         label: "joiners ativos",
         value: users.filter((u) => u.role === "JOINER" && u.status === "ATIVO").length,
       },
       {
-        icon: Globe2,
+        icon: "globe" as const,
         label: "CEGs ativas (global)",
         value: this.sistema.valor().cegsAtivas,
       },
@@ -129,7 +119,7 @@ export class SuperAdminPanelComponent {
         titulo: `suspender ${u.nome}?`,
         mensagem: `${u.username} perde o acesso ao app até ser reativada.`,
         confirmar: "suspender",
-        icone: Ban,
+        icone: "forbid",
       });
       if (!ok) return;
     }

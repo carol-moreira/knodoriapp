@@ -1,23 +1,21 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { ArrowLeft, MailCheck } from "lucide-angular";
+import { IconeAnimadoComponent } from "@/shared/icone-animado/icone-animado.component";
 import { inputCls, labelCls } from "@/components/auth/auth-form.styles";
 import { isValidEmail } from "@/lib/auth";
 import { AuthService } from "@/services/auth.service";
 import { inputValue } from "@/shared/dom";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
 /** Rota "/esqueci-senha" — pede o link de recuperação por e-mail. */
 @Component({
   selector: "app-esqueci-senha-page",
-  imports: [IconDirective, RouterLink],
+  imports: [IconeAnimadoComponent, IconeSolidoDirective, RouterLink],
   templateUrl: "./esqueci-senha.page.html",
   styleUrl: "./esqueci-senha.page.scss",
 })
 export class EsqueciSenhaPage {
   private readonly auth = inject(AuthService);
-
-  protected readonly icons = { ArrowLeft, MailCheck };
   protected readonly inputCls = inputCls;
   protected readonly labelCls = labelCls;
   protected readonly val = inputValue;

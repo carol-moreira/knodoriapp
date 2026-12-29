@@ -1,0 +1,115 @@
+<app-dialog
+  [open]="open()"
+  (openChange)="onOpenChange($event)"
+  contentClass="fixed left-1/2 top-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 cozy-card shadow-2xl animate-in zoom-in-95 fade-in duration-150 max-h-[90dvh] overflow-y-auto no-scrollbar"
+>
+  <!-- Header -->
+  <div
+    class="sticky top-0 z-10 flex items-center justify-between border-b border-border/60 bg-card px-6 py-4"
+  >
+    <div>
+      <h2 class="text-sm font-bold">pagamentos — {{ ceg()?.nome }}</h2>
+      <p class="text-[11px] text-muted-foreground">{{ descricao() }}</p>
+    </div>
+    <button
+      type="button"
+      (click)="onOpenChange(false)"
+      class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted"
+    >
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
+    </button>
+  </div>
+
+  <div class="px-6 py-5">
+    @if (pagamentos().length === 0) {
+      <div class="flex flex-col items-center justify-center gap-3 py-12 text-center">
+        <svg appIconeSolido="bank-card" class="h-8 w-8 text-muted-foreground/40"></svg>
+        <div>
+          <p class="text-sm font-semibold">sem pagamentos</p>
+          <p class="text-xs text-muted-foreground">
+            os pagamentos aparecem quando você confirma os claims desta CEG.
+          </p>
+        </div>
+      </div>
+    } @else {
+      <!-- Progresso geral -->
+      @if (totalGeral() > 0) {
+        <div class="mb-5 space-y-1.5">
+          <div class="flex justify-between text-xs text-muted-foreground">
+            <span>progresso total</span>
+            <span>{{ percentTotal() }}%</span>
+          </div>
+          <div class="h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              class="h-full rounded-full bg-lime-500 transition-all"
+              [style.width.%]="(totalPago() / totalGeral()) * 100"
+            ></div>
+          </div>
+          <div class="flex justify-between text-[11px] text-muted-foreground">
+            <span>recebido: {{ brl(totalPago()) }}</span>
+            <span>total: {{ brl(totalGeral()) }}</span>
+          </div>
+        </div>
+      }
+
+      <!-- Por joiner -->
+      <div class="divide-y divide-border/50">
+        @for (p of pagamentos(); track p.joinerId) {
+          <div class="space-y-2.5 py-4 first:pt-0 last:pb-0">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold">{{ p.joinerNome }}</p>
+                <p class="text-xs text-muted-foreground">
+                  <app-link-perfil [username]="p.joinerUsername" /> · {{ p.qtdItens }}
+                  {{ p.qtdItens === 1 ? "item" : "itens" }}
+                  @if (p.emAbertoDesde; as desde) {
+                    · em aberto desde {{ fmtDate(desde) }}
+                  }
+                </p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <div class="text-right">
+                  <p class="text-sm font-bold">{{ brl(p.valorPago) }}</p>
+                  <p class="text-[10px] text-muted-foreground">de {{ brl(p.valorTotal) }}</p>
+                </div>
+                <span
+                  [class]="'cozy-pill text-[10px] font-semibold ' + PAGAMENTO_META[p.status].cls"
+                >
+                  {{ PAGAMENTO_META[p.status].label }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Barra individual -->
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                [class]="
+                  'h-full rounded-full transition-all ' +
+                  (p.status === 'PAGO' ? 'bg-lime-500' : 'bg-blue-400')
+                "
+                [style.width.%]="progresso(p)"
+              ></div>
+            </div>
+
+            @if (p.status !== "PAGO") {
+              @if (ehCaixa()) {
+                <a routerLink="/fila" class="text-[11px] font-medium text-primary hover:underline">
+                  confirmar pagamento na fila
+                </a>
+              } @else {
+                <button
+                  type="button"
+                  (click)="verItens.emit({ cegId: ceg()!.id, joinerId: p.joinerId })"
+                  class="flex items-center gap-1.5 rounded-pill border border-dashed border-primary/40 px-3 py-1.5 text-[11px] font-medium text-primary transition hover:bg-primary/5"
+                >
+                  <svg appIconeSolido="right-two" class="h-3 w-3"></svg>
+                  ver itens e marcar pagamento
+                </button>
+              }
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</app-dialog>

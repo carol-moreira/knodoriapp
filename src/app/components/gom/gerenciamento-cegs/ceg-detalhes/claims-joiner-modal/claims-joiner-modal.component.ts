@@ -1,10 +1,9 @@
 import { Component, computed, inject, input, linkedSignal, output } from "@angular/core";
-import { PackageX, Pencil, Phone, ShieldAlert, X } from "lucide-angular";
 import { CLAIM_STATUS_META, type CegItem, type PagamentoItem } from "@/lib/claims-types";
 import { ClaimsService } from "@/services/claims.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { DialogComponent } from "@/shared/dialog.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { brl } from "../../cegs.model";
@@ -17,7 +16,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
   imports: [
     LinkPerfilComponent,
     DialogComponent,
-    IconDirective,
+    IconeSolidoDirective,
     AssinaturaComponent,
     ComprovanteChipComponent,
   ],
@@ -37,8 +36,6 @@ export class ClaimsJoinerModalComponent {
   protected readonly claims = inject(ClaimsService);
   private readonly comprovantes = inject(ComprovanteService);
   private readonly avisos = inject(AvisosService);
-
-  protected readonly icons = { PackageX, Pencil, Phone, ShieldAlert, X };
   protected readonly CLAIM_META = CLAIM_STATUS_META;
   protected readonly brl = brl;
 

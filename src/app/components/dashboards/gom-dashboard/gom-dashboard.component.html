@@ -4,7 +4,9 @@
     <div>
       <h1 class="text-2xl font-bold tracking-tight">
         olá, {{ auth.user()?.nome }}
-        <span class="text-base font-normal text-muted-foreground">· GOM ── .✦</span>
+        <span class="text-base font-normal text-muted-foreground"
+          >· GOM ── .<svg appIconeSolido="star" class="inline h-3 w-3 align-baseline"></svg
+        ></span>
       </h1>
       <p class="mt-1 text-sm text-muted-foreground">
         aqui está o status operacional das suas CEGs.
@@ -24,7 +26,7 @@
         <div class="flex items-center gap-3">
           <div class="flex w-32 shrink-0 items-center gap-1.5 sm:w-44">
             @if (row.alert && row.count > 0) {
-              <svg [appIcon]="icons.AlertCircle" class="h-3 w-3 text-blue-500"></svg>
+              <svg appIconeSolido="attention" class="h-3 w-3 text-blue-500"></svg>
             }
             <span [class]="'text-xs font-medium ' + row.textColor">{{ row.label }}</span>
           </div>
@@ -71,19 +73,19 @@
             <p class="truncate text-sm font-semibold">{{ ceg.nome }}</p>
             <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span class="flex items-center gap-1">
-                <svg [appIcon]="icons.Layers" class="h-3 w-3"></svg> {{ ceg.loja }}
+                <svg appIconeSolido="layers" class="h-3 w-3"></svg> {{ ceg.loja }}
               </span>
               <span>·</span>
               <span class="flex items-center gap-1">
-                <svg [appIcon]="icons.Users" class="h-3 w-3"></svg> {{ ceg.qtdJoiners }} joiners
+                <svg appIconeSolido="peoples" class="h-3 w-3"></svg> {{ ceg.qtdJoiners }} joiners
               </span>
               <span>·</span>
               <span class="flex items-center gap-1">
-                <svg [appIcon]="icons.Package" class="h-3 w-3"></svg> {{ ceg.qtdItens }} itens
+                <svg appIconeSolido="box" class="h-3 w-3"></svg> {{ ceg.qtdItens }} itens
               </span>
               <span>·</span>
               <span class="flex items-center gap-1">
-                <svg [appIcon]="icons.Clock" class="h-3 w-3"></svg> {{ fmtDate(ceg.prazo) }}
+                <svg appIconeSolido="time" class="h-3 w-3"></svg> {{ fmtDate(ceg.prazo) }}
               </span>
             </div>
           </div>
@@ -126,7 +128,7 @@
               (click)="handleConfirmarPagamento(req.id)"
               class="flex items-center gap-1 rounded-pill bg-lime-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-lime-700"
             >
-              <svg [appIcon]="icons.CheckCircle2" class="h-3.5 w-3.5"></svg>
+              <svg appIconeSolido="check-one" class="h-3.5 w-3.5"></svg>
               confirmar
             </button>
           </div>
@@ -151,7 +153,7 @@
             <div class="flex items-center gap-2">
               <p class="text-sm font-semibold">{{ joiner.nome }}</p>
               @if (joiner.statusConta === "INADIMPLENTE") {
-                <svg [appIcon]="icons.AlertCircle" class="h-3.5 w-3.5 shrink-0 text-red-500"></svg>
+                <svg appIconeSolido="attention" class="h-3.5 w-3.5 shrink-0 text-red-500"></svg>
               }
             </div>
             <p class="text-xs text-muted-foreground">

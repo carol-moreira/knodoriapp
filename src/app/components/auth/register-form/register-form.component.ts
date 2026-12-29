@@ -1,15 +1,14 @@
 import { Component, computed, inject, output, signal } from "@angular/core";
-import { AlertCircle, Loader2 } from "lucide-angular";
 import { isValidEmail } from "@/lib/auth";
 import { AuthService } from "@/services/auth.service";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
 import { inputCls, labelCls } from "../auth-form.styles";
 import { NovaSenhaCamposComponent } from "../nova-senha-campos/nova-senha-campos.component";
 
 @Component({
   selector: "app-register-form",
-  imports: [IconDirective, NovaSenhaCamposComponent],
+  imports: [IconeSolidoDirective, NovaSenhaCamposComponent],
   templateUrl: "./register-form.component.html",
   styleUrl: "./register-form.component.scss",
 })
@@ -17,8 +16,6 @@ export class RegisterFormComponent {
   readonly success = output<void>();
 
   private readonly auth = inject(AuthService);
-
-  protected readonly icons = { AlertCircle, Loader2 };
   protected readonly labelCls = labelCls;
   protected readonly inputCls = inputCls;
   protected readonly val = inputValue;

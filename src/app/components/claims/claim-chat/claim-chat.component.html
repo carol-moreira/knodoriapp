@@ -6,8 +6,8 @@
         <p
           class="mx-auto flex w-fit max-w-[90%] items-center gap-1.5 rounded-pill bg-muted px-3 py-1 text-center text-[11px] font-medium text-muted-foreground"
         >
-          <svg [appIcon]="icons.Sparkles" class="h-3 w-3 shrink-0"></svg>
-          {{ linha.mensagem.texto }}
+          <svg appIconeSolido="effects" class="h-3 w-3 shrink-0"></svg>
+          {{ semEmojiFinal(linha.mensagem.texto) }}
         </p>
       } @else {
         <div [class]="'flex ' + (linha.minha ? 'justify-end' : 'justify-start')">
@@ -15,7 +15,7 @@
             @if (!linha.minha) {
               <p class="mb-0.5 flex items-center gap-1 text-[11px] font-semibold">
                 @if (linha.mensagem.tipo === "CLAIM") {
-                  <svg [appIcon]="icons.Hand" class="h-3 w-3 text-amber-600"></svg>
+                  <svg appIconeSolido="five-five" class="h-3 w-3 text-amber-600"></svg>
                 }
                 <app-link-perfil [username]="linha.mensagem.autorUsername" />
               </p>
@@ -40,7 +40,7 @@
                     }
                     <span
                       [class]="
-                        'ml-auto shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold ' +
+                        'ml-auto shrink-0 rounded-pill px-2 py-0.5 text-[9px] font-semibold ' +
                         CLAIM_META[c.claim.status].badge
                       "
                     >
@@ -68,11 +68,16 @@
           <div
             class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary"
           >
-            <svg [appIcon]="icons.MessagesSquare" class="h-6 w-6"></svg>
+            <svg appIconeSolido="comments" class="h-6 w-6"></svg>
           </div>
           @if (mensagens()) {
             <p class="text-sm font-semibold">sala vazia por enquanto</p>
-            <p class="text-xs text-muted-foreground">as mensagens da rodada aparecem aqui ── .✦</p>
+            <p class="text-xs text-muted-foreground">
+              as mensagens da rodada aparecem aqui ── .<svg
+                appIconeSolido="star"
+                class="inline h-3 w-3 align-baseline"
+              ></svg>
+            </p>
           } @else {
             <p class="text-sm text-muted-foreground" role="status">
               {{ falhou() ? "não deu para carregar o chat. tentando de novo…" : "carregando…" }}
@@ -109,7 +114,7 @@
 
     @if (estado() === "ENCERRADA") {
       <p class="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
-        <svg [appIcon]="icons.Lock" class="h-3 w-3"></svg>
+        <svg appIconeSolido="lock" class="h-3 w-3"></svg>
         rodada encerrada — o chat é só leitura.
       </p>
     } @else {
@@ -127,9 +132,9 @@
           type="submit"
           [disabled]="!texto().trim() || enviando()"
           aria-label="enviar"
-          class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-95 disabled:opacity-40"
+          class="grid h-10 w-10 shrink-0 place-items-center rounded-circulo bg-primary text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-95 disabled:opacity-40"
         >
-          <svg [appIcon]="icons.SendHorizontal" class="h-4 w-4"></svg>
+          <svg appIconeSolido="right-two" class="h-4 w-4"></svg>
         </button>
       </div>
     }

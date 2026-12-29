@@ -1,0 +1,233 @@
+:host {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+svg {
+  display: block;
+  shape-rendering: auto; // girando, o pixel sem suavização treme
+  width: 100%;
+  height: 100%;
+}
+
+.entrada {
+  display: block;
+  width: 60%;
+  height: 60%;
+  animation: entrada 0.5s cubic-bezier(0.34, 1.7, 0.5, 1) both;
+}
+
+// Dois gestos com descanso no meio, e o ícone fica parado
+.gesto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: 1.6s ease-in-out 0.35s 2;
+}
+
+.gesto--pulinho {
+  transform-origin: 50% 100%;
+  animation-name: pulinho;
+}
+
+.gesto--balanco {
+  transform-origin: 50% 0;
+  animation-name: balanco;
+}
+
+.gesto--passeio {
+  animation-name: passeio;
+}
+
+.gesto--voo {
+  animation-name: voo;
+}
+
+.gesto--aceno {
+  transform-origin: 50% 100%;
+  animation-name: aceno;
+}
+
+.gesto--pulso {
+  animation-name: pulso;
+}
+
+.gesto--tremida {
+  transform-origin: 50% 100%;
+  animation-name: tremida;
+}
+
+.estrela {
+  --angulo: calc(var(--i) * 45deg + 22deg);
+
+  position: absolute;
+  width: 16%;
+  height: 16%;
+  opacity: 0;
+  animation: estrela 0.9s ease-out 0.25s both;
+
+  &:nth-child(even) {
+    width: 11%;
+    height: 11%;
+    color: var(--estrela-cor, oklch(0.82 0.15 85));
+    animation-delay: 0.35s;
+  }
+}
+
+@keyframes entrada {
+  from {
+    transform: scale(0) rotate(-25deg);
+  }
+}
+
+@keyframes pulinho {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: scale(1.15, 0.82);
+  }
+  26% {
+    transform: translateY(-28%) scale(0.92, 1.1);
+  }
+  42% {
+    transform: scale(1.12, 0.86);
+  }
+  51% {
+    transform: translateY(-6%) scale(0.98, 1.03);
+  }
+}
+
+@keyframes balanco {
+  0%,
+  70%,
+  100% {
+    transform: none;
+  }
+  12% {
+    transform: rotate(16deg);
+  }
+  28% {
+    transform: rotate(-13deg);
+  }
+  42% {
+    transform: rotate(8deg);
+  }
+  56% {
+    transform: rotate(-4deg);
+  }
+}
+
+@keyframes passeio {
+  0%,
+  72%,
+  100% {
+    transform: none;
+  }
+  14% {
+    transform: translateX(-14%) rotate(-3deg);
+  }
+  30% {
+    transform: translate(6%, -7%) rotate(3deg);
+  }
+  44% {
+    transform: translateX(18%) rotate(-2deg);
+  }
+  58% {
+    transform: translate(6%, -4%) rotate(1deg);
+  }
+}
+
+@keyframes voo {
+  0%,
+  75%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translate(12%, -20%) rotate(20deg);
+  }
+  45% {
+    transform: translate(-10%, -12%) rotate(-16deg);
+  }
+}
+
+@keyframes aceno {
+  0%,
+  72%,
+  100% {
+    transform: none;
+  }
+  12%,
+  36% {
+    transform: rotate(18deg);
+  }
+  24%,
+  48% {
+    transform: rotate(-14deg);
+  }
+  60% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes pulso {
+  0%,
+  56%,
+  100% {
+    transform: none;
+  }
+  12% {
+    transform: scale(1.22);
+  }
+  24% {
+    transform: scale(0.95);
+  }
+  36% {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes tremida {
+  0%,
+  50%,
+  100% {
+    transform: none;
+  }
+  8%,
+  24%,
+  40% {
+    transform: rotate(-9deg);
+  }
+  16%,
+  32% {
+    transform: rotate(9deg) translateY(-4%);
+  }
+}
+
+// O deslocamento é relativo ao tamanho da própria estrela
+@keyframes estrela {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--angulo)) translateY(-120%) scale(0.2);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angulo)) translateY(-480%) rotate(140deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entrada,
+  .gesto,
+  .estrela {
+    animation: none;
+  }
+}

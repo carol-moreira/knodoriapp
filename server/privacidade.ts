@@ -18,11 +18,10 @@ import { ErroHttp, agoraIso, corpo, json, type WorkerEnv } from "./http";
 export const MSG_VERSAO = "os termos mudaram. recarregue a página e leia a versão nova.";
 
 /** A versão enviada tem que ser a que está em vigor: ninguém aceita um texto que não viu. */
-export const versaoAtual = (doc: DocumentoAceite) =>
-  z.literal(VERSOES[doc], { errorMap: () => ({ message: MSG_VERSAO }) });
+export const versaoAtual = (doc: DocumentoAceite) => z.literal(VERSOES[doc], { error: MSG_VERSAO });
 
 export const maiorDeIdade = z.literal(true, {
-  errorMap: () => ({ message: "a KNODORI é só para maiores de 18 anos." }),
+  error: "a KNODORI é só para maiores de 18 anos.",
 });
 
 /** Grava o aceite da versão em vigor. `se` limita a gravação (ex.: só se o cadastro valeu). */

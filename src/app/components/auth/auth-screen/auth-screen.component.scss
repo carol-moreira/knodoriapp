@@ -1,3 +1,170 @@
 :host {
   display: block;
 }
+
+.capa {
+  --nome: var(--largura-nome);
+  --cursor-x: 0;
+  --cursor-y: 0;
+
+  transition:
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s;
+
+  &.arrastando {
+    transition: none;
+  }
+
+  // Some só depois de sair da tela
+  &.fora {
+    visibility: hidden;
+    transition-delay: 0s, 0.5s;
+  }
+}
+
+// Abertura: o nome sozinho no centro. Boas-vindas: ele desce e o logo aparece em cima.
+.nome,
+.logo,
+.convite,
+.estrelas {
+  transition:
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.7s ease;
+}
+
+.logo {
+  width: calc(var(--nome) * 0.8);
+  opacity: 0;
+  transform: translate(-50%, 1rem) scale(0.94);
+}
+
+.convite,
+.estrelas {
+  opacity: 0;
+}
+
+// ── Gato ───────────────────────────────────────────────────────────────────
+
+.flutua {
+  animation: flutua 6s ease-in-out infinite;
+}
+
+@keyframes flutua {
+  50% {
+    transform: translateY(-2.5%);
+  }
+}
+
+.inclina {
+  transform: perspective(60rem) rotateX(calc(var(--cursor-y) * -7deg))
+    rotateY(calc(var(--cursor-x) * 9deg));
+  transition: transform 0.35s ease-out;
+}
+
+.olhos {
+  background: #000; // sem estrelas passando por dentro dos olhos
+  overflow: hidden;
+  mask: url("/images/init/gato-olhos.webp") center / 100% 100% no-repeat;
+}
+
+.palpebra {
+  position: absolute;
+  inset: 55% 0 24%;
+  background: #fff;
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+  animation: piscar 5.5s linear infinite;
+}
+
+@keyframes piscar {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(0);
+  }
+  96%,
+  97.5% {
+    transform: scaleY(1);
+  }
+}
+
+// ── Meteoros (junto das estrelas, atrás do logo) ───────────────────────────
+
+.meteoros {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.meteoro {
+  position: absolute;
+  height: 1.5px;
+  border-radius: 1px;
+  background: linear-gradient(to right, #fff, transparent);
+  opacity: 0;
+  rotate: -35deg;
+
+  .boas-vindas & {
+    animation: meteoro ease-in infinite;
+  }
+}
+
+@keyframes meteoro {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  2% {
+    opacity: 0.9;
+  }
+  14%,
+  100% {
+    opacity: 0;
+    transform: translateX(-85vmax);
+  }
+}
+
+.boas-vindas {
+  .nome {
+    transform: translateY(calc(var(--nome) * 0.37));
+  }
+
+  .logo {
+    opacity: 1;
+    transform: translate(-50%, calc(var(--nome) * 0.25));
+  }
+
+  .convite,
+  .estrelas {
+    opacity: 1;
+  }
+}
+
+.dica {
+  animation: dica 1.6s ease-in-out infinite;
+}
+
+@keyframes dica {
+  50% {
+    transform: translateX(0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capa,
+  .nome,
+  .logo,
+  .convite,
+  .estrelas,
+  .inclina {
+    transition: none;
+  }
+
+  .dica,
+  .flutua,
+  .palpebra,
+  .boas-vindas .meteoro {
+    animation: none;
+  }
+}

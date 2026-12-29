@@ -70,8 +70,8 @@ async function consolidacao(db: D1Database): Promise<void> {
       notificarEquipe(db, c.comunidade_id, {
         tipo: "CONSOLIDACAO_PRAZO",
         titulo: vencido
-          ? "prazo de consolidação vencido ⏰"
-          : `consolidação: ${faltam === 0 ? "vence hoje" : `falta${faltam > 1 ? "m" : ""} ${faltam} dia${faltam > 1 ? "s" : ""}`} ⏰`,
+          ? "prazo de consolidação vencido"
+          : `consolidação: ${faltam === 0 ? "vence hoje" : `falta${faltam > 1 ? "m" : ""} ${faltam} dia${faltam > 1 ? "s" : ""}`}`,
         mensagem: `${c.nome} (prazo ${dia}/${mes}) ainda está aberta com ${c.pedidos} pedido${c.pedidos !== 1 ? "s" : ""}. feche a caixa ou ajuste o prazo.`,
         link: "/fila",
       }),
@@ -105,7 +105,7 @@ async function pacotesAguardando(db: D1Database): Promise<void> {
       `aguardando:${e.evento_id}`,
       notificarEquipe(db, e.comunidade_id, {
         tipo: "PACOTE_AGUARDANDO",
-        titulo: `pacote aguardando há ${dias} dia${dias > 1 ? "s" : ""} ⚠️`,
+        titulo: `pacote aguardando há ${dias} dia${dias > 1 ? "s" : ""}`,
         mensagem: `o envio de ${e.username} está parado em “aguardando”: ${e.nota ?? "sem motivo"}.`,
         link: "/envios",
       }),
@@ -139,7 +139,7 @@ async function prazoDoFrete(db: D1Database): Promise<void> {
       `frete:${e.id}:${e.prazo_pagamento}:${e.vencido ? "vencido" : "proximo"}`,
       notificar(db, e.joiner_id, {
         tipo: "PRAZO_PAGAMENTO",
-        titulo: e.vencido ? "prazo do frete vencido 💸" : "o prazo do frete vence em breve 💸",
+        titulo: e.vencido ? "prazo do frete vencido" : "o prazo do frete vence em breve",
         mensagem: `frete de ${brl(e.frete_cents ?? 0)} — pague e anexe o comprovante em envios${e.vencido ? " ou fale com a GOM" : ""}.`,
         link: "/envios",
       }),

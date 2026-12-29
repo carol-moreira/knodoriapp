@@ -1,16 +1,15 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
-import { Download, ShieldCheck } from "lucide-angular";
 import { AuthService } from "@/services/auth.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { inputValue } from "@/shared/dom";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputCls } from "../auth-form.styles";
 
 /** Privacidade da própria conta: documentos, cópia dos dados e exclusão. */
 @Component({
   selector: "app-meus-dados",
-  imports: [IconDirective, RouterLink],
+  imports: [IconeSolidoDirective, RouterLink],
   templateUrl: "./meus-dados.component.html",
   styleUrl: "./meus-dados.component.scss",
 })
@@ -18,8 +17,6 @@ export class MeusDadosComponent {
   protected readonly auth = inject(AuthService);
   private readonly confirm = inject(ConfirmService);
   private readonly router = inject(Router);
-
-  protected readonly icons = { Download, ShieldCheck };
   protected readonly inputCls = inputCls;
   protected readonly val = inputValue;
   protected readonly temSenha = computed(() => !!this.auth.user()?.temSenha);

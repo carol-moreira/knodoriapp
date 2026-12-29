@@ -7,7 +7,7 @@
   <div class="flex items-center justify-between border-b border-border/60 px-6 py-4">
     <div class="flex items-center gap-2.5">
       <div class="grid h-8 w-8 place-items-center rounded-xl bg-lime-100">
-        <svg [appIcon]="icons.Send" class="h-4 w-4 text-lime-600"></svg>
+        <svg appIconeSolido="navigation" class="h-4 w-4 text-lime-600"></svg>
       </div>
       <div>
         <h2 class="text-sm font-bold">cobrar pagamento</h2>
@@ -25,7 +25,7 @@
       aria-label="fechar"
       class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted disabled:opacity-40"
     >
-      <svg [appIcon]="icons.X" class="h-4 w-4"></svg>
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
     </button>
   </div>
 
@@ -34,7 +34,7 @@
       <!-- Telefone -->
       @if (d.whatsapp) {
         <p class="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <svg [appIcon]="icons.Phone" class="h-3.5 w-3.5"></svg>
+          <svg appIconeSolido="phone-telephone" class="h-3.5 w-3.5"></svg>
           WhatsApp: <span class="font-semibold text-foreground">{{ d.telefone }}</span>
         </p>
       } @else {
@@ -67,7 +67,7 @@
               </div>
               <span
                 [class]="
-                  'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ' +
+                  'shrink-0 rounded-pill px-2 py-0.5 text-[10px] font-semibold ' +
                   TIPO_META[debito.tipo].badge
                 "
               >
@@ -112,7 +112,7 @@
             role="status"
             class="flex w-full items-center justify-center gap-2 rounded-2xl bg-lime-600 py-2.5 text-sm font-semibold text-white"
           >
-            <svg [appIcon]="icons.CheckCircle2" class="h-4 w-4"></svg>
+            <svg appIconeSolido="check-one" class="h-4 w-4"></svg>
             cobrança registrada!
           </p>
         } @else {
@@ -127,7 +127,7 @@
                 (podeEnviar() && !sending() ? '' : 'pointer-events-none opacity-60')
               "
             >
-              <svg [appIcon]="icons.ExternalLink" class="h-4 w-4"></svg>
+              <svg appIconeSolido="share-two" class="h-4 w-4"></svg>
               cobrar {{ brl(total()) }} no meu WhatsApp
             </a>
           }
@@ -137,7 +137,7 @@
             [disabled]="sending() || !podeEnviar()"
             class="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-border py-2.5 text-xs font-medium text-muted-foreground transition hover:text-foreground disabled:opacity-50"
           >
-            <svg [appIcon]="icons.Send" class="h-3.5 w-3.5"></svg>
+            <svg appIconeSolido="navigation" class="h-3.5 w-3.5"></svg>
             {{ sending() ? "registrando…" : "avisar só pelo app" }}
           </button>
         }

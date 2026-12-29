@@ -69,7 +69,7 @@ async function pedir({ db, user, request }: Ctx) {
       auditar(db, user, "COMUNIDADE", "pediu para entrar na comunidade", id, c.id),
       notificarEquipe(db, c.id, {
         tipo: "MODERACAO",
-        titulo: "pedido para entrar na comunidade 💌",
+        titulo: "pedido para entrar na comunidade",
         mensagem: `${user.username} usou o código e espera a sua aprovação.`,
         link: "/membros",
       }),
@@ -174,7 +174,7 @@ const decidir = (aprovar: boolean) =>
           aprovar
             ? {
                 tipo: "MODERACAO",
-                titulo: `você entrou na ${p.comunidade} 🎉`,
+                titulo: `você entrou na ${p.comunidade}`,
                 mensagem: "a GOM aprovou seu pedido. as CEGs da comunidade já estão na vitrine.",
                 link: "/vitrine",
               }

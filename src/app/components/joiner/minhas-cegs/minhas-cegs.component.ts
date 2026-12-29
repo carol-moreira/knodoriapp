@@ -1,8 +1,7 @@
 import { Component, computed, inject } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { Clock, Layers, Megaphone, Package, Truck, TriangleAlert } from "lucide-angular";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
-import { IconDirective } from "@/shared/icon.directive";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { AuthService } from "@/services/auth.service";
 import { CegsService } from "@/services/cegs.service";
 import { CEG_POST_META } from "@/lib/ceg-posts-types";
@@ -36,7 +35,7 @@ interface CegDaJoiner {
 /** CEGs em que a joiner logada tem itens: seus itens, status da CEG e novidades da GOM. */
 @Component({
   selector: "app-minhas-cegs",
-  imports: [EstadoListaComponent, IconDirective, RouterLink],
+  imports: [EstadoListaComponent, IconeSolidoDirective, RouterLink],
   templateUrl: "./minhas-cegs.component.html",
   styleUrl: "./minhas-cegs.component.scss",
 })
@@ -46,8 +45,6 @@ export class MinhasCegsComponent {
   private readonly claims = inject(ClaimsService);
   protected readonly pedidos = inject(PedidosMercariService);
   protected readonly posts = inject(CegPostsService);
-
-  protected readonly icons = { Clock, Layers, Megaphone, Package, Truck, TriangleAlert };
   protected readonly CEG_STATUS_META = CEG_STATUS_META;
   protected readonly POST_META = CEG_POST_META;
   protected readonly steps = Object.keys(CEG_STATUS_META) as CegStatus[];
@@ -113,7 +110,7 @@ export class MinhasCegsComponent {
   }
 
   protected stepClass(ceg: CegGOM, s: CegStatus): string {
-    return `h-1.5 flex-1 rounded-full transition-all ${
+    return `h-1.5 flex-1 rounded-pill transition-all ${
       CEG_STATUS_META[s].step <= CEG_STATUS_META[ceg.status].step ? "bg-primary" : "bg-muted"
     }`;
   }

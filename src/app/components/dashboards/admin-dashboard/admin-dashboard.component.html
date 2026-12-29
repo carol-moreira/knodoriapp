@@ -12,7 +12,7 @@
   <app-estado-lista [de]="usuarios.recurso">
     <app-painel-section
       emptyLabel="nenhuma GOM ativa."
-      [icon]="icons.ShieldCheck"
+      icon="protect"
       title="GOMs ativos"
       [count]="gomsAtivas().length"
       href="/usuarios"
@@ -61,7 +61,7 @@
 
   <!-- ── 2. Suportes solicitados ──────────────────────────────────────── -->
   <app-painel-section
-    [icon]="icons.MessageSquare"
+    icon="message-one"
     title="suportes solicitados"
     [count]="0"
     countLabel="em aberto"
@@ -74,7 +74,7 @@
 
   <!-- ── 3. Acessos GOM a liberar ────────────────────────────────────── -->
   <app-painel-section
-    [icon]="icons.UserPlus"
+    icon="people-plus"
     title="acessos GOM a liberar"
     [count]="comunidade.cadastros().length"
     countLabel="pendentes"

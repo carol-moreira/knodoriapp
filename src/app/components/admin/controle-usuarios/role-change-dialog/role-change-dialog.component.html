@@ -17,7 +17,7 @@
       (click)="onOpenChange(false)"
       class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted"
     >
-      <svg [appIcon]="icons.X" class="h-4 w-4"></svg>
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
     </button>
   </div>
 
@@ -55,7 +55,7 @@
       [disabled]="salvando()"
       class="flex items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
     >
-      <svg [appIcon]="icons.CheckCircle2" class="h-4 w-4"></svg>
+      <svg appIconeSolido="check-one" class="h-4 w-4"></svg>
       {{ salvando() ? "confirmando…" : "confirmar" }}
     </button>
   </div>
