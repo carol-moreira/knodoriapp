@@ -1,16 +1,5 @@
-import {
-  Component,
-  ElementRef,
-  afterRenderEffect,
-  computed,
-  effect,
-  inject,
-  signal,
-  viewChild,
-} from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute } from "@angular/router";
-import { PAPEL_META, STATUS_MEMBRO_META } from "@/lib/comunidade-types";
+import { Component, computed, effect, inject, signal } from "@angular/core";
+import { PAPEL_META } from "@/lib/comunidade-types";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -21,15 +10,13 @@ import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
-import { CadastrarComunidadeComponent } from "@/components/joiner/cadastrar-comunidade/cadastrar-comunidade.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
-/** Dados da comunidade + cadastro das administradoras (só a dona gerencia). */
+/** Dados da comunidade, código de entrada e equipe (código e remoção, só a dona). */
 @Component({
   selector: "app-comunidade-ajustes",
   imports: [
     AvatarComponent,
-    CadastrarComunidadeComponent,
     LinkPerfilComponent,
     IconeSolidoDirective,
     AssinaturaComponent,
@@ -45,7 +32,6 @@ export class ComunidadeAjustesComponent {
   protected readonly comunidadeService = inject(ComunidadeService);
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly PAPEL_META = PAPEL_META;
-  protected readonly STATUS_META = STATUS_MEMBRO_META;
   protected readonly val = inputValue;
 
   protected readonly user = this.auth.user;
@@ -59,23 +45,7 @@ export class ComunidadeAjustesComponent {
   protected readonly comunidadeSalva = signal(false);
   protected readonly enviando = signal(false);
 
-  // Nova admin
-  protected readonly nome = signal("");
-  protected readonly email = signal("");
-  protected readonly username = signal("");
-  protected readonly erro = signal("");
-  protected readonly convidada = signal("");
-
-  /** "/ajustes#outra-comunidade", do menu da foto. */
-  private readonly fragmento = toSignal(inject(ActivatedRoute).fragment);
-  private readonly outra = viewChild("outra", { read: ElementRef<HTMLElement> });
-
   constructor() {
-    afterRenderEffect(() => {
-      if (this.fragmento() === "outra-comunidade") {
-        this.outra()?.nativeElement.scrollIntoView({ block: "center" });
-      }
-    });
     effect(() => {
       const c = this.comunidade();
       this.nomeComunidade.set(c.nome);
@@ -99,48 +69,22 @@ export class ComunidadeAjustesComponent {
     this.comunidadeSalva.set(true);
   }
 
-  protected readonly codigoCopiado = signal(false);
+  /** Código recém-copiado; volta ao normal quando outro é copiado ou gerado. */
+  protected readonly copiado = signal("");
 
-  protected async copiarCodigo(): Promise<void> {
-    const ok = await this.avisos.tentar(
-      navigator.clipboard.writeText(this.comunidade().codigoEntrada ?? ""),
-    );
-    this.codigoCopiado.set(ok);
+  protected async copiar(codigo: string): Promise<void> {
+    const ok = await this.avisos.tentar(navigator.clipboard.writeText(codigo));
+    this.copiado.set(ok ? codigo : "");
   }
 
-  protected async gerarCodigo(): Promise<void> {
+  protected async gerarCodigo(equipe: boolean): Promise<void> {
     const ok = await this.confirm.confirmar({
-      titulo: "gerar outro código?",
+      titulo: `gerar outro código ${equipe ? "da equipe" : "de entrada"}?`,
       mensagem: "o código atual para de funcionar. os pedidos já enviados continuam valendo.",
       confirmar: "gerar outro",
       icone: "caution",
     });
-    if (!ok) return;
-    await this.avisos.tentar(this.comunidadeService.gerarCodigo());
-    this.codigoCopiado.set(false);
-  }
-
-  protected async cadastrar(): Promise<void> {
-    if (this.enviando()) return;
-    const email = this.email().trim().toLowerCase();
-    this.enviando.set(true);
-    this.erro.set("");
-    this.convidada.set("");
-    try {
-      await this.comunidadeService.adicionarAdmin({
-        nome: this.nome(),
-        email,
-        username: this.username(),
-      });
-      this.convidada.set(email);
-      this.nome.set("");
-      this.email.set("");
-      this.username.set("");
-    } catch (e) {
-      this.erro.set(e instanceof Error ? e.message : "não deu para cadastrar.");
-    } finally {
-      this.enviando.set(false);
-    }
+    if (ok) await this.avisos.tentar(this.comunidadeService.gerarCodigo(equipe));
   }
 
   protected async remover(id: string, nome: string): Promise<void> {

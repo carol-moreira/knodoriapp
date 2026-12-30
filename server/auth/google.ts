@@ -20,13 +20,7 @@ import {
 } from "../http";
 import { deB64Url, sha256B64Url, tokenAleatorio } from "./cripto";
 import { criarSessao, encerrarTodas } from "./sessao";
-import {
-  COLUNAS_USER,
-  buscarPorEmail,
-  registrarAcesso,
-  vincularConvites,
-  type UserRow,
-} from "./usuario";
+import { COLUNAS_USER, buscarPorEmail, registrarAcesso, type UserRow } from "./usuario";
 
 const AUTORIZAR = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN = "https://oauth2.googleapis.com/token";
@@ -172,7 +166,6 @@ export async function callbackGoogle(
   const row = await contaDoGoogle(env, claims);
   if (row.status === "SUSPENSO") return falhar(env, url, "conta_suspensa", [limparOauth]);
 
-  await vincularConvites(env.DB, row);
   await registrarAcesso(env.DB, row.id);
   let cookies: string[];
   try {

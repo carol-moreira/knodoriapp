@@ -11,9 +11,14 @@
       @for (p of comunidade.pedidosEntrada(); track p.id) {
         <li class="flex flex-wrap items-center gap-3 px-5 py-3">
           <app-avatar [src]="p.avatarUrl" [nome]="p.nome" class="h-9 w-9 rounded-xl text-xs" />
-          <div class="min-w-0 flex-1">
+          <div class="min-w-0 flex-1 basis-32">
             <p class="truncate text-sm font-semibold">{{ p.nome }}</p>
             <p class="text-xs text-muted-foreground"><app-link-perfil [username]="p.username" /></p>
+            @if (p.papel === "ADMIN") {
+              <span [class]="'cozy-pill mt-1 text-[10px] font-semibold ' + PAPEL_META.ADMIN.badge">
+                quer ser admin
+              </span>
+            }
           </div>
           <div class="flex gap-2">
             <button

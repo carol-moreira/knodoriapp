@@ -62,9 +62,6 @@ export class VitrineCegsComponent {
   /** Retorno do último claim, por CEG (ou `avulsos`). */
   protected readonly feedback = signal<Partial<Record<string, { ok: boolean; texto: string }>>>({});
 
-  /** Query param `?entrar=1` (menu da foto): já abre o campo do código. */
-  readonly entrar = input<string | undefined>();
-
   /** A comunidade ativa; undefined se a joiner não participa dela. */
   protected readonly atual = this.comunidade.daJoiner;
   protected readonly saiu = computed(() => !!this.auth.user()?.comunidadeId);

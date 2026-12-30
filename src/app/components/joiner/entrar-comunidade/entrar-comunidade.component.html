@@ -6,7 +6,8 @@
         entrar em uma comunidade
       </h2>
       <p class="mt-0.5 text-xs text-muted-foreground">
-        peça o código para a equipe da comunidade e digite aqui. depois é só esperar a aprovação.
+        peça o código para a comunidade e digite aqui. ele define se você entra como joiner ou como
+        admin da equipe. depois é só esperar a aprovação.
       </p>
     </div>
     <form class="flex gap-2" (submit)="$event.preventDefault(); pedir()">
@@ -37,7 +38,8 @@
         <svg appIconeSolido="time" class="h-3.5 w-3.5 shrink-0 text-muted-foreground"></svg>
         <p class="min-w-0 flex-1">
           <span class="font-semibold">{{ p.comunidade }}</span>
-          {{ p.status === "PENDENTE" ? "· esperando a aprovação da equipe" : "· pedido recusado" }}
+          {{ p.papel === "ADMIN" ? "· equipe" : "" }}
+          {{ p.status === "PENDENTE" ? "· esperando a aprovação" : "· pedido recusado" }}
         </p>
         @if (p.status === "PENDENTE") {
           <button

@@ -11,8 +11,11 @@
 
   <app-avisos-settings />
   <app-tutorial-settings />
-  @if (auth.user()?.role === "JOINER") {
-    <app-cadastrar-comunidade />
+  @if (auth.user()?.role !== "ADMIN") {
+    <div #comunidades class="scroll-mt-20 space-y-6">
+      <app-entrar-comunidade [abrir]="true" />
+      <app-cadastrar-comunidade />
+    </div>
   }
 
   <section class="space-y-4 rounded-2xl border border-border bg-muted/20 p-4">

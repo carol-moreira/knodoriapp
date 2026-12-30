@@ -5,6 +5,7 @@ import type { ChaveApi, DbStatus, GlobalUser, PontoMetrica } from "../src/app/li
 import { idadeDe } from "../src/app/lib/auth";
 import { conferirSenha } from "./auth/cripto";
 import { LIMITES, tentar, zerar } from "./auth/limite";
+import { equipesDaConta } from "./auth/usuario";
 import { criarComunidade } from "./cadastro-comunidade";
 import { auditar, avatarSql, novoId } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
@@ -70,13 +71,7 @@ async function editarUsuario(ctx: Ctx) {
         )
         .bind(nome, email, agoraIso(), alvo.id),
       // A equipe guarda uma cópia do e-mail: a antiga não pode ficar presa a esta conta, porque o
-      // endereço pode ir para outra pessoa. Convite para o e-mail novo na mesma equipe já não vale
-      db
-        .prepare(
-          `DELETE FROM comunidade_membros WHERE user_id IS NULL AND email = ?1 AND comunidade_id IN
-             (SELECT comunidade_id FROM comunidade_membros WHERE user_id = ?2)`,
-        )
-        .bind(email, alvo.id),
+      // endereço pode ir para outra pessoa
       db
         .prepare(`UPDATE comunidade_membros SET email = ?1 WHERE user_id = ?2`)
         .bind(email, alvo.id),
@@ -122,9 +117,8 @@ const RoleSchema = z.object({
 
 /**
  * Troca de role, com a senha da própria admin.
- *   → GOM: entra nas equipes que convidaram o e-mail (verificado); sem nenhuma, ganha uma
- *     comunidade nova, como dona. É o único caminho para quem já compra como joiner: as compras
- *     ficam guardadas e voltam a aparecer se o role voltar a ser JOINER.
+ *   → GOM: sem nenhuma equipe, ganha uma comunidade nova, como dona. As comunidades em que é
+ *     joiner continuam.
  *   GOM →: sai das equipes em que é admin; a dona mantém as comunidades (volta se for GOM).
  */
 async function alterarRole(ctx: Ctx) {
@@ -150,15 +144,6 @@ async function alterarRole(ctx: Ctx) {
   ];
   if (role === "GOM") {
     comandos.push(
-      db
-        .prepare(
-          `UPDATE comunidade_membros SET user_id = ?1, status = 'ATIVO'
-            WHERE user_id IS NULL AND status = 'CONVIDADO'
-              AND email = (SELECT email FROM users WHERE id = ?1 AND email_verificado = 1)
-              AND comunidade_id NOT IN
-                (SELECT comunidade_id FROM comunidade_membros WHERE user_id = ?1)`,
-        )
-        .bind(alvo.id),
       ...criarComunidade(
         db,
         alvo,
@@ -178,18 +163,15 @@ async function alterarRole(ctx: Ctx) {
   return json(await buscarUsuario(db, alvo.id));
 }
 
-/** CEGs ligadas a uma pessoa: GOM → as da comunidade; joiner → as que têm itens dela. */
+/** CEGs ligadas a uma pessoa: as das equipes dela e as que têm itens dela. */
 async function cegsDoUsuario({ db, params }: Ctx) {
   const alvo = await buscarUsuario(db, params["id"]);
   const { results } = await db
     .prepare(
-      alvo.role === "GOM"
-        ? `SELECT c.id, c.nome, c.status FROM cegs c
-             JOIN comunidade_membros m ON m.comunidade_id = c.comunidade_id
-            WHERE m.user_id = ? AND c.avulsos = 0 ORDER BY c.criado_em DESC`
-        : `SELECT c.id, c.nome, c.status FROM cegs c
-            WHERE c.id IN (SELECT ceg_id FROM vw_joiners_da_ceg WHERE joiner_id = ?)
-              AND c.avulsos = 0 ORDER BY c.criado_em DESC`,
+      `SELECT c.id, c.nome, c.status FROM cegs c
+        WHERE (c.id IN (SELECT ceg_id FROM vw_joiners_da_ceg WHERE joiner_id = ?1)
+               OR c.comunidade_id IN (${equipesDaConta("?1")}))
+          AND c.avulsos = 0 ORDER BY c.criado_em DESC`,
     )
     .bind(alvo.id)
     .all();

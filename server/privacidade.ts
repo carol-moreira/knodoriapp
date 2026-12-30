@@ -95,7 +95,7 @@ const PARTES: Record<string, string> = {
                   JOIN comunidades c ON c.id = j.comunidade_id WHERE j.joiner_id = ?1`,
   equipe: `SELECT c.nome AS comunidade, m.papel, m.adicionado_em FROM comunidade_membros m
              JOIN comunidades c ON c.id = m.comunidade_id WHERE m.user_id = ?1`,
-  pedidos_de_entrada: `SELECT c.nome AS comunidade, p.status, p.criado_em, p.decidido_em
+  pedidos_de_entrada: `SELECT c.nome AS comunidade, p.papel, p.status, p.criado_em, p.decidido_em
                          FROM comunidade_pedidos p JOIN comunidades c ON c.id = p.comunidade_id
                         WHERE p.joiner_id = ?1`,
   cadastros_de_comunidade: `SELECT nome, instagram, mensagem, status, resposta, criado_em, decidido_em
@@ -379,11 +379,7 @@ export async function excluirConta(
       da(`DELETE FROM comunidade_cadastros WHERE user_id = ?1`),
       da(`DELETE FROM comunidade_pedidos WHERE joiner_id = ?1`),
       da(`DELETE FROM comunidade_joiners WHERE joiner_id = ?1`),
-      db
-        .prepare(
-          `DELETE FROM comunidade_membros WHERE user_id = ? OR (user_id IS NULL AND email = ?)`,
-        )
-        .bind(id, row.email),
+      da(`DELETE FROM comunidade_membros WHERE user_id = ?1`),
       db
         .prepare(`DELETE FROM tentativas_login WHERE chave IN (SELECT value FROM json_each(?))`)
         .bind(

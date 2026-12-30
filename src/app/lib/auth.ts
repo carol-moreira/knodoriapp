@@ -12,6 +12,10 @@ export type UserRole = "ADMIN" | "GOM" | "JOINER";
 /** Intervalo mínimo entre duas trocas de @ (a escolha no cadastro não conta). */
 export const DIAS_TROCA_USERNAME = 30;
 
+/**
+ * `role`, `comunidade*` e `papel` são os da comunidade em que a pessoa está: o mesmo login pode ser
+ * JOINER em uma e GOM (admin ou responsável) em outra.
+ */
 export interface AuthUser {
   id: string;
   email: string;
@@ -34,8 +38,7 @@ export interface AuthUser {
   wishlistUrl?: string;
   /** Data (ISO) em que a próxima troca de @ será liberada; ausente se já pode trocar. */
   usernameLiberadoEm?: string;
-  // Só para role GOM — dona ou admin da comunidade
-  /** Conta da GOM dona da comunidade (escopo dos dados). Igual a `id` para a dona. */
+  /** Só para GOM. Conta dona da comunidade (escopo dos dados). Igual a `id` para a dona. */
   gomId?: string;
   comunidadeId?: string;
   comunidadeNome?: string;
@@ -56,12 +59,12 @@ export interface ContaConectada {
 }
 
 /**
- * Conta e comunidade em que a aba está. Vai em toda chamada à API: se outra aba trocou de conta ou
+ * Conta, comunidade e papel em que a aba está. Vai em toda chamada à API: se outra aba trocou de conta ou
  * de comunidade, o servidor recusa (412) em vez de gravar no lugar errado.
  */
 export const CABECALHO_CONTEXTO = "x-knodori-contexto";
-export const contextoDe = (u: Pick<AuthUser, "id" | "comunidadeId">) =>
-  `${u.id}.${u.comunidadeId ?? ""}`;
+export const contextoDe = (u: Pick<AuthUser, "id" | "comunidadeId" | "role">) =>
+  `${u.id}.${u.comunidadeId ?? ""}.${u.role}`;
 
 export interface OnboardingData {
   nome: string;
