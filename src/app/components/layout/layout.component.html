@@ -13,7 +13,7 @@
         <!-- Logo -->
         <a
           routerLink="/"
-          aria-label="KNODORI — início"
+          [attr.aria-label]="nomeNoTopo() + ' — início'"
           class="flex shrink-0 items-center gap-2 text-lg font-bold"
         >
           <span class="grid h-8 w-8 place-items-center lg:h-9 lg:w-9">
@@ -29,14 +29,9 @@
               <svg appIconeSolido="like" class="h-5 w-5 text-primary"></svg>
             }
           </span>
-          <span class="hidden min-w-0 lg:block">
-            <span class="block leading-tight">KNODORI</span>
-            @if (comunidadeAtiva(); as nome) {
-              <span class="block max-w-36 truncate text-[11px] font-medium text-primary">{{
-                nome
-              }}</span>
-            }
-          </span>
+          <span class="hidden max-w-40 truncate leading-tight lg:block" [title]="nomeNoTopo()">{{
+            nomeNoTopo()
+          }}</span>
         </a>
 
         <!-- Título da página (celular — a navegação fica na barra inferior) -->

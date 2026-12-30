@@ -185,7 +185,10 @@ export class LayoutComponent {
     }`;
   }
 
-  /** Com mais de uma comunidade, o header diz em qual a conta está. */
+  /** Ao lado da logo, no computador: a comunidade aberta; sem uma, a KNODORI. */
+  protected readonly nomeNoTopo = computed(() => this.auth.user()?.comunidadeNome || "KNODORI");
+
+  /** Com mais de uma comunidade, o header do celular diz em qual a conta está. */
   protected readonly comunidadeAtiva = computed(() =>
     this.comunidade.recursoMinhas.valor().length > 1 ? this.auth.user()?.comunidadeNome : undefined,
   );
