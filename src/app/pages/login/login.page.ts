@@ -6,7 +6,7 @@ import { AuthScreenComponent } from "@/components/auth/auth-screen/auth-screen.c
 
 /**
  * Rota "/login": abertura e boas-vindas. Com `?etapa=entrar` (ou `?erro=`, na volta do Google)
- * abre direto no formulário.
+ * abre direto no formulário. Com `?adicionar=1`, conecta outra conta sem sair da que está aberta.
  */
 @Component({
   selector: "app-login-page",
@@ -20,13 +20,18 @@ export class LoginPage {
 
   readonly etapa = input<string>();
   readonly erro = input<string>();
+  readonly adicionar = input<string>();
   protected readonly formulario = computed(() => this.etapa() === "entrar" || !!this.erro());
+  /** Conta já aberta que veio conectar outra (o erro é a volta do Google nesse caminho). */
+  private readonly adicionando = computed(
+    () => (this.adicionar() === "1" || !!this.erro()) && !!this.auth.user(),
+  );
 
   constructor() {
-    // Se já está autenticada, redireciona
+    // Com a sessão já aberta, vai para o app
     effect(() => {
       const user = this.auth.user();
-      if (this.auth.status() !== "authenticated" || !user) return;
+      if (this.auth.status() !== "authenticated" || !user || this.adicionando()) return;
       this.goToNext();
     });
   }
@@ -36,6 +41,7 @@ export class LoginPage {
   }
 
   protected irParaBoasVindas(): void {
+    if (this.adicionando()) return this.goToNext();
     void this.router.navigate(["/login"], { replaceUrl: true });
   }
 

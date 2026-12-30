@@ -97,7 +97,7 @@
           </button>
         } @empty {
           <p class="px-3 py-8 text-center text-xs text-muted-foreground">
-            {{ busca() ? "nenhuma joiner encontrada." : "nenhuma conversa ainda." }}
+            {{ busca() ? "ninguém por aqui com esse nome." : "nenhuma conversa ainda." }}
           </p>
         }
       </app-estado-lista>
@@ -135,7 +135,9 @@
         [soLeitura]="!c.ativa"
         [pedidos]="pedidosDaJoiner()"
         [placeholder]="'responder ' + c.username + '…'"
-        [enviar]="enviar"
+        (enviar)="enviar($event)"
+        (reenviar)="mensagensService.reenviar($event)"
+        (descartar)="mensagensService.descartar($event)"
         (tentarDeNovo)="aberta.recarregar()"
       />
     } @else {

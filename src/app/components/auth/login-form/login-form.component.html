@@ -1,21 +1,24 @@
 <form (submit)="handleSubmit($event)" class="space-y-4" novalidate>
-  <!-- E-mail -->
+  <!-- E-mail ou @ -->
   <div class="space-y-1.5">
-    <label for="login-email" [class]="labelCls">e-mail</label>
+    <label for="login-email" [class]="labelCls">e-mail ou @</label>
     <input
       id="login-email"
-      type="email"
-      [value]="email()"
-      (input)="email.set(val($event))"
-      (blur)="touch('email')"
-      placeholder="sua@conta.com"
-      autocomplete="email"
-      [class]="inputCls(!!emailError())"
+      type="text"
+      [value]="login()"
+      (input)="login.set(val($event))"
+      (blur)="touch('login')"
+      placeholder="sua@conta.com ou @voce"
+      autocomplete="username"
+      autocapitalize="none"
+      autocorrect="off"
+      spellcheck="false"
+      [class]="inputCls(!!loginError())"
     />
-    @if (emailError()) {
+    @if (loginError()) {
       <p class="flex items-center gap-1 text-xs text-destructive">
         <svg appIconeSolido="attention" class="h-3 w-3"></svg>
-        {{ emailError() }}
+        {{ loginError() }}
       </p>
     }
   </div>

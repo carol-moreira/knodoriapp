@@ -1,12 +1,15 @@
 import { Injectable, computed, inject } from "@angular/core";
 import type { CegGOM, PagamentoJoiner } from "@/components/gom/gerenciamento-cegs/cegs.model";
+import type { Origem, Pais } from "@/lib/origem";
+import type { ItemKey } from "@/lib/gom-types";
 import { ApiService } from "./api.service";
 
-type DadosCeg = Pick<CegGOM, "nome" | "loja" | "moeda" | "prazo" | "status">;
+/** A moeda não vai: o servidor a tira da origem. */
+type DadosCeg = Pick<CegGOM, "nome" | "prazo" | "status"> & { origem: Origem; pais?: Pais };
 
 /** CEG nova com os itens e, se houver, a agenda dos claims. */
 export interface NovaCeg extends DadosCeg {
-  itens: { codigo: string; nome: string; valor: number }[];
+  itens: { codigo: string; nome: string; valor: number; categoria?: ItemKey }[];
   agenda?: { abreEm: string; fechaEm?: string; avisoMinutos: number };
 }
 
@@ -16,7 +19,9 @@ export class CegsService {
   private readonly api = inject(ApiService);
 
   readonly recurso = this.api.recurso<CegGOM[]>("/api/cegs", [], { roles: ["GOM", "JOINER"] });
-  readonly cegs = this.recurso.valor;
+  /** Todas, com a interna dos itens avulsos de cada comunidade. */
+  readonly todas = this.recurso.valor;
+  readonly cegs = computed(() => this.todas().filter((c) => !c.avulsos));
 
   /** Quanto cada joiner deve e já pagou, por CEG. */
   readonly recursoPagamentos = this.api.recurso<Record<string, PagamentoJoiner[]>>(
@@ -34,7 +39,7 @@ export class CegsService {
   );
 
   porId(id: string): CegGOM | undefined {
-    return this.cegs().find((c) => c.id === id);
+    return this.todas().find((c) => c.id === id);
   }
 
   /** CEG pelo código legível ("CEG-004"), sem diferenciar maiúsculas. */
@@ -51,5 +56,14 @@ export class CegsService {
   /** Edição pela equipe. Mudança de status avisa as joiners da CEG (no servidor). */
   editar(id: string, patch: Partial<DadosCeg>): Promise<void> {
     return this.api.patch(`/api/cegs/${id}`, patch);
+  }
+
+  /** Imagens da CEG inteira, vistas pela comunidade. */
+  incluirImagens(id: string, imagens: File[]): Promise<void> {
+    return this.api.enviarArquivo(`/api/cegs/${id}/imagens`, imagens);
+  }
+
+  excluirImagem(id: string): Promise<void> {
+    return this.api.delete(`/api/ceg-imagens/${id}`);
   }
 }

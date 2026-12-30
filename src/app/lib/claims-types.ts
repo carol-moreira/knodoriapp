@@ -13,6 +13,7 @@
 
 import type { Autoria } from "./autoria";
 import type { Comprovante } from "./comprovante";
+import type { ItemKey } from "./gom-types";
 
 // ---------------------------------------------------------------------------
 // Entidades
@@ -28,7 +29,7 @@ export interface CegItem {
   cegId: string;
   /** Código que a joiner digita no chat (único por CEG, sem diferenciar maiúsculas). */
   codigo: string;
-  /** Item do banco de itens de onde veio (ItemBanco.id) — ver banco-itens-types.ts. */
+  /** Item correspondente no banco (ItemBanco.id): todo item de CEG tem um. Só a equipe recebe. */
   bancoId?: string;
   nome: string;
   /** Valor unitário em BRL. */
@@ -40,6 +41,8 @@ export interface CegItem {
   pagamento?: PagamentoItem;
   /** Comprovantes do pagamento (enviados pela joiner ou anexados pela GOM ao marcar pago). */
   comprovantes?: Comprovante[];
+  /** Foto (proof): só de item avulso. */
+  foto?: string;
   /** Item chegou avariado (amassado, riscado, faltando parte…). */
   avaria?: boolean;
   /** O que aconteceu com o item — visível para a dona do claim. */
@@ -48,6 +51,27 @@ export interface CegItem {
   abandonado?: boolean;
   /** Última alteração (cadastro, edição, pagamento…) e quem fez. */
   atualizadoPor?: Autoria;
+}
+
+/** A joiner mandou o comprovante e a equipe ainda não marcou como pago. */
+export const aguardaConferencia = (i: CegItem): boolean =>
+  i.pagamento === "PENDENTE" && !i.abandonado && !!i.comprovantes?.length;
+
+/** Item livre do banco, à venda na vitrine sem CEG. O `id` é o do banco. */
+export interface ItemAvulso {
+  id: string;
+  comunidadeId: string;
+  /** "ITM-0001" — também vale como código de claim no chat dos avulsos. */
+  codigo: string;
+  nome: string;
+  valor: number;
+  categoria?: ItemKey;
+  /** Foto (proof) do item. */
+  foto?: string;
+  /** Quantos claims estão na fila. */
+  naFila: number;
+  /** Lugar da própria conta na fila, se já deu claim. */
+  minhaPosicao?: number;
 }
 
 export interface CegSchedule {

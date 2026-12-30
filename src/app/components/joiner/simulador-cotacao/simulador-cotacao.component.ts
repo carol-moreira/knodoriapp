@@ -36,6 +36,12 @@ export class SimuladorCotacaoComponent {
     () => parseInt(this.valorJpy().replace(/\D/g, ""), 10) || 0,
   );
 
+  /** O servidor cobrou a quantidade escolhida como um set só. */
+  protected readonly contaComoSet = computed(() => {
+    const tipo = this.tipoItem();
+    return !!tipo && !!this.pricing.resultado()?.sets.includes(tipo);
+  });
+
   // Opção PIX (sempre o índice 0 da lista)
   protected readonly optionPix = computed(() => this.pricing.resultado()?.installments[0] ?? null);
 

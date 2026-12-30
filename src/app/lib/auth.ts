@@ -4,6 +4,7 @@
 // ---------------------------------------------------------------------------
 
 import type { DocumentoAceite } from "./legal";
+import type { ProgressoTutorial } from "./tutorial";
 import type { DadosCadastroComunidade, PapelComunidade } from "./comunidade-types";
 
 export type UserRole = "ADMIN" | "GOM" | "JOINER";
@@ -21,6 +22,8 @@ export interface AuthUser {
   temSenha: boolean;
   /** Documentos em vigor que a conta ainda não aceitou; enquanto houver, a API não libera dados. */
   aceitesPendentes: DocumentoAceite[];
+  /** Tutorial do role atual; ausente se ele ainda não abriu para a conta. */
+  tutorial?: ProgressoTutorial;
   avatarUrl?: string;
   telefone?: string;
   /** Aceitou receber avisos de pagamento no WhatsApp. */
@@ -37,8 +40,30 @@ export interface AuthUser {
   papel?: PapelComunidade;
 }
 
+/** Contas conectadas ao mesmo tempo no mesmo aparelho. */
+export const MAX_CONTAS = 5;
+
+/** Conta conectada neste aparelho, para o seletor do menu da foto. */
+export interface ContaConectada {
+  id: string;
+  nome: string;
+  /** Vazio enquanto o cadastro não foi concluído. */
+  username: string;
+  avatarUrl?: string;
+  atual: boolean;
+}
+
+/**
+ * Conta e comunidade em que a aba está. Vai em toda chamada à API: se outra aba trocou de conta ou
+ * de comunidade, o servidor recusa (412) em vez de gravar no lugar errado.
+ */
+export const CABECALHO_CONTEXTO = "x-knodori-contexto";
+export const contextoDe = (u: Pick<AuthUser, "id" | "comunidadeId">) =>
+  `${u.id}.${u.comunidadeId ?? ""}`;
+
 export interface OnboardingData {
   nome: string;
+  telefone: string;
   username: string;
   avatarUrl?: string;
   /** Só para GOM: pede o cadastro da comunidade junto com o perfil. */
@@ -53,6 +78,13 @@ export type AuthStatus = "loading" | "unauthenticated" | "authenticated";
 
 /** Página inicial de quem entrou. O caminho é o mesmo para todos; o role escolhe a tela. */
 export const ROTA_INICIO = "/inicio";
+
+/** WhatsApp com DDD, celular ou fixo, com ou sem o 55. Obrigatório ao criar a conta. */
+export const telefoneValido = (s: string) =>
+  /^(55)?[1-9]{2}(9\d{8}|[2-8]\d{7})$/.test(s.replace(/\D/g, ""));
+
+/** "@ana.k", "ana.k" ou um e-mail. O @ de usuário só pode estar no começo. */
+export const pareceEmail = (s: string) => s.trim().indexOf("@") > 0;
 
 /** Validação básica de e-mail. */
 export function isValidEmail(email: string): boolean {

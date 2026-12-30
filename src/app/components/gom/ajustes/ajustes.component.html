@@ -2,12 +2,16 @@
   <div>
     <h1 class="text-2xl font-bold tracking-tight">ajustes</h1>
     <p class="mt-0.5 text-sm text-muted-foreground">
-      comunidade, admins e taxas. perfil, senha e aparência ficam em "meu perfil", no menu do
-      avatar.
+      comunidade, admins, mensagens prontas e taxas. o seu perfil, a senha e as cores ficam no menu
+      da sua foto.
     </p>
   </div>
 
-  <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar" role="tablist">
+  <div
+    class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar"
+    role="tablist"
+    data-tutorial="ajustes"
+  >
     @for (a of abas; track a.value) {
       <button
         type="button"
@@ -25,6 +29,9 @@
   @switch (atual()) {
     @case ("comunidade") {
       <app-comunidade-ajustes />
+    }
+    @case ("mensagens") {
+      <app-mensagens-ajustes [modelo]="modelo()" />
     }
     @case ("taxas") {
       <app-painel-taxas />

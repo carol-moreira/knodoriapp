@@ -2,7 +2,7 @@
   <div class="w-full max-w-sm">
     <!-- Header -->
     <div class="mb-8">
-      <h1 class="text-3xl font-bold tracking-tight">bem-vinda!</h1>
+      <h1 class="text-3xl font-bold tracking-tight">oie, sinta-se em casa &lt;3</h1>
       <p class="mt-2 text-sm text-muted-foreground">
         configure seu perfil para começar. você pode editar isso depois.
       </p>
@@ -67,6 +67,12 @@
             }
           </div>
         </div>
+        @if (erroImagem()) {
+          <p role="alert" class="flex items-center gap-1 text-xs text-destructive">
+            <svg appIconeSolido="attention" class="h-3 w-3"></svg>
+            {{ erroImagem() }}
+          </p>
+        }
       </div>
 
       <!-- Nome de exibição -->
@@ -76,7 +82,7 @@
           [value]="nome()"
           (input)="nome.set(val($event))"
           (blur)="touch('nome')"
-          placeholder="como você quer ser chamada?"
+          placeholder="como podemos te chamar?"
           maxlength="40"
           [class]="inputCls(!!nomeError())"
         />
@@ -135,6 +141,34 @@
         </p>
       </div>
 
+      <!-- Telefone -->
+      <div class="space-y-1.5">
+        <label for="onboarding-telefone" [class]="labelCls">
+          WhatsApp <span class="text-destructive">*</span>
+        </label>
+        <input
+          id="onboarding-telefone"
+          type="tel"
+          inputmode="tel"
+          autocomplete="tel"
+          maxlength="30"
+          [value]="telefone()"
+          (input)="telefone.set(val($event))"
+          (blur)="touch('telefone')"
+          placeholder="(11) 90000-0000"
+          [class]="inputCls(!!telefoneError())"
+        />
+        @if (telefoneError()) {
+          <p class="flex items-center gap-1 text-xs text-destructive">
+            <svg appIconeSolido="attention" class="h-3 w-3"></svg>
+            {{ telefoneError() }}
+          </p>
+        }
+        <p class="text-[10px] text-muted-foreground">
+          só a equipe da sua comunidade vê, para combinar pedidos e o frete dos envios.
+        </p>
+      </div>
+
       <!-- Joiner ou GOM -->
       <div class="space-y-3">
         <p id="perfil-tipo" [class]="labelCls">como você vai usar a KNODORI?</p>
@@ -186,8 +220,8 @@
               [class]="inputCls(false) + ' resize-none'"
             ></textarea>
             <p class="text-xs text-muted-foreground">
-              a equipe da KNODORI confere o pedido antes de abrir a comunidade. você recebe um aviso
-              no app quando for aprovada.
+              a equipe da KNODORI confere o pedido antes de abrir a comunidade. o aviso da aprovação
+              chega no app.
             </p>
           </div>
         }

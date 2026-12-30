@@ -49,7 +49,7 @@ export class SolicitacoesModeracaoComponent {
       titulo: banir ? `banir ${s.joinerNome}?` : `remover ${s.joinerNome} da ${s.comunidadeNome}?`,
       mensagem: banir
         ? `${s.joinerUsername} perde o acesso ao app e sai da comunidade.`
-        : `${s.joinerUsername} sai da comunidade e deixa de ver as CEGs dela.`,
+        : `${s.joinerUsername} sai da comunidade e deixa de ver as CEGs de lá.`,
       confirmar: banir ? "banir" : "remover",
       icone: banir ? "forbid" : "people-delete-one",
     });

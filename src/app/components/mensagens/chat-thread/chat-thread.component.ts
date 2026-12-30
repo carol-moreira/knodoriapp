@@ -23,15 +23,16 @@ import {
   MAX_TEXTO_MENSAGEM,
   TIPOS_IMAGEM,
   resumoItens,
-  type Mensagem,
+  type MensagemNaTela,
   type NovaMensagem,
 } from "@/lib/mensagens-types";
 
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
+import { EstadoEnvioComponent } from "@/shared/estado-envio/estado-envio.component";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 
 interface LinhaMensagem {
-  mensagem: Mensagem;
+  mensagem: MensagemNaTela;
   minha: boolean;
   pedido: SolicitacaoGOM | undefined;
   /** Rótulo do dia, só na primeira mensagem de cada dia. */
@@ -41,7 +42,12 @@ interface LinhaMensagem {
 /** Thread de mensagens + campo de envio (com vínculo opcional a um pedido). */
 @Component({
   selector: "app-chat-thread",
-  imports: [IconeSolidoDirective, ImageLightboxComponent, AssinaturaComponent],
+  imports: [
+    IconeSolidoDirective,
+    ImageLightboxComponent,
+    AssinaturaComponent,
+    EstadoEnvioComponent,
+  ],
   templateUrl: "./chat-thread.component.html",
   styleUrl: "./chat-thread.component.scss",
 })
@@ -51,7 +57,7 @@ export class ChatThreadComponent {
   /** Trocar de conversa limpa o rascunho e o pedido vinculado. */
   readonly conversaId = input.required<string>();
   /** null = carregando. */
-  readonly mensagens = input.required<Mensagem[] | null>();
+  readonly mensagens = input.required<MensagemNaTela[] | null>();
   readonly falhou = input(false);
   /** Conversa encerrada (a joiner saiu da comunidade): sem campo de envio. */
   readonly soLeitura = input(false);
@@ -61,15 +67,17 @@ export class ChatThreadComponent {
   readonly pedidoInicial = input<string | null>(null);
   readonly placeholder = input("escreva uma mensagem…");
 
-  /** Envia e devolve se deu certo; se falhar, o rascunho continua no campo. */
-  readonly enviar = input.required<(nova: NovaMensagem) => Promise<boolean>>();
+  /** A mensagem vai para a conversa na hora e o campo fica livre para a próxima. */
+  readonly enviar = output<NovaMensagem>();
+  /** Id do envio que falhou (`MensagemNaTela.envio`). */
+  readonly reenviar = output<string>();
+  readonly descartar = output<string>();
   readonly tentarDeNovo = output<void>();
   protected readonly STATUS_META = MERCARI_STATUS_META;
   protected readonly resumoItens = resumoItens;
   protected readonly MAX_IMAGENS = MAX_IMAGENS_MENSAGEM;
   protected readonly MAX_TEXTO = MAX_TEXTO_MENSAGEM;
   protected readonly ACEITA = TIPOS_IMAGEM.join(",");
-  protected readonly enviando = signal(false);
 
   protected readonly texto = linkedSignal(() => {
     this.conversaId();
@@ -127,7 +135,8 @@ export class ChatThreadComponent {
 
   constructor() {
     const ultima = computed(() => this.mensagens()?.at(-1));
-    const ultimaId = computed(() => ultima()?.id);
+    // A bolha cresce quando o envio falha: também é motivo para rolar
+    const ultimaId = computed(() => `${ultima()?.id} ${ultima()?.envio?.estado}`);
     afterRenderEffect(() => {
       this.conversaId();
       this.noFim = true;
@@ -167,21 +176,17 @@ export class ChatThreadComponent {
     // Enter envia; Shift+Enter quebra a linha
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
-      void this.submit();
+      this.submit();
     }
   }
 
-  protected async submit(): Promise<void> {
-    if (!this.podeEnviar() || this.enviando()) return;
-    const conversa = this.conversaId();
-    this.enviando.set(true);
-    const ok = await this.enviar()({
+  protected submit(): void {
+    if (!this.podeEnviar()) return;
+    this.enviar.emit({
       texto: this.texto().trim(),
       pedidoId: this.pedidoId() ?? undefined,
       imagens: this.anexos().map((a) => a.arquivo),
     });
-    this.enviando.set(false);
-    if (!ok || this.conversaId() !== conversa) return;
     this.texto.set("");
     this.pedidoId.set(null);
     this.anexos.set([]);

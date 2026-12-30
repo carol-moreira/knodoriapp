@@ -3,6 +3,7 @@ import type {
   CadastroComunidade,
   Comunidade,
   DadosCadastroComunidade,
+  EquipeDaConta,
   MembroComunidade,
   MeuCadastroComunidade,
   MeuPedidoEntrada,
@@ -32,6 +33,11 @@ export class ComunidadeService {
   readonly recursoJoiners = this.api.recurso<JoinerResumo[]>("/api/comunidade/joiners", [], {
     roles: ["GOM"],
   });
+  /** Comunidades de cuja equipe a conta faz parte, com o que cada uma tem para fazer. */
+  readonly equipes = this.api.recurso<EquipeDaConta[]>("/api/equipes", [], {
+    roles: ["GOM"],
+    intervaloMs: 60_000,
+  }).valor;
   readonly recursoMinhas = this.api.recurso<Comunidade[]>("/api/minhas-comunidades", [], {
     roles: ["JOINER"],
     intervaloMs: 60_000,
@@ -75,7 +81,7 @@ export class ComunidadeService {
   readonly recursoCadastro = this.api.recurso<MeuCadastroComunidade | null>(
     "/api/cadastro-comunidade",
     null,
-    { roles: ["JOINER"], intervaloMs: 60_000 },
+    { roles: ["GOM", "JOINER"], intervaloMs: 60_000 },
   );
   /** Fila da admin da plataforma. */
   readonly recursoCadastros = this.api.recurso<CadastroComunidade[]>("/api/admin/comunidades", [], {

@@ -43,7 +43,7 @@ export const TIPO_MODERACAO_META: Record<
   BANIMENTO: {
     label: "banimento",
     acao: "banir da plataforma",
-    descricao: "a conta é suspensa e ela não entra mais no app.",
+    descricao: "a conta é suspensa e perde o acesso ao app.",
     badge: "bg-rose-50 text-rose-700 ring-1 ring-rose-200",
   },
 };

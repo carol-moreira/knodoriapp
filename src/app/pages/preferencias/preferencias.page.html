@@ -9,8 +9,8 @@
     <h1 class="mt-2 text-2xl font-bold tracking-tight">preferências</h1>
   </div>
 
-  <app-aparencia-settings />
   <app-avisos-settings />
+  <app-tutorial-settings />
   @if (auth.user()?.role === "JOINER") {
     <app-cadastrar-comunidade />
   }

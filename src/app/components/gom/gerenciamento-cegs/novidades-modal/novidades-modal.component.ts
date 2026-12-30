@@ -84,7 +84,7 @@ export class NovidadesModalComponent {
   protected async remover(id: string): Promise<void> {
     const ok = await this.confirm.confirmar({
       titulo: "excluir postagem?",
-      mensagem: "ela some do feed das joiners da CEG.",
+      mensagem: "a postagem some do feed de joiners da CEG.",
     });
     if (ok) await this.avisos.tentar(this.posts.remover(id));
   }

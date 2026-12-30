@@ -41,8 +41,8 @@
         <p
           class="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700 ring-1 ring-amber-200"
         >
-          essa joiner não ativou os avisos no privado. a cobrança vai só pelo app (ela pode ativar o
-          WhatsApp em preferências).
+          os avisos no privado estão desligados nesta conta. a cobrança vai só pelo app (dá para
+          ativar o WhatsApp em preferências).
         </p>
       }
 
@@ -74,13 +74,13 @@
                 {{ TIPO_META[debito.tipo].label }}
               </span>
               <span class="w-20 shrink-0 text-right text-sm font-bold tabular-nums">
-                {{ brl(debito.valor) }}
+                {{ debito.valor === undefined ? "combinado" : brl(debito.valor) }}
               </span>
             </label>
           }
         </div>
         <p class="text-right text-xs text-muted-foreground">
-          total selecionado: <span class="font-bold text-foreground">{{ brl(total()) }}</span>
+          total selecionado: <span class="font-bold text-foreground">{{ total() }}</span>
         </p>
       </div>
 
@@ -97,7 +97,13 @@
           class="w-full resize-none rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-sm outline-none transition placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
         ></textarea>
         <p class="text-[11px] text-muted-foreground">
-          a joiner também recebe um aviso no app. mudar a seleção gera o texto de novo.
+          o aviso também chega no app. mudar a seleção gera o texto de novo.
+          <a
+            routerLink="/ajustes"
+            [queryParams]="{ aba: 'mensagens', modelo: 'cobranca' }"
+            class="font-semibold text-primary hover:underline"
+            >editar texto padrão</a
+          >
         </p>
       </div>
 
@@ -128,7 +134,7 @@
               "
             >
               <svg appIconeSolido="share-two" class="h-4 w-4"></svg>
-              cobrar {{ brl(total()) }} no meu WhatsApp
+              cobrar {{ total() }} no meu WhatsApp
             </a>
           }
           <button

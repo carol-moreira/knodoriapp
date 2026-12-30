@@ -69,7 +69,7 @@ export const MERCARI_STATUS_META: Record<MercariStatus, { label: string; badge: 
     badge: "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
   },
   CHEGOU_GOM: {
-    label: "chegou na GOM",
+    label: "chegou na comunidade",
     badge: "bg-orange-50 text-orange-700 ring-1 ring-orange-200",
   },
   ENVIO_LIBERADO: {
@@ -90,6 +90,7 @@ export interface SolicitacaoGOM {
   joinerUsername: string;
   /** @ da dona da comunidade do pedido. */
   gomUsername?: string;
+  comunidadeId?: string;
   linkMercari: string;
   itens: Record<string, number>;
   valorJpy: number;

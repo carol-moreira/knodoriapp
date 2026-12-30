@@ -8,7 +8,7 @@
       <div class="min-w-0 space-y-0.5">
         <p class="truncate text-sm font-semibold">{{ resumoItens() }}</p>
         <p class="text-xs text-muted-foreground">
-          {{ pedido().cegNome }} · <app-link-perfil [username]="pedido().gomUsername" /> ·
+          mercari · {{ pedido().cegNome }} · <app-link-perfil [username]="pedido().gomUsername" /> ·
           {{ fmtDate(pedido().dataSolicitacao) }}
         </p>
       </div>
@@ -165,7 +165,7 @@
             class="flex items-center gap-1.5 rounded-pill bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 ring-1 ring-sky-200"
           >
             <svg appIconeSolido="bill" class="h-3.5 w-3.5"></svg>
-            comprovante enviado — a GOM está conferindo
+            comprovante enviado — a equipe está conferindo
           </div>
         } @else {
           <div
@@ -181,7 +181,7 @@
           class="flex items-center gap-1.5 rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
         >
           <svg appIconeSolido="bill" class="h-3.5 w-3.5"></svg>
-          {{ pedido().comprovantes.length ? "enviar outro comprovante" : "enviar comprovante" }}
+          {{ pedido().comprovantes.length ? "enviar outro comprovante" : "pagar" }}
         </button>
       }
 
@@ -233,20 +233,27 @@
         >
           <svg appIconeSolido="inbox-success-r" class="h-3.5 w-3.5"></svg>
           repasse para <app-link-perfil [username]="rep.destinatario.username" /> em análise pela
-          GOM
+          equipe
         </div>
-      } @else if (pedido().pagamentoConfirmado) {
+        <button
+          type="button"
+          (click)="cancelarRepasse(rep)"
+          class="flex h-8 items-center rounded-pill border border-border px-3 text-xs font-medium text-muted-foreground transition hover:text-destructive"
+        >
+          cancelar repasse
+        </button>
+      } @else if (podeRepassar()) {
         <button
           type="button"
           (click)="solicitarRepasse.emit()"
           class="flex items-center gap-1.5 rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
         >
           <svg appIconeSolido="inbox-success-r" class="h-3.5 w-3.5"></svg>
-          solicitar repasse
+          repassar
         </button>
       }
 
-      @if (pedido().envioLiberado) {
+      @if (pedido().envioLiberado && (envioEtapa() || !repassePendente())) {
         <button
           type="button"
           (click)="solicitarEnvio.emit()"
@@ -261,13 +268,32 @@
         </button>
       }
 
+      @if (itemEnviado()?.esperaFeedback) {
+        <button
+          type="button"
+          (click)="darFeedback.emit()"
+          class="flex items-center gap-1.5 rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+        >
+          <svg appIconeSolido="star" class="h-3.5 w-3.5"></svg>
+          dar feedback
+        </button>
+      } @else if (itemEnviado()?.nota; as nota) {
+        <a
+          routerLink="/feedbacks"
+          class="flex items-center gap-1.5 rounded-pill border border-border px-3 py-1.5 text-xs font-semibold text-foreground/80 transition hover:border-primary/40"
+        >
+          seu feedback
+          <app-estrelas [nota]="nota" class="text-primary" />
+        </a>
+      }
+
       <a
         routerLink="/mensagens"
         [queryParams]="{ pedido: pedido().id }"
         class="flex items-center gap-1.5 rounded-pill border border-border px-3 py-1.5 text-xs font-semibold text-foreground/80 transition hover:border-primary/40 hover:text-primary"
       >
         <svg appIconeSolido="message" class="h-3.5 w-3.5"></svg>
-        falar com a GOM
+        falar com a equipe
       </a>
     </div>
   </div>

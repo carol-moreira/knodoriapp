@@ -1,0 +1,26 @@
+@if (desconectada()) {
+  <div class="grid min-h-dvh place-items-center px-6">
+    <div role="status" class="w-full max-w-sm space-y-4 text-center">
+      <svg appIconeSolido="remind" class="mx-auto h-8 w-8 text-muted-foreground"></svg>
+      <h1 class="text-xl font-bold tracking-tight">este aviso é de outra conta</h1>
+      <p class="text-sm text-muted-foreground">
+        ela não está mais conectada neste aparelho. entre nela para abrir o aviso.
+      </p>
+      <a
+        routerLink="/login"
+        [queryParams]="{ etapa: 'entrar', adicionar: 1 }"
+        class="block rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground transition hover:opacity-90"
+      >
+        entrar na outra conta
+      </a>
+      <a
+        routerLink="/inicio"
+        class="block py-2 text-xs font-semibold text-muted-foreground hover:underline"
+      >
+        continuar nesta conta
+      </a>
+    </div>
+  </div>
+} @else {
+  <app-splash />
+}

@@ -1,12 +1,11 @@
-import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from "@angular/cdk/menu";
+import { CdkMenu, CdkMenuGroup, CdkMenuItem, CdkMenuTrigger } from "@angular/cdk/menu";
 import type { ConnectedPosition } from "@angular/cdk/overlay";
-import { Component, ElementRef, computed, effect, inject, signal, viewChild } from "@angular/core";
+import { Component, computed, effect, inject, signal } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from "@angular/router";
 import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 import { filter, map } from "rxjs";
 import type { UserRole } from "@/lib/auth";
-import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { ThemeService } from "@/services/theme.service";
 import { ClaimsService } from "@/services/claims.service";
@@ -15,16 +14,16 @@ import { EnviosService } from "@/services/envios.service";
 import { MensagensService } from "@/services/mensagens.service";
 import { ModeracaoService } from "@/services/moderacao.service";
 import { NotificacoesService } from "@/services/notificacoes.service";
-import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { CentralNotificacoesComponent } from "./central-notificacoes/central-notificacoes.component";
+import { MenuContaComponent } from "./menu-conta/menu-conta.component";
 
 // ---------------------------------------------------------------------------
 // Rotas que renderizam sem header/footer (tela cheia)
 // ---------------------------------------------------------------------------
 
-const FULL_PAGE_ROUTES = ["/login", "/onboarding", "/esqueci-senha", "/redefinir-senha"];
+const FULL_PAGE_ROUTES = ["/login", "/onboarding", "/esqueci-senha", "/redefinir-senha", "/abrir"];
 
 // ---------------------------------------------------------------------------
 // Nav items por role
@@ -37,10 +36,9 @@ type NavItem = {
   exact?: boolean;
   /** Rótulo curto da barra inferior (celular). */
   curto?: string;
+  /** Assunto no menu (hambúrguer). Sem grupo, o item fica em evidência na barra. */
+  grupo?: string;
 };
-
-/** Itens fixos na barra inferior do celular; o resto vai para o "mais". */
-const ITENS_BARRA = 4;
 
 /** Mensagens ficam num ícone próprio no header (junto às notificações), fora da nav. */
 const ROTA_MENSAGENS = "/mensagens";
@@ -50,49 +48,39 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   ADMIN: [
     { to: "/inicio", label: "dashboard", curto: "início", icon: "all-application", exact: true },
     { to: "/metricas", label: "métricas", icon: "chart-histogram-two" },
-    { to: "/usuarios", label: "usuários", icon: "peoples" },
+    { to: "/usuarios", label: "contas", icon: "peoples" },
     { to: "/configuracoes", label: "configurações", curto: "config.", icon: "setting-two" },
   ],
   GOM: [
-    // Os 4 primeiros ficam na barra inferior do celular
     { to: "/inicio", label: "dashboard", curto: "início", icon: "all-application", exact: true },
-    { to: "/cegs", label: "CEGs", icon: "layers" },
-    { to: "/claims", label: "claims", icon: "five-five" },
-    { to: "/fila", label: "fila mercari", curto: "fila", icon: "shopping-bag" },
-    { to: "/itens", label: "banco de itens", curto: "itens", icon: "cube-four" },
-    { to: "/envios", label: "envios", icon: "transporter" },
     { to: "/financeiro", label: "financeiro", icon: "chart-histogram-two" },
-    { to: "/membros", label: "joiners", icon: "peoples" },
-    { to: "/ajustes", label: "ajustes", icon: "setting-two" },
+    { to: "/claims", label: "claims", icon: "five-five" },
+    { to: "/cegs", label: "CEGs", icon: "layers" },
+    { to: "/fila", label: "fila mercari", icon: "shopping-bag", grupo: "pedidos e itens" },
+    { to: "/itens", label: "banco de itens", icon: "cube-four", grupo: "pedidos e itens" },
+    { to: "/envios", label: "envios", icon: "transporter", grupo: "entregas" },
+    { to: "/feedbacks", label: "feedbacks", icon: "star", grupo: "entregas" },
+    { to: "/membros", label: "joiners", icon: "peoples", grupo: "comunidade" },
+    { to: "/ajustes", label: "ajustes", icon: "setting-two", grupo: "comunidade" },
   ],
   JOINER: [
-    // Os 4 primeiros ficam na barra inferior do celular
     { to: "/inicio", label: "dashboard", curto: "início", icon: "all-application", exact: true },
-    { to: "/vitrine", label: "vitrine", icon: "shop" },
+    { to: "/financeiro", label: "financeiro", icon: "wallet" },
     { to: "/claims", label: "claims", icon: "five-five" },
-    { to: "/compras", label: "minhas compras", curto: "compras", icon: "shopping-bag" },
-    { to: "/envios", label: "envios", icon: "transporter" },
     { to: "/cegs", label: "minhas CEGs", curto: "CEGs", icon: "layers" },
-    { to: "/calculadora", label: "calculadora", icon: "calculator" },
-    { to: "/extrato", label: "extrato", icon: "file-text" },
+    { to: "/vitrine", label: "vitrine", icon: "shop", grupo: "compras" },
+    { to: "/compras", label: "minhas compras", icon: "shopping-bag", grupo: "compras" },
+    { to: "/calculadora", label: "calculadora", icon: "calculator", grupo: "compras" },
+    { to: "/envios", label: "envios", icon: "transporter", grupo: "entregas" },
+    { to: "/feedbacks", label: "feedbacks", icon: "star", grupo: "entregas" },
   ],
 };
 
-/** Dropdown alinhado à direita do gatilho, 8px abaixo (align="end", sideOffset={8}). */
+/** Menu da nav do desktop, alinhado à esquerda do gatilho. */
 const MENU_POSITION: ConnectedPosition[] = [
-  { originX: "end", originY: "bottom", overlayX: "end", overlayY: "top", offsetY: 8 },
-  { originX: "end", originY: "top", overlayX: "end", overlayY: "bottom", offsetY: -8 },
-];
-
-/** Dropdown "mais" da nav do desktop, alinhado à esquerda do gatilho. */
-const NAV_MAIS_POSITION: ConnectedPosition[] = [
   { originX: "start", originY: "bottom", overlayX: "start", overlayY: "top", offsetY: 8 },
   { originX: "end", originY: "bottom", overlayX: "end", overlayY: "top", offsetY: 8 },
 ];
-
-/** gap-0.5 entre os itens e p-1 da pílula da nav (px). */
-const NAV_GAP = 2;
-const NAV_PADDING = 8;
 
 @Component({
   selector: "app-layout",
@@ -100,12 +88,13 @@ const NAV_PADDING = 8;
     RouterOutlet,
     RouterLink,
     CdkMenu,
+    CdkMenuGroup,
     CdkMenuItem,
     CdkMenuTrigger,
     DialogComponent,
     IconeSolidoDirective,
-    AvatarComponent,
     CentralNotificacoesComponent,
+    MenuContaComponent,
   ],
   templateUrl: "./layout.component.html",
   styleUrl: "./layout.component.scss",
@@ -122,10 +111,9 @@ export class LayoutComponent {
   private readonly envios = inject(EnviosService);
   private readonly comunidade = inject(ComunidadeService);
   protected readonly menuPosition = MENU_POSITION;
-  protected readonly navMaisPosition = NAV_MAIS_POSITION;
 
-  /** Sheet "mais" da barra inferior (celular). */
-  protected readonly maisOpen = signal(false);
+  /** Sheet do menu, aberto pela barra inferior (celular). */
+  protected readonly menuOpen = signal(false);
   /** Central de notificações. */
   protected readonly notifOpen = signal(false);
   protected readonly logoFailed = signal(false);
@@ -150,32 +138,24 @@ export class LayoutComponent {
     return user ? NAV_BY_ROLE[user.role] : [];
   });
 
-  /** Barra inferior: até 5 itens cabem inteiros; com mais, 4 + botão "mais". */
-  protected readonly navBarra = computed(() => {
-    const nav = this.nav();
-    return nav.length <= ITENS_BARRA + 1 ? nav : nav.slice(0, ITENS_BARRA);
+  /** Itens em evidência: na barra do header (desktop) e na barra inferior (celular). */
+  protected readonly navBarra = computed(() => this.nav().filter((i) => !i.grupo));
+  /** O resto fica no menu, por assunto. */
+  protected readonly navGrupos = computed(() => {
+    const grupos = new Map<string, NavItem[]>();
+    for (const item of this.nav()) {
+      if (item.grupo) grupos.set(item.grupo, [...(grupos.get(item.grupo) ?? []), item]);
+    }
+    return [...grupos].map(([titulo, itens]) => ({ titulo, itens }));
   });
-  protected readonly navMais = computed(() => this.nav().slice(this.navBarra().length));
-  protected readonly maisAtivo = computed(() => this.navMais().some((i) => this.isActive(i)));
-  /** Algum item do "mais" tem pendência (ponto no botão). */
-  protected readonly maisPendente = computed(() => this.navMais().some((i) => this.badge(i) > 0));
+  private readonly navMenu = computed(() => this.nav().filter((i) => i.grupo));
+  protected readonly menuAtivo = computed(() => this.navMenu().some((i) => this.isActive(i)));
+  /** Soma das pendências dos itens do menu, mostrada no botão. */
+  protected readonly menuPendentes = computed(() =>
+    this.navMenu().reduce((t, i) => t + this.badge(i), 0),
+  );
   protected readonly colunasBarra = computed(
-    () => `repeat(${this.navBarra().length + (this.navMais().length ? 1 : 0)}, minmax(0, 1fr))`,
-  );
-
-  // ── Nav do desktop: os itens que não cabem vão para o dropdown "mais" ──
-
-  private readonly navArea = viewChild<ElementRef<HTMLElement>>("navArea");
-  private readonly navMedida = viewChild<ElementRef<HTMLElement>>("navMedida");
-  /** Quantos itens da nav cabem na barra do desktop. */
-  private readonly navCabem = signal(Number.POSITIVE_INFINITY);
-  protected readonly navDesktop = computed(() => this.nav().slice(0, this.navCabem()));
-  protected readonly navDesktopMais = computed(() => this.nav().slice(this.navCabem()));
-  protected readonly desktopMaisAtivo = computed(() =>
-    this.navDesktopMais().some((i) => this.isActive(i)),
-  );
-  protected readonly desktopMaisPendente = computed(() =>
-    this.navDesktopMais().some((i) => this.badge(i) > 0),
+    () => `repeat(${this.navBarra().length + (this.navGrupos().length ? 1 : 0)}, minmax(0, 1fr))`,
   );
 
   constructor() {
@@ -187,33 +167,6 @@ export class LayoutComponent {
           this.auth.needsOnboarding(),
       );
     });
-    // Remede quando a área muda de largura ou quando os itens mudam (role, badges, breakpoint)
-    effect((onCleanup) => {
-      const area = this.navArea()?.nativeElement;
-      const medida = this.navMedida()?.nativeElement;
-      if (!area || !medida) return;
-      const ro = new ResizeObserver(() => this.medirNav(area, medida));
-      ro.observe(area);
-      ro.observe(medida);
-      onCleanup(() => ro.disconnect());
-    });
-  }
-
-  private medirNav(area: HTMLElement, medida: HTMLElement): void {
-    const itens = [...medida.children] as HTMLElement[];
-    // O último filho da medição é o botão "mais"
-    const mais = itens.pop()?.offsetWidth ?? 0;
-    const larguras = itens.map((el) => el.offsetWidth);
-    const disponivel = area.clientWidth - NAV_PADDING;
-    const ocupa = (n: number) =>
-      larguras.slice(0, n).reduce((t, w) => t + w, 0) + Math.max(0, n - 1) * NAV_GAP;
-    if (ocupa(larguras.length) <= disponivel) {
-      this.navCabem.set(larguras.length);
-      return;
-    }
-    let n = larguras.length - 1;
-    while (n > 0 && ocupa(n) + NAV_GAP + mais > disponivel) n--;
-    this.navCabem.set(n);
   }
 
   protected navItemClass(ativo: boolean): string {
@@ -223,6 +176,11 @@ export class LayoutComponent {
         : "text-foreground/70 hover:text-foreground"
     }`;
   }
+
+  /** Com mais de uma comunidade, o header diz em qual a equipe está. */
+  protected readonly comunidadeAtiva = computed(() =>
+    this.comunidade.equipes().length > 1 ? this.auth.user()?.comunidadeNome : undefined,
+  );
 
   /** Título da página no header do celular. */
   protected readonly tituloAtual = computed(() => {
@@ -238,9 +196,6 @@ export class LayoutComponent {
     const user = this.auth.user();
     return user && ROLES_COM_MENSAGENS.includes(user.role) ? ROTA_MENSAGENS : null;
   });
-
-  /** Link do próprio perfil (sem o @). */
-  protected readonly meuPerfil = computed(() => rotaPerfil(this.auth.user()?.username ?? ""));
 
   /** Contador no item da navegação. Os caminhos são comuns aos roles: decide pelo role também. */
   protected badge(item: NavItem): number {
@@ -265,11 +220,6 @@ export class LayoutComponent {
     return item.exact
       ? path === item.to || path === item.to + "/"
       : path === item.to || path.startsWith(item.to + "/");
-  }
-
-  protected async handleSignOut(): Promise<void> {
-    await this.auth.signOut();
-    void this.router.navigateByUrl("/login", { replaceUrl: true });
   }
 }
 

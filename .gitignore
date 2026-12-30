@@ -35,3 +35,6 @@ knodoriapp/
 *.njsproj
 *.sln
 *.sw?
+
+# Documentos gerados sob demanda (não fazem parte do projeto)
+docs/tutorial-dominio.pdf

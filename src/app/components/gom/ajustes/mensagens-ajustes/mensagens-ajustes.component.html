@@ -1,0 +1,146 @@
+<app-estado-lista [de]="mensagens.recurso">
+  <div class="space-y-6">
+    <p class="text-xs text-muted-foreground">
+      toque em uma mensagem para mudar o texto. o que está entre chaves, como
+      {{ "{nome}" }}, é preenchido na hora do envio. vale para toda a equipe desta comunidade.
+    </p>
+
+    @for (g of grupos; track g.value) {
+      <section class="space-y-2">
+        <div>
+          <h2 class="text-sm font-semibold">{{ g.titulo }}</h2>
+          <p class="text-xs text-muted-foreground">{{ g.texto }}</p>
+        </div>
+        <div class="cozy-card divide-y divide-border/60 overflow-hidden">
+          @for (c of g.chaves; track c) {
+            <div>
+              <button
+                type="button"
+                [attr.aria-expanded]="aberta() === c"
+                (click)="alternar(c)"
+                class="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-muted/40"
+              >
+                <span class="min-w-0 flex-1">
+                  <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span class="text-sm font-medium">{{ modeloDe(c).titulo }}</span>
+                    @if (mudou(c)) {
+                      <span class="cozy-pill bg-amber-50 text-amber-700 ring-1 ring-amber-200"
+                        >não salva</span
+                      >
+                    } @else if (mensagens.personalizadas().has(c)) {
+                      <span class="cozy-pill bg-primary/10 text-primary">personalizada</span>
+                    }
+                  </span>
+                  @if (aberta() !== c) {
+                    <span class="mt-0.5 block truncate text-xs text-muted-foreground">{{
+                      textoAtual(c)
+                    }}</span>
+                  }
+                </span>
+                <svg
+                  [appIconeSolido]="aberta() === c ? 'up-one' : 'write'"
+                  class="h-4 w-4 shrink-0 text-muted-foreground"
+                ></svg>
+              </button>
+
+              @if (aberta() === c && editor(); as e) {
+                <div class="space-y-3 px-4 pb-4">
+                  <p class="text-xs text-muted-foreground">quando sai: {{ modeloDe(c).quando }}</p>
+                  <div class="space-y-2">
+                    <label [attr.for]="'msg-' + c" class="text-xs font-semibold">texto</label>
+                    <textarea
+                      [id]="'msg-' + c"
+                      rows="7"
+                      [attr.maxlength]="MAX"
+                      [value]="e.texto"
+                      (input)="digitar(c, val($event))"
+                      [disabled]="salvando()"
+                      class="w-full rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60 sm:text-sm"
+                    ></textarea>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-xs text-muted-foreground">incluir:</span>
+                      @for (v of variaveisDe(c); track v) {
+                        <button
+                          type="button"
+                          (click)="inserir(c, v)"
+                          [disabled]="salvando()"
+                          class="h-8 rounded-pill border border-border bg-card px-3 text-xs font-medium transition hover:border-primary hover:text-primary"
+                        >
+                          {{ "{" + v + "}" }}
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  @if (e.desconhecidas) {
+                    <p role="alert" class="text-xs font-medium text-destructive">
+                      {{ e.desconhecidas }} não existe nesta mensagem. use os botões acima.
+                    </p>
+                  } @else if (e.emFalta) {
+                    <p class="text-xs font-medium text-amber-700">
+                      o texto está sem {{ e.emFalta }}. dá para salvar assim, mas quem recebe não vê
+                      essa informação.
+                    </p>
+                  }
+
+                  <div class="space-y-1.5">
+                    <p class="text-xs font-semibold">prévia com um exemplo</p>
+                    <p
+                      class="whitespace-pre-line break-words rounded-xl border border-border bg-card px-3 py-2.5 text-sm"
+                    >
+                      {{ e.previa }}
+                    </p>
+                  </div>
+
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      (click)="salvar(c)"
+                      [disabled]="
+                        salvando() || !e.mudou || !e.texto.trim() || e.desconhecidas !== ''
+                      "
+                      class="flex h-10 items-center gap-1.5 rounded-2xl bg-primary px-5 text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+                    >
+                      <svg appIconeSolido="save" class="h-3.5 w-3.5"></svg>
+                      {{ salvando() ? "salvando…" : "salvar" }}
+                    </button>
+                    @if (e.mudou) {
+                      <button
+                        type="button"
+                        (click)="digitar(c, undefined)"
+                        [disabled]="salvando()"
+                        class="h-10 rounded-2xl border border-border px-4 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+                      >
+                        descartar mudanças
+                      </button>
+                    }
+                    @if (mensagens.personalizadas().has(c)) {
+                      <button
+                        type="button"
+                        (click)="restaurar(c)"
+                        [disabled]="salvando()"
+                        class="h-10 rounded-2xl border border-border px-4 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+                      >
+                        restaurar padrão
+                      </button>
+                    }
+                  </div>
+                  @if (mensagens.personalizadas().get(c)?.por; as por) {
+                    <app-assinatura
+                      [por]="por"
+                      acao="editada por"
+                      class="text-xs text-muted-foreground"
+                    />
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </section>
+    }
+    <p class="text-xs text-muted-foreground">
+      ficam de fora os avisos com texto escrito na hora, como novidades da CEG e motivos de recusa.
+    </p>
+  </div>
+</app-estado-lista>

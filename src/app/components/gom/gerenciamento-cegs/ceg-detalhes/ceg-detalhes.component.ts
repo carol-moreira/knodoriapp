@@ -12,6 +12,7 @@ import { RouterLink } from "@angular/router";
 import {
   CLAIM_STATUS_META,
   ITEM_STATUS_META,
+  aguardaConferencia,
   type CegItem,
   type PagamentoItem,
 } from "@/lib/claims-types";
@@ -23,9 +24,11 @@ import { erroDe } from "@/services/api.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { CegPostsService } from "@/services/ceg-posts.service";
 import { BancoItensService } from "@/services/banco-itens.service";
+import { CegsService } from "@/services/cegs.service";
 import { ClaimsService } from "@/services/claims.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { RepassesService } from "@/services/repasses.service";
+import { rotuloOrigem } from "@/lib/origem";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
@@ -34,10 +37,19 @@ import { inputValue } from "@/shared/dom";
 import { RodadaStatusComponent } from "@/components/claims/rodada-status/rodada-status.component";
 import { ClaimsJoinerModalComponent } from "./claims-joiner-modal/claims-joiner-modal.component";
 import { ItemModalComponent } from "./item-modal/item-modal.component";
+import { GaleriaImagensComponent } from "@/shared/galeria-imagens/galeria-imagens.component";
+import { prepararImagem } from "@/lib/imagem";
+import { TIPOS_IMAGEM } from "@/lib/mensagens-types";
+import { VerComprovantesComponent } from "@/shared/ver-comprovantes/ver-comprovantes.component";
+import {
+  ColarListaModalComponent,
+  type ItemColado,
+} from "../colar-lista-modal/colar-lista-modal.component";
 import { AtrelarItensModalComponent } from "@/components/gom/banco-itens/atrelar-itens-modal/atrelar-itens-modal.component";
 import {
   CEG_STATUS_META,
   INPUT_CLS,
+  MAX_IMAGENS_CEG,
   PAGAMENTO_META,
   brl,
   fmtDate,
@@ -65,6 +77,9 @@ export const AVISO_OPCOES = [0, 5, 15, 30, 60];
     ClaimsJoinerModalComponent,
     AssinaturaComponent,
     ComprovanteChipComponent,
+    VerComprovantesComponent,
+    GaleriaImagensComponent,
+    ColarListaModalComponent,
   ],
   templateUrl: "./ceg-detalhes.component.html",
   styleUrl: "./ceg-detalhes.component.scss",
@@ -83,7 +98,11 @@ export class CegDetalhesComponent {
   readonly abrirRepasses = output<void>();
 
   protected readonly claims = inject(ClaimsService);
+  private readonly cegs = inject(CegsService);
   private readonly confirm = inject(ConfirmService);
+  protected readonly ACEITA_IMAGEM = TIPOS_IMAGEM.join(",");
+  protected readonly MAX_IMAGENS = MAX_IMAGENS_CEG;
+  protected readonly enviandoImagens = signal(false);
   private readonly avisos = inject(AvisosService);
   private readonly comprovantes = inject(ComprovanteService);
   private readonly posts = inject(CegPostsService);
@@ -94,6 +113,7 @@ export class CegDetalhesComponent {
   protected readonly PAGAMENTO_META = PAGAMENTO_META;
   protected readonly POST_META = CEG_POST_META;
   protected readonly MERCARI_META = MERCARI_STATUS_META;
+  protected readonly rotuloOrigem = rotuloOrigem;
   protected readonly fmtDate = fmtDate;
   protected readonly resumoItens = resumoItens;
   protected readonly INPUT_CLS = INPUT_CLS;
@@ -114,6 +134,11 @@ export class CegDetalhesComponent {
   protected readonly itemModal = signal<{ id: string | null } | null>(null);
   /** Modal "do banco de itens" aberto. */
   protected readonly atrelarOpen = signal(false);
+  protected readonly colarOpen = signal(false);
+  protected readonly codigos = computed(() => this.linhas().map((l) => l.item.codigo));
+  protected readonly incluirColados = (itens: ItemColado[]): Promise<string | null> =>
+    erroDe(this.claims.adicionarItens(this.ceg().id, itens));
+
   /** CEG aberta com rodada não encerrada — pode receber itens do banco. */
   protected readonly aceitaDoBanco = computed(() =>
     this.claims.cegsParaAtrelar().some((c) => c.id === this.ceg().id),
@@ -176,7 +201,7 @@ export class CegDetalhesComponent {
     const r = await this.comprovantes.pedir({
       titulo: `frete + taxas de ${l.username}`,
       mensagem: l.comprovantes.length
-        ? "confira o comprovante que a joiner enviou."
+        ? "confira o comprovante recebido."
         : "anexe o comprovante do pagamento que você recebeu.",
       valor: l.valor,
       existentes: l.comprovantes,
@@ -197,7 +222,15 @@ export class CegDetalhesComponent {
       item,
       dono: this.claims.donoDo(item),
       fila: this.claims.filaDoItem(item.id),
+      aguardando: aguardaConferencia(item),
     })),
+  );
+  protected readonly porConferir = computed(() => this.linhas().filter((l) => l.aguardando).length);
+  /** Mostra só os itens com comprovante para conferir (volta ao normal quando acabam). */
+  private readonly querSoConferir = signal(false);
+  protected readonly soConferir = computed(() => this.querSoConferir() && this.porConferir() > 0);
+  protected readonly linhasVisiveis = computed(() =>
+    this.soConferir() ? this.linhas().filter((l) => l.aguardando) : this.linhas(),
   );
 
   protected readonly resumo = computed(() => {
@@ -259,7 +292,7 @@ export class CegDetalhesComponent {
     await this.avisos.tentar(this.claims.encerrar(this.ceg().id));
   }
 
-  /** Código do item no banco (ITM-…), se ele veio de lá. */
+  /** Código do item no banco (ITM-…). */
   protected codigoBanco(item: CegItem): string | undefined {
     return item.bancoId ? this.banco.porId(item.bancoId)?.codigo : undefined;
   }
@@ -267,10 +300,9 @@ export class CegDetalhesComponent {
   protected async removerItem(item: CegItem): Promise<void> {
     const banco = this.codigoBanco(item);
     const ok = await this.confirm.confirmar({
-      titulo: banco ? `tirar o #${item.codigo} da CEG?` : `excluir o item #${item.codigo}?`,
-      mensagem: banco
-        ? `${item.nome} sai do inventário da CEG e ${banco} volta livre para o banco de itens.`
-        : `${item.nome} sai do inventário da CEG.`,
+      titulo: `tirar o #${item.codigo} da CEG?`,
+      mensagem: `${item.nome} sai do inventário da CEG e ${banco ?? "o item"} volta livre para o banco de itens.`,
+      confirmar: "tirar da CEG",
     });
     if (ok) await this.avisos.tentar(this.claims.removerItem(item.id));
   }
@@ -288,13 +320,44 @@ export class CegDetalhesComponent {
     const r = await this.comprovantes.pedir({
       titulo: `pagamento do #${item.codigo}`,
       mensagem: item.comprovantes?.length
-        ? "confira o comprovante que a joiner enviou antes de marcar como pago."
+        ? "confira o comprovante recebido antes de marcar como pago."
         : "anexe o comprovante do pagamento que você recebeu.",
       valor: item.valor,
       existentes: item.comprovantes,
       confirmar: "marcar como pago",
     });
     if (r) await this.avisos.tentar(this.claims.marcarPagamento(item.id, "PAGO", r.arquivo));
+  }
+
+  protected alternarConferir(): void {
+    this.querSoConferir.set(!this.soConferir());
+  }
+
+  protected tituloPagamento(item: CegItem): string {
+    return `#${item.codigo} ${item.nome} · ${brl(item.valor)}`;
+  }
+
+  /** Depois de ver os comprovantes enviados. */
+  protected async confirmarPago(item: CegItem): Promise<void> {
+    await this.avisos.tentar(this.claims.marcarPagamento(item.id, "PAGO"));
+  }
+
+  protected async incluirImagens(e: Event): Promise<void> {
+    const campo = e.target as HTMLInputElement;
+    const escolhidas = [...(campo.files ?? [])];
+    campo.value = "";
+    if (escolhidas.length === 0 || this.enviandoImagens()) return;
+    this.enviandoImagens.set(true);
+    const enviar = async () =>
+      this.cegs.incluirImagens(this.ceg().id, await Promise.all(escolhidas.map(prepararImagem)));
+    await this.avisos.tentar(enviar(), { titulo: "imagens incluídas", icone: "like" });
+    this.enviandoImagens.set(false);
+  }
+
+  protected async excluirImagem(id: string): Promise<void> {
+    if (await this.confirm.confirmar({ titulo: "excluir esta imagem da CEG?" })) {
+      await this.avisos.tentar(this.cegs.excluirImagem(id));
+    }
   }
 
   protected fmtDataHora(iso: string): string {

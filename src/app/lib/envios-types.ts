@@ -3,23 +3,24 @@
  * chegaram — pedidos Mercari com envio liberado e claims pagos de CEGs que chegaram.
  *
  * Status, nesta ordem:
- *   1. PENDENTE         — a joiner pediu (itens + endereço + modalidade)
+ *   1. PENDENTE         — a joiner pediu (itens + endereço)
  *   2. EMBALADO         — a GOM separou e embalou
  *   3. AGUARDANDO       — intercorrência: transportadora, retenção, dados pendentes, problema
  *                         no envio… (pode acontecer em qualquer etapa até "a caminho"; a GOM
  *                         informa o motivo e depois retoma de onde parou)
- *   4. COTACAO_ENVIADA  — a GOM mandou o frete; a joiner paga e anexa o comprovante
+ *   4. COTACAO_ENVIADA  — a GOM mandou as opções de frete por fora (chat ou WhatsApp); a joiner
+ *                         paga a que escolher e anexa o comprovante. O app não guarda o valor
  *   5. FRETE_PAGO       — a GOM conferiu o comprovante
- *   6. A_CAMINHO        — postado com rastreio (retirada: pronto para retirar)
+ *   6. A_CAMINHO        — postado com rastreio
  *   7. ENTREGUE
- *   8. FEEDBACK_FEITO   — a joiner avaliou o recebimento
- * Retirada em mãos não tem frete: embalado → a caminho (pronto para retirada).
+ *   8. FEEDBACK_FEITO   — a joiner deu feedback de pelo menos um item do pacote
  * Cancelar (antes de "a caminho") apaga o pedido de envio e devolve os itens para "prontos".
  */
 
 import type { Autoria } from "./autoria";
 import type { Comprovante } from "./comprovante";
 
+/** Só existe nos envios antigos: hoje o frete é combinado fora do app e não há retirada em mãos. */
 export type ModalidadeEnvio = "PAC" | "SEDEX" | "RETIRADA";
 export type StatusEnvio =
   | "PENDENTE"
@@ -41,13 +42,20 @@ export interface Endereco {
   estado: string;
 }
 
+/** Pedido mercari, ou item ganho por claim (de CEG ou avulso). */
+export type OrigemItem = "MERCARI" | "CLAIM";
+
 export interface ItemEnvio {
-  origem: "MERCARI" | "CLAIM";
+  origem: OrigemItem;
   /** SolicitacaoGOM.id (Mercari) ou CegItem.id (claim). */
   refId: string;
   descricao: string;
   /** CEG / caixa mercari de onde o item veio. */
   cegNome: string;
+  /** Estrelas do feedback do item, se já tem. */
+  nota?: number;
+  /** Entregue e ainda sem feedback de quem comprou. */
+  esperaFeedback?: boolean;
 }
 
 /** Cada mudança de etapa, assinada por quem fez. */
@@ -58,6 +66,7 @@ export interface EventoEnvio {
   nota?: string;
 }
 
+/** Avaliação antiga, do pacote inteiro. Hoje cada item tem a sua (lib/feedbacks-types.ts). */
 export interface FeedbackEnvio {
   /** 1 a 5. */
   nota: number;
@@ -73,13 +82,14 @@ export interface EnvioNacional {
   joinerUsername: string;
   joinerTelefone?: string;
   itens: ItemEnvio[];
-  /** Vazio na retirada em mãos. */
+  /** Vazio só nos envios antigos com retirada em mãos. */
   endereco?: Endereco;
-  modalidade: ModalidadeEnvio;
+  /** Só nos envios antigos. */
+  modalidade?: ModalidadeEnvio;
   observacao?: string;
-  /** Frete cotado pela GOM (0 na retirada). */
+  /** Só nos envios antigos, cotados no app. */
   frete?: number;
-  /** Prazo para pagar o frete (ISO), definido junto com a cotação. */
+  /** Prazo para pagar o frete (ISO), contado do envio das opções. */
   prazoPagamento?: string;
   /** Comprovantes do frete enviados pela joiner (ou anexados pela GOM ao confirmar). */
   comprovantes?: Comprovante[];
@@ -106,10 +116,10 @@ export interface DadosEnvios {
 // Metadados de UI
 // ---------------------------------------------------------------------------
 
-export const MODALIDADE_META: Record<ModalidadeEnvio, { label: string; descricao: string }> = {
-  PAC: { label: "PAC", descricao: "mais barato, 5–12 dias úteis" },
-  SEDEX: { label: "SEDEX", descricao: "mais rápido, 1–4 dias úteis" },
-  RETIRADA: { label: "retirada em mãos", descricao: "combine com a GOM — sem frete" },
+export const MODALIDADE_LABEL: Record<ModalidadeEnvio, string> = {
+  PAC: "PAC",
+  SEDEX: "SEDEX",
+  RETIRADA: "retirada em mãos",
 };
 
 /** Todos os status, na ordem oficial (filtros e listagens). */
@@ -124,7 +134,7 @@ export const ETAPAS_ENVIO: StatusEnvio[] = [
   "FEEDBACK_FEITO",
 ];
 
-/** Dias para a joiner pagar o frete depois da cotação. */
+/** Dias para a joiner pagar o frete depois de receber as opções. */
 export const PRAZO_PAGAMENTO_DIAS = 3;
 
 /** Etapas em que a GOM ainda pode marcar "aguardando" ou cancelar. */
@@ -142,12 +152,12 @@ export const STATUS_ENVIO_META: Record<
   PENDENTE: {
     label: "pendente",
     badge: "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
-    descricao: "pedido recebido — a GOM vai separar e embalar.",
+    descricao: "pedido recebido — a equipe vai separar e embalar.",
   },
   EMBALADO: {
     label: "embalado",
     badge: "bg-violet-50 text-violet-700 ring-1 ring-violet-200",
-    descricao: "itens embalados — a GOM vai cotar o frete.",
+    descricao: "itens embalados — a equipe vai mandar as opções de frete.",
   },
   AGUARDANDO: {
     label: "aguardando",
@@ -155,9 +165,9 @@ export const STATUS_ENVIO_META: Record<
     descricao: "há uma pendência no envio — veja o motivo nas etapas.",
   },
   COTACAO_ENVIADA: {
-    label: "cotação enviada",
+    label: "opções de frete enviadas",
     badge: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
-    descricao: "frete cotado — pague e anexe o comprovante.",
+    descricao: "opções no chat ou no WhatsApp — pague a escolhida e anexe o comprovante.",
   },
   FRETE_PAGO: {
     label: "frete pago",
@@ -165,7 +175,7 @@ export const STATUS_ENVIO_META: Record<
     descricao: "pagamento conferido — o pacote vai ser postado.",
   },
   A_CAMINHO: {
-    label: "a caminho do destinatário",
+    label: "a caminho da entrega",
     badge: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
     descricao: "postado — acompanhe pelo rastreio.",
   },
@@ -177,18 +187,12 @@ export const STATUS_ENVIO_META: Record<
   FEEDBACK_FEITO: {
     label: "feedback feito",
     badge: "bg-primary/10 text-primary ring-1 ring-primary/30",
-    descricao: "envio concluído com avaliação.",
+    descricao: "envio concluído com feedback.",
   },
 };
 
-/** Barra de progresso: etapas lineares da modalidade (sem "aguardando"). */
-export function fluxoEnvio(modalidade: ModalidadeEnvio): StatusEnvio[] {
-  return ETAPAS_ENVIO.filter(
-    (s) =>
-      s !== "AGUARDANDO" &&
-      !(modalidade === "RETIRADA" && (s === "COTACAO_ENVIADA" || s === "FRETE_PAGO")),
-  );
-}
+/** Barra de progresso: as etapas em linha (sem "aguardando"). */
+export const FLUXO_ENVIO: StatusEnvio[] = ETAPAS_ENVIO.filter((s) => s !== "AGUARDANDO");
 
 /** Etapa em que o envio estava antes de entrar em "aguardando" (é para lá que ele volta). */
 export function etapaAntesDeAguardar(envio: Pick<EnvioNacional, "eventos">): StatusEnvio {
@@ -200,14 +204,7 @@ export function motivoAguardando(envio: Pick<EnvioNacional, "eventos">): string 
   return [...envio.eventos].reverse().find((e) => e.status === "AGUARDANDO")?.nota;
 }
 
-/** Rótulo da etapa considerando a modalidade (retirada não vai "a caminho"). */
-export function rotuloEtapa(status: StatusEnvio, modalidade: ModalidadeEnvio): string {
-  if (modalidade === "RETIRADA") {
-    if (status === "A_CAMINHO") return "pronto para retirada";
-    if (status === "ENTREGUE") return "retirado";
-  }
-  return STATUS_ENVIO_META[status].label;
-}
+export const rotuloEtapa = (status: StatusEnvio): string => STATUS_ENVIO_META[status].label;
 
 export const BR_ESTADOS = [
   "AC",

@@ -105,7 +105,7 @@ export class ControleUsuariosComponent {
     if (user.status === "ATIVO") {
       const ok = await this.confirm.confirmar({
         titulo: `banir ${user.nome}?`,
-        mensagem: `${user.username} perde o acesso ao app até ser reativada.`,
+        mensagem: `${user.username} perde o acesso ao app até a conta ser reativada.`,
         confirmar: "banir",
         icone: "forbid",
       });

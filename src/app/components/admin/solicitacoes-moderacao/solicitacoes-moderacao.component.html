@@ -2,7 +2,7 @@
   <div>
     <h2 class="flex items-center gap-1.5 text-sm font-semibold">
       <svg appIconeSolido="shield" class="h-4 w-4 text-primary"></svg>
-      solicitações das GOMs
+      solicitações das comunidades
       @if (moderacao.pendentes().length > 0) {
         <span class="rounded-pill bg-amber-500 px-1.5 text-[10px] font-bold text-white">
           {{ moderacao.pendentes().length }}
@@ -35,8 +35,8 @@
           rows="2"
           [value]="respostas()[s.id] ?? ''"
           (input)="setResposta(s.id, $any($event.target).value)"
-          placeholder="resposta para a GOM (opcional)"
-          aria-label="resposta para a GOM"
+          placeholder="resposta para a equipe (opcional)"
+          aria-label="resposta para a equipe"
           class="w-full resize-none rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm outline-none transition placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
         ></textarea>
         <div class="flex gap-2">

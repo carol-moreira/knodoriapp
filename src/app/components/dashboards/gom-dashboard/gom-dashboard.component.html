@@ -16,6 +16,7 @@
 
   <!-- ── 1. Pipeline de pedidos ───────────────────────────────────────── -->
   <app-dashboard-section
+    data-tutorial="inicio"
     title="pipeline de pedidos"
     [count]="pipeline().total"
     href="/fila"
@@ -73,7 +74,7 @@
             <p class="truncate text-sm font-semibold">{{ ceg.nome }}</p>
             <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span class="flex items-center gap-1">
-                <svg appIconeSolido="layers" class="h-3 w-3"></svg> {{ ceg.loja }}
+                <svg appIconeSolido="layers" class="h-3 w-3"></svg> {{ rotuloOrigem(ceg) }}
               </span>
               <span>·</span>
               <span class="flex items-center gap-1">

@@ -4,8 +4,8 @@ import { z } from "zod";
 import type { ChaveApi, DbStatus, GlobalUser, PontoMetrica } from "../src/app/lib/admin-types";
 import { conferirSenha } from "./auth/cripto";
 import { LIMITES, tentar, zerar } from "./auth/limite";
-import { virarGom } from "./cadastro-comunidade";
-import { auditar, avatarSql } from "./comum";
+import { criarComunidade } from "./cadastro-comunidade";
+import { auditar, avatarSql, novoId } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { rota, type Ctx } from "./rotas";
 
@@ -13,7 +13,7 @@ const SELECT_USUARIO = `SELECT u.id, u.username, u.nome, u.email, u.role, u.stat
     ${avatarSql("u")} AS avatarUrl, u.criado_em AS cadastro,
     COALESCE(u.ultima_atividade, u.criado_em) AS ultimaAtividade,
     (SELECT COUNT(*) FROM comunidade_membros m JOIN cegs c ON c.comunidade_id = m.comunidade_id
-      WHERE m.user_id = u.id AND u.role = 'GOM' AND c.status <> 'FINALIZADA') AS totalCegs
+      WHERE m.user_id = u.id AND u.role = 'GOM' AND c.status <> 'FINALIZADA' AND c.avulsos = 0) AS totalCegs
   FROM users u`;
 
 async function listarUsuarios({ db }: Ctx) {
@@ -102,13 +102,15 @@ async function alterarStatus(ctx: Ctx) {
 
 const RoleSchema = z.object({
   role: z.enum(["ADMIN", "GOM", "JOINER"]),
-  senha: z.string().min(1, "digite sua senha de administrador.").max(200),
+  senha: z.string().min(1, "digite sua senha de admin.").max(200),
 });
 
 /**
  * Troca de role, com a senha da própria admin.
- *   → GOM: precisa de uma comunidade; quem não tem ganha uma nova, como dona.
- *   GOM →: a admin de comunidade sai da equipe; a dona mantém a comunidade (volta se for GOM).
+ *   → GOM: entra nas equipes que convidaram o e-mail (verificado); sem nenhuma, ganha uma
+ *     comunidade nova, como dona. É o único caminho para quem já compra como joiner: as compras
+ *     ficam guardadas e voltam a aparecer se o role voltar a ser JOINER.
+ *   GOM →: sai das equipes em que é admin; a dona mantém as comunidades (volta se for GOM).
  */
 async function alterarRole(ctx: Ctx) {
   const { db, user, sessao, request } = ctx;
@@ -132,7 +134,24 @@ async function alterarRole(ctx: Ctx) {
     auditar(db, user, "MODERACAO", `mudou ${alvo.username} de ${alvo.role} para ${role}`, alvo.id),
   ];
   if (role === "GOM") {
-    comandos.push(...virarGom(db, alvo, { nome: `comunidade de ${alvo.nome}` }, user.id));
+    comandos.push(
+      db
+        .prepare(
+          `UPDATE comunidade_membros SET user_id = ?1, status = 'ATIVO'
+            WHERE user_id IS NULL AND status = 'CONVIDADO'
+              AND email = (SELECT email FROM users WHERE id = ?1 AND email_verificado = 1)
+              AND comunidade_id NOT IN
+                (SELECT comunidade_id FROM comunidade_membros WHERE user_id = ?1)`,
+        )
+        .bind(alvo.id),
+      ...criarComunidade(
+        db,
+        alvo,
+        { id: novoId("com"), nome: `comunidade de ${alvo.nome}` },
+        user.id,
+        `NOT EXISTS (SELECT 1 FROM comunidade_membros WHERE user_id = ?1)`,
+      ),
+    );
   } else {
     comandos.push(
       db
@@ -152,10 +171,10 @@ async function cegsDoUsuario({ db, params }: Ctx) {
       alvo.role === "GOM"
         ? `SELECT c.id, c.nome, c.status FROM cegs c
              JOIN comunidade_membros m ON m.comunidade_id = c.comunidade_id
-            WHERE m.user_id = ? ORDER BY c.criado_em DESC`
+            WHERE m.user_id = ? AND c.avulsos = 0 ORDER BY c.criado_em DESC`
         : `SELECT c.id, c.nome, c.status FROM cegs c
             WHERE c.id IN (SELECT ceg_id FROM vw_joiners_da_ceg WHERE joiner_id = ?)
-            ORDER BY c.criado_em DESC`,
+              AND c.avulsos = 0 ORDER BY c.criado_em DESC`,
     )
     .bind(alvo.id)
     .all();
@@ -200,7 +219,7 @@ async function sistema({ db }: Ctx) {
     )
     .all<ChaveApi>();
   const cegsAtivas = await db
-    .prepare(`SELECT COUNT(*) AS n FROM cegs WHERE status <> 'FINALIZADA'`)
+    .prepare(`SELECT COUNT(*) AS n FROM cegs WHERE status <> 'FINALIZADA' AND avulsos = 0`)
     .first<number>("n");
   return json({ banco: status, chaves: results, cegsAtivas });
 }

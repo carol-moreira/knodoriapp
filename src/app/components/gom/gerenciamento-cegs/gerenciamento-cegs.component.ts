@@ -1,4 +1,5 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from "@angular/core";
+import { rotuloOrigem } from "@/lib/origem";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { CegPostsService } from "@/services/ceg-posts.service";
 import { CegsService } from "@/services/cegs.service";
@@ -54,6 +55,7 @@ export class GerenciamentoCegsComponent {
   protected readonly ACAO_CLS =
     "flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-border bg-muted/50 px-3 text-xs font-medium transition hover:bg-muted active:scale-[0.98]";
 
+  protected readonly rotuloOrigem = rotuloOrigem;
   protected readonly cegsService = inject(CegsService);
   protected readonly cegs = this.cegsService.cegs;
   protected readonly pagamentos = this.cegsService.pagamentos;
@@ -94,6 +96,16 @@ export class GerenciamentoCegsComponent {
 
   protected pagamentosPend(cegId: string): number {
     return (this.pagamentos()[cegId] ?? []).filter((r) => r.status !== "PAGO").length;
+  }
+
+  /** Comprovantes esperando conferência: itens da CEG ou, na caixa mercari, frete + taxas. */
+  protected porConferir(ceg: CegGOM): number {
+    const { comprovantes = {}, pagoPor = [] } = ceg.cobranca ?? {};
+    return (
+      this.claims.comprovantesPorConferir(ceg.id) +
+      Object.entries(comprovantes).filter(([id, cs]) => cs.length > 0 && !pagoPor.includes(id))
+        .length
+    );
   }
 
   /** Abre os claims da joiner, onde cada item é marcado como pago. */

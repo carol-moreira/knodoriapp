@@ -1,0 +1,70 @@
+@if (tutorial.passo(); as passo) {
+  <!-- Segura os toques na tela de baixo -->
+  <div class="fixed inset-0 z-[55]" [class.bg-black/60]="!foco()" aria-hidden="true"></div>
+  @if (foco(); as f) {
+    <div
+      aria-hidden="true"
+      class="pointer-events-none fixed z-[55] rounded-2xl shadow-[0_0_0_100vmax_rgb(0_0_0/0.6)] ring-2 ring-primary transition-all duration-200 motion-reduce:transition-none"
+      [style.top.px]="f.top"
+      [style.left.px]="f.left"
+      [style.width.px]="f.width"
+      [style.height.px]="f.height"
+    ></div>
+  }
+
+  <div
+    #cartao
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tutorial-titulo"
+    aria-describedby="tutorial-texto"
+    tabindex="-1"
+    cdkTrapFocus
+    (keydown)="tecla($event)"
+    class="fixed z-[56] max-h-[calc(100dvh-1.5rem)] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-3xl border border-border bg-card p-5 text-card-foreground shadow-2xl outline-none transition-[top,left] duration-200 motion-reduce:transition-none"
+    [style.top.px]="posicao().top"
+    [style.left.px]="posicao().left"
+  >
+    <div class="flex items-center justify-between gap-3">
+      <p class="text-[11px] font-medium text-muted-foreground">
+        {{ tutorial.numero() }} de {{ tutorial.total() }}
+      </p>
+      <button
+        type="button"
+        (click)="tutorial.parar()"
+        class="-my-2 -mr-2 h-10 rounded-xl px-2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+      >
+        {{ tutorial.numero() === tutorial.total() ? "fechar" : "pular tutorial" }}
+      </button>
+    </div>
+
+    <div aria-live="polite" aria-atomic="true">
+      <h2 id="tutorial-titulo" class="mt-1 text-base font-bold">{{ passo.titulo }}</h2>
+      <p id="tutorial-texto" class="mt-1 text-sm text-muted-foreground">{{ passo.texto }}</p>
+    </div>
+
+    <div class="mt-4 flex gap-2">
+      @if (tutorial.numero() > 1) {
+        <button
+          type="button"
+          (click)="tutorial.voltar()"
+          class="h-11 rounded-2xl border border-border px-4 text-sm font-semibold transition hover:bg-muted"
+        >
+          voltar
+        </button>
+      }
+      <button
+        type="button"
+        (click)="tutorial.proximo()"
+        class="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+      >
+        @if (tutorial.numero() === tutorial.total()) {
+          concluir
+        } @else {
+          próximo
+          <svg appIconeSolido="right-two" class="h-4 w-4"></svg>
+        }
+      </button>
+    </div>
+  </div>
+}

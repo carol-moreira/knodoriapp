@@ -1,0 +1,52 @@
+<section class="space-y-4 rounded-2xl border border-border bg-muted/20 p-4">
+  <div class="flex items-center gap-3">
+    <div class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10">
+      <svg appIconeSolido="navigation" class="h-3.5 w-3.5 text-primary"></svg>
+    </div>
+    <div class="min-w-0 flex-1">
+      <h2 class="text-sm font-semibold">tutorial</h2>
+      <p class="text-xs text-muted-foreground">um passeio pelas telas, inteiro ou por assunto.</p>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap gap-2">
+    @if (tutorial.interrompido()) {
+      <button
+        type="button"
+        (click)="tutorial.retomar()"
+        class="h-10 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+      >
+        continuar de onde parei
+      </button>
+    }
+    <button
+      type="button"
+      (click)="tutorial.abrir()"
+      class="h-10 rounded-2xl border border-border px-4 text-sm font-semibold transition hover:bg-muted"
+    >
+      ver tutorial de novo
+    </button>
+  </div>
+
+  <ul class="divide-y divide-border/60 border-t border-border/60">
+    @for (a of tutorial.assuntos(); track a.id) {
+      <li>
+        <button
+          type="button"
+          (click)="tutorial.abrir(a.id)"
+          class="flex min-h-11 w-full items-center gap-3 py-2 text-left text-sm transition hover:text-primary"
+        >
+          <svg [appIconeSolido]="a.icone" class="h-4 w-4 shrink-0 text-muted-foreground"></svg>
+          <span class="flex-1">{{ a.titulo }}</span>
+          @if (tutorial.progresso().vistos.includes(a.id)) {
+            <span class="flex items-center gap-1 text-[11px] text-muted-foreground">
+              <svg appIconeSolido="correct" class="h-3 w-3"></svg>
+              visto
+            </span>
+          }
+          <svg appIconeSolido="right-one" class="h-3 w-3 shrink-0 text-muted-foreground"></svg>
+        </button>
+      </li>
+    }
+  </ul>
+</section>

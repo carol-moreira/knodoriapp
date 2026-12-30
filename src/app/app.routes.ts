@@ -41,7 +41,7 @@ const antiga = (path: string, nova: string): Route => ({
 const TITULO_LEGAL = {
   termos: "termos de uso",
   privacidade: "política de privacidade",
-  "termo-gom": "termo da GOM",
+  "termo-gom": "termo para GOMs",
 };
 
 export const routes: Routes = [
@@ -56,6 +56,11 @@ export const routes: Routes = [
     title: "entrar · KNODORI",
     data: { seo: seo("entre ou crie sua conta na KNODORI.") },
     loadComponent: () => import("./pages/login/login.page").then((m) => m.LoginPage),
+  },
+  {
+    path: "abrir",
+    title: "abrindo · KNODORI",
+    loadComponent: () => import("./pages/abrir/abrir.page").then((m) => m.AbrirPage),
   },
   {
     path: "esqueci-senha",
@@ -98,7 +103,7 @@ export const routes: Routes = [
       {
         path: "preferencias",
         title: "preferências · KNODORI",
-        data: { seo: seo("aparência, avisos e senha da sua conta.") },
+        data: { seo: seo("avisos, senha e dados da sua conta.") },
         loadComponent: () =>
           import("./pages/preferencias/preferencias.page").then((m) => m.PreferenciasPage),
       },
@@ -114,6 +119,22 @@ export const routes: Routes = [
         loadComponent: () =>
           import("./components/currency-calculator/currency-calculator.component").then(
             (m) => m.CurrencyCalculatorComponent,
+          ),
+      },
+    ],
+  ),
+
+  // ── GOM e joiner ─────────────────────────────────────────────────────────
+  area(
+    ["GOM", "JOINER"],
+    [
+      {
+        path: "feedbacks",
+        title: "feedbacks · KNODORI",
+        data: { seo: seo("como chegaram os itens da comunidade.") },
+        loadComponent: () =>
+          import("./components/feedbacks/galeria-feedbacks/galeria-feedbacks.component").then(
+            (m) => m.GaleriaFeedbacksComponent,
           ),
       },
     ],
@@ -157,9 +178,9 @@ export const routes: Routes = [
       },
       {
         path: "usuarios",
-        title: "usuários · KNODORI",
+        title: "contas · KNODORI",
         data: {
-          seo: seo("controle global de usuários, roles, banimentos e pedidos das GOMs."),
+          seo: seo("controle global de contas, roles, banimentos e pedidos das comunidades."),
         },
         loadComponent: () =>
           import("./components/admin/controle-usuarios/controle-usuarios.component").then(
@@ -187,7 +208,7 @@ export const routes: Routes = [
       {
         path: "inicio",
         title: "painel GOM · KNODORI",
-        data: { seo: seo("painel da GOM: CEGs, pedidos mercari e suas joiners.") },
+        data: { seo: seo("painel para GOMs: CEGs, pedidos mercari e joiners da comunidade.") },
         loadComponent: () =>
           import("./components/dashboards/gom-dashboard/gom-dashboard.component").then(
             (m) => m.GomDashboardComponent,
@@ -245,7 +266,9 @@ export const routes: Routes = [
       {
         path: "mensagens",
         title: "mensagens · KNODORI",
-        data: { seo: seo("converse com suas joiners sobre pedidos, pagamentos e caixas.") },
+        data: {
+          seo: seo("converse com joiners da comunidade sobre pedidos, pagamentos e caixas."),
+        },
         loadComponent: () =>
           import("./components/mensagens/gom-mensagens/gom-mensagens.component").then(
             (m) => m.GomMensagensComponent,
@@ -263,7 +286,7 @@ export const routes: Routes = [
       {
         path: "ajustes",
         title: "ajustes · KNODORI",
-        data: { seo: seo("taxas, comunidade, admins e aparência.") },
+        data: { seo: seo("taxas, comunidade e admins.") },
         loadComponent: () =>
           import("./components/gom/ajustes/ajustes.component").then((m) => m.AjustesComponent),
       },
@@ -333,16 +356,16 @@ export const routes: Routes = [
       {
         path: "mensagens",
         title: "mensagens · KNODORI",
-        data: { seo: seo("fale com a sua GOM sobre pedidos, pagamentos e caixas.") },
+        data: { seo: seo("fale com a equipe da comunidade sobre pedidos, pagamentos e caixas.") },
         loadComponent: () =>
           import("./components/mensagens/joiner-mensagens/joiner-mensagens.component").then(
             (m) => m.JoinerMensagensComponent,
           ),
       },
       {
-        path: "extrato",
-        title: "extrato · KNODORI",
-        data: { seo: seo("seu histórico financeiro de compras.") },
+        path: "financeiro",
+        title: "financeiro · KNODORI",
+        data: { seo: seo("pague o que está em aberto e veja o que já foi pago.") },
         loadComponent: () =>
           import("./components/joiner/extrato-individual/extrato-individual.component").then(
             (m) => m.ExtratoIndividualComponent,
@@ -375,7 +398,8 @@ export const routes: Routes = [
   antiga("joiner/claims", "/claims"),
   antiga("joiner/envios", "/envios"),
   antiga("joiner/mensagens", "/mensagens"),
-  antiga("joiner/extrato", "/extrato"),
+  antiga("joiner/extrato", "/financeiro"),
+  antiga("extrato", "/financeiro"),
 
   // ── 404 ──────────────────────────────────────────────────────────────────
   {

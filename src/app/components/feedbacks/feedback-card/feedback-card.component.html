@@ -1,0 +1,116 @@
+@let f = feedback();
+<article class="cozy-card flex h-full flex-col overflow-hidden">
+  @if (f.foto; as src) {
+    <button
+      type="button"
+      (click)="ampliar.emit(src)"
+      aria-label="ampliar a foto"
+      class="block aspect-4/3 w-full overflow-hidden bg-muted outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+    >
+      <img [src]="src" alt="" loading="lazy" class="h-full w-full object-cover" />
+    </button>
+  }
+
+  <div class="flex flex-1 flex-col gap-2.5 p-4">
+    @if (daEquipe()) {
+      <p class="flex items-center gap-1.5 text-xs font-semibold">
+        <svg appIconeSolido="peoples" class="h-3.5 w-3.5 text-primary"></svg>
+        adicionado pela equipe
+      </p>
+      <p class="text-[11px] text-muted-foreground"><app-assinatura [por]="f.por" /></p>
+    } @else {
+      <div class="flex items-center gap-2.5">
+        <app-avatar
+          [src]="f.avatarUrl"
+          [nome]="f.por.nome"
+          class="h-9 w-9 shrink-0 rounded-xl text-xs"
+        />
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-xs font-semibold">
+            <app-link-perfil [username]="f.por.username" />
+          </p>
+          <p class="text-[11px] text-muted-foreground">
+            {{ data() }}{{ f.editado ? " · editado" : "" }}
+          </p>
+        </div>
+        <app-estrelas [nota]="f.nota ?? 0" class="shrink-0 text-primary" />
+      </div>
+      <p class="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+        <svg
+          [appIconeSolido]="f.tipo === 'ENVIO' ? 'transporter' : 'box'"
+          class="mt-0.5 h-3 w-3 shrink-0"
+        ></svg>
+        <span class="min-w-0 break-words">{{
+          f.tipo === "ENVIO" ? "feedback do envio" : f.item
+        }}</span>
+      </p>
+      @if (f.texto) {
+        <div>
+          <p
+            [class]="
+              'whitespace-pre-line break-words text-sm ' +
+              (longo() && !inteiro() ? 'line-clamp-5' : '')
+            "
+          >
+            {{ f.texto }}
+          </p>
+          @if (longo()) {
+            <button
+              type="button"
+              (click)="inteiro.set(!inteiro())"
+              [attr.aria-expanded]="inteiro()"
+              class="h-8 text-[11px] font-semibold text-primary"
+            >
+              {{ inteiro() ? "ver menos" : "ver mais" }}
+            </button>
+          }
+        </div>
+      }
+    }
+
+    @if (f.oculto) {
+      <div class="rounded-xl bg-muted/60 p-2.5 text-[11px] text-muted-foreground">
+        @if (f.ocultoPor; as por) {
+          <app-assinatura [por]="por" acao="ocultado por" />
+        } @else {
+          a equipe tirou este feedback da galeria. só você e a equipe veem.
+        }
+      </div>
+    }
+
+    @if (f.meu || equipe()) {
+      <div class="mt-auto flex flex-wrap gap-x-4 border-t border-border/60 pt-1.5">
+        @if (f.meu && !equipe()) {
+          <button
+            type="button"
+            (click)="editar.emit()"
+            class="flex h-8 items-center gap-1 text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+          >
+            <svg appIconeSolido="write" class="h-3 w-3"></svg>
+            editar
+          </button>
+        }
+        @if (equipe() && !daEquipe()) {
+          <button
+            type="button"
+            (click)="f.oculto ? mostrar.emit() : ocultar.emit()"
+            class="flex h-8 items-center gap-1 text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+          >
+            <svg [appIconeSolido]="f.oculto ? 'preview-open' : 'preview-off'" class="h-3 w-3"></svg>
+            {{ f.oculto ? "voltar para a galeria" : "ocultar da galeria" }}
+          </button>
+        }
+        @if (podeExcluir()) {
+          <button
+            type="button"
+            (click)="excluir.emit()"
+            class="flex h-8 items-center gap-1 text-[11px] font-medium text-muted-foreground transition hover:text-destructive"
+          >
+            <svg appIconeSolido="delete" class="h-3 w-3"></svg>
+            excluir
+          </button>
+        }
+      </div>
+    }
+  </div>
+</article>

@@ -1,0 +1,23 @@
+<label class="block space-y-1.5">
+  <span [class]="labelClass()">origem</span>
+  <select [disabled]="disabled()" (change)="origem.set($any(val($event)))" [class]="INPUT_CLS">
+    @for (o of origens; track o[0]) {
+      <option [value]="o[0]" [selected]="o[0] === origem()">{{ o[1] }}</option>
+    }
+  </select>
+</label>
+@if (origem() === "INTER") {
+  <label class="block space-y-1.5">
+    <span [class]="labelClass()">país</span>
+    <select [disabled]="disabled()" (change)="pais.set($any(val($event)))" [class]="INPUT_CLS">
+      @if (!pais()) {
+        <option value="" selected>escolha…</option>
+      }
+      @for (p of paises; track p[0]) {
+        <option [value]="p[0]" [selected]="p[0] === pais()">
+          {{ p[0] }} · {{ p[1].nome }} ({{ p[1].moeda }})
+        </option>
+      }
+    </select>
+  </label>
+}

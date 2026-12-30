@@ -1,3 +1,4 @@
+import { RouterLink } from "@angular/router";
 import { Component, computed, inject, signal } from "@angular/core";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import type { Sucesso } from "@/lib/sucesso";
@@ -9,12 +10,13 @@ import {
   type EnvioNacional,
   type StatusEnvio,
 } from "@/lib/envios-types";
+import { MensagensProntasService } from "@/services/mensagens-prontas.service";
 import { EnviosService } from "@/services/envios.service";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
-import { NumberValueDirective } from "@/shared/number-value.directive";
+import { telefoneWhatsApp } from "@/lib/financeiro-types";
 import { inputValue } from "@/shared/dom";
 import { EnvioCardComponent } from "../envio-card/envio-card.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
@@ -22,12 +24,16 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 /** "a fazer" = o que espera a GOM (mesma regra do badge da nav). */
 type Filtro = "A_FAZER" | "TODOS" | StatusEnvio;
 
-/** Rota "/envios" — envios nacionais da comunidade: embalar, cotar, conferir, postar, entregar. */
+/** Rota "/envios" — envios nacionais da comunidade: embalar, combinar o frete, conferir, postar, entregar. */
 /** Cada passo avisa a joiner. */
-const AVISADA = "a joiner já foi avisada.";
+const AVISADA = "o aviso já foi enviado.";
 const SUCESSO = {
   embalado: { titulo: "pacote embalado", mensagem: AVISADA, icone: "gift" },
-  cotacao: { titulo: "cotação enviada", mensagem: AVISADA, icone: "bill" },
+  opcoes: {
+    titulo: "opções de frete enviadas",
+    mensagem: "agora é esperar o comprovante. " + AVISADA,
+    icone: "bill",
+  },
   fretePago: { titulo: "frete pago", mensagem: AVISADA, icone: "success" },
   postado: { titulo: "pacote a caminho", mensagem: AVISADA, icone: "transporter" },
   entregue: { titulo: "pacote entregue", mensagem: AVISADA, icone: "like" },
@@ -38,7 +44,7 @@ const SUCESSO = {
   imports: [
     LinkPerfilComponent,
     IconeSolidoDirective,
-    NumberValueDirective,
+    RouterLink,
     EnvioCardComponent,
     EstadoListaComponent,
   ],
@@ -48,6 +54,7 @@ const SUCESSO = {
 export class GomEnviosComponent {
   protected readonly envios = inject(EnviosService);
   private readonly confirm = inject(ConfirmService);
+  private readonly prontas = inject(MensagensProntasService);
   private readonly comprovantes = inject(ComprovanteService);
   private readonly avisos = inject(AvisosService);
   protected readonly STATUS = STATUS_ENVIO_META;
@@ -65,6 +72,7 @@ export class GomEnviosComponent {
     embalar: (id: string) => () => this.envios.embalar(id),
     marcarEntregue: (id: string) => () => this.envios.marcarEntregue(id),
     retomar: (id: string) => () => this.envios.retomar(id),
+    opcoes: (id: string) => () => this.envios.opcoesEnviadas(id),
   };
 
   protected readonly SUCESSO = SUCESSO;
@@ -72,8 +80,7 @@ export class GomEnviosComponent {
   protected readonly filtro = signal<Filtro>("A_FAZER");
   protected readonly busca = signal("");
 
-  /** Valores digitados por envio (frete, rastreio, motivo do "aguardando"). */
-  protected readonly fretes = signal<Partial<Record<string, number>>>({});
+  /** Valores digitados por envio (rastreio, motivo do "aguardando"). */
   protected readonly rastreios = signal<Partial<Record<string, string>>>({});
   protected readonly motivos = signal<Partial<Record<string, string>>>({});
   /** Envio com o formulário de "aguardando" aberto. */
@@ -133,12 +140,11 @@ export class GomEnviosComponent {
     return !erro;
   }
 
-  protected enviarCotacao(e: EnvioNacional): void {
-    void this.agir(
-      e.id,
-      () => this.envios.enviarCotacao(e.id, this.fretes()[e.id] ?? 0),
-      SUCESSO.cotacao,
-    );
+  /** Conversa da própria GOM com quem pediu; o print das opções vai por lá. */
+  protected whatsapp(e: EnvioNacional): string | null {
+    const tel = telefoneWhatsApp(e.joinerTelefone ?? "");
+    const texto = this.prontas.montar("opcoes_frete", { nome: e.joinerNome.split(" ")[0] });
+    return tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto)}` : null;
   }
 
   protected postar(e: EnvioNacional): void {
@@ -154,7 +160,7 @@ export class GomEnviosComponent {
     const r = await this.comprovantes.pedir({
       titulo: `frete de ${e.joinerUsername}`,
       mensagem: e.comprovantes?.length
-        ? "confira o comprovante que a joiner enviou antes de confirmar."
+        ? "confira o comprovante recebido antes de confirmar."
         : "anexe o comprovante do pagamento que você recebeu.",
       valor: e.frete,
       existentes: e.comprovantes,
@@ -180,16 +186,12 @@ export class GomEnviosComponent {
     const ok = await this.confirm.confirmar({
       titulo: `cancelar o envio de ${e.joinerNome}?`,
       mensagem:
-        "o pedido de envio é apagado, os itens voltam para “prontos para envio” e a joiner é avisada.",
+        "o pedido de envio é apagado, os itens voltam para “prontos para envio” e quem pediu recebe um aviso.",
       confirmar: "cancelar envio",
       icone: "forbid",
       cancelar: "voltar",
     });
     if (ok) await this.agir(e.id, () => this.envios.cancelar(e.id));
-  }
-
-  protected setFrete(id: string, e: Event): void {
-    this.fretes.update((f) => ({ ...f, [id]: +inputValue(e) }));
   }
 
   protected setRastreio(id: string, e: Event): void {

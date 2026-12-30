@@ -9,7 +9,15 @@
  * §3.1.3.7, validamos as claims (iss, aud, exp, nonce) sem baixar as chaves de assinatura.
  */
 
-import { agoraIso, emHttps, lerCookie, montarCookie, origemPublica, type WorkerEnv } from "../http";
+import {
+  ErroHttp,
+  agoraIso,
+  emHttps,
+  lerCookie,
+  montarCookie,
+  origemPublica,
+  type WorkerEnv,
+} from "../http";
 import { deB64Url, sha256B64Url, tokenAleatorio } from "./cripto";
 import { criarSessao, encerrarTodas } from "./sessao";
 import {
@@ -166,9 +174,15 @@ export async function callbackGoogle(
 
   await vincularConvites(env.DB, row);
   await registrarAcesso(env.DB, row.id);
-  const cookieSessao = await criarSessao(request, env, url, row.id);
+  let cookies: string[];
+  try {
+    ({ cookies } = await criarSessao(request, env, url, row.id));
+  } catch (e) {
+    if (e instanceof ErroHttp) return falhar(env, url, "limite_contas", [limparOauth]);
+    throw e;
+  }
   // "/" decide entre onboarding e o painel do role (RootRedirectPage)
-  return redirecionar(`${origemPublica(env, url)}/`, [limparOauth, cookieSessao]);
+  return redirecionar(`${origemPublica(env, url)}/`, [limparOauth, ...cookies]);
 }
 
 /** Encontra a conta do Google (pelo sub ou pelo e-mail) ou cria uma nova. */

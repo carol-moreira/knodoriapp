@@ -1,6 +1,8 @@
 import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 
+import type { CegStatus } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import type { Comprovante } from "@/lib/comprovante";
+import type { OrigemItem } from "@/lib/envios-types";
 import {
   MERCARI_STATUS_META,
   etapaMercari,
@@ -71,6 +73,75 @@ export function toPedidoJoiner(s: SolicitacaoGOM, cobranca?: CobrancaDaJoiner): 
     caixaPaga: cobranca?.pago ?? false,
     comprovantesCaixa: cobranca?.comprovantes ?? [],
   };
+}
+
+/** Item ganho por claim confirmado, de CEG ou avulso. */
+export interface ItemClaimJoiner {
+  id: string;
+  origem: "CEG" | "AVULSO";
+  codigo: string;
+  nome: string;
+  cegNome: string;
+  cegStatus: CegStatus;
+  valor: number;
+  /** Quando o claim foi confirmado (ISO). */
+  data: string;
+  pago: boolean;
+  comprovantes: Comprovante[];
+  avaria?: string;
+  /** Foto (proof), só de avulso. */
+  foto?: string;
+}
+
+/** NA_FILA: pedido mercari que a equipe ainda não liberou para pagamento. */
+export type SituacaoCompra = "NA_FILA" | "A_PAGAR" | "EM_CONFERENCIA" | "PAGO";
+export type OrigemCompra = "MERCARI" | "CEG" | "AVULSO";
+
+export const SITUACAO_META: Record<SituacaoCompra, { label: string; badge: string }> = {
+  NA_FILA: { label: "na fila", badge: "bg-muted text-muted-foreground" },
+  A_PAGAR: { label: "a pagar", badge: "bg-amber-50 text-amber-700 ring-1 ring-amber-200" },
+  EM_CONFERENCIA: {
+    label: "em conferência",
+    badge: "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
+  },
+  PAGO: { label: "pago", badge: "bg-lime-50 text-lime-700 ring-1 ring-lime-200" },
+};
+
+export const ORIGEM_COMPRA: Record<OrigemCompra, string> = {
+  MERCARI: "mercari",
+  CEG: "CEG",
+  AVULSO: "avulso",
+};
+
+/** Etapa do item de CEG na visão da joiner. */
+export const ETAPA_CEG: Record<CegStatus, string> = {
+  ABERTA: "CEG aberta",
+  EM_COMPRA: "em compra",
+  TRANSITO: "em trânsito",
+  CHEGOU_BR: "com a comunidade",
+  FINALIZADA: "com a comunidade",
+};
+
+/** O que falta pagar de um registro: nada, o pagamento, ou só a conferência da equipe. */
+const situacao = (pago: boolean, comprovantes: Comprovante[]): SituacaoCompra =>
+  pago ? "PAGO" : comprovantes.length ? "EM_CONFERENCIA" : "A_PAGAR";
+
+export const situacaoDoClaim = (i: ItemClaimJoiner) => situacao(i.pago, i.comprovantes);
+
+/** Depois de pago, o pedido volta a ter algo a pagar se a caixa cobrar frete e taxas. */
+export function situacaoDoPedido(p: PedidoJoiner): SituacaoCompra {
+  if (p.status === "PENDENTE") return "NA_FILA";
+  if (!p.pagamentoConfirmado) return situacao(false, p.comprovantes);
+  return situacao(!p.cobrancaCaixa || p.caixaPaga, p.comprovantesCaixa);
+}
+
+/** Item escolhido para repasse. */
+export interface ItemRepasse {
+  origem: OrigemItem;
+  refId: string;
+  descricao: string;
+  cegNome: string;
+  valor: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -146,6 +217,12 @@ export function brl(v: number) {
 
 export function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+}
+
+export function resumoItens(itens: Record<string, number>): string {
+  return itensComQuantidade(itens)
+    .map(([k, q]) => `${q}× ${ITEM_LABELS[k] ?? k}`)
+    .join(" · ");
 }
 
 export function itensComQuantidade(itens: Record<string, number>): [string, number][] {

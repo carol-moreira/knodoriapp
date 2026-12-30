@@ -11,7 +11,7 @@ export type DocumentoAceite = "TERMOS" | "GOM";
  * data: o app pede o aceite de novo a todo mundo.
  */
 export const VERSOES: Record<DocumentoAceite, string> = {
-  TERMOS: "2026-12-28",
+  TERMOS: "2026-12-29",
   GOM: "2026-12-28",
 };
 
@@ -25,7 +25,7 @@ export const PLATAFORMA: Record<"responsavel" | "contato" | "guarda", string | n
   /** E-mail público para pedidos de privacidade. */
   contato: "knodoriapp@gmail.com",
   /** Prazo de guarda dos registros de pagamento. Ex.: "5 anos". Confirmar com a advogada. */
-  guarda: null,
+  guarda: "5 anos",
 };
 
 export const RASCUNHO = Object.values(PLATAFORMA).some((v) => !v);

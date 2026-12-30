@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ITEM_STATUS_META, type CegItem } from "@/lib/claims-types";
 import type { ItemBanco } from "@/lib/banco-itens-types";
@@ -15,6 +16,8 @@ import { inputValue } from "@/shared/dom";
 import { INPUT_CLS, brl, type CegGOM } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { ItemBancoModalComponent } from "./item-banco-modal/item-banco-modal.component";
 import { AtrelarItensModalComponent } from "./atrelar-itens-modal/atrelar-itens-modal.component";
+import { ClaimsJoinerModalComponent } from "@/components/gom/gerenciamento-cegs/ceg-detalhes/claims-joiner-modal/claims-joiner-modal.component";
+import { ItemModalComponent } from "@/components/gom/gerenciamento-cegs/ceg-detalhes/item-modal/item-modal.component";
 
 type Filtro = "TODOS" | "LIVRES" | "EM_CEG";
 
@@ -32,12 +35,15 @@ interface Linha {
 @Component({
   selector: "app-banco-itens",
   imports: [
+    FotoItemComponent,
     IconeSolidoDirective,
     EstadoListaComponent,
     RouterLink,
     AssinaturaComponent,
     ItemBancoModalComponent,
     AtrelarItensModalComponent,
+    ClaimsJoinerModalComponent,
+    ItemModalComponent,
   ],
   templateUrl: "./banco-itens.component.html",
   styleUrl: "./banco-itens.component.scss",
@@ -68,6 +74,10 @@ export class BancoItensComponent {
   /** Modal de atrelar (com os itens já marcados). */
   protected readonly atrelarModal = signal<{ bancoIds: string[] } | null>(null);
 
+  /** Claims de um item avulso: pessoa, pagamento, avaria e abandono. */
+  protected readonly claimsModal = signal<{ cegId: string; joinerId: string | null } | null>(null);
+  protected readonly cegItemModal = signal<{ cegId: string; id: string } | null>(null);
+
   private readonly todas = computed<Linha[]>(() =>
     this.banco.itens().map((item) => {
       const cegItem = this.claims.itemDoBanco(item.id);
@@ -81,7 +91,8 @@ export class BancoItensComponent {
     return {
       total: todas.length,
       livres: livres.length,
-      emCeg: todas.length - livres.length,
+      emCeg: todas.filter((l) => l.cegItem && !l.ceg?.avulsos).length,
+      avulsos: todas.filter((l) => l.ceg?.avulsos).length,
       valorLivre: livres.reduce((s, l) => s + l.item.valor, 0),
     };
   });
@@ -90,7 +101,13 @@ export class BancoItensComponent {
     const filtro = this.filtro();
     const q = this.busca().trim().toLowerCase();
     return this.todas()
-      .filter((l) => (filtro === "LIVRES" ? !l.cegItem : filtro === "EM_CEG" ? !!l.cegItem : true))
+      .filter((l) =>
+        filtro === "LIVRES"
+          ? !l.cegItem
+          : filtro === "EM_CEG"
+            ? !!l.cegItem && !l.ceg?.avulsos
+            : true,
+      )
       .filter(
         (l) =>
           !q ||
@@ -112,6 +129,11 @@ export class BancoItensComponent {
     }`;
   }
 
+  protected abrirClaims(ci: CegItem): void {
+    const claim = this.claims.donoDo(ci) ?? this.claims.filaDoItem(ci.id)[0];
+    this.claimsModal.set({ cegId: ci.cegId, joinerId: claim?.joinerId ?? null });
+  }
+
   /** Só sai da CEG o item ainda disponível (sem claims). */
   protected podeDesatrelar(l: Linha): boolean {
     return l.cegItem?.status === "DISPONIVEL";
@@ -121,7 +143,7 @@ export class BancoItensComponent {
     if (!l.cegItem || !this.podeDesatrelar(l)) return;
     const ok = await this.confirm.confirmar({
       titulo: `tirar ${l.item.codigo} da ${l.ceg?.codigo ?? "CEG"}?`,
-      mensagem: `o #${l.cegItem.codigo} sai do inventário de ${l.ceg?.nome ?? "CEG"} e o item volta livre para o banco.`,
+      mensagem: `o #${l.cegItem.codigo} sai do inventário de ${l.ceg?.nome ?? "CEG"} e o item volta livre para o banco${l.item.naVitrine ? " e para a vitrine, como item avulso" : ""}.`,
       confirmar: "tirar da CEG",
       icone: "caution",
     });

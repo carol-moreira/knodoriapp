@@ -1,10 +1,9 @@
-/** Envios nacionais: pedido da joiner, etapas da GOM, pendências, entrega e avaliação. */
+/** Envios nacionais: pedido da joiner, etapas da GOM, pendências, e entrega. O feedback de cada item fica em feedbacks.ts. */
 
 import { z } from "zod";
 import {
   ANTES_DE_POSTAR,
   BR_ESTADOS,
-  MODALIDADE_META,
   PRAZO_PAGAMENTO_DIAS,
   enderecoValido,
   rotuloEtapa,
@@ -21,8 +20,6 @@ import { comprovantesPorRef } from "./comprovantes";
 import {
   auditar,
   autoria,
-  brl,
-  centavos,
   dataHora,
   notificar,
   notificarEquipe,
@@ -31,7 +28,9 @@ import {
   violouUnique,
 } from "./comum";
 import { itensJson, resumoDosItens } from "./comunidade";
+import { ESPERA_FEEDBACK } from "./feedbacks";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
+import { mensagensDaEquipe } from "./mensagens-prontas";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 // ── Leitura ─────────────────────────────────────────────────────────────────
@@ -58,7 +57,8 @@ const PRONTOS = `
     FROM ceg_items i JOIN claims k ON k.id = i.claim_id JOIN cegs c ON c.id = i.ceg_id
    WHERE k.joiner_id = ?1 AND i.status = 'CONFIRMADO' AND i.abandonado = 0 AND i.pagamento = 'PAGO'
      AND c.status IN ('CHEGOU_BR','FINALIZADA')
-     AND NOT EXISTS (SELECT 1 FROM envio_itens e WHERE e.origem = 'CLAIM' AND e.ref_id = i.id)`;
+     AND NOT EXISTS (SELECT 1 FROM envio_itens e WHERE e.origem = 'CLAIM' AND e.ref_id = i.id)
+     AND NOT EXISTS (SELECT 1 FROM repasses r WHERE r.ceg_item_id = i.id AND r.status = 'PENDENTE')`;
 
 interface ProntoRow {
   origem: ItemEnvio["origem"];
@@ -87,7 +87,7 @@ interface EnvioRow {
   joiner_nome: string;
   joiner_username: string;
   joiner_telefone: string | null;
-  modalidade: ModalidadeEnvio;
+  modalidade: ModalidadeEnvio | null;
   cep: string | null;
   rua: string | null;
   numero: string | null;
@@ -119,7 +119,14 @@ async function listar({ db, user }: Ctx) {
       ref_id: string;
       descricao: string;
       ceg_nome: string;
-    }>(`SELECT * FROM envio_itens WHERE envio_id IN (${v.sql}) ORDER BY rowid`),
+      nota: number | null;
+      espera: number;
+    }>(
+      `SELECT i.*, f.nota, ${ESPERA_FEEDBACK} AS espera
+         FROM envio_itens i JOIN envios e ON e.id = i.envio_id
+         LEFT JOIN feedbacks f ON f.tipo = 'ITEM' AND f.origem = i.origem AND f.ref_id = i.ref_id
+        WHERE i.envio_id IN (${v.sql}) ORDER BY i.rowid`,
+    ),
     de<{
       envio_id: string;
       status: StatusEnvio;
@@ -141,8 +148,9 @@ async function listar({ db, user }: Ctx) {
       username: string;
       em: string;
     }>(
-      `SELECT f.*, u.nome, u.username FROM envio_feedbacks f JOIN users u ON u.id = f.por_id
-        WHERE f.envio_id IN (${v.sql})`,
+      `SELECT f.envio_id, f.nota, f.texto, f.por_id, f.em, u.nome, u.username
+         FROM feedbacks f JOIN users u ON u.id = f.por_id
+        WHERE f.tipo = 'ENVIO' AND f.envio_id IN (${v.sql})`,
     ),
     comprovantesPorRef(db, "ENVIO", v),
     joiner ? prontosDa(db, user.id) : [],
@@ -181,7 +189,7 @@ async function listar({ db, user }: Ctx) {
             estado: r.estado ?? "",
           }
         : undefined,
-      modalidade: r.modalidade,
+      modalidade: r.modalidade ?? undefined,
       observacao: r.observacao ?? undefined,
       frete: r.frete_cents === null ? undefined : r.frete_cents / 100,
       prazoPagamento: r.prazo_pagamento ?? undefined,
@@ -197,6 +205,8 @@ async function listar({ db, user }: Ctx) {
       refId: i.ref_id,
       descricao: i.descricao,
       cegNome: i.ceg_nome,
+      nota: i.nota ?? undefined,
+      esperaFeedback: !!i.espera,
     });
   }
   for (const e of eventos.results) {
@@ -221,30 +231,24 @@ async function listar({ db, user }: Ctx) {
 // ── Pedido da joiner ────────────────────────────────────────────────────────
 
 const texto = (max: number) => z.string().trim().max(max);
-const NovoEnvioSchema = z
-  .object({
-    itens: z
-      .array(z.object({ origem: z.enum(["MERCARI", "CLAIM"]), refId: z.string().max(100) }))
-      .min(1, "escolha pelo menos um item.")
-      .max(100),
-    modalidade: z.enum(["PAC", "SEDEX", "RETIRADA"]),
-    endereco: z
-      .object({
-        cep: texto(12),
-        rua: texto(200),
-        numero: texto(20),
-        complemento: texto(100),
-        bairro: texto(100),
-        cidade: texto(100),
-        estado: z.string().refine((uf) => BR_ESTADOS.includes(uf), "escolha o estado."),
-      })
-      .optional(),
-    observacao: texto(500).optional(),
-  })
-  .refine(
-    (n) => n.modalidade === "RETIRADA" || (!!n.endereco && enderecoValido(n.endereco)),
-    "preencha o endereço (CEP, rua, número e cidade).",
-  );
+const NovoEnvioSchema = z.object({
+  itens: z
+    .array(z.object({ origem: z.enum(["MERCARI", "CLAIM"]), refId: z.string().max(100) }))
+    .min(1, "escolha pelo menos um item.")
+    .max(100),
+  endereco: z
+    .object({
+      cep: texto(12),
+      rua: texto(200),
+      numero: texto(20),
+      complemento: texto(100),
+      bairro: texto(100),
+      cidade: texto(100),
+      estado: z.string().refine((uf) => BR_ESTADOS.includes(uf), "escolha o estado."),
+    })
+    .refine(enderecoValido, "preencha o endereço (CEP, rua, número e cidade)."),
+  observacao: texto(500).optional(),
+});
 
 async function solicitar({ db, user, request }: Ctx) {
   const n = await corpo(request, NovoEnvioSchema);
@@ -264,7 +268,7 @@ async function solicitar({ db, user, request }: Ctx) {
     .bind(user.id)
     .first<{ telefone: string | null }>();
   const id = novoId("env");
-  const e = n.modalidade === "RETIRADA" ? undefined : n.endereco;
+  const e = n.endereco;
   const agora = agoraIso();
   try {
     await transacao(
@@ -279,8 +283,8 @@ async function solicitar({ db, user, request }: Ctx) {
         db
           .prepare(
             `INSERT INTO envios (id, comunidade_id, joiner_id, joiner_nome, joiner_username,
-               joiner_telefone, modalidade, cep, rua, numero, complemento, bairro, cidade, estado,
-               observacao, criado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+               joiner_telefone, cep, rua, numero, complemento, bairro, cidade, estado,
+               observacao, criado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           )
           .bind(
             id,
@@ -289,14 +293,13 @@ async function solicitar({ db, user, request }: Ctx) {
             user.nome,
             user.username,
             conta?.telefone ?? null,
-            n.modalidade,
-            e?.cep.replace(/\D/g, "") ?? null,
-            e?.rua ?? null,
-            e?.numero ?? null,
-            e?.complemento || null,
-            e?.bairro || null,
-            e?.cidade ?? null,
-            e?.estado ?? null,
+            e.cep.replace(/\D/g, ""),
+            e.rua,
+            e.numero,
+            e.complemento || null,
+            e.bairro || null,
+            e.cidade,
+            e.estado,
             n.observacao || null,
             agora,
           ),
@@ -313,14 +316,14 @@ async function solicitar({ db, user, request }: Ctx) {
           db,
           user,
           "ENVIO",
-          `pediu envio nacional (${MODALIDADE_META[n.modalidade].label}) de ${itens.length} item(ns)`,
+          `pediu envio nacional de ${itens.length} item(ns)`,
           id,
           comunidadeId,
         ),
         notificarEquipe(db, comunidadeId, {
           tipo: "PACOTE_NOVO",
           titulo: "novo pedido de envio nacional",
-          mensagem: `${user.username} pediu ${MODALIDADE_META[n.modalidade].label} de ${itens.length} item(ns).`,
+          mensagem: `${user.username} pediu o envio de ${itens.length} item(ns).`,
           link: "/envios",
         }),
       ],
@@ -381,7 +384,7 @@ interface Passo {
   /** Exigência extra, conferida na gravação. */
   condicao?: string;
   /** Colunas gravadas junto (nomes fixos no código). */
-  colunas?: Record<string, string | number | null>;
+  colunas?: Record<string, string | null>;
   aviso: [TipoNotificacao, titulo: string, mensagem: string];
   extras?: D1PreparedStatement[];
 }
@@ -394,7 +397,8 @@ async function avancar(ctx: Ctx, e: EnvioRow, p: Passo): Promise<Response> {
   await transacao(
     db,
     {
-      sql: `EXISTS (SELECT 1 FROM envios WHERE id = ?1 AND status = ?2) ${p.condicao ? `AND ${p.condicao}` : ""}`,
+      sql: `EXISTS (SELECT 1 FROM envios WHERE id = ?1 AND status = ?2
+            ) ${p.condicao ? `AND ${p.condicao}` : ""}`,
       binds: [e.id, e.status],
     },
     p.erro,
@@ -410,7 +414,7 @@ async function avancar(ctx: Ctx, e: EnvioRow, p: Passo): Promise<Response> {
         db,
         user,
         "ENVIO",
-        `envio de ${e.joiner_username}: ${rotuloEtapa(p.para, e.modalidade)}${p.nota ? ` (${p.nota})` : ""}`,
+        `envio de ${e.joiner_username}: ${rotuloEtapa(p.para)}${p.nota ? ` (${p.nota})` : ""}`,
         e.id,
         e.comunidade_id,
       ),
@@ -429,40 +433,39 @@ async function embalar(ctx: Ctx) {
   const e = await envioDaSessao(ctx);
   const erro = "este envio já foi embalado ou cancelado.";
   exigirEtapa(e, "PENDENTE", erro);
+  const montar = await mensagensDaEquipe(ctx.db, ctx.user);
   return avancar(ctx, e, {
     para: "EMBALADO",
     erro,
-    aviso: [
-      "PACOTE_STATUS",
-      "pacote embalado",
-      e.modalidade === "RETIRADA"
-        ? `${ctx.user.username} embalou seus itens. já já fica pronto para retirada.`
-        : `${ctx.user.username} embalou seus itens e vai mandar a cotação do frete.`,
-    ],
+    aviso: ["PACOTE_STATUS", "pacote embalado", montar("envio_embalado", {})],
   });
 }
 
-const CotacaoSchema = z.object({
-  valor: z.number().min(0.01, "informe o valor do frete.").max(100_000),
-});
-
-async function cotar(ctx: Ctx) {
-  const { valor } = await corpo(ctx.request, CotacaoSchema);
+/**
+ * A equipe mandou as opções de frete, com o print, pelo chat ou WhatsApp. O valor não passa pelo
+ * app: aqui só começa a espera do comprovante.
+ */
+async function opcoesDeFrete(ctx: Ctx) {
   const e = await envioDaSessao(ctx);
-  if (e.modalidade === "RETIRADA") throw new ErroHttp(409, "retirada em mãos não tem frete.");
-  const erro = "embale o pacote antes de cotar o frete.";
+  // Só pedidos antigos, de quando dava para retirar em mãos
+  if (!e.cep) {
+    throw new ErroHttp(
+      409,
+      "este pedido antigo não tem endereço. cancele e peça para fazer outro.",
+    );
+  }
+  const erro = "embale o pacote antes de mandar as opções de frete.";
   exigirEtapa(e, "EMBALADO", erro);
-  const frete = centavos(valor);
   const prazo = new Date(Date.now() + PRAZO_PAGAMENTO_DIAS * 86_400_000).toISOString();
+  const montar = await mensagensDaEquipe(ctx.db, ctx.user);
   return avancar(ctx, e, {
     para: "COTACAO_ENVIADA",
-    nota: `frete ${brl(frete)}`,
     erro,
-    colunas: { frete_cents: frete, prazo_pagamento: prazo },
+    colunas: { prazo_pagamento: prazo },
     aviso: [
       "COTACAO_FRETE",
-      "cotação de frete disponível",
-      `${ctx.user.username} cotou o frete em ${brl(frete)}. pague até ${dataHora(prazo)} e anexe o comprovante em envios.`,
+      "opções de frete enviadas",
+      montar("envio_opcoes", { prazo: dataHora(prazo) }),
     ],
   });
 }
@@ -470,16 +473,13 @@ async function cotar(ctx: Ctx) {
 async function confirmarPagamento(ctx: Ctx) {
   const e = await envioDaSessao(ctx);
   exigirEtapa(e, "COTACAO_ENVIADA", "este envio não espera pagamento.");
+  const montar = await mensagensDaEquipe(ctx.db, ctx.user);
   return avancar(ctx, e, {
     para: "FRETE_PAGO",
     nota: "frete pago",
     erro: "anexe o comprovante do frete.",
     condicao: `EXISTS (SELECT 1 FROM comprovantes WHERE contexto = 'ENVIO' AND ref_id = ?1)`,
-    aviso: [
-      "PAGAMENTO_CONFIRMADO",
-      "frete pago",
-      `${ctx.user.username} conferiu o pagamento do frete. seu pacote vai ser postado.`,
-    ],
+    aviso: ["PAGAMENTO_CONFIRMADO", "frete pago", montar("envio_frete_pago", {})],
   });
 }
 
@@ -488,27 +488,13 @@ const PostarSchema = z.object({ rastreio: z.string().max(40).optional().default(
 async function postar(ctx: Ctx) {
   const dados = await corpo(ctx.request, PostarSchema);
   const e = await envioDaSessao(ctx);
-  const { username } = ctx.user;
-  if (e.modalidade === "RETIRADA") {
-    const erro = "embale o pacote antes.";
-    exigirEtapa(e, "EMBALADO", erro);
-    return avancar(ctx, e, {
-      para: "A_CAMINHO",
-      nota: "pronto para retirada",
-      erro,
-      aviso: [
-        "PACOTE_STATUS",
-        "pronto para retirada",
-        `${username} separou seus itens — combine a retirada pelo chat.`,
-      ],
-    });
-  }
   const erro = "o frete ainda não foi pago.";
   exigirEtapa(e, "FRETE_PAGO", erro);
   const codigo = dados.rastreio.toUpperCase().replace(/\s+/g, "");
   if (!/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(codigo)) {
     throw new ErroHttp(400, "código de rastreio inválido (ex: AA123456785BR).");
   }
+  const montar = await mensagensDaEquipe(ctx.db, ctx.user);
   return avancar(ctx, e, {
     para: "A_CAMINHO",
     nota: `rastreio ${codigo}`,
@@ -525,7 +511,7 @@ async function postar(ctx: Ctx) {
     aviso: [
       "PACOTE_STATUS",
       "seu pacote está a caminho",
-      `${username} postou seu pacote. rastreio: ${codigo}`,
+      montar("envio_postado", { rastreio: codigo }),
     ],
   });
 }
@@ -547,14 +533,14 @@ async function entregue(ctx: Ctx) {
           ]
         : [
             "PACOTE_STATUS",
-            `pacote ${rotuloEtapa("ENTREGUE", e.modalidade)}`,
-            `${ctx.user.username} marcou seu envio como entregue. conta pra gente como chegou!`,
+            `pacote ${rotuloEtapa("ENTREGUE")}`,
+            (await mensagensDaEquipe(ctx.db, ctx.user))("envio_entregue", {}),
           ],
   });
 }
 
 const MotivoSchema = z.object({
-  motivo: z.string().trim().min(5, "explique o motivo para a joiner.").max(500),
+  motivo: z.string().trim().min(5, "explique o motivo da pausa.").max(500),
 });
 
 async function aguardar(ctx: Ctx) {
@@ -587,37 +573,7 @@ async function retomar(ctx: Ctx) {
     aviso: [
       "PACOTE_STATUS",
       "pendência resolvida",
-      `${ctx.user.username} resolveu a pendência — seu envio voltou para “${rotuloEtapa(etapa, e.modalidade)}”.`,
-    ],
-  });
-}
-
-const FeedbackSchema = z.object({
-  nota: z.number().int().min(1, "escolha de 1 a 5 estrelas.").max(5),
-  texto: texto(1000).optional().default(""),
-});
-
-async function avaliar(ctx: Ctx) {
-  const { db, user, request } = ctx;
-  const f = await corpo(request, FeedbackSchema);
-  const e = await envioDaSessao(ctx);
-  const erro = "este envio ainda não foi entregue, ou já foi avaliado.";
-  exigirEtapa(e, "ENTREGUE", erro);
-  return avancar(ctx, e, {
-    para: "FEEDBACK_FEITO",
-    nota: `nota ${f.nota} de 5${f.texto ? ` — ${f.texto}` : ""}`,
-    erro,
-    extras: [
-      db
-        .prepare(
-          `INSERT INTO envio_feedbacks (envio_id, nota, texto, por_id, em) VALUES (?,?,?,?,?)`,
-        )
-        .bind(e.id, f.nota, f.texto || null, user.id, agoraIso()),
-    ],
-    aviso: [
-      "PACOTE_STATUS",
-      `feedback do envio: ${f.nota} de 5`,
-      `${user.username} avaliou o pacote${f.texto ? `: “${f.texto}”` : "."}`,
+      `${ctx.user.username} resolveu a pendência — seu envio voltou para “${rotuloEtapa(etapa)}”.`,
     ],
   });
 }
@@ -635,7 +591,7 @@ async function cancelar(ctx: Ctx) {
     throw new ErroHttp(
       409,
       daJoiner
-        ? "a GOM já começou a preparar este envio. fale com ela para cancelar."
+        ? "a equipe já começou a preparar este envio. fale com a equipe para cancelar."
         : "este envio já foi postado.",
     );
   }
@@ -665,11 +621,10 @@ export const rotasEnvios = [
   rota("POST", "/api/envios", ["JOINER"], solicitar),
   rota("DELETE", "/api/envios/:id", ["GOM", "JOINER"], cancelar),
   rota("POST", "/api/envios/:id/embalar", ["GOM"], embalar),
-  rota("POST", "/api/envios/:id/cotacao", ["GOM"], cotar),
+  rota("POST", "/api/envios/:id/opcoes-de-frete", ["GOM"], opcoesDeFrete),
   rota("POST", "/api/envios/:id/pagamento", ["GOM"], confirmarPagamento),
   rota("POST", "/api/envios/:id/postar", ["GOM"], postar),
   rota("POST", "/api/envios/:id/entregue", ["GOM", "JOINER"], entregue),
   rota("POST", "/api/envios/:id/aguardando", ["GOM"], aguardar),
   rota("POST", "/api/envios/:id/retomar", ["GOM"], retomar),
-  rota("POST", "/api/envios/:id/feedback", ["JOINER"], avaliar),
 ];

@@ -1,9 +1,9 @@
 import { Component, computed, input, signal } from "@angular/core";
 import {
-  MODALIDADE_META,
+  MODALIDADE_LABEL,
   STATUS_ENVIO_META,
   etapaAntesDeAguardar,
-  fluxoEnvio,
+  FLUXO_ENVIO,
   formatarEndereco,
   linkRastreio,
   motivoAguardando,
@@ -12,6 +12,7 @@ import {
 } from "@/lib/envios-types";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
+import { EstrelasComponent } from "@/shared/estrelas/estrelas.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
@@ -26,6 +27,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
     IconeSolidoDirective,
     AssinaturaComponent,
     ComprovanteChipComponent,
+    EstrelasComponent,
   ],
   templateUrl: "./envio-card.component.html",
   styleUrl: "./envio-card.component.scss",
@@ -34,7 +36,7 @@ export class EnvioCardComponent {
   readonly envio = input.required<EnvioNacional>();
   /** GOM vê a joiner e o endereço completo com botão de copiar. */
   readonly visao = input<"gom" | "joiner">("joiner");
-  protected readonly MODALIDADE = MODALIDADE_META;
+  protected readonly MODALIDADE = MODALIDADE_LABEL;
   protected readonly STATUS = STATUS_ENVIO_META;
   protected readonly rotulo = rotuloEtapa;
   protected readonly linkRastreio = linkRastreio;
@@ -47,15 +49,14 @@ export class EnvioCardComponent {
     return e ? formatarEndereco(e) : "";
   });
 
-  /** Etapas lineares da modalidade; "aguardando" mostra a barra parada (em laranja) onde estava. */
-  protected readonly etapas = computed(() => fluxoEnvio(this.envio().modalidade));
+  /** Etapas em linha; "aguardando" mostra a barra parada (em laranja) onde estava. */
+  protected readonly etapas = computed(() => FLUXO_ENVIO);
   protected readonly aguardando = computed(() => this.envio().status === "AGUARDANDO");
   protected readonly motivo = computed(() => motivoAguardando(this.envio()));
   protected readonly passo = computed(() => {
     const e = this.envio();
     return this.etapas().indexOf(e.status === "AGUARDANDO" ? etapaAntesDeAguardar(e) : e.status);
   });
-  protected readonly estrelas = [1, 2, 3, 4, 5];
 
   protected readonly whatsapp = computed(() => {
     const tel = this.envio().joinerTelefone?.replace(/\D/g, "");

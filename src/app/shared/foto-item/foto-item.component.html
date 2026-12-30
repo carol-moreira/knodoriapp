@@ -1,0 +1,14 @@
+<button
+  type="button"
+  (click)="aberta.set(true)"
+  [attr.aria-label]="'ampliar a foto de ' + nome()"
+  class="block h-14 w-14 overflow-hidden rounded-xl border border-border/60 bg-muted transition hover:border-primary/40"
+>
+  <img [src]="src()" alt="" loading="lazy" class="h-full w-full object-cover" />
+</button>
+<app-image-lightbox
+  [open]="aberta()"
+  [images]="[src()]"
+  [initialIndex]="0"
+  (closed)="aberta.set(false)"
+/>

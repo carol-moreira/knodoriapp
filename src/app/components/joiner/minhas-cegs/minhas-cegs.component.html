@@ -1,9 +1,9 @@
 <div class="space-y-6">
   <!-- Header -->
-  <div>
+  <div data-tutorial="cegs">
     <h1 class="text-2xl font-bold tracking-tight">minhas CEGs</h1>
     <p class="mt-0.5 text-sm text-muted-foreground">
-      acompanhe as CEGs em que você tem itens e as novidades da GOM.
+      acompanhe as CEGs em que você tem itens e as novidades da comunidade.
     </p>
   </div>
 
@@ -27,8 +27,8 @@
             <svg appIconeSolido="layers" class="h-7 w-7"></svg>
           </div>
           <p class="max-w-xs text-sm text-muted-foreground">
-            você ainda não participa de nenhuma CEG. seus itens aparecem aqui quando a GOM confirma
-            um claim seu ou a compra de um pedido.
+            você ainda não participa de nenhuma CEG. seus itens aparecem aqui quando a equipe
+            confirma um claim seu ou a compra de um pedido.
           </p>
         </div>
       } @else {
@@ -40,7 +40,7 @@
                 <div class="min-w-0">
                   <h2 class="truncate text-base font-bold">{{ c.ceg.nome }}</h2>
                   <p class="text-xs text-muted-foreground">
-                    {{ c.ceg.loja }} · {{ c.ceg.qtdJoiners }} joiners · prazo
+                    {{ rotuloOrigem(c.ceg) }} · {{ c.ceg.qtdJoiners }} joiners · prazo
                     {{ fmtDate(c.ceg.prazo) }}
                   </p>
                 </div>
@@ -53,6 +53,9 @@
                   {{ CEG_STATUS_META[c.ceg.status].label }}
                 </span>
               </div>
+              @if (c.ceg.imagens; as imagens) {
+                <app-galeria-imagens [imagens]="imagens" [nome]="c.ceg.nome" />
+              }
               <div class="space-y-1">
                 <div class="flex items-center gap-1">
                   @for (s of steps; track s) {
@@ -124,7 +127,7 @@
                 @let feed = posts.daCeg(c.ceg.id);
                 @if (feed.length === 0) {
                   <p class="py-6 text-center text-xs text-muted-foreground">
-                    a GOM ainda não postou nada nesta CEG.
+                    ainda não há novidades nesta CEG.
                   </p>
                 } @else {
                   <ol class="max-h-96 space-y-3 overflow-y-auto no-scrollbar">

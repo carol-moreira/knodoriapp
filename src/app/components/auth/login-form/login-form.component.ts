@@ -1,7 +1,7 @@
 import { Component, computed, inject, output, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 
-import { isValidEmail } from "@/lib/auth";
+import { isValidEmail, pareceEmail } from "@/lib/auth";
 import { AuthService } from "@/services/auth.service";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
@@ -22,38 +22,43 @@ export class LoginFormComponent {
   protected readonly inputCls = inputCls;
   protected readonly val = inputValue;
 
-  protected readonly email = signal("");
+  /** E-mail ou @. */
+  protected readonly login = signal("");
   protected readonly password = signal("");
   protected readonly showPassword = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal("");
 
   // Erros de validação por campo
-  protected readonly touched = signal({ email: false, password: false });
-  protected readonly emailError = computed(() =>
-    this.touched().email && !isValidEmail(this.email()) ? "e-mail inválido." : "",
+  protected readonly touched = signal({ login: false, password: false });
+  private readonly loginValido = computed(() => {
+    const v = this.login().trim();
+    return pareceEmail(v) ? isValidEmail(v) : v.replace(/^@+/, "").length > 0;
+  });
+  protected readonly loginError = computed(() =>
+    this.touched().login && !this.loginValido() ? "informe seu e-mail ou o seu @." : "",
   );
   protected readonly passwordError = computed(() =>
     this.touched().password && this.password().length < 8 ? "mínimo de 8 caracteres." : "",
   );
 
   protected readonly canSubmit = computed(
-    () => isValidEmail(this.email()) && this.password().length >= 8 && !this.loading(),
+    () => this.loginValido() && this.password().length >= 8 && !this.loading(),
   );
 
-  protected touch(field: "email" | "password"): void {
+  protected touch(field: "login" | "password"): void {
     this.touched.update((t) => ({ ...t, [field]: true }));
   }
 
   protected async handleSubmit(e: Event): Promise<void> {
     e.preventDefault();
-    this.touched.set({ email: true, password: true });
+    this.touched.set({ login: true, password: true });
     if (!this.canSubmit()) return;
 
     this.loading.set(true);
     this.error.set("");
     try {
-      await this.auth.signInWithEmail(this.email(), this.password());
+      await this.auth.signInWithEmail(this.login().trim(), this.password());
       this.success.emit();
     } catch (err) {
       this.error.set(err instanceof Error ? err.message : "erro ao fazer login.");

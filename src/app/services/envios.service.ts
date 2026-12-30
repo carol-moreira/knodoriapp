@@ -4,14 +4,13 @@ import type {
   Endereco,
   EnvioNacional,
   ItemEnvio,
-  ModalidadeEnvio,
+  ItemPronto,
 } from "@/lib/envios-types";
 import { ApiService, erroDe } from "./api.service";
 
 export interface NovoEnvio {
   itens: ItemEnvio[];
-  modalidade: ModalidadeEnvio;
-  endereco?: Endereco;
+  endereco: Endereco;
   observacao?: string;
 }
 
@@ -52,12 +51,30 @@ export class EnviosService {
     ),
   );
 
-  /** O que espera a joiner (badge): frete para pagar e entrega para avaliar. */
+  /** O que espera a joiner (badge): frete para pagar e entrega ainda sem nenhum feedback. */
   readonly pendentesJoiner = computed(() =>
     this.todos().filter(
-      (e) => (e.status === "COTACAO_ENVIADA" && !e.comprovantes?.length) || e.status === "ENTREGUE",
+      (e) =>
+        (e.status === "COTACAO_ENVIADA" && !e.comprovantes?.length) ||
+        (e.status === "ENTREGUE" && e.itens.some((i) => i.esperaFeedback)),
     ),
   );
+
+  /** Itens entregues da joiner ainda sem feedback, com a comunidade de cada um. */
+  readonly esperandoFeedback = computed<ItemPronto[]>(() =>
+    this.recurso
+      .valor()
+      .envios.flatMap((e) =>
+        e.itens
+          .filter((i) => i.esperaFeedback)
+          .map((i) => ({ ...i, comunidadeId: e.comunidadeId })),
+      ),
+  );
+
+  /** O item dentro do envio dele, com a situação do feedback. */
+  itemEnviado(refId: string): ItemEnvio | undefined {
+    return this.envioDoItem(refId)?.itens.find((i) => i.refId === refId);
+  }
 
   /** Envio que contém o item — pedido Mercari ou item de claim. */
   envioDoItem(refId: string): EnvioNacional | undefined {
@@ -71,12 +88,11 @@ export class EnviosService {
 
   // ── Joiner ───────────────────────────────────────────────────────────────
 
-  solicitar({ itens, modalidade, endereco, observacao }: NovoEnvio): Promise<string | null> {
+  solicitar({ itens, endereco, observacao }: NovoEnvio): Promise<string | null> {
     return erroDe(
       this.api.post("/api/envios", {
         itens: itens.map(({ origem, refId }) => ({ origem, refId })),
-        modalidade,
-        endereco: modalidade === "RETIRADA" ? undefined : endereco,
+        endereco,
         observacao,
       }),
     );
@@ -87,19 +103,15 @@ export class EnviosService {
     return erroDe(this.api.enviarArquivo(`/api/comprovantes/ENVIO/${id}`, comprovante));
   }
 
-  darFeedback(id: string, nota: number, texto: string): Promise<string | null> {
-    return this.etapa(id, "feedback", { nota, texto });
-  }
-
   // ── GOM ──────────────────────────────────────────────────────────────────
 
   embalar(id: string): Promise<string | null> {
     return this.etapa(id, "embalar");
   }
 
-  /** Manda a cotação do frete (abre o prazo de pagamento). */
-  enviarCotacao(id: string, valor: number): Promise<string | null> {
-    return this.etapa(id, "cotacao", { valor });
+  /** As opções foram mandadas por fora (chat ou WhatsApp): abre o prazo de pagamento. */
+  opcoesEnviadas(id: string): Promise<string | null> {
+    return this.etapa(id, "opcoes-de-frete");
   }
 
   /** Confere o frete com o comprovante da joiner ou com `comprovante`, anexado agora pela GOM. */

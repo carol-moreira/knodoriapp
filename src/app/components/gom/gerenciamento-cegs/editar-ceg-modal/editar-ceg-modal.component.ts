@@ -4,20 +4,14 @@ import { CegsService } from "@/services/cegs.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
-import {
-  CEG_STATUS_META,
-  INPUT_CLS,
-  LOJAS,
-  MOEDAS,
-  type CegGOM,
-  type CegStatus,
-  type Moeda,
-} from "../cegs.model";
+import type { Origem, Pais } from "@/lib/origem";
+import { CEG_STATUS_META, INPUT_CLS, type CegGOM, type CegStatus } from "../cegs.model";
+import { OrigemCamposComponent } from "../origem-campos/origem-campos.component";
 
-/** GOM edita os dados gerais da CEG (nome, loja, moeda, prazo e status). */
+/** GOM edita os dados gerais da CEG (nome, origem, prazo e status). */
 @Component({
   selector: "app-editar-ceg-modal",
-  imports: [DialogComponent, IconeSolidoDirective],
+  imports: [DialogComponent, IconeSolidoDirective, OrigemCamposComponent],
   templateUrl: "./editar-ceg-modal.component.html",
   styleUrl: "./editar-ceg-modal.component.scss",
 })
@@ -28,27 +22,24 @@ export class EditarCegModalComponent {
 
   private readonly cegs = inject(CegsService);
   protected readonly INPUT_CLS = INPUT_CLS;
-  protected readonly moedas = MOEDAS;
   protected readonly STATUS_META = CEG_STATUS_META;
   protected readonly statusList = Object.keys(CEG_STATUS_META) as CegStatus[];
   protected readonly val = inputValue;
 
   protected readonly nome = signal("");
-  protected readonly loja = signal("");
-  protected readonly moeda = signal<Moeda>("JPY");
+  protected readonly origem = signal<Origem>("INTER");
+  protected readonly pais = signal<Pais | "">("");
   protected readonly prazo = signal("");
   protected readonly status = signal<CegStatus>("ABERTA");
 
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
 
-  /** Lojas sugeridas + a atual (caso seja uma loja fora da lista). */
-  protected readonly lojas = computed(() =>
-    LOJAS.includes(this.loja()) ? LOJAS : [this.loja(), ...LOJAS],
-  );
-
   protected readonly canSave = computed(
-    () => this.nome().trim().length > 0 && this.prazo().length > 0,
+    () =>
+      this.nome().trim().length > 0 &&
+      this.prazo().length > 0 &&
+      (this.origem() === "NACIONAL" || !!this.pais()),
   );
 
   constructor() {
@@ -56,8 +47,8 @@ export class EditarCegModalComponent {
       const ceg = this.ceg();
       if (this.open() && ceg) {
         this.nome.set(ceg.nome);
-        this.loja.set(ceg.loja);
-        this.moeda.set(ceg.moeda);
+        this.origem.set(ceg.origem);
+        this.pais.set(ceg.pais ?? "");
         this.prazo.set(ceg.prazo);
         this.status.set(ceg.status);
         this.erro.set("");
@@ -74,11 +65,15 @@ export class EditarCegModalComponent {
     if (!ceg || !this.canSave() || this.salvando()) return;
     const dados = {
       nome: this.nome().trim(),
-      loja: this.loja(),
-      moeda: this.moeda(),
       prazo: this.prazo(),
-      // O status da caixa mercari muda pelas ações da fila
-      ...(ceg.tipo === "CAIXA_MERCARI" ? {} : { status: this.status() }),
+      // Na caixa mercari a origem é fixa e o status muda pelas ações da fila
+      ...(ceg.tipo === "CAIXA_MERCARI"
+        ? {}
+        : {
+            status: this.status(),
+            origem: this.origem(),
+            pais: (this.origem() === "INTER" && this.pais()) || undefined,
+          }),
     };
     this.salvando.set(true);
     const erro = await erroDe(this.cegs.editar(ceg.id, dados));

@@ -1,6 +1,7 @@
-import { Component, inject, signal } from "@angular/core";
+import { Component, computed, inject, signal } from "@angular/core";
 import { AceiteCamposComponent } from "@/components/auth/aceite-campos/aceite-campos.component";
 import { VERSOES, type DocumentoAceite } from "@/lib/legal";
+import { AuthService } from "@/services/auth.service";
 import { erroDe } from "@/services/api.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -8,7 +9,7 @@ import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { inputValue } from "@/shared/dom";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
-/** Quem é GOM pede o cadastro da própria comunidade; a admin da plataforma aprova. */
+/** Pedido de cadastro de comunidade (a primeira ou mais uma); a admin da plataforma aprova. */
 @Component({
   selector: "app-cadastrar-comunidade",
   imports: [AceiteCamposComponent, IconeSolidoDirective],
@@ -17,9 +18,11 @@ import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directi
 })
 export class CadastrarComunidadeComponent {
   protected readonly comunidade = inject(ComunidadeService);
+  private readonly auth = inject(AuthService);
   private readonly avisos = inject(AvisosService);
   private readonly confirm = inject(ConfirmService);
   protected readonly val = inputValue;
+  protected readonly ehGom = computed(() => this.auth.user()?.role === "GOM");
   protected readonly pedido = this.comunidade.recursoCadastro.valor;
 
   protected readonly aberto = signal(false);

@@ -12,8 +12,8 @@ export const ROLE_META: Record<UserRole, { label: string; badge: string }> = {
 };
 
 export const STATUS_META: Record<UserStatus, { label: string; badge: string }> = {
-  ATIVO: { label: "ativo", badge: "bg-lime-50 text-lime-700 ring-1 ring-lime-200" },
-  SUSPENSO: { label: "suspenso", badge: "bg-red-50 text-red-700 ring-1 ring-red-200" },
+  ATIVO: { label: "ativa", badge: "bg-lime-50 text-lime-700 ring-1 ring-lime-200" },
+  SUSPENSO: { label: "suspensa", badge: "bg-red-50 text-red-700 ring-1 ring-red-200" },
 };
 
 export const ROLE_OPTIONS: UserRole[] = ["JOINER", "GOM", "ADMIN"];

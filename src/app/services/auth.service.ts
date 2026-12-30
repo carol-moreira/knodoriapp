@@ -1,7 +1,13 @@
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { firstValueFrom } from "rxjs";
-import type { AuthStatus, AuthUser, OnboardingData } from "@/lib/auth";
+import {
+  contextoDe,
+  type AuthStatus,
+  type AuthUser,
+  type ContaConectada,
+  type OnboardingData,
+} from "@/lib/auth";
 import { VERSOES, type SituacaoExclusao } from "@/lib/legal";
 
 /** Resposta das rotas /api/auth/* que devolvem a conta. */
@@ -26,6 +32,20 @@ export function mensagemDeErro(err: unknown, padrao: string): string {
 }
 
 /**
+ * Carrega o app de novo, já com a sessão nova ("/" decide a primeira tela). Nunca resolve: a página
+ * vai sair, e quem esperava não deve navegar nem mexer na tela antiga.
+ */
+function recomecar(destino = "/"): Promise<never> {
+  window.location.assign(destino);
+  return new Promise(() => undefined);
+}
+
+// O "voltar" do navegador pode trazer de volta uma tela guardada de outra conta: recarrega
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) window.location.reload();
+});
+
+/**
  * Estado global da sessão. A sessão é um cookie HttpOnly emitido pelo Worker
  * (server/auth): o navegador nunca vê o token, e ele vai sozinho em toda chamada a /api.
  */
@@ -45,6 +65,12 @@ export class AuthService {
 
   /** Id da conta com o cadastro completo (a API só libera dados para ela); null nos outros casos. */
   readonly contaId = computed(() => (this._needsOnboarding() ? null : (this._user()?.id ?? null)));
+
+  /** Conta + comunidade ativa: quando muda, os dados da tela são de outro lugar e recarregam. */
+  readonly contexto = computed(() => {
+    const user = this._user();
+    return user && this.contaId() ? contextoDe(user) : null;
+  });
 
   /** Resolve quando a sessão inicial foi lida (o status saiu de "loading"). */
   readonly pronta: Promise<void> = this.restaurarSessao();
@@ -67,8 +93,65 @@ export class AuthService {
     }
   }
 
-  async signInWithEmail(email: string, password: string): Promise<void> {
-    await this.autenticar("/api/auth/login", { email, password }, "não foi possível entrar.");
+  /**
+   * A API recusou a sessão desta aba (401) ou avisou que ela é de outra conta ou comunidade (412).
+   * Relê a sessão: se mudou de dono, recomeça o app; se não há mais nenhuma, vai para o login.
+   */
+  conferirSessao(): Promise<void> {
+    this.conferindo ??= (async () => {
+      const antes = this._user();
+      try {
+        const r = await firstValueFrom(this.http.get<SessaoResposta>("/api/auth/me"));
+        const mudou =
+          antes?.id !== r.user.id ||
+          (!!antes.comunidadeId && antes.comunidadeId !== r.user.comunidadeId);
+        if (antes && mudou) await recomecar();
+        this.aplicar(r);
+      } catch (err) {
+        // Sem rede ou com o servidor fora, a sessão continua: a próxima chamada confere de novo
+        if (err instanceof HttpErrorResponse && err.status === 401) this.limpar();
+      } finally {
+        this.conferindo = undefined;
+      }
+    })();
+    return this.conferindo;
+  }
+  private conferindo?: Promise<void>;
+
+  /** `login`: e-mail ou @. */
+  async signInWithEmail(login: string, password: string): Promise<void> {
+    await this.autenticar(
+      "/api/auth/login",
+      { email: login, password },
+      "não foi possível entrar.",
+    );
+  }
+
+  // ── Contas conectadas neste aparelho e comunidades da conta ──
+  // Trocar recomeça o app do zero: nada da conta ou da comunidade anterior sobra na memória.
+
+  async contas(): Promise<ContaConectada[]> {
+    try {
+      return await firstValueFrom(this.http.get<ContaConectada[]>("/api/auth/contas"));
+    } catch (err) {
+      throw new Error(mensagemDeErro(err, "não deu para carregar as contas."));
+    }
+  }
+
+  async trocarConta(id: string, destino?: string): Promise<void> {
+    await this.enviar("/api/auth/contas/trocar", { id });
+    await recomecar(destino);
+  }
+
+  async trocarComunidade(id: string, destino?: string): Promise<void> {
+    await this.enviar("/api/auth/comunidade", { id });
+    await recomecar(destino);
+  }
+
+  /** Sai de todas as contas conectadas neste aparelho. */
+  async sairDeTodas(): Promise<void> {
+    await this.enviar("/api/auth/logout/todas", {});
+    await recomecar("/login?etapa=entrar");
   }
 
   /** Cria a conta como JOINER; o servidor já abre a sessão e pede o onboarding. */
@@ -147,10 +230,10 @@ export class AuthService {
     }
   }
 
-  /** Exclui a própria conta; a sessão termina no servidor e aqui. */
+  /** Exclui a própria conta. O app recomeça na próxima conta conectada ou no login. */
   async excluirConta(senha: string): Promise<void> {
     await this.enviar("/api/auth/excluir", { senha });
-    this.limpar();
+    await recomecar();
   }
 
   /** Pede o link de recuperação. A resposta é a mesma para e-mail sem conta. */
@@ -188,23 +271,26 @@ export class AuthService {
     this._user.update((prev) => (prev ? { ...prev, ...data } : null));
   }
 
+  /** Sai só da conta em uso. Com outra conectada no aparelho, o app recomeça nela. */
   async signOut(): Promise<void> {
     try {
-      await firstValueFrom(this.http.post("/api/auth/logout", {}));
+      const r = await firstValueFrom(
+        this.http.post<{ outraConta: boolean }>("/api/auth/logout", {}),
+      );
+      if (r.outraConta) await recomecar();
     } catch {
       // Mesmo sem resposta, a sessão local é encerrada
     }
     this.limpar();
   }
 
-  /** Chamado pelo interceptor quando a API responde 401 (sessão vencida ou revogada). */
-  sessaoExpirou(): void {
-    if (this._user()) this.limpar();
-  }
-
   private async autenticar(url: string, corpo: unknown, padrao: string): Promise<void> {
     try {
-      this.aplicar(await firstValueFrom(this.http.post<SessaoResposta>(url, corpo)));
+      const antes = this._user();
+      const r = await firstValueFrom(this.http.post<SessaoResposta>(url, corpo));
+      // Adicionou uma conta com outra aberta
+      if (antes && antes.id !== r.user.id) await recomecar();
+      this.aplicar(r);
     } catch (err) {
       throw new Error(mensagemDeErro(err, padrao));
     }

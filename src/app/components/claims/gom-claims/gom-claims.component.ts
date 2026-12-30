@@ -100,11 +100,6 @@ export class GomClaimsComponent {
   /** Claim com a decisão a caminho (evita o clique duplo). */
   protected readonly decidindoId = signal<string | null>(null);
 
-  protected readonly enviar = async (texto: string): Promise<boolean> => {
-    const ceg = this.selecionada();
-    return !!ceg && this.avisos.tentar(this.claims.enviar(ceg.id, texto));
-  };
-
   protected abrirRejeicao(id: string): void {
     this.rejeitandoId.set(id);
     this.motivo.set("");
@@ -115,7 +110,7 @@ export class GomClaimsComponent {
     this.decidindoId.set(id);
     await this.avisos.tentar(this.claims.confirmar(id), {
       titulo: "claim confirmado",
-      mensagem: "a joiner já foi avisada.",
+      mensagem: "o aviso já foi enviado.",
       icone: "five-five",
     });
     this.decidindoId.set(null);

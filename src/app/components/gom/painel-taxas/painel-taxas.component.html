@@ -35,7 +35,8 @@
       <div>
         <h3 class="text-sm font-semibold">markup por tipo de item</h3>
         <p class="text-xs text-muted-foreground mt-0.5">
-          valor em BRL adicionado por unidade (oculto das joiners).
+          valor em BRL adicionado por unidade ou, nos tipos que formam set, uma vez por set. joiners
+          não veem estes valores.
         </p>
       </div>
       <div class="grid gap-3 sm:grid-cols-2">
@@ -49,7 +50,13 @@
             ></svg>
             <div class="min-w-0 flex-1">
               <p class="text-xs font-semibold truncate">{{ ITEM_META[key].label }}</p>
-              <p class="text-[10px] text-muted-foreground">por unidade</p>
+              <p class="text-[10px] text-muted-foreground">
+                @if (taxas.valor().minimoParaSet[key]; as minimo) {
+                  1 pc ou set ({{ minimo }}+ pcs)
+                } @else {
+                  por unidade
+                }
+              </p>
             </div>
             <div class="flex items-center gap-1 shrink-0">
               <span class="text-xs text-muted-foreground">r$</span>

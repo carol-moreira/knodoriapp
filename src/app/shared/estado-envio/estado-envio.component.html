@@ -1,0 +1,30 @@
+@if (envio().estado === "enviando") {
+  <p class="mt-1 flex items-center justify-end gap-1 text-[10px] opacity-70">
+    <svg appIconeSolido="ring-one" class="h-3 w-3 animate-spin"></svg>
+    enviando
+  </p>
+} @else {
+  <div role="alert" class="mt-1.5 space-y-1.5 rounded-xl bg-card p-2 text-card-foreground">
+    <p class="flex items-start gap-1 text-[11px] font-medium text-destructive">
+      <svg appIconeSolido="caution" class="mt-0.5 h-3 w-3 shrink-0"></svg>
+      <span>não foi enviada{{ envio().erro ? ": " + envio().erro : "." }}</span>
+    </p>
+    <div class="flex gap-1.5">
+      <button
+        type="button"
+        (click)="reenviar.emit()"
+        class="h-8 flex-1 rounded-lg bg-primary px-3 text-[11px] font-semibold whitespace-nowrap text-primary-foreground transition hover:opacity-90"
+      >
+        tentar de novo
+      </button>
+      <button
+        type="button"
+        (click)="excluir()"
+        aria-label="excluir a mensagem não enviada"
+        class="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition hover:text-destructive"
+      >
+        <svg appIconeSolido="delete" class="h-3.5 w-3.5"></svg>
+      </button>
+    </div>
+  </div>
+}

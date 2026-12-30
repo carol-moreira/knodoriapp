@@ -1,12 +1,15 @@
 import { Component, computed, inject, input, output, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import type { ItemEnvio } from "@/lib/envios-types";
 import { COMPROVANTE_ENVIADO } from "@/lib/sucesso";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
+import type { SolicitacaoRepasse } from "@/lib/repasse-types";
 import { RepassesService } from "@/services/repasses.service";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
+import { EstrelasComponent } from "@/shared/estrelas/estrelas.component";
 import { ImageLightboxComponent } from "../image-lightbox/image-lightbox.component";
 import {
   BAR_COLOR,
@@ -18,6 +21,7 @@ import {
   brl,
   fmtDate,
   itensComQuantidade,
+  resumoItens,
   type PedidoJoiner,
 } from "../minhas-compras.model";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
@@ -30,6 +34,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
     ImageLightboxComponent,
     RouterLink,
     ComprovanteChipComponent,
+    EstrelasComponent,
   ],
   templateUrl: "./pedido-card.component.html",
   styleUrl: "./pedido-card.component.scss",
@@ -38,8 +43,11 @@ export class PedidoCardComponent {
   readonly pedido = input.required<PedidoJoiner>();
   /** Etapa do envio nacional em que o pedido está (null = ainda não pedido). */
   readonly envioEtapa = input<string | null>(null);
+  /** O item no envio nacional, com a situação do feedback. */
+  readonly itemEnviado = input<ItemEnvio>();
   readonly solicitarRepasse = output<void>();
   readonly solicitarEnvio = output<void>();
+  readonly darFeedback = output<void>();
   protected readonly steps = STEPS;
   protected readonly ITEM_LABELS = ITEM_LABELS;
   protected readonly STATUS_BADGE = STATUS_BADGE;
@@ -57,7 +65,7 @@ export class PedidoCardComponent {
     const p = this.pedido();
     const r = await this.comprovantes.pedir({
       titulo: "pagar pedido mercari",
-      mensagem: `${this.resumoItens()} — faça o pix para a GOM e anexe o comprovante.`,
+      mensagem: `${this.resumoItens()} — faça o pix para a comunidade e anexe o comprovante.`,
       valor: p.valorBrl,
     });
     if (r?.arquivo)
@@ -69,7 +77,7 @@ export class PedidoCardComponent {
     const p = this.pedido();
     const r = await this.comprovantes.pedir({
       titulo: `frete + taxas da ${p.cegNome}`,
-      mensagem: "faça o pix para a GOM e anexe o comprovante — ela confere e confirma.",
+      mensagem: "faça o pix para a comunidade e anexe o comprovante — a equipe confere e confirma.",
       valor: p.cobrancaCaixa,
     });
     if (r?.arquivo) {
@@ -81,8 +89,21 @@ export class PedidoCardComponent {
   }
   /** Repasse aguardando confirmação da GOM para este pedido. */
   protected readonly repassePendente = computed(
-    () => this.repasses.pendentePorPedido().get(this.pedido().id) ?? null,
+    () => this.repasses.pendentePorItem().get(this.pedido().id) ?? null,
   );
+
+  /** Pago, com a compra confirmada, fora de um envio e sem outro repasse em análise. */
+  protected readonly podeRepassar = computed(
+    () =>
+      this.pedido().pagamentoConfirmado &&
+      !!this.pedido().cegId &&
+      !this.envioEtapa() &&
+      !this.repassePendente(),
+  );
+
+  protected cancelarRepasse(r: SolicitacaoRepasse): void {
+    void this.repasses.cancelar(r);
+  }
 
   protected readonly detalhesOpen = signal(false);
   protected readonly lightboxIndex = signal<number | null>(null);
@@ -93,11 +114,7 @@ export class PedidoCardComponent {
   protected readonly imagens = computed(() => this.pedido().imagens ?? []);
   protected readonly hasImages = computed(() => this.imagens().length > 0);
   protected readonly itens = computed(() => itensComQuantidade(this.pedido().itens));
-  protected readonly resumoItens = computed(() =>
-    this.itens()
-      .map(([key, q]) => `${q}× ${ITEM_LABELS[key] ?? key}`)
-      .join(" · "),
-  );
+  protected readonly resumoItens = computed(() => resumoItens(this.pedido().itens));
 
   protected cardClass(): string {
     return `cozy-card overflow-hidden ${this.pedido().status === "AGUARDANDO_PAGAMENTO" ? "border-blue-200/60" : ""}`;

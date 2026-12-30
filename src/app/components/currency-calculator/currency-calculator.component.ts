@@ -84,6 +84,8 @@ export class CurrencyCalculatorComponent {
         (o) => o.formaPagamento === this.formaPagamento() && o.parcelas === this.parcelas(),
       ) ?? null,
   );
+  /** Tipos que o servidor cobrou como um set só. */
+  protected readonly sets = computed<string[]>(() => this.resultado()?.sets ?? []);
   protected readonly simulado = computed(() => !!this.opcao());
 
   constructor() {

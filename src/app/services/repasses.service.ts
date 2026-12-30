@@ -1,18 +1,24 @@
 import { Injectable, computed, inject } from "@angular/core";
+import type { OrigemItem } from "@/lib/envios-types";
 import type { JoinerCadastro, SolicitacaoRepasse } from "@/lib/repasse-types";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { ApiService, ErroApi } from "./api.service";
 
 export interface NovaSolicitacaoRepasse {
-  pedidoId: string;
+  origem: OrigemItem;
+  refId: string;
   destinatarioId: string;
   observacao?: string;
   comprovante: File;
 }
 
-/** Repasses de claim (joiner → joiner). GOM: os da comunidade; joiner: os que ela pediu. */
+/** Repasses de item pago (joiner → joiner). GOM: os da comunidade; joiner: os que ela pediu. */
 @Injectable({ providedIn: "root" })
 export class RepassesService {
   private readonly api = inject(ApiService);
+  private readonly avisos = inject(AvisosService);
+  private readonly confirm = inject(ConfirmService);
 
   readonly recurso = this.api.recurso<SolicitacaoRepasse[]>("/api/repasses", [], {
     roles: ["GOM", "JOINER"],
@@ -21,13 +27,13 @@ export class RepassesService {
 
   readonly pendentes = computed(() => this.solicitacoes().filter((s) => s.status === "PENDENTE"));
 
-  /** pedidoId → repasse pendente (bloqueia nova solicitação para o mesmo item). */
-  readonly pendentePorPedido = computed(
+  /** Pedido mercari ou item de CEG → repasse pendente (bloqueia outro para o mesmo item). */
+  readonly pendentePorItem = computed(
     () =>
       new Map(
         this.pendentes()
-          .filter((s) => s.pedidoId)
-          .map((s) => [s.pedidoId as string, s]),
+          .filter((s) => s.refId)
+          .map((s) => [s.refId as string, s]),
       ),
   );
 
@@ -49,7 +55,8 @@ export class RepassesService {
 
   async solicitar(nova: NovaSolicitacaoRepasse): Promise<void> {
     await this.api.enviarArquivo("/api/repasses", nova.comprovante, {
-      pedidoId: nova.pedidoId,
+      origem: nova.origem,
+      refId: nova.refId,
       destinatarioId: nova.destinatarioId,
       observacao: nova.observacao ?? "",
     });
@@ -58,5 +65,29 @@ export class RepassesService {
   /** GOM confirma: o item passa para a destinatária. */
   confirmar(id: string): Promise<void> {
     return this.api.post(`/api/repasses/${id}/confirmar`);
+  }
+
+  /** GOM recusa, com motivo: o item continua com quem pediu. */
+  recusar(id: string, motivo: string): Promise<void> {
+    return this.api.post(`/api/repasses/${id}/recusar`, { motivo });
+  }
+
+  /** Quem pediu desiste. Pergunta antes; devolve false se a pessoa voltou atrás ou se falhou. */
+  async cancelar(r: SolicitacaoRepasse): Promise<boolean> {
+    const ok = await this.confirm.confirmar({
+      titulo: "cancelar este repasse?",
+      mensagem: `${r.itemDescricao} continua com você. se já recebeu o pix de ${r.destinatario.username}, combinem a devolução entre vocês.`,
+      confirmar: "cancelar repasse",
+      icone: "forbid",
+      cancelar: "voltar",
+    });
+    return (
+      ok &&
+      this.avisos.tentar(this.api.post(`/api/repasses/${r.id}/cancelar`), {
+        titulo: "repasse cancelado",
+        mensagem: "o item continua com você.",
+        icone: "transfer",
+      })
+    );
   }
 }

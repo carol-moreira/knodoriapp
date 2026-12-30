@@ -2,8 +2,8 @@
   <!-- ── Resumo ────────────────────────────────────────────────────────── -->
   <section class="grid grid-cols-2 gap-2 sm:grid-cols-4">
     <div class="rounded-2xl border border-border/60 bg-card p-3">
-      <p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">loja</p>
-      <p class="mt-0.5 text-sm font-semibold">{{ ceg().loja }} · {{ ceg().moeda }}</p>
+      <p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">origem</p>
+      <p class="mt-0.5 text-sm font-semibold">{{ rotuloOrigem(ceg()) }}</p>
     </div>
     <div class="rounded-2xl border border-border/60 bg-card p-3">
       <p class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">prazo</p>
@@ -31,6 +31,43 @@
       CEG <app-assinatura [por]="por" acao="alterada por" />
     </p>
   }
+
+  <!-- ── Imagens ───────────────────────────────────────────────────────── -->
+  <section class="space-y-2">
+    <div class="flex items-center justify-between gap-2">
+      <h4 class="flex items-center gap-1.5 text-xs font-semibold">
+        <svg appIconeSolido="add-pic" class="h-3.5 w-3.5 text-primary"></svg>
+        imagens da CEG ({{ ceg().imagens?.length ?? 0 }})
+      </h4>
+      @if ((ceg().imagens?.length ?? 0) < MAX_IMAGENS) {
+        <label
+          class="cursor-pointer text-[11px] font-medium text-primary hover:underline has-focus-visible:ring-2 has-focus-visible:ring-primary"
+        >
+          {{ enviandoImagens() ? "enviando…" : "incluir imagens" }}
+          <input
+            type="file"
+            multiple
+            class="sr-only"
+            [accept]="ACEITA_IMAGEM"
+            [disabled]="enviandoImagens()"
+            (change)="incluirImagens($event)"
+          />
+        </label>
+      }
+    </div>
+    @if (ceg().imagens; as imagens) {
+      <app-galeria-imagens
+        [imagens]="imagens"
+        [nome]="ceg().nome"
+        [editavel]="true"
+        (excluir)="excluirImagem($event)"
+      />
+    } @else {
+      <p class="text-[11px] text-muted-foreground">
+        opcionais. valem para a CEG inteira e toda a comunidade vê.
+      </p>
+    }
+  </section>
 
   <div class="grid gap-5 lg:grid-cols-2">
     <!-- ── Pagamentos ──────────────────────────────────────────────────── -->
@@ -351,7 +388,7 @@
         <p class="text-[11px] font-medium text-destructive">{{ agendaErro() }}</p>
       } @else if (agendaSalva()) {
         <p class="text-[11px] text-muted-foreground">
-          agenda salva — as joiners recebem o aviso prévio e o aviso de abertura.
+          agenda salva — joiners recebem o aviso prévio e o aviso de abertura.
         </p>
       }
       @if (agenda()?.por; as por) {
@@ -389,6 +426,14 @@
         </button>
         <button
           type="button"
+          (click)="colarOpen.set(true)"
+          class="flex items-center gap-1.5 rounded-pill border border-border bg-card px-3 py-1.5 text-xs font-medium transition hover:bg-muted"
+        >
+          <svg appIconeSolido="file-text" class="h-3.5 w-3.5"></svg>
+          colar lista
+        </button>
+        <button
+          type="button"
           (click)="atrelarOpen.set(true)"
           [disabled]="!aceitaDoBanco()"
           [title]="
@@ -418,10 +463,35 @@
           nenhum item cadastrado — adicione os itens antes de abrir os claims.
         </p>
       } @else {
+        @if (porConferir() > 0) {
+          <button
+            type="button"
+            [attr.aria-pressed]="soConferir()"
+            (click)="alternarConferir()"
+            class="flex w-full items-center gap-2 rounded-2xl border border-sky-300 bg-sky-50 px-3 py-2 text-left text-xs font-semibold text-sky-800 transition hover:opacity-90 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-200"
+          >
+            <svg appIconeSolido="bill" class="h-3.5 w-3.5 shrink-0"></svg>
+            <span class="flex-1">
+              {{ porConferir() }}
+              {{ porConferir() === 1 ? "comprovante" : "comprovantes" }} para conferir
+            </span>
+            <span class="font-medium underline underline-offset-2">
+              {{ soConferir() ? "mostrar todos" : "mostrar só esses" }}
+            </span>
+          </button>
+        }
+
         <!-- Celular: cards -->
         <ul class="space-y-2 sm:hidden">
-          @for (l of linhas(); track l.item.id) {
-            <li class="rounded-2xl border border-border/60 bg-card p-3 text-xs">
+          @for (l of linhasVisiveis(); track l.item.id) {
+            <li
+              [class]="
+                'rounded-2xl border p-3 text-xs ' +
+                (l.aguardando
+                  ? 'border-sky-300 bg-sky-50/70 dark:border-sky-500/40 dark:bg-sky-500/10'
+                  : 'border-border/60 bg-card')
+              "
+            >
               <div class="flex items-start gap-2">
                 <span class="font-bold">#{{ l.item.codigo }}</span>
                 <div class="min-w-0 flex-1">
@@ -491,7 +561,7 @@
               </div>
 
               @if (l.dono?.joinerTelefone || l.item.pagamento) {
-                <div class="mt-2 flex items-center gap-2">
+                <div class="mt-2 flex flex-wrap items-center gap-2">
                   @if (l.dono?.joinerTelefone; as tel) {
                     <a
                       [href]="whatsapp(tel)"
@@ -519,8 +589,13 @@
                       </option>
                       <option value="PAGO" [selected]="l.item.pagamento === 'PAGO'">pago</option>
                     </select>
-                    @if (l.item.comprovantes?.at(-1); as c) {
-                      <app-comprovante-chip [comprovante]="c" [compacto]="true" />
+                    @if (l.item.comprovantes; as cs) {
+                      <app-ver-comprovantes
+                        [comprovantes]="cs"
+                        [titulo]="tituloPagamento(l.item)"
+                        [aguardando]="l.aguardando"
+                        (marcarPago)="confirmarPago(l.item)"
+                      />
                     }
                   }
                 </div>
@@ -546,8 +621,8 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-border/60">
-              @for (l of linhas(); track l.item.id) {
-                <tr>
+              @for (l of linhasVisiveis(); track l.item.id) {
+                <tr [class]="l.aguardando ? 'bg-sky-50/70 dark:bg-sky-500/10' : ''">
                   <td class="px-3 py-2.5 font-bold">#{{ l.item.codigo }}</td>
                   <td class="px-3 py-2.5">
                     <p>{{ l.item.nome }}</p>
@@ -589,7 +664,7 @@
                       <button
                         type="button"
                         (click)="joinerModal.set({ joinerId: d.joinerId })"
-                        title="ver claims desta joiner"
+                        title="ver claims desta pessoa"
                         class="text-left hover:underline"
                       >
                         <span class="block font-semibold">{{ d.joinerNome }}</span>
@@ -643,8 +718,15 @@
                         </option>
                         <option value="PAGO" [selected]="l.item.pagamento === 'PAGO'">pago</option>
                       </select>
-                      @if (l.item.comprovantes?.at(-1); as c) {
-                        <app-comprovante-chip class="mt-1" [comprovante]="c" [compacto]="true" />
+                      @if (l.item.comprovantes; as cs) {
+                        <div class="mt-1.5">
+                          <app-ver-comprovantes
+                            [comprovantes]="cs"
+                            [titulo]="tituloPagamento(l.item)"
+                            [aguardando]="l.aguardando"
+                            (marcarPago)="confirmarPago(l.item)"
+                          />
+                        </div>
                       }
                     } @else {
                       <span class="text-muted-foreground/60">—</span>
@@ -664,11 +746,11 @@
                         type="button"
                         (click)="removerItem(l.item)"
                         [disabled]="l.item.status !== 'DISPONIVEL'"
-                        [attr.aria-label]="'remover item ' + l.item.codigo"
+                        [attr.aria-label]="'tirar da CEG o item ' + l.item.codigo"
                         [title]="
                           l.item.status !== 'DISPONIVEL'
-                            ? 'itens com claim não podem ser removidos'
-                            : ''
+                            ? 'itens com claim não saem da CEG'
+                            : 'tirar da CEG'
                         "
                         class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted hover:text-destructive disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
                       >
@@ -689,6 +771,12 @@
 @if (itemModal(); as m) {
   <app-item-modal [open]="true" [cegId]="ceg().id" [itemId]="m.id" (closed)="itemModal.set(null)" />
 }
+<app-colar-lista-modal
+  [open]="colarOpen()"
+  [existentes]="codigos()"
+  [incluir]="incluirColados"
+  (closed)="colarOpen.set(false)"
+/>
 @if (atrelarOpen()) {
   <app-atrelar-itens-modal [open]="true" [cegId]="ceg().id" (closed)="atrelarOpen.set(false)" />
 }

@@ -47,12 +47,16 @@ const vapidDe = (env: WorkerEnv): Vapid | null =>
       }
     : null;
 
+/** `conta`: o @ de quem recebe, quando o mesmo aparelho recebe avisos de mais de uma conta. */
+type Aparelho = Inscricao & { id: string; user_id: string; conta: string | null };
+
 interface Pendente {
   id: string;
   user_id: string;
   title: string;
   message: string;
   link_url: string | null;
+  comunidade_id: string | null;
 }
 
 /** Envia um lote; devolve true se talvez ainda haja mais. */
@@ -71,7 +75,7 @@ async function lote(db: D1Database, vapid: Vapid): Promise<boolean> {
     .prepare(
       `UPDATE notifications SET push_em = ?1 WHERE push_em IS NULL AND id IN
          (SELECT id FROM notifications WHERE push_em IS NULL ORDER BY created_at LIMIT ${LOTE})
-       RETURNING id, user_id, title, message, link_url`,
+       RETURNING id, user_id, title, message, link_url, comunidade_id`,
     )
     .bind(agora)
     .all<Pendente>();
@@ -79,13 +83,17 @@ async function lote(db: D1Database, vapid: Vapid): Promise<boolean> {
 
   const { results: aparelhos } = await db
     .prepare(
-      `SELECT p.id, p.user_id, p.endpoint, p.p256dh, p.auth FROM push_subscriptions p
+      `SELECT p.id, p.user_id, p.endpoint, p.p256dh, p.auth,
+              CASE WHEN EXISTS (SELECT 1 FROM push_subscriptions o
+                    WHERE o.endpoint = p.endpoint AND o.user_id <> p.user_id)
+                THEN u.username END AS conta
+         FROM push_subscriptions p
          JOIN sessoes s ON s.id = p.sessao_id AND s.expira_em > ?1
          JOIN users u ON u.id = p.user_id AND u.status = 'ATIVO'
         WHERE p.user_id IN (SELECT value FROM json_each(?2))`,
     )
     .bind(agora, JSON.stringify([...new Set(results.map((r) => r.user_id))]))
-    .all<Inscricao & { id: string; user_id: string }>();
+    .all<Aparelho>();
 
   const mortos: string[] = [];
   await Promise.all(
@@ -118,8 +126,8 @@ const cortar = (s: string, n: number) =>
 
 export async function enviarUm(
   vapid: Vapid,
-  a: Inscricao,
-  n: Omit<Pendente, "user_id">,
+  a: Inscricao & { conta?: string | null },
+  n: Pendente,
 ): Promise<number> {
   if (!endpointPermitido(a.endpoint)) return 410;
   const r = await fetch(a.endpoint, {
@@ -136,8 +144,13 @@ export async function enviarUm(
       JSON.stringify({
         id: n.id,
         titulo: cortar(n.title, 120),
-        mensagem: cortar(n.message, 300),
-        link: n.link_url ?? "/inicio",
+        mensagem: (a.conta ? `${a.conta} · ` : "") + cortar(n.message, 300),
+        // O aviso pode ser de outra conta ou comunidade: /abrir troca antes de mostrar a tela
+        link: `/abrir?${new URLSearchParams({
+          conta: n.user_id,
+          ...(n.comunidade_id ? { comunidade: n.comunidade_id } : {}),
+          link: n.link_url ?? "/inicio",
+        })}`,
       }),
     ),
     redirect: "manual",
@@ -168,7 +181,7 @@ const InscricaoSchema = z.object({
   auth: b64url(16),
 });
 
-/** Liga o aparelho à sessão atual. O mesmo aparelho em outra conta muda de dona. */
+/** Liga o aparelho à sessão atual. Cada conta conectada nele tem a própria inscrição. */
 async function inscrever({ db, user, sessao, request }: Ctx) {
   const d = await corpo(request, InscricaoSchema);
   const { meta } = await db
@@ -177,7 +190,7 @@ async function inscrever({ db, user, sessao, request }: Ctx) {
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
         WHERE (SELECT COUNT(*) FROM push_subscriptions WHERE user_id = ?2 AND endpoint <> ?4)
               < ${MAX_APARELHOS}
-       ON CONFLICT (endpoint) DO UPDATE SET user_id = ?2, sessao_id = ?3, p256dh = ?5, auth = ?6`,
+       ON CONFLICT (endpoint, user_id) DO UPDATE SET sessao_id = ?3, p256dh = ?5, auth = ?6`,
     )
     .bind(
       novoId("psh"),

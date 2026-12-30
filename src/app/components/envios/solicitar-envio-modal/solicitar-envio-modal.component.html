@@ -42,109 +42,88 @@
       }
     </ul>
 
-    <div class="space-y-1.5">
-      <p class="text-xs font-semibold">como você quer receber?</p>
-      <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="modalidade">
-        @for (m of modalidades; track m) {
-          <button
-            type="button"
-            role="radio"
-            [attr.aria-checked]="modalidade() === m"
-            (click)="modalidade.set(m)"
-            [class]="modalidadeClass(m)"
-          >
-            <span class="text-xs font-semibold">{{ MODALIDADE[m].label }}</span>
-            <span class="mt-0.5 text-[10px] leading-tight">{{ MODALIDADE[m].descricao }}</span>
-          </button>
-        }
-      </div>
-      @if (modalidade() !== "RETIRADA") {
-        <p class="text-[11px] text-muted-foreground">
-          a GOM calcula o frete e te avisa o valor antes de postar.
-        </p>
-      }
-    </div>
+    <p class="text-[11px] text-muted-foreground">
+      depois de embalar, a equipe manda as opções de frete no chat ou no WhatsApp, e você escolhe.
+    </p>
 
-    @if (modalidade() !== "RETIRADA") {
-      <div class="space-y-3">
-        <p class="flex items-center gap-1.5 text-xs font-semibold">
-          <svg appIconeSolido="local-two" class="h-3.5 w-3.5 text-primary"></svg>
-          endereço de entrega
-        </p>
-        <div class="grid grid-cols-2 gap-3">
-          <label class="block space-y-1.5">
-            <span class="text-[11px] font-medium text-muted-foreground">CEP</span>
-            <input
-              inputmode="numeric"
-              autocomplete="postal-code"
-              [value]="end().cep"
-              (input)="onCepInput($event)"
-              placeholder="00000000"
-              maxlength="9"
-              [class]="INPUT_CLS"
-            />
-          </label>
-          <label class="block space-y-1.5">
-            <span class="text-[11px] font-medium text-muted-foreground">estado</span>
-            <select (change)="field('estado', $event)" [class]="INPUT_CLS">
-              @for (uf of estados; track uf) {
-                <option [selected]="uf === end().estado">{{ uf }}</option>
-              }
-            </select>
-          </label>
-        </div>
+    <div class="space-y-3">
+      <p class="flex items-center gap-1.5 text-xs font-semibold">
+        <svg appIconeSolido="local-two" class="h-3.5 w-3.5 text-primary"></svg>
+        endereço de entrega
+      </p>
+      <div class="grid grid-cols-2 gap-3">
         <label class="block space-y-1.5">
-          <span class="text-[11px] font-medium text-muted-foreground">cidade</span>
+          <span class="text-[11px] font-medium text-muted-foreground">CEP</span>
           <input
-            autocomplete="address-level2"
-            [value]="end().cidade"
-            (input)="field('cidade', $event)"
-            placeholder="são paulo"
+            inputmode="numeric"
+            autocomplete="postal-code"
+            [value]="end().cep"
+            (input)="onCepInput($event)"
+            placeholder="00000000"
+            maxlength="9"
             [class]="INPUT_CLS"
           />
         </label>
         <label class="block space-y-1.5">
-          <span class="text-[11px] font-medium text-muted-foreground">bairro</span>
-          <input
-            [value]="end().bairro"
-            (input)="field('bairro', $event)"
-            placeholder="centro"
-            [class]="INPUT_CLS"
-          />
+          <span class="text-[11px] font-medium text-muted-foreground">estado</span>
+          <select (change)="field('estado', $event)" [class]="INPUT_CLS">
+            @for (uf of estados; track uf) {
+              <option [selected]="uf === end().estado">{{ uf }}</option>
+            }
+          </select>
         </label>
-        <label class="block space-y-1.5">
-          <span class="text-[11px] font-medium text-muted-foreground">rua / endereço</span>
-          <input
-            autocomplete="address-line1"
-            [value]="end().rua"
-            (input)="field('rua', $event)"
-            placeholder="av. paulista"
-            [class]="INPUT_CLS"
-          />
-        </label>
-        <div class="grid grid-cols-2 gap-3">
-          <label class="block space-y-1.5">
-            <span class="text-[11px] font-medium text-muted-foreground">número</span>
-            <input
-              [value]="end().numero"
-              (input)="field('numero', $event)"
-              placeholder="1234"
-              [class]="INPUT_CLS"
-            />
-          </label>
-          <label class="block space-y-1.5">
-            <span class="text-[11px] font-medium text-muted-foreground">complemento</span>
-            <input
-              autocomplete="address-line2"
-              [value]="end().complemento"
-              (input)="field('complemento', $event)"
-              placeholder="apto 12 (opcional)"
-              [class]="INPUT_CLS"
-            />
-          </label>
-        </div>
       </div>
-    }
+      <label class="block space-y-1.5">
+        <span class="text-[11px] font-medium text-muted-foreground">cidade</span>
+        <input
+          autocomplete="address-level2"
+          [value]="end().cidade"
+          (input)="field('cidade', $event)"
+          placeholder="são paulo"
+          [class]="INPUT_CLS"
+        />
+      </label>
+      <label class="block space-y-1.5">
+        <span class="text-[11px] font-medium text-muted-foreground">bairro</span>
+        <input
+          [value]="end().bairro"
+          (input)="field('bairro', $event)"
+          placeholder="centro"
+          [class]="INPUT_CLS"
+        />
+      </label>
+      <label class="block space-y-1.5">
+        <span class="text-[11px] font-medium text-muted-foreground">rua / endereço</span>
+        <input
+          autocomplete="address-line1"
+          [value]="end().rua"
+          (input)="field('rua', $event)"
+          placeholder="av. paulista"
+          [class]="INPUT_CLS"
+        />
+      </label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block space-y-1.5">
+          <span class="text-[11px] font-medium text-muted-foreground">número</span>
+          <input
+            [value]="end().numero"
+            (input)="field('numero', $event)"
+            placeholder="1234"
+            [class]="INPUT_CLS"
+          />
+        </label>
+        <label class="block space-y-1.5">
+          <span class="text-[11px] font-medium text-muted-foreground">complemento</span>
+          <input
+            autocomplete="address-line2"
+            [value]="end().complemento"
+            (input)="field('complemento', $event)"
+            placeholder="apto 12 (opcional)"
+            [class]="INPUT_CLS"
+          />
+        </label>
+      </div>
+    </div>
 
     <label class="block space-y-1.5">
       <span class="text-[11px] font-medium text-muted-foreground">observação (opcional)</span>

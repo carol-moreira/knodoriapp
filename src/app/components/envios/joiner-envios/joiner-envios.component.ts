@@ -1,3 +1,4 @@
+import { RouterLink } from "@angular/router";
 import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
 
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -8,8 +9,9 @@ import { EnviosService } from "@/services/envios.service";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
-import { inputValue } from "@/shared/dom";
+import type { ItemParaAvaliar } from "@/lib/feedbacks-types";
 
+import { FeedbackModalComponent } from "../../feedbacks/feedback-modal/feedback-modal.component";
 import { EnvioCardComponent } from "../envio-card/envio-card.component";
 import { SolicitarEnvioModalComponent } from "../solicitar-envio-modal/solicitar-envio-modal.component";
 
@@ -20,8 +22,10 @@ type Aba = "ATIVOS" | "CONCLUIDOS";
   selector: "app-joiner-envios",
   imports: [
     IconeSolidoDirective,
+    RouterLink,
     EstadoListaComponent,
     EnvioCardComponent,
+    FeedbackModalComponent,
     SolicitarEnvioModalComponent,
   ],
   templateUrl: "./joiner-envios.component.html",
@@ -35,8 +39,6 @@ export class JoinerEnviosComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly comprovantes = inject(ComprovanteService);
   private readonly avisos = inject(AvisosService);
-  protected readonly estrelas = [1, 2, 3, 4, 5];
-  protected readonly val = inputValue;
 
   /** refIds selecionados (por padrão: todos os prontos, ou só o pedido que veio na URL). */
   protected readonly selecionados = linkedSignal<ReadonlySet<string>>(() => {
@@ -53,16 +55,15 @@ export class JoinerEnviosComponent {
 
   protected readonly modalAberto = signal(false);
   protected readonly aba = signal<Aba>("ATIVOS");
-  /** Feedback sendo escrito, por envio. */
-  protected readonly notas = signal<Partial<Record<string, number>>>({});
-  protected readonly textos = signal<Partial<Record<string, string>>>({});
+  /** Itens do pacote com o feedback aberto. */
+  protected readonly avaliando = signal<ItemParaAvaliar[] | null>(null);
   protected readonly agindo = signal<string | null>(null);
   protected readonly erros = signal<Partial<Record<string, string>>>({});
 
   protected readonly lista = computed(() =>
     this.envios
       .todos()
-      // Entregue sem feedback continua "em andamento" (falta a avaliação dela)
+      // Entregue sem feedback continua "em andamento" (falta avaliar algum item)
       .filter((e) => (this.aba() === "ATIVOS") === (e.status !== "FEEDBACK_FEITO")),
   );
 
@@ -78,7 +79,7 @@ export class JoinerEnviosComponent {
     this.aba.set("ATIVOS");
     this.avisos.sucesso({
       titulo: "envio solicitado",
-      mensagem: "a GOM te avisa o valor do frete.",
+      mensagem: "a equipe manda as opções de frete no chat ou no WhatsApp.",
       icone: "box",
     });
   }
@@ -87,7 +88,8 @@ export class JoinerEnviosComponent {
   protected async pagarFrete(e: EnvioNacional): Promise<void> {
     const r = await this.comprovantes.pedir({
       titulo: "pagar frete do envio",
-      mensagem: "faça o pix para a GOM e anexe o comprovante — ela confere e posta o pacote.",
+      mensagem:
+        "faça o pix do frete que você combinou com a equipe e anexe o comprovante. depois de conferir, a equipe posta o pacote.",
       valor: e.frete,
     });
     const arquivo = r?.arquivo;
@@ -106,11 +108,8 @@ export class JoinerEnviosComponent {
     return !erro;
   }
 
-  protected async enviarFeedback(e: EnvioNacional): Promise<void> {
-    const nota = this.notas()[e.id] ?? 0;
-    const texto = this.textos()[e.id] ?? "";
-    if (await this.agir(e.id, () => this.envios.darFeedback(e.id, nota, texto)))
-      this.avisos.sucesso({ titulo: "obrigada pelo feedback!", icone: "like" });
+  protected semFeedback(e: EnvioNacional): ItemParaAvaliar[] {
+    return e.itens.filter((i) => i.esperaFeedback);
   }
 
   protected async recebi(id: string): Promise<void> {
@@ -120,14 +119,6 @@ export class JoinerEnviosComponent {
         mensagem: "conta pra gente como chegou!",
         icone: "gift",
       });
-  }
-
-  protected setNota(id: string, nota: number): void {
-    this.notas.update((n) => ({ ...n, [id]: nota }));
-  }
-
-  protected setTexto(id: string, e: Event): void {
-    this.textos.update((t) => ({ ...t, [id]: inputValue(e) }));
   }
 
   protected async cancelar(id: string): Promise<void> {

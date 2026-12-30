@@ -4,7 +4,6 @@ import type { Conversa, NovaMensagem } from "@/lib/mensagens-types";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { MensagensService } from "@/services/mensagens.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
-import { AvisosService } from "@/shared/avisos/avisos.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { ChatThreadComponent } from "../chat-thread/chat-thread.component";
@@ -29,7 +28,6 @@ export class GomMensagensComponent {
 
   private readonly comunidade = inject(ComunidadeService);
   private readonly pedidosService = inject(PedidosMercariService);
-  private readonly avisos = inject(AvisosService);
   protected readonly mensagensService = inject(MensagensService);
 
   protected readonly busca = signal("");
@@ -81,10 +79,10 @@ export class GomMensagensComponent {
     return this.pedidosService.solicitacoes().filter((s) => s.joinerId === id);
   });
 
-  protected readonly enviar = async (nova: NovaMensagem): Promise<boolean> => {
+  protected enviar(nova: NovaMensagem): void {
     const id = this.abertaId();
-    return !!id && this.avisos.tentar(this.mensagensService.enviar(id, nova, this.aberta));
-  };
+    if (id) this.mensagensService.enviar(id, nova);
+  }
 
   protected previa(c: Conversa): string {
     const m = c.ultima;
