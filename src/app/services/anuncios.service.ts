@@ -1,5 +1,5 @@
 import { Injectable, inject } from "@angular/core";
-import type { Anuncio, DadosAnuncio, StatusAnuncio } from "@/lib/anuncios";
+import type { Anuncio, DadosAnuncio, DadosInteresse, StatusAnuncio } from "@/lib/anuncios";
 import { ApiService } from "./api.service";
 
 /** Joiner shopping da comunidade aberta. A equipe recebe também os ocultos. */
@@ -24,6 +24,15 @@ export class AnunciosService {
   /** `itemId` só na venda por unidade: o set muda inteiro. */
   mudarStatus(id: string, status: StatusAnuncio, itemId?: string): Promise<void> {
     return this.api.post(`/api/anuncios/${id}/status`, { status, itemId }, [this.recurso]);
+  }
+
+  /** Avisa quem vende, com o contato de quem quer comprar. */
+  mostrarInteresse(id: string, dados: DadosInteresse): Promise<void> {
+    return this.api.post(`/api/anuncios/${id}/interesse`, dados, [this.recurso]);
+  }
+
+  tirarInteresse(id: string): Promise<void> {
+    return this.api.delete(`/api/anuncios/${id}/interesse`, [this.recurso]);
   }
 
   incluirFotos(id: string, fotos: File[]): Promise<void> {

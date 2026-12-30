@@ -1,6 +1,7 @@
-import { Component, computed, inject, input, linkedSignal, output, signal } from "@angular/core";
+import { Component, inject, input, linkedSignal, output, signal } from "@angular/core";
 import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import {
+  AVISO_VENDA,
   MAX_CONTATO,
   MAX_DESCRICAO_ANUNCIO,
   MAX_FOTOS_ANUNCIO,
@@ -11,9 +12,9 @@ import {
   type DadosAnuncio,
   type TipoAnuncio,
 } from "@/lib/anuncios";
+import { TelefoneVisivelComponent } from "@/components/auth/telefone-visivel/telefone-visivel.component";
 import type { Imagem } from "@/lib/imagem-types";
 import { AnunciosService } from "@/services/anuncios.service";
-import { AuthService } from "@/services/auth.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { DialogComponent } from "@/shared/dialog.component";
@@ -42,6 +43,7 @@ interface Linha {
     GaleriaImagensComponent,
     IconeSolidoDirective,
     NumberValueDirective,
+    TelefoneVisivelComponent,
   ],
   templateUrl: "./anuncio-modal.component.html",
   styleUrl: "./anuncio-modal.component.scss",
@@ -51,10 +53,10 @@ export class AnuncioModalComponent {
   readonly closed = output<void>();
 
   private readonly service = inject(AnunciosService);
-  private readonly auth = inject(AuthService);
   private readonly confirm = inject(ConfirmService);
   private readonly avisos = inject(AvisosService);
   protected readonly INPUT_CLS = INPUT_CLS;
+  protected readonly AVISO = AVISO_VENDA;
   protected readonly MAX = {
     titulo: MAX_TITULO_ANUNCIO,
     descricao: MAX_DESCRICAO_ANUNCIO,
@@ -85,8 +87,6 @@ export class AnuncioModalComponent {
     const atuais = this.editar()?.itens;
     return atuais ? atuais.map(this.linha) : [this.linha()];
   });
-  protected readonly telefone = computed(() => this.auth.user()?.telefone ?? "");
-  protected readonly whatsapp = linkedSignal(() => !!this.editar()?.whatsapp);
   protected readonly contato = linkedSignal(() => this.editar()?.contato ?? "");
   protected readonly fotosSalvas = linkedSignal<Imagem[]>(() => this.editar()?.fotos ?? []);
   protected readonly fotos = signal<ImagemEscolhida[]>([]);
@@ -143,7 +143,6 @@ export class AnuncioModalComponent {
           nome: nome.trim(),
           valor: set ? undefined : valor,
         })),
-      whatsapp: this.whatsapp(),
       contato: this.contato().trim(),
     };
   }
@@ -158,7 +157,7 @@ export class AnuncioModalComponent {
       if (!d.itens.length) return "inclua pelo menos um item.";
       if (d.itens.some((i) => !(i.valor! > 0))) return "informe o valor de cada item.";
     }
-    return d.whatsapp || d.contato ? null : "escolha como as pessoas falam com você.";
+    return null;
   }
 
   protected async salvar(): Promise<void> {

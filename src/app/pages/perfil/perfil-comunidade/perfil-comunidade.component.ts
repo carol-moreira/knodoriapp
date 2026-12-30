@@ -49,8 +49,12 @@ export class PerfilComunidadeComponent {
   protected readonly temMais = computed(() => {
     return this.dados()[this.aba()].length > this.limite();
   });
+  /** O que a equipe recebe ou o que a pessoa deixou visível. */
+  protected readonly telefone = computed(
+    () => this.dados().contato?.telefone ?? this.dados().telefone,
+  );
   protected readonly whatsapp = computed(() => {
-    const numero = telefoneWhatsApp(this.dados().contato?.telefone ?? "");
+    const numero = telefoneWhatsApp(this.telefone() ?? "");
     return numero ? `https://wa.me/${numero}` : null;
   });
 

@@ -21,6 +21,8 @@ interface PerfilRow {
   wishlist_url: string | null;
   criado_em: string;
   perfil_privado: number;
+  /** Só se a pessoa deixou visível. */
+  telefone: string | null;
 }
 
 interface Relacao {
@@ -36,7 +38,8 @@ interface Relacao {
 
 /** Só as colunas públicas. Conta suspensa ou com cadastro pendente é como se não existisse. */
 const SELECT = `SELECT u.id, u.nome, u.username, u.avatar_url, c.imagem AS capa, u.faves,
-    u.wishlist_url, u.criado_em, u.perfil_privado
+    u.wishlist_url, u.criado_em, u.perfil_privado,
+    CASE u.telefone_visivel WHEN 1 THEN u.telefone END AS telefone
   FROM users u LEFT JOIN perfil_capas c ON c.user_id = u.id
   WHERE u.status = 'ATIVO' AND u.onboarding_ok = 1`;
 
@@ -92,6 +95,8 @@ async function ver(ctx: Ctx) {
 
   const comunidade = naComunidade && {
     ...naComunidade,
+    // A equipe já recebe o telefone em `contato`
+    ...(row.telefone && !meu && !daEquipe ? { telefone: row.telefone } : {}),
     anuncios: await anunciosVisiveis(db, user, user.comunidadeId!, row.id),
   };
 

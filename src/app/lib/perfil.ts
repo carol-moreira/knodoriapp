@@ -29,6 +29,8 @@ export interface PerfilNaComunidade {
   totalItens: number;
   itens: ItemPerfil[];
   atividades: AtividadePerfil[];
+  /** Só se a pessoa deixou visível na conta. */
+  telefone?: string;
   /** Do joiner shopping. */
   anuncios: Anuncio[];
   totalPagoCents?: number;
