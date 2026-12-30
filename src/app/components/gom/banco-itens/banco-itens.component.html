@@ -43,7 +43,7 @@
       <button
         type="button"
         data-tutorial="novo-item"
-        (click)="itemModal.set({ id: null })"
+        (click)="novosOpen.set(true)"
         class="flex h-10 items-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.98]"
       >
         <svg appIconeSolido="add-one" class="h-4 w-4"></svg>
@@ -451,6 +451,9 @@
 </div>
 
 <!-- Modais fora do container espaçado -->
+@if (novosOpen()) {
+  <app-novos-itens-modal (closed)="novosOpen.set(false)" />
+}
 @if (itemModal(); as m) {
   <app-item-banco-modal [open]="true" [itemId]="m.id" (closed)="itemModal.set(null)" />
 }

@@ -8,6 +8,7 @@ import {
   STATUS_AVULSO,
   type AvulsoStatus,
 } from "../src/app/lib/ceg-status";
+import { MAX_ITENS_POR_VEZ } from "../src/app/lib/colar-lista";
 import { MAX_TAG, MAX_TAGS, juntarTags } from "../src/app/lib/tags";
 import type { ItemBanco } from "../src/app/lib/banco-itens-types";
 import {
@@ -126,35 +127,64 @@ async function listarBanco({ db, user }: Ctx) {
   );
 }
 
-async function criarBanco({ db, user, request }: Ctx) {
+/** Itens novos no banco, todos ou nenhum, na ordem recebida: códigos ITM-… em sequência. */
+async function cadastrarNoBanco({ db, user }: Ctx, novos: z.infer<typeof BancoSchema>[]) {
   const comunidadeId = comunidadeDaSessao(user);
-  const d = await corpo(request, BancoSchema);
-  const id = novoId("bi");
-  const [, r] = await db.batch<{ codigo: string }>([
+  const itens = novos.map((d) => ({ ...d, id: novoId("bi") }));
+  const [, r] = await db.batch<{ id: string; codigo: string; nome: string }>([
     db
       .prepare(
         `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria, notas,
                                   atualizado_por_id, atualizado_em, na_vitrine, etapa, tags)
-         SELECT ?1, 'ITM-' || printf('%04d', COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0) + 1),
-                ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11 FROM itens_banco WHERE comunidade_id = ?2`,
+         SELECT value ->> 'id',
+                'ITM-' || printf('%04d', key + 1 + (SELECT COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0)
+                                                      FROM itens_banco WHERE comunidade_id = ?1)),
+                ?1, value ->> 'nome', value ->> 'cents', value ->> 'categoria', value ->> 'notas',
+                ?2, ?3, value ->> 'naVitrine', value ->> 'etapa', value ->> 'tags'
+           FROM json_each(?4)`,
       )
       .bind(
-        id,
         comunidadeId,
-        d.nome,
-        centavos(d.valor),
-        d.categoria ?? null,
-        d.notas || null,
         user.id,
         agoraIso(),
-        d.naVitrine ? 1 : 0,
-        d.etapa ?? "DISPONIVEL",
-        JSON.stringify(d.tags ?? []),
+        JSON.stringify(
+          itens.map((d) => ({
+            id: d.id,
+            nome: d.nome,
+            cents: centavos(d.valor),
+            categoria: d.categoria ?? null,
+            notas: d.notas || null,
+            naVitrine: d.naVitrine ? 1 : 0,
+            etapa: d.etapa ?? "DISPONIVEL",
+            tags: JSON.stringify(d.tags ?? []),
+          })),
+        ),
       ),
-    db.prepare(`SELECT codigo FROM itens_banco WHERE id = ?`).bind(id),
-    auditar(db, user, "ITEM", `cadastrou no banco ${d.nome} por ${brl(centavos(d.valor))}`, id),
+    db
+      .prepare(
+        `SELECT b.id, b.codigo, b.nome FROM json_each(?) j JOIN itens_banco b ON b.id = j.value
+          ORDER BY j.key`,
+      )
+      .bind(JSON.stringify(itens.map((i) => i.id))),
+    ...itens.map((d) =>
+      auditar(db, user, "ITEM", `cadastrou no banco ${d.nome} por ${brl(centavos(d.valor))}`, d.id),
+    ),
   ]);
-  return json({ id, codigo: r.results[0].codigo, nome: d.nome }, 201);
+  return r.results;
+}
+
+async function criarBanco(ctx: Ctx) {
+  const [item] = await cadastrarNoBanco(ctx, [await corpo(ctx.request, BancoSchema)]);
+  return json(item, 201);
+}
+
+const LoteSchema = z
+  .array(BancoSchema)
+  .min(1, "preencha pelo menos um item.")
+  .max(MAX_ITENS_POR_VEZ, "itens demais de uma vez.");
+
+async function criarBancoEmLote(ctx: Ctx) {
+  return json(await cadastrarNoBanco(ctx, await corpo(ctx.request, LoteSchema)), 201);
 }
 
 async function itemDoBanco({ db, user, params }: Ctx) {
@@ -469,7 +499,9 @@ async function criarItem(ctx: Ctx) {
   return json({ ok: true }, 201);
 }
 
-export const ItensNovosSchema = z.array(NovoItemSchema).max(300, "itens demais de uma vez.");
+export const ItensNovosSchema = z
+  .array(NovoItemSchema)
+  .max(MAX_ITENS_POR_VEZ, "itens demais de uma vez.");
 
 /** Vários itens novos na CEG de uma vez (lista colada): todos ou nenhum. */
 async function criarItens(ctx: Ctx) {
@@ -897,6 +929,7 @@ async function encerrar(ctx: Ctx) {
 export const rotasItens = [
   rota("GET", "/api/banco-itens", ["GOM"], listarBanco),
   rota("POST", "/api/banco-itens", ["GOM"], criarBanco),
+  rota("POST", "/api/banco-itens/em-lote", ["GOM"], criarBancoEmLote),
   rota("PATCH", "/api/banco-itens/:id", ["GOM"], editarBanco),
   rota("DELETE", "/api/banco-itens/:id", ["GOM"], excluirBanco),
   rota("GET", "/api/banco-itens/:id/foto", ["GOM", "JOINER"], verFoto),

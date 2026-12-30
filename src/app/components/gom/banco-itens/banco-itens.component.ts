@@ -24,6 +24,7 @@ import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS, brl, type CegGOM } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { ItemBancoModalComponent } from "./item-banco-modal/item-banco-modal.component";
+import { NovosItensModalComponent } from "./novos-itens-modal/novos-itens-modal.component";
 import { AtrelarItensModalComponent } from "./atrelar-itens-modal/atrelar-itens-modal.component";
 import { ClaimsJoinerModalComponent } from "@/components/gom/gerenciamento-cegs/ceg-detalhes/claims-joiner-modal/claims-joiner-modal.component";
 import { ItemModalComponent } from "@/components/gom/gerenciamento-cegs/ceg-detalhes/item-modal/item-modal.component";
@@ -53,6 +54,7 @@ interface Linha {
     RouterLink,
     AssinaturaComponent,
     ItemBancoModalComponent,
+    NovosItensModalComponent,
     AtrelarItensModalComponent,
     ClaimsJoinerModalComponent,
     ItemModalComponent,
@@ -84,7 +86,8 @@ export class BancoItensComponent {
   protected readonly tagsEscolhidas = signal<string[]>([]);
 
   /** Modal de cadastro/edição (id null = novo). */
-  protected readonly itemModal = signal<{ id: string | null } | null>(null);
+  protected readonly itemModal = signal<{ id: string } | null>(null);
+  protected readonly novosOpen = signal(false);
   /** Modal de atrelar (com os itens já marcados). */
   protected readonly atrelarModal = signal<{ bancoIds: string[] } | null>(null);
 

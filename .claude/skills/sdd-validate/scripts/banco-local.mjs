@@ -765,6 +765,42 @@ async function envios() {
       await c.gom.api("PATCH", `/api/cegs/${id}`, { status: "FINALIZADA" });
     },
   );
+  await passo("cadastro de vários itens no banco: todos ou nenhum, em ordem", async () => {
+    const total = async () => (await c.gom.get("/api/banco-itens")).length;
+    const antes = await total();
+    const lote = (itens, esperado) => c.gom.post("/api/banco-itens/em-lote", itens, esperado);
+    await lote([], 400);
+    await lote(
+      [
+        { nome: "ok", valor: 10 },
+        { nome: "", valor: 10 },
+      ],
+      400,
+    );
+    await lote(
+      [
+        { nome: "ok", valor: 10 },
+        { nome: "sem valor", valor: 0 },
+      ],
+      400,
+    );
+    await c.j1.post("/api/banco-itens/em-lote", [{ nome: "x", valor: 10 }], 403);
+    igual(await total(), antes, "itens depois das recusas");
+    const novos = await lote([
+      { nome: "L1", valor: 10, tags: ["Itzy"], notas: "novo", categoria: "album" },
+      { nome: "L2", valor: 12.5, naVitrine: false, etapa: "RESERVADO" },
+      { nome: "L3", valor: 15 },
+    ]);
+    igual(novos.map((i) => i.nome).join(), "L1,L2,L3", "ordem do cadastro");
+    const n = novos.map((i) => Number(i.codigo.slice(4)));
+    igual(`${n[1] - n[0]} ${n[2] - n[1]}`, "1 1", "códigos em sequência");
+    const banco = await c.gom.get("/api/banco-itens");
+    const [l1, l2] = novos.map((i) => banco.find((b) => b.id === i.id));
+    igual(`${l1.tags} ${l1.notas} ${l1.categoria} ${l1.etapa}`, "itzy novo album DISPONIVEL", "L1");
+    igual(`${l2.valor} ${l2.naVitrine} ${l2.etapa}`, "12.5 false RESERVADO", "L2");
+    const ids = novos.map((i) => i.id);
+    await c.gom.post("/api/banco-itens/em-massa", { ids, acao: "EXCLUIR" });
+  });
   await passo("vários itens de uma vez: valor, categoria, tags, tirar e excluir", async () => {
     const { id } = await c.gom.post("/api/cegs", {
       nome: "em massa",
