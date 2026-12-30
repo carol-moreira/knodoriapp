@@ -653,12 +653,12 @@ export async function abrirRodadas(db: D1Database): Promise<void> {
       ? [
           "CLAIM_ABERTO",
           `claims abertos: ${r.nome}`,
-          "corre! digite o código do item no chat da rodada.",
+          "corre! envie o seu rascunho ou digite o código do item no chat da rodada.",
         ]
       : [
           "CLAIM_ABRE_EM_BREVE",
           `claim abre em breve: ${faltam} min`,
-          `a rodada de ${r.nome} abre às ${hora}. separe os códigos dos itens que você quer!`,
+          `a rodada de ${r.nome} abre às ${hora}. entre no chat e já separe os itens que você quer!`,
         ];
     try {
       await transacao(

@@ -8,7 +8,8 @@
  * mocks/ e as duas linhas "mocks" do package.json. O app não usa nada daqui.
  */
 import { readFileSync } from "node:fs";
-import { d1, erroD1 } from "./d1.mjs";
+import { d1, d1Sql, erroD1 } from "./d1.mjs";
+import { criarRodadas } from "./rodadas.mjs";
 
 try {
   console.log("aplicando as migrações no banco local…");
@@ -43,12 +44,15 @@ try {
       )
       .join("; "),
   ]);
+  console.log("criando as rodadas de claims…");
+  d1Sql(criarRodadas());
   console.log("\npronto. rode: npm run dev\n");
   console.log("admin   admin@knodori.app");
   console.log("GOM     gom@knodori.app      (comunidade Knodori)");
   console.log("GOM     sakura@exemplo.com   (comunidade Sakura CEGs)");
-  console.log("joiner  bia@exemplo.com, ana@exemplo.com");
+  console.log("joiner  bia@exemplo.com, ana@exemplo.com, marina@exemplo.com, lara@exemplo.com");
   console.log("a senha de todas é knodori123");
+  console.log("\nclaims  uma rodada abre em 5 minutos. para recomeçar: npm run mocks:claims");
 } catch (e) {
   erroD1(e);
 }

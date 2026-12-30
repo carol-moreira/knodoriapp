@@ -6,6 +6,7 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
   viewChild,
 } from "@angular/core";
 import { semEmojiFinal } from "@/lib/utils";
@@ -24,7 +25,8 @@ interface LinhaChat {
 
 /**
  * Chat de uma rodada de claims. Mensagens de claim mostram cada item pedido com o status e,
- * enquanto pendente, a posição na fila. A joiner tem atalhos com os itens disponíveis.
+ * enquanto pendente, a posição na fila. A joiner separa os itens antes da
+ * abertura (rascunho) e pede todos com um toque quando a rodada abre.
  */
 @Component({
   selector: "app-claim-chat",
@@ -35,7 +37,7 @@ interface LinhaChat {
 export class ClaimChatComponent {
   readonly cegId = input.required<string>();
   readonly meuId = input.required<string>();
-  /** Joiner: mostra os atalhos de itens e o feedback do parse. */
+  /** Joiner: mostra os itens para separar e o rascunho do claim. */
   readonly modoJoiner = input(false);
 
   protected readonly claimsService = inject(ClaimsService);
@@ -52,9 +54,20 @@ export class ClaimChatComponent {
 
   protected readonly estado = computed(() => this.claimsService.estado(this.cegId()));
   protected readonly itens = computed(() => this.claimsService.itensDa(this.cegId()));
+  /** Itens que a joiner ainda pode pedir. */
   protected readonly atalhos = computed(() =>
-    this.itens().filter((i) => i.status !== "CONFIRMADO"),
+    this.modoJoiner() ? this.claimsService.itensParaPedir(this.cegId()) : [],
   );
+  /** Itens já separados, esperando o envio. */
+  protected readonly rascunho = computed(() =>
+    this.modoJoiner() ? this.claimsService.rascunhoDa(this.cegId()) : [],
+  );
+  protected readonly noRascunho = computed(() => new Set(this.rascunho().map((i) => i.id)));
+  protected readonly totalRascunho = computed(() =>
+    this.rascunho().reduce((s, i) => s + i.valor, 0),
+  );
+  /** Itens em lista, com nome inteiro e valor, em vez da fileira de códigos. */
+  protected readonly listaAberta = signal(false);
 
   private readonly sala = this.claimsService.acompanhar(this.cegId);
   /** Mensagens da sala (null = carregando). */
@@ -92,10 +105,13 @@ export class ClaimChatComponent {
     });
   }
 
-  /** Acrescenta o código do item ao rascunho. */
-  protected inserirCodigo(item: CegItem): void {
-    const atual = this.texto().trim();
-    this.texto.set(atual ? `${atual} ${item.codigo}` : item.codigo);
+  protected alternar(item: CegItem): void {
+    this.claimsService.alternarNoRascunho(this.cegId(), item.id);
+  }
+
+  protected enviarRascunho(): void {
+    this.claimsService.enviarRascunho(this.cegId());
+    this.listaAberta.set(false);
   }
 
   protected onKeydown(event: KeyboardEvent): void {
@@ -115,8 +131,8 @@ export class ClaimChatComponent {
   protected placeholder(): string {
     if (!this.modoJoiner()) return "mensagem para a sala…";
     return this.estado() === "ABERTA"
-      ? "digite o código do item (ex: 03 ou 03 e 05)…"
-      : "os claims ainda não estão abertos — dá pra conversar :)";
+      ? "código do item (ex: 03 e 05)…"
+      : "converse enquanto não abre…";
   }
 
   protected fmtHora(iso: string): string {

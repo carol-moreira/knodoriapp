@@ -22,6 +22,12 @@ import {
 } from "@/lib/claims-types";
 import type { ItemKey } from "@/lib/gom-types";
 import type { EnvioNaTela } from "@/lib/mensagens-types";
+import {
+  gravarRascunhos,
+  lerRascunhos,
+  textosDoRascunho,
+  type Rascunhos,
+} from "@/lib/rascunho-claim";
 import { ApiService } from "./api.service";
 import { AuthService } from "./auth.service";
 import { CegsService } from "./cegs.service";
@@ -128,6 +134,9 @@ export class ClaimsService {
   } | null>(null);
   readonly ultimoEnvio = this._ultimoEnvio.asReadonly();
 
+  /** Itens que a joiner separou em cada sala, antes de pedir. */
+  private readonly rascunhos = signal<Rascunhos>({});
+
   /** Salas de claims: CEGs (caixas mercari não têm rodada) e a interna dos itens avulsos. */
   readonly cegsComClaims = computed(() =>
     this.cegs.todas().filter((c) => c.tipo !== "CAIXA_MERCARI"),
@@ -159,8 +168,9 @@ export class ClaimsService {
 
   constructor() {
     effect(() => {
-      this.auth.contaId();
+      const conta = this.auth.contaId();
       untracked(() => {
+        this.rascunhos.set(lerRascunhos(conta ?? undefined));
         this.fila.limpar();
         this._ultimoEnvio.set(null);
       });
@@ -387,6 +397,59 @@ export class ClaimsService {
     for (const chat of this.abertas) chat.acrescentar(cegId, resultado.mensagem);
     this._ultimoEnvio.set({ cegId, resultado, aberta: this.estado(cegId) === "ABERTA" });
     if (resultado.claims > 0) void this.recurso.recarregar();
+  }
+
+  // ── Rascunho (joiner) ────────────────────────────────────────────────────
+
+  /**
+   * Itens separados na sala que ela ainda pode pedir. O que já foi confirmado para outra pessoa, já
+   * foi pedido ou saiu da CEG some sozinho.
+   */
+  rascunhoDa(cegId: string): CegItem[] {
+    const ids = this.rascunhos()[cegId] ?? [];
+    if (!ids.length) return [];
+    const itens = new Map(this.itensParaPedir(cegId).map((i) => [i.id, i] as const));
+    return ids.map((id) => itens.get(id)).filter((i): i is CegItem => !!i);
+  }
+
+  /** Itens da sala sem dono e sem claim ativo da joiner logada. */
+  itensParaPedir(cegId: string): CegItem[] {
+    return this.itensDa(cegId).filter(
+      (i) => i.status !== "CONFIRMADO" && !this.meuClaimNoItem(i.id),
+    );
+  }
+
+  /** Põe o item no rascunho, ou tira. */
+  alternarNoRascunho(cegId: string, itemId: string): void {
+    const ids = this.rascunhoDa(cegId).map((i) => i.id);
+    this.guardarRascunho(
+      cegId,
+      ids.includes(itemId) ? ids.filter((id) => id !== itemId) : [...ids, itemId],
+    );
+  }
+
+  limparRascunho(cegId: string): void {
+    this.guardarRascunho(cegId, []);
+  }
+
+  /** Pede tudo o que está no rascunho. Só com a rodada aberta: antes disso não viraria claim. */
+  enviarRascunho(cegId: string): void {
+    const itens = this.rascunhoDa(cegId);
+    if (!itens.length || this.estado(cegId) !== "ABERTA") return;
+    for (const texto of textosDoRascunho(itens)) this.enviar(cegId, texto);
+    this.limparRascunho(cegId);
+  }
+
+  private guardarRascunho(cegId: string, ids: string[]): void {
+    const conta = this.auth.contaId();
+    if (!conta) return;
+    // Aproveita para esquecer as rodadas que já acabaram
+    const outros = Object.entries(this.rascunhos()).filter(
+      ([id]) => id !== cegId && this.estado(id) !== "ENCERRADA",
+    );
+    const novos = Object.fromEntries(ids.length ? [...outros, [cegId, ids]] : outros);
+    this.rascunhos.set(novos);
+    gravarRascunhos(conta, novos);
   }
 
   /** Claim pela vitrine: segue o mesmo caminho do chat. */
