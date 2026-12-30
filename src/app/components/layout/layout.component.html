@@ -28,11 +28,23 @@
               <svg appIconeSolido="like" class="h-5 w-5 text-primary"></svg>
             }
           </span>
-          <span class="hidden lg:inline">KNODORI</span>
+          <span class="hidden min-w-0 lg:block">
+            <span class="block leading-tight">KNODORI</span>
+            @if (comunidadeAtiva(); as nome) {
+              <span class="block max-w-36 truncate text-[11px] font-medium text-primary">{{
+                nome
+              }}</span>
+            }
+          </span>
         </a>
 
         <!-- Título da página (celular — a navegação fica na barra inferior) -->
-        <p class="min-w-0 flex-1 truncate text-base font-bold lg:hidden">{{ tituloAtual() }}</p>
+        <div class="min-w-0 flex-1 lg:hidden">
+          <p class="truncate text-base font-bold leading-tight">{{ tituloAtual() }}</p>
+          @if (comunidadeAtiva(); as nome) {
+            <p class="truncate text-[11px] font-medium text-primary">{{ nome }}</p>
+          }
+        </div>
 
         <!-- Nav (desktop): os itens em evidência e o menu com o resto, por assunto -->
         @if (nav().length > 0) {

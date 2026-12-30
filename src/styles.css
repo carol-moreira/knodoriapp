@@ -23,32 +23,32 @@
 
 @theme inline {
   /* Todos os raios passam por --radius-scale (1 = original; menor = mais reto) */
-  --radius-sm:  calc((var(--radius) - 4px) * var(--radius-scale));
-  --radius-md:  calc((var(--radius) - 2px) * var(--radius-scale));
-  --radius-lg:  calc(var(--radius) * var(--radius-scale));
-  --radius-xl:  calc((var(--radius) + 4px) * var(--radius-scale));
+  --radius-sm: calc((var(--radius) - 4px) * var(--radius-scale));
+  --radius-md: calc((var(--radius) - 2px) * var(--radius-scale));
+  --radius-lg: calc(var(--radius) * var(--radius-scale));
+  --radius-xl: calc((var(--radius) + 4px) * var(--radius-scale));
   --radius-2xl: calc((var(--radius) + 8px) * var(--radius-scale));
   --radius-3xl: calc((var(--radius) + 12px) * var(--radius-scale));
   --radius-4xl: calc((var(--radius) + 16px) * var(--radius-scale));
-  --color-background:          var(--background);
-  --color-foreground:          var(--foreground);
-  --color-card:                var(--card);
-  --color-card-foreground:     var(--card-foreground);
-  --color-popover:             var(--popover);
-  --color-popover-foreground:  var(--popover-foreground);
-  --color-primary:             var(--primary);
-  --color-primary-foreground:  var(--primary-foreground);
-  --color-secondary:           var(--secondary);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted:               var(--muted);
-  --color-muted-foreground:    var(--muted-foreground);
-  --color-accent:              var(--accent);
-  --color-accent-foreground:   var(--accent-foreground);
-  --color-destructive:         var(--destructive);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
-  --color-border:              var(--border);
-  --color-input:               var(--input);
-  --color-ring:                var(--ring);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --color-ring-offset-background: var(--background);
 }
 
@@ -59,11 +59,11 @@
 [data-theme="classic-elegance"] {
   /* Paleta: #043a51 · #1b100e · #1b2433 · #b4c6d7 · #06141b
    * Claro: fundo = #b4c6d7 clareado, tinta #06141b, ação #043a51, apoio #1b2433. */
-  --bg-color:           color-mix(in oklch, #b4c6d7, white 62%);
-  --text-color:         #06141b;
-  --primary-color:      #043a51;
-  --on-primary-color:   color-mix(in oklch, #b4c6d7, white 70%);
-  --secondary-color:    #1b2433;
+  --bg-color: color-mix(in oklch, #b4c6d7, white 62%);
+  --text-color: #06141b;
+  --primary-color: #043a51;
+  --on-primary-color: color-mix(in oklch, #b4c6d7, white 70%);
+  --secondary-color: #1b2433;
   --on-secondary-color: #b4c6d7;
 }
 
@@ -71,94 +71,94 @@
 .dark [data-theme="classic-elegance"] {
   /* Escuro: fundo #06141b, superfícies #1b2433, texto/ação #b4c6d7 (invertido,
    * para o botão primário não sumir no fundo), apoio #043a51, tinta quente #1b100e. */
-  --bg-color:           #06141b;
-  --text-color:         #b4c6d7;
-  --primary-color:      #b4c6d7;
-  --on-primary-color:   #1b100e;
-  --secondary-color:    #043a51;
+  --bg-color: #06141b;
+  --text-color: #b4c6d7;
+  --primary-color: #b4c6d7;
+  --on-primary-color: #1b100e;
+  --secondary-color: #043a51;
   --on-secondary-color: #b4c6d7;
 }
 
 /* Winter Frost — #D9E7F8 · #6371A2 · #56021E */
 [data-theme="winter-frost"] {
-  --bg-color:           #d9e7f8;
-  --text-color:         #56021e;
-  --primary-color:      #6371a2;
-  --on-primary-color:   #ffffff;
-  --secondary-color:    #56021e;
+  --bg-color: #d9e7f8;
+  --text-color: #56021e;
+  --primary-color: #6371a2;
+  --on-primary-color: #ffffff;
+  --secondary-color: #56021e;
   --on-secondary-color: #d9e7f8;
 }
 
 [data-theme="winter-frost"].dark,
 .dark [data-theme="winter-frost"] {
-  --bg-color:           oklch(0.18 0.035 271);
-  --text-color:         #d9e7f8;
-  --primary-color:      oklch(0.70 0.09 271);
-  --on-primary-color:   oklch(0.15 0.04 271);
-  --secondary-color:    oklch(0.62 0.16 10);
+  --bg-color: oklch(0.18 0.035 271);
+  --text-color: #d9e7f8;
+  --primary-color: oklch(0.7 0.09 271);
+  --on-primary-color: oklch(0.15 0.04 271);
+  --secondary-color: oklch(0.62 0.16 10);
   --on-secondary-color: oklch(0.14 0.04 10);
 }
 
 /* Matcha Latte — #F7CF89 · #83965F · #4F5139 */
 [data-theme="matcha-latte"] {
-  --bg-color:           #f7cf89;
-  --text-color:         #4f5139;
-  --primary-color:      #4f5139;
-  --on-primary-color:   #f7cf89;
-  --secondary-color:    #83965f;
+  --bg-color: #f7cf89;
+  --text-color: #4f5139;
+  --primary-color: #4f5139;
+  --on-primary-color: #f7cf89;
+  --secondary-color: #83965f;
   --on-secondary-color: oklch(0.22 0.03 112);
 }
 
 [data-theme="matcha-latte"].dark,
 .dark [data-theme="matcha-latte"] {
-  --bg-color:           oklch(0.19 0.02 112);
-  --text-color:         #f7cf89;
-  --primary-color:      oklch(0.70 0.09 124);
-  --on-primary-color:   oklch(0.17 0.02 112);
-  --secondary-color:    #f7cf89;
+  --bg-color: oklch(0.19 0.02 112);
+  --text-color: #f7cf89;
+  --primary-color: oklch(0.7 0.09 124);
+  --on-primary-color: oklch(0.17 0.02 112);
+  --secondary-color: #f7cf89;
   --on-secondary-color: oklch(0.19 0.02 112);
 }
 
 /* Spring Blossom — #D1F985 · #FFE1E7 · #FC97B7
  * Paleta só com tons claros: o texto é um ameixa profundo derivado do rosa. */
 [data-theme="spring-blossom"] {
-  --bg-color:           #ffe1e7;
-  --text-color:         oklch(0.32 0.09 0);
-  --primary-color:      #fc97b7;
-  --on-primary-color:   oklch(0.25 0.08 0);
-  --secondary-color:    #d1f985;
+  --bg-color: #ffe1e7;
+  --text-color: oklch(0.32 0.09 0);
+  --primary-color: #fc97b7;
+  --on-primary-color: oklch(0.25 0.08 0);
+  --secondary-color: #d1f985;
   --on-secondary-color: oklch(0.28 0.07 125);
 }
 
 [data-theme="spring-blossom"].dark,
 .dark [data-theme="spring-blossom"] {
-  --bg-color:           oklch(0.19 0.04 355);
-  --text-color:         #ffe1e7;
-  --primary-color:      #fc97b7;
-  --on-primary-color:   oklch(0.22 0.07 0);
-  --secondary-color:    #d1f985;
+  --bg-color: oklch(0.19 0.04 355);
+  --text-color: #ffe1e7;
+  --primary-color: #fc97b7;
+  --on-primary-color: oklch(0.22 0.07 0);
+  --secondary-color: #d1f985;
   --on-secondary-color: oklch(0.24 0.06 125);
 }
 
 /* Berry Vanilla — #da6c81 · #f5e9d0 · #bf2b54
  * Texto em berry profundo (derivado de #bf2b54) para contraste AA de corpo. */
 [data-theme="berry-vanilla"] {
-  --bg-color:           #f5e9d0;
-  --text-color:         oklch(0.30 0.08 10);
-  --primary-color:      #bf2b54;
-  --on-primary-color:   #f5e9d0;
-  --secondary-color:    #da6c81;
+  --bg-color: #f5e9d0;
+  --text-color: oklch(0.3 0.08 10);
+  --primary-color: #bf2b54;
+  --on-primary-color: #f5e9d0;
+  --secondary-color: #da6c81;
   --on-secondary-color: oklch(0.22 0.06 10);
 }
 
 [data-theme="berry-vanilla"].dark,
 .dark [data-theme="berry-vanilla"] {
-  --bg-color:           oklch(0.18 0.03 10);
-  --text-color:         #f5e9d0;
-  --primary-color:      #da6c81;
-  --on-primary-color:   oklch(0.16 0.04 10);
-  --secondary-color:    #f5e9d0;
-  --on-secondary-color: oklch(0.20 0.04 10);
+  --bg-color: oklch(0.18 0.03 10);
+  --text-color: #f5e9d0;
+  --primary-color: #da6c81;
+  --on-primary-color: oklch(0.16 0.04 10);
+  --secondary-color: #f5e9d0;
+  --on-secondary-color: oklch(0.2 0.04 10);
 }
 
 /* ── 2. Tokens semânticos — derivados das variáveis base ────────────────── */
@@ -173,71 +173,71 @@
   /* Pílulas (botões/badges) */
   --radius-pill: calc(1.2em * var(--radius-scale));
 
-  --background:           var(--bg-color);
-  --foreground:           var(--text-color);
-  --card:                 color-mix(in oklch, var(--bg-color), white 60%);
-  --card-foreground:      var(--text-color);
-  --popover:              var(--card);
-  --popover-foreground:   var(--text-color);
-  --primary:              var(--primary-color);
-  --primary-foreground:   var(--on-primary-color);
-  --secondary:            var(--secondary-color);
+  --background: var(--bg-color);
+  --foreground: var(--text-color);
+  --card: color-mix(in oklch, var(--bg-color), white 60%);
+  --card-foreground: var(--text-color);
+  --popover: var(--card);
+  --popover-foreground: var(--text-color);
+  --primary: var(--primary-color);
+  --primary-foreground: var(--on-primary-color);
+  --secondary: var(--secondary-color);
   --secondary-foreground: var(--on-secondary-color);
-  --muted:                color-mix(in oklch, var(--bg-color), var(--text-color) 7%);
-  --muted-foreground:     color-mix(in oklch, var(--text-color), var(--bg-color) 30%);
-  --accent:               color-mix(in oklch, var(--bg-color), var(--secondary-color) 20%);
-  --accent-foreground:    var(--text-color);
-  --destructive:          oklch(0.53 0.21 27);
+  --muted: color-mix(in oklch, var(--bg-color), var(--text-color) 7%);
+  --muted-foreground: color-mix(in oklch, var(--text-color), var(--bg-color) 30%);
+  --accent: color-mix(in oklch, var(--bg-color), var(--secondary-color) 20%);
+  --accent-foreground: var(--text-color);
+  --destructive: oklch(0.53 0.21 27);
   --destructive-foreground: oklch(0.98 0 0);
-  --border:               color-mix(in oklch, var(--bg-color), var(--text-color) 14%);
-  --input:                color-mix(in oklch, var(--bg-color), var(--text-color) 18%);
-  --ring:                 var(--primary-color);
+  --border: color-mix(in oklch, var(--bg-color), var(--text-color) 14%);
+  --input: color-mix(in oklch, var(--bg-color), var(--text-color) 18%);
+  --ring: var(--primary-color);
 }
 
 /* Modo escuro: superfícies sobem levemente em vez de clarear para o branco */
 .dark,
 .dark [data-theme] {
-  --card:                   color-mix(in oklch, var(--bg-color), white 6%);
-  --muted:                  color-mix(in oklch, var(--bg-color), white 10%);
-  --destructive:            oklch(0.65 0.20 25);
+  --card: color-mix(in oklch, var(--bg-color), white 6%);
+  --muted: color-mix(in oklch, var(--bg-color), white 10%);
+  --destructive: oklch(0.65 0.2 25);
   --destructive-foreground: oklch(0.15 0.03 25);
 }
 
 /* Classic Elegance escuro: cards e áreas neutras usam o navy #1b2433 da paleta */
 html.dark[data-theme="classic-elegance"],
 .dark [data-theme="classic-elegance"] {
-  --card:   #1b2433;
-  --muted:  color-mix(in oklch, #1b2433, #06141b 40%);
+  --card: #1b2433;
+  --muted: color-mix(in oklch, #1b2433, #06141b 40%);
   --accent: color-mix(in oklch, #1b2433, #043a51 55%);
   --border: color-mix(in oklch, #1b2433, #b4c6d7 12%);
-  --input:  color-mix(in oklch, #1b2433, #b4c6d7 18%);
+  --input: color-mix(in oklch, #1b2433, #b4c6d7 18%);
 }
 
 /* Visual padrão, usado antes de entrar no app: preto, branco e cinza. Não entra no seletor de
  * temas; quem liga e desliga é ThemeService.setNeutro(), que também tira o .dark. */
 [data-theme="mono"] {
-  --bg-color:           #ffffff;
-  --text-color:         #0a0a0a;
-  --primary-color:      #0a0a0a;
-  --on-primary-color:   #ffffff;
-  --secondary-color:    #404040;
+  --bg-color: #ffffff;
+  --text-color: #0a0a0a;
+  --primary-color: #0a0a0a;
+  --on-primary-color: #ffffff;
+  --secondary-color: #404040;
   --on-secondary-color: #ffffff;
-  --card:               #ffffff;
-  --muted:              #f5f5f5;
-  --muted-foreground:   #636363;
-  --border:             #dcdcdc;
-  --input:              #dcdcdc;
-  --destructive:        #0a0a0a;
+  --card: #ffffff;
+  --muted: #f5f5f5;
+  --muted-foreground: #636363;
+  --border: #dcdcdc;
+  --input: #dcdcdc;
+  --destructive: #0a0a0a;
   --destructive-foreground: #ffffff;
   color-scheme: light;
-  --estrela-cor:       #a3a3a3;
+  --estrela-cor: #a3a3a3;
   /* Cores soltas do medidor de senha */
-  --color-red-400:    #a3a3a3;
+  --color-red-400: #a3a3a3;
   --color-orange-400: #8a8a8a;
-  --color-amber-400:  #737373;
-  --color-lime-400:   #404040;
-  --color-lime-500:   #0a0a0a;
-  --color-lime-600:   #0a0a0a;
+  --color-amber-400: #737373;
+  --color-lime-400: #404040;
+  --color-lime-500: #0a0a0a;
+  --color-lime-600: #0a0a0a;
 }
 
 /* ── Base layer ─────────────────────────────────────────────────────────── */
@@ -306,7 +306,9 @@ html.dark[data-theme="classic-elegance"],
     background-color: var(--color-card);
     border: 1px solid var(--color-border);
     border-radius: calc(1.5rem * var(--radius-scale));
-    box-shadow: 0 4px 20px -8px oklch(0 0 0 / 0.14), 0 2px 6px -2px oklch(0 0 0 / 0.06);
+    box-shadow:
+      0 4px 20px -8px oklch(0 0 0 / 0.14),
+      0 2px 6px -2px oklch(0 0 0 / 0.06);
   }
 
   .cozy-pill {

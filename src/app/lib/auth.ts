@@ -40,6 +40,27 @@ export interface AuthUser {
   papel?: PapelComunidade;
 }
 
+/** Contas conectadas ao mesmo tempo no mesmo aparelho. */
+export const MAX_CONTAS = 5;
+
+/** Conta conectada neste aparelho, para o seletor do menu da foto. */
+export interface ContaConectada {
+  id: string;
+  nome: string;
+  /** Vazio enquanto o cadastro não foi concluído. */
+  username: string;
+  avatarUrl?: string;
+  atual: boolean;
+}
+
+/**
+ * Conta e comunidade em que a aba está. Vai em toda chamada à API: se outra aba trocou de conta ou
+ * de comunidade, o servidor recusa (412) em vez de gravar no lugar errado.
+ */
+export const CABECALHO_CONTEXTO = "x-knodori-contexto";
+export const contextoDe = (u: Pick<AuthUser, "id" | "comunidadeId">) =>
+  `${u.id}.${u.comunidadeId ?? ""}`;
+
 export interface OnboardingData {
   nome: string;
   username: string;
@@ -56,6 +77,9 @@ export type AuthStatus = "loading" | "unauthenticated" | "authenticated";
 
 /** Página inicial de quem entrou. O caminho é o mesmo para todos; o role escolhe a tela. */
 export const ROTA_INICIO = "/inicio";
+
+/** "@ana.k", "ana.k" ou um e-mail. O @ de usuário só pode estar no começo. */
+export const pareceEmail = (s: string) => s.trim().indexOf("@") > 0;
 
 /** Validação básica de e-mail. */
 export function isValidEmail(email: string): boolean {

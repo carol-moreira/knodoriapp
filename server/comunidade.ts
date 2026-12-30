@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import type { AuthUser } from "../src/app/lib/auth";
-import type { Comunidade, MembroComunidade } from "../src/app/lib/comunidade-types";
+import type { Comunidade, EquipeDaConta, MembroComunidade } from "../src/app/lib/comunidade-types";
 import {
   ITEM_META,
   type ConfigTaxasGOM,
@@ -178,14 +178,19 @@ async function convidarAdmin({ db, user, request }: Ctx) {
     ]);
   } catch (e) {
     if (e instanceof Error && e.message.includes("UNIQUE")) {
-      throw new ErroHttp(409, "esse e-mail já faz parte de uma comunidade.");
+      throw new ErroHttp(409, "esse e-mail já faz parte desta equipe.");
     }
     throw e;
   }
   return json({ ok: true }, 201);
 }
 
-/** Tira a admin da equipe: perde o role GOM e as sessões na hora. A dona não pode ser removida. */
+const SEM_EQUIPE = `NOT EXISTS (SELECT 1 FROM comunidade_membros WHERE user_id = ?1)`;
+
+/**
+ * Tira a admin da equipe na hora. Se era a única equipe dela, perde também o role GOM e as sessões;
+ * senão, continua GOM nas outras. A dona não pode ser removida.
+ */
 async function removerAdmin({ db, user, params }: Ctx) {
   const comunidadeId = comunidadeDaDona(user);
   const m = await db
@@ -198,11 +203,35 @@ async function removerAdmin({ db, user, params }: Ctx) {
   if (!m) throw naoEncontrado();
   await db.batch([
     db.prepare(`DELETE FROM comunidade_membros WHERE id = ?`).bind(m.id),
-    db.prepare(`UPDATE users SET role = 'JOINER' WHERE id = ? AND role = 'GOM'`).bind(m.user_id),
-    db.prepare(`DELETE FROM sessoes WHERE user_id = ?`).bind(m.user_id),
+    db.prepare(`DELETE FROM sessoes WHERE user_id = ?1 AND ${SEM_EQUIPE}`).bind(m.user_id),
+    db
+      .prepare(`UPDATE users SET role = 'JOINER' WHERE id = ?1 AND role = 'GOM' AND ${SEM_EQUIPE}`)
+      .bind(m.user_id),
     auditar(db, user, "COMUNIDADE", `removeu ${m.nome} da equipe de admins`, m.id),
   ]);
   return json({ ok: true });
+}
+
+/** GET /api/equipes: as comunidades da conta GOM, com o que cada uma tem para fazer. */
+async function equipes({ db, user }: Ctx) {
+  const { results } = await db
+    .prepare(
+      `SELECT c.id, c.nome, m.papel,
+              (SELECT COUNT(*) FROM claims k JOIN cegs g ON g.id = k.ceg_id
+                WHERE g.comunidade_id = c.id AND k.status = 'PENDENTE')
+            + (SELECT COUNT(*) FROM envios e WHERE e.comunidade_id = c.id
+                  AND (e.status IN ('PENDENTE','AGUARDANDO') OR (e.status = 'COTACAO_ENVIADA'
+                    AND EXISTS (SELECT 1 FROM comprovantes x
+                                 WHERE x.contexto = 'ENVIO' AND x.ref_id = e.id))))
+            + (SELECT COUNT(*) FROM comunidade_pedidos p JOIN users u ON u.id = p.joiner_id
+                WHERE p.comunidade_id = c.id AND p.status = 'PENDENTE' AND u.status = 'ATIVO')
+              AS pendencias
+         FROM comunidade_membros m JOIN comunidades c ON c.id = m.comunidade_id
+        WHERE m.user_id = ? AND m.status = 'ATIVO' ORDER BY c.nome COLLATE NOCASE`,
+    )
+    .bind(user.id)
+    .all<Omit<EquipeDaConta, "ativa">>();
+  return json(results.map((r): EquipeDaConta => ({ ...r, ativa: r.id === user.comunidadeId })));
 }
 
 // ── Joiners ─────────────────────────────────────────────────────────────────
@@ -409,6 +438,7 @@ async function salvarTaxas({ db, user, request }: Ctx) {
 }
 
 export const rotasComunidade = [
+  rota("GET", "/api/equipes", ["GOM"], equipes),
   rota("GET", "/api/comunidade", ["GOM"], ver),
   rota("PATCH", "/api/comunidade", ["GOM"], editar),
   rota("POST", "/api/comunidade/membros", ["GOM"], convidarAdmin),

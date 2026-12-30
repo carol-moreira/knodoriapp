@@ -7,7 +7,7 @@
 -- Pode ser rodado mais de uma vez.
 --   admin@knodori.app   → ADMIN
 --   gom@knodori.app     → GOM, dona da comunidade Knodori (com_01)
---   lia@knodori.app     → GOM, admin da comunidade Knodori
+--   lia@knodori.app     → GOM, admin da comunidade Knodori e da Sakura CEGs
 --   sakura@exemplo.com  → GOM, dona da comunidade Sakura CEGs (com_02)
 --   bia@exemplo.com     → JOINER da Knodori
 --   ana@exemplo.com     → JOINER da Knodori
@@ -49,7 +49,8 @@ VALUES ('com_02', 'Sakura CEGs', '@gomsakura', 'usr_gom_02');
 INSERT OR IGNORE INTO comunidade_membros
  (id, comunidade_id, user_id, email, nome, username, papel, status, adicionado_por_id) VALUES
  ('adm_lia',    'com_01', 'adm_lia',    'lia@knodori.app',    'Lia Park',    '@liapark',   'ADMIN', 'ATIVO', 'usr_gom_01'),
- ('usr_gom_02', 'com_02', 'usr_gom_02', 'sakura@exemplo.com', 'Sakura Lima', '@gomsakura', 'DONA',  'ATIVO', NULL);
+ ('usr_gom_02', 'com_02', 'usr_gom_02', 'sakura@exemplo.com', 'Sakura Lima', '@gomsakura', 'DONA',  'ATIVO', NULL),
+ ('adm_lia_s',  'com_02', 'adm_lia',    'lia@knodori.app',    'Lia Park',    '@liapark',   'ADMIN', 'ATIVO', 'usr_gom_02');
 
 INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES
  ('com_01', 'j2'), ('com_02', 'j5');

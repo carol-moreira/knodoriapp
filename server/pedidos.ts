@@ -95,6 +95,7 @@ async function listar(ctx: Ctx) {
       joinerNome: r.j_nome,
       joinerUsername: r.j_username,
       gomUsername: r.gom_username,
+      comunidadeId: r.comunidade_id,
       linkMercari: r.link_mercari,
       itens: JSON.parse(r.itens ?? "{}") as Record<string, number>,
       valorJpy: r.valor_jpy,

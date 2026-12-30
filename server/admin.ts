@@ -4,8 +4,8 @@ import { z } from "zod";
 import type { ChaveApi, DbStatus, GlobalUser, PontoMetrica } from "../src/app/lib/admin-types";
 import { conferirSenha } from "./auth/cripto";
 import { LIMITES, tentar, zerar } from "./auth/limite";
-import { virarGom } from "./cadastro-comunidade";
-import { auditar, avatarSql } from "./comum";
+import { criarComunidade } from "./cadastro-comunidade";
+import { auditar, avatarSql, novoId } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { rota, type Ctx } from "./rotas";
 
@@ -108,7 +108,7 @@ const RoleSchema = z.object({
 /**
  * Troca de role, com a senha da própria admin.
  *   → GOM: precisa de uma comunidade; quem não tem ganha uma nova, como dona.
- *   GOM →: a admin de comunidade sai da equipe; a dona mantém a comunidade (volta se for GOM).
+ *   GOM →: sai das equipes em que é admin; a dona mantém as comunidades (volta se for GOM).
  */
 async function alterarRole(ctx: Ctx) {
   const { db, user, sessao, request } = ctx;
@@ -132,7 +132,15 @@ async function alterarRole(ctx: Ctx) {
     auditar(db, user, "MODERACAO", `mudou ${alvo.username} de ${alvo.role} para ${role}`, alvo.id),
   ];
   if (role === "GOM") {
-    comandos.push(...virarGom(db, alvo, { nome: `comunidade de ${alvo.nome}` }, user.id));
+    comandos.push(
+      ...criarComunidade(
+        db,
+        alvo,
+        { id: novoId("com"), nome: `comunidade de ${alvo.nome}` },
+        user.id,
+        `NOT EXISTS (SELECT 1 FROM comunidade_membros WHERE user_id = ?1)`,
+      ),
+    );
   } else {
     comandos.push(
       db

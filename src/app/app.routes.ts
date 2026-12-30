@@ -58,6 +58,11 @@ export const routes: Routes = [
     loadComponent: () => import("./pages/login/login.page").then((m) => m.LoginPage),
   },
   {
+    path: "abrir",
+    title: "abrindo · KNODORI",
+    loadComponent: () => import("./pages/abrir/abrir.page").then((m) => m.AbrirPage),
+  },
+  {
     path: "esqueci-senha",
     title: "recuperar senha · KNODORI",
     data: { seo: seo("receba um link para criar uma nova senha.") },

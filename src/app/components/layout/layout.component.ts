@@ -23,7 +23,7 @@ import { MenuContaComponent } from "./menu-conta/menu-conta.component";
 // Rotas que renderizam sem header/footer (tela cheia)
 // ---------------------------------------------------------------------------
 
-const FULL_PAGE_ROUTES = ["/login", "/onboarding", "/esqueci-senha", "/redefinir-senha"];
+const FULL_PAGE_ROUTES = ["/login", "/onboarding", "/esqueci-senha", "/redefinir-senha", "/abrir"];
 
 // ---------------------------------------------------------------------------
 // Nav items por role
@@ -176,6 +176,11 @@ export class LayoutComponent {
         : "text-foreground/70 hover:text-foreground"
     }`;
   }
+
+  /** Com mais de uma comunidade, o header diz em qual a equipe está. */
+  protected readonly comunidadeAtiva = computed(() =>
+    this.comunidade.equipes().length > 1 ? this.auth.user()?.comunidadeNome : undefined,
+  );
 
   /** Título da página no header do celular. */
   protected readonly tituloAtual = computed(() => {

@@ -1,6 +1,6 @@
 /**
  * Mensagens diretas entre joiner e GOM.
- * Uma conversa por par joiner ↔ GOM; cada mensagem pode (ou não) estar vinculada a um pedido.
+ * Uma conversa por joiner e comunidade; cada mensagem pode (ou não) estar vinculada a um pedido.
  */
 
 import type { Autoria } from "./autoria";
@@ -15,7 +15,7 @@ export const MAX_MENSAGENS_LEITURA = 300;
 export const TIPOS_IMAGEM = ["image/png", "image/jpeg", "image/webp"];
 
 export interface Conversa {
-  /** Id da pessoa do outro lado: a joiner (para a equipe) ou a dona da comunidade (para a joiner). */
+  /** Quem está do outro lado: a joiner (para a equipe) ou a comunidade (para a joiner). */
   id: string;
   /** Nome da joiner ou da comunidade. */
   nome: string;

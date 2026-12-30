@@ -90,6 +90,7 @@ export interface SolicitacaoGOM {
   joinerUsername: string;
   /** @ da dona da comunidade do pedido. */
   gomUsername?: string;
+  comunidadeId?: string;
   linkMercari: string;
   itens: Record<string, number>;
   valorJpy: number;

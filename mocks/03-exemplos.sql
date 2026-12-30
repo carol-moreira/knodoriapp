@@ -133,8 +133,8 @@ UPDATE ceg_items SET status = 'CONFIRMADO', claim_id = 'clm_av1', pagamento = 'P
  WHERE id = 'it_av1' AND status = 'DISPONIVEL' AND EXISTS (SELECT 1 FROM claims WHERE id = 'clm_av1');
 
 -- ── Mensagens ─────────────────────────────────────────────────────────
-INSERT OR IGNORE INTO conversas (id, joiner_id, gom_id) VALUES
- ('conv_e1', 'j1', 'usr_gom_01'), ('conv_e2', 'j2', 'usr_gom_01');
+INSERT OR IGNORE INTO conversas (id, joiner_id, comunidade_id) VALUES
+ ('conv_e1', 'j1', 'com_01'), ('conv_e2', 'j2', 'com_01');
 INSERT OR IGNORE INTO mensagens (id, conversa_id, autor_id, texto, data, pedido_id, lida_em, enviado_por_id) VALUES
  ('msg_e1', 'conv_e1', 'j1', 'oi! consegue ver esse pedido pra mim?', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'), 'req_e1', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'), 'j1'),
  ('msg_e2', 'conv_e1', 'usr_gom_01', 'oi, Bia! já estou conferindo com a vendedora', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), NULL, strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), 'adm_lia'),

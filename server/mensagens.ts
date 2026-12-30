@@ -1,7 +1,7 @@
 /**
- * Mensagens diretas: uma conversa por joiner ↔ conta da dona (a equipe escreve como ela, e
- * `enviado_por_id` guarda quem escreveu). `:pessoa` é sempre quem está do outro lado: a joiner,
- * para a equipe; a dona da comunidade, para a joiner.
+ * Mensagens diretas: uma conversa por joiner e comunidade. A equipe escreve com a conta de quem é
+ * responsável (`autor_id`), e `enviado_por_id` guarda quem escreveu. `:lado` é sempre quem está do
+ * outro lado: a joiner, para a equipe; a comunidade, para a joiner.
  */
 
 import { z } from "zod";
@@ -28,13 +28,14 @@ async function conversas({ db, user }: Ctx) {
   const joiner = user.role === "JOINER";
   const { results } = await db
     .prepare(
-      `SELECT o.id, ${joiner ? "m.nome" : "o.nome"} AS nome, o.username, ${avatarSql("o")} AS avatar,
-              ${PARTICIPA} AS ativa, u.texto, u.data, u.pedido_id, u.autor_id,
+      `SELECT ${joiner ? "m.id" : "o.id"} AS id, ${joiner ? "m.nome" : "o.nome"} AS nome, o.username, ${avatarSql("o")} AS avatar,
+              ${PARTICIPA} AS ativa, u.texto, u.data, u.pedido_id,
+              u.autor_id = j.id AS da_joiner,
               (SELECT COUNT(*) FROM mensagem_imagens i WHERE i.mensagem_id = u.id) AS imagens,
               (SELECT COUNT(*) FROM mensagens n WHERE n.conversa_id = c.id AND n.lida_em IS NULL
-                  AND n.autor_id = o.id) AS nao_lidas
+                  AND n.autor_id ${joiner ? "<>" : "="} j.id) AS nao_lidas
          FROM comunidades m JOIN users j
-         LEFT JOIN conversas c ON c.gom_id = m.gom_id AND c.joiner_id = j.id
+         LEFT JOIN conversas c ON c.comunidade_id = m.id AND c.joiner_id = j.id
          JOIN users o ON o.id = ${joiner ? "m.gom_id" : "j.id"}
          LEFT JOIN mensagens u ON u.id = (SELECT id FROM mensagens WHERE conversa_id = c.id
               ORDER BY data DESC, rowid DESC LIMIT 1)
@@ -51,7 +52,7 @@ async function conversas({ db, user }: Ctx) {
       texto: string | null;
       data: string | null;
       pedido_id: string | null;
-      autor_id: string | null;
+      da_joiner: number | null;
       imagens: number;
       nao_lidas: number;
     }>();
@@ -67,7 +68,7 @@ async function conversas({ db, user }: Ctx) {
         ? {
             texto: (r.texto ?? "").slice(0, 200),
             data: r.data,
-            minha: r.autor_id !== r.id,
+            minha: !!r.da_joiner === joiner,
             imagens: r.imagens,
             sobrePedido: !!r.pedido_id,
           }
@@ -78,6 +79,7 @@ async function conversas({ db, user }: Ctx) {
 
 interface Par {
   comunidadeId: string;
+  /** Conta de quem é responsável: a equipe escreve com ela. */
   gomId: string;
   joinerId: string;
   conversaId: string | null;
@@ -91,15 +93,11 @@ interface ParRow {
   ativa: number;
 }
 
-/** Joiner (?1) e comunidade (?2) da conversa com `:pessoa`: um dos dois vem sempre da sessão. */
-function chaveDoPar({ user, params }: Ctx) {
-  const equipe = user.role === "GOM";
-  return {
-    joinerId: equipe ? params["pessoa"] : user.id,
-    comunidade: equipe ? "m.id" : "m.gom_id",
-    lado: equipe ? comunidadeDaSessao(user) : params["pessoa"],
-  };
-}
+/** Joiner (?1) e comunidade (?2) da conversa com `:lado`: um dos dois vem sempre da sessão. */
+const chaveDoPar = ({ user, params }: Ctx) =>
+  user.role === "GOM"
+    ? { joinerId: params["lado"], comunidadeId: comunidadeDaSessao(user) }
+    : { joinerId: user.id, comunidadeId: params["lado"] };
 
 function consultaPar(ctx: Ctx): D1PreparedStatement {
   const k = chaveDoPar(ctx);
@@ -107,13 +105,13 @@ function consultaPar(ctx: Ctx): D1PreparedStatement {
     .prepare(
       `SELECT m.id, m.gom_id, c.id AS conversa_id, ${PARTICIPA} AS ativa
          FROM comunidades m JOIN users j ON j.id = ?1
-         LEFT JOIN conversas c ON c.gom_id = m.gom_id AND c.joiner_id = j.id
-        WHERE ${k.comunidade} = ?2`,
+         LEFT JOIN conversas c ON c.comunidade_id = m.id AND c.joiner_id = j.id
+        WHERE m.id = ?2`,
     )
-    .bind(k.joinerId, k.lado);
+    .bind(k.joinerId, k.comunidadeId);
 }
 
-/** Os dois lados da conversa, ou 404 se a sessão não tem relação com `:pessoa`. */
+/** Os dois lados da conversa, ou 404 se a sessão não tem relação com `:lado`. */
 const par = async (ctx: Ctx): Promise<Par> => lerPar(ctx, await consultaPar(ctx).first<ParRow>());
 
 function lerPar(ctx: Ctx, r: ParRow | null | undefined): Par {
@@ -147,11 +145,12 @@ const MENSAGEM_SQL = `SELECT m.id, m.autor_id, m.texto, m.data, m.pedido_id, m.l
            WHERE mensagem_id = m.id ORDER BY ordem)) AS imagens
     FROM mensagens m LEFT JOIN users u ON u.id = m.enviado_por_id`;
 
-function lerMensagem(m: MensagemRow, meuLado: string): Mensagem {
+/** `equipe`: quem lê é da equipe. Tudo o que não é da joiner foi a equipe que escreveu. */
+function lerMensagem(m: MensagemRow, joinerId: string, equipe: boolean): Mensagem {
   const imagens = (JSON.parse(m.imagens) as string[]).map((i) => `/api/mensagens/imagens/${i}`);
   return {
     id: m.id,
-    minha: m.autor_id === meuLado,
+    minha: (m.autor_id === joinerId) !== equipe,
     texto: m.texto,
     data: m.data,
     pedidoId: m.pedido_id ?? undefined,
@@ -166,7 +165,7 @@ function lerMensagem(m: MensagemRow, meuLado: string): Mensagem {
 }
 
 /**
- * GET /api/conversas/:pessoa/mensagens — as mais recentes, em ordem cronológica; com `?desde=`,
+ * GET /api/conversas/:lado/mensagens — as mais recentes, em ordem cronológica; com `?desde=`,
  * só as que chegaram desse instante em diante. O acesso é conferido na mesma ida ao banco.
  */
 async function mensagens(ctx: Ctx) {
@@ -177,17 +176,18 @@ async function mensagens(ctx: Ctx) {
     db
       .prepare(
         `${MENSAGEM_SQL}
-          WHERE m.conversa_id = (SELECT c.id FROM comunidades m
-                  JOIN conversas c ON c.gom_id = m.gom_id AND c.joiner_id = ?1
-                 WHERE ${k.comunidade} = ?2)
+          WHERE m.conversa_id = (SELECT id FROM conversas
+                                  WHERE joiner_id = ?1 AND comunidade_id = ?2)
             AND m.data >= ?3
           ORDER BY m.data DESC, m.rowid DESC LIMIT ${MAX_MENSAGENS_LEITURA}`,
       )
-      .bind(k.joinerId, k.lado, desdeDe(ctx)),
+      .bind(k.joinerId, k.comunidadeId, desdeDe(ctx)),
   ]);
   const p = lerPar(ctx, lados.results[0] as ParRow | undefined);
-  const meuLado = user.role === "GOM" ? p.gomId : p.joinerId;
-  return json((lista.results as MensagemRow[]).reverse().map((m) => lerMensagem(m, meuLado)));
+  const equipe = user.role === "GOM";
+  return json(
+    (lista.results as MensagemRow[]).reverse().map((m) => lerMensagem(m, p.joinerId, equipe)),
+  );
 }
 
 const EnvioSchema = z.object({
@@ -197,7 +197,7 @@ const EnvioSchema = z.object({
 });
 
 /**
- * POST /api/conversas/:pessoa/mensagens (multipart: envioId, texto, pedidoId, até 4 imagens).
+ * POST /api/conversas/:lado/mensagens (multipart: envioId, texto, pedidoId, até 4 imagens).
  * Devolve a mensagem gravada. Repetir o `envioId` (a resposta se perdeu no caminho) não duplica.
  */
 async function enviar(ctx: Ctx) {
@@ -238,7 +238,9 @@ async function enviar(ctx: Ctx) {
       ? `${texto.slice(0, 90)}…`
       : texto
     : `${n} ${n > 1 ? "imagens" : "imagem"}`;
-  const link = `/mensagens?com=${encodeURIComponent(equipe ? p.gomId : p.joinerId)}`;
+  const link = `/mensagens?com=${encodeURIComponent(equipe ? p.comunidadeId : p.joinerId)}`;
+  // O aviso para a equipe leva a comunidade: a mesma pessoa pode estar em mais de uma
+  const daEquipe = equipe ? null : p.comunidadeId;
   // Quem recebe: a joiner ou cada pessoa da equipe
   const destino = equipe
     ? { sql: `SELECT ? AS id`, bind: p.joinerId }
@@ -257,14 +259,25 @@ async function enviar(ctx: Ctx) {
       fora,
       [
         db
-          .prepare(`INSERT OR IGNORE INTO conversas (id, joiner_id, gom_id) VALUES (?, ?, ?)`)
-          .bind(novoId("conv"), p.joinerId, p.gomId),
+          .prepare(
+            `INSERT OR IGNORE INTO conversas (id, joiner_id, comunidade_id) VALUES (?, ?, ?)`,
+          )
+          .bind(novoId("conv"), p.joinerId, p.comunidadeId),
         db
           .prepare(
             `INSERT INTO mensagens (id, conversa_id, autor_id, texto, data, pedido_id, enviado_por_id)
-             SELECT ?, id, ?, ?, ?, ?, ? FROM conversas WHERE joiner_id = ? AND gom_id = ?`,
+             SELECT ?, id, ?, ?, ?, ?, ? FROM conversas WHERE joiner_id = ? AND comunidade_id = ?`,
           )
-          .bind(id, meuLado, texto, agoraIso(), pedidoId ?? null, user.id, p.joinerId, p.gomId),
+          .bind(
+            id,
+            meuLado,
+            texto,
+            agoraIso(),
+            pedidoId ?? null,
+            user.id,
+            p.joinerId,
+            p.comunidadeId,
+          ),
         ...imagens.map((i, ordem) =>
           db
             .prepare(
@@ -276,73 +289,75 @@ async function enviar(ctx: Ctx) {
         db
           .prepare(
             `DELETE FROM notifications WHERE type = 'MENSAGEM' AND read_at IS NULL
-                AND link_url = ? AND user_id IN (${destino.sql})`,
+                AND link_url = ? AND comunidade_id IS ? AND user_id IN (${destino.sql})`,
           )
-          .bind(link, destino.bind),
+          .bind(link, daEquipe, destino.bind),
         db
           .prepare(
-            `INSERT INTO notifications (id, user_id, role, type, title, message, link_url)
+            `INSERT INTO notifications (id, user_id, role, type, title, message, link_url,
+                                        comunidade_id)
              SELECT 'ntf_' || lower(hex(randomblob(16))), d.id, ?, 'MENSAGEM',
-                    'nova mensagem de ' || (SELECT username FROM users WHERE id = ?) || '', ?, ?
+                    'nova mensagem de ' || (SELECT username FROM users WHERE id = ?) || '', ?, ?, ?
                FROM (${destino.sql}) d`,
           )
-          .bind(equipe ? "JOINER" : "GOM", meuLado, resumo, link, destino.bind),
+          .bind(equipe ? "JOINER" : "GOM", meuLado, resumo, link, daEquipe, destino.bind),
         gravada,
       ],
     );
   try {
     const r = await comArquivos(env, imagens, gravar);
-    return json(lerMensagem(r.at(-1)!.results[0] as MensagemRow, meuLado), 201);
+    return json(lerMensagem(r.at(-1)!.results[0] as MensagemRow, p.joinerId, equipe), 201);
   } catch (e) {
     if (!envioId || !violouUnique(e, "mensagens.id")) throw e;
     // Já chegou na primeira tentativa. Só devolve se for mesmo desta conta, nesta conversa
     const ja = await db
       .prepare(
         `${MENSAGEM_SQL} WHERE m.id = ? AND m.enviado_por_id = ? AND m.conversa_id =
-           (SELECT id FROM conversas WHERE joiner_id = ? AND gom_id = ?)`,
+           (SELECT id FROM conversas WHERE joiner_id = ? AND comunidade_id = ?)`,
       )
-      .bind(id, user.id, p.joinerId, p.gomId)
+      .bind(id, user.id, p.joinerId, p.comunidadeId)
       .first<MensagemRow>();
     if (!ja) throw naoEncontrado();
-    return json(lerMensagem(ja, meuLado));
+    return json(lerMensagem(ja, p.joinerId, equipe));
   }
 }
 
 const LidasSchema = z.object({ ate: z.string().datetime() });
 
-/** POST /api/conversas/:pessoa/lidas — `ate` é a data da última mensagem que estava na tela. */
+/** POST /api/conversas/:lado/lidas — `ate` é a data da última mensagem que estava na tela. */
 async function marcarLidas(ctx: Ctx) {
   const { db, user, request } = ctx;
   const { ate } = await corpo(request, LidasSchema);
   const p = await par(ctx);
   if (!p.conversaId) return json({ ok: true });
-  const outro = user.role === "GOM" ? p.joinerId : p.gomId;
+  const equipe = user.role === "GOM";
+  // Do outro lado: a joiner, ou qualquer conta que não seja ela
+  const doOutro = `autor_id ${equipe ? "=" : "<>"}`;
   const agora = agoraIso();
   await db.batch([
     db
       .prepare(
-        `UPDATE mensagens SET lida_em = ? WHERE conversa_id = ? AND autor_id = ?
+        `UPDATE mensagens SET lida_em = ? WHERE conversa_id = ? AND ${doOutro} ?
             AND lida_em IS NULL AND data <= ?`,
       )
-      .bind(agora, p.conversaId, outro, ate),
+      .bind(agora, p.conversaId, p.joinerId, ate),
     // A leitura vale para a equipe inteira, então o aviso das outras também sai do contador
     db
       .prepare(
         `UPDATE notifications SET read_at = ?1 WHERE type = 'MENSAGEM' AND read_at IS NULL
             AND link_url = ?2 AND role = ?3
-            AND (user_id = ?4 OR (?3 = 'GOM' AND user_id IN
-                 (SELECT user_id FROM comunidade_membros WHERE comunidade_id = ?5)))
+            AND (user_id = ?4 OR (?3 = 'GOM' AND comunidade_id = ?5))
             AND NOT EXISTS (SELECT 1 FROM mensagens
-                 WHERE conversa_id = ?6 AND autor_id = ?7 AND lida_em IS NULL)`,
+                 WHERE conversa_id = ?6 AND ${doOutro} ?7 AND lida_em IS NULL)`,
       )
       .bind(
         agora,
-        `/mensagens?com=${encodeURIComponent(outro)}`,
+        `/mensagens?com=${encodeURIComponent(equipe ? p.joinerId : p.comunidadeId)}`,
         user.role,
         user.id,
         p.comunidadeId,
         p.conversaId,
-        outro,
+        p.joinerId,
       ),
   ]);
   return json({ ok: true });
@@ -352,9 +367,9 @@ async function marcarLidas(ctx: Ctx) {
 async function imagem({ db, env, user, params }: Ctx) {
   const r = await db
     .prepare(
-      `SELECT i.r2_key, c.joiner_id, m.id AS comunidade_id FROM mensagem_imagens i
+      `SELECT i.r2_key, c.joiner_id, c.comunidade_id FROM mensagem_imagens i
          JOIN mensagens g ON g.id = i.mensagem_id JOIN conversas c ON c.id = g.conversa_id
-         JOIN comunidades m ON m.gom_id = c.gom_id WHERE i.id = ?`,
+        WHERE i.id = ?`,
     )
     .bind(params["id"])
     .first<{ r2_key: string; joiner_id: string; comunidade_id: string }>();
@@ -369,8 +384,8 @@ async function imagem({ db, env, user, params }: Ctx) {
 
 export const rotasMensagens = [
   rota("GET", "/api/conversas", EQUIPE_E_JOINER, conversas),
-  rota("GET", "/api/conversas/:pessoa/mensagens", EQUIPE_E_JOINER, mensagens),
-  rota("POST", "/api/conversas/:pessoa/mensagens", EQUIPE_E_JOINER, enviar),
-  rota("POST", "/api/conversas/:pessoa/lidas", EQUIPE_E_JOINER, marcarLidas),
+  rota("GET", "/api/conversas/:lado/mensagens", EQUIPE_E_JOINER, mensagens),
+  rota("POST", "/api/conversas/:lado/mensagens", EQUIPE_E_JOINER, enviar),
+  rota("POST", "/api/conversas/:lado/lidas", EQUIPE_E_JOINER, marcarLidas),
   rota("GET", "/api/mensagens/imagens/:id", EQUIPE_E_JOINER, imagem),
 ];

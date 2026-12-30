@@ -82,11 +82,9 @@ export async function redefinirSenha(
   const dona = `(SELECT user_id FROM senha_tokens WHERE id = ?1 AND expira_em > ?2)`;
   const agora = agoraIso();
   // Evita calcular o hash (caro) para token inventado
-  const conta = await env.DB.prepare(
-    `SELECT id, email FROM users WHERE status = 'ATIVO' AND id = ${dona}`,
-  )
+  const conta = await env.DB.prepare(`SELECT id FROM users WHERE status = 'ATIVO' AND id = ${dona}`)
     .bind(id, agora)
-    .first<{ id: string; email: string }>();
+    .first<{ id: string }>();
   if (!conta) return invalido();
 
   const hash = await gerarHashSenha(novaSenha);
@@ -100,6 +98,6 @@ export async function redefinirSenha(
     env.DB.prepare(`DELETE FROM senha_tokens WHERE user_id = ${dona}`).bind(id, agora),
   ]);
   if (!gravou.meta.changes) return invalido();
-  await zerar(env.DB, `email:${conta.email.toLowerCase()}`);
+  await zerar(env.DB, `login:${conta.id}`);
   return json({ ok: true });
 }

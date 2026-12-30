@@ -25,7 +25,7 @@ export class JoinerMensagensComponent {
   /** Query param `?pedido=` — já abre com o pedido vinculado (botão do card de compras). */
   readonly pedido = input<string | undefined>();
 
-  /** Query param `?com=` — dona da comunidade da conversa (link das notificações). */
+  /** Query param `?com=` — comunidade da conversa (link das notificações). */
   readonly com = input<string | undefined>();
 
   private readonly pedidosService = inject(PedidosMercariService);
@@ -40,7 +40,7 @@ export class JoinerMensagensComponent {
     const pedido = this.pedidosService.solicitacoes().find((s) => s.id === this.pedido());
     return (
       lista.find((c) => c.id === this.escolhidaId()) ??
-      lista.find((c) => c.username === pedido?.gomUsername) ??
+      lista.find((c) => c.id === pedido?.comunidadeId) ??
       lista[0] ??
       null
     );
@@ -49,10 +49,10 @@ export class JoinerMensagensComponent {
   private readonly abertaId = computed(() => this.conversa()?.id ?? null);
   protected readonly aberta = this.mensagensService.acompanhar(this.abertaId);
 
-  /** Pedidos feitos com a GOM da conversa aberta. */
+  /** Pedidos feitos na comunidade da conversa aberta. */
   protected readonly meusPedidos = computed(() => {
-    const username = this.conversa()?.username;
-    return this.pedidosService.solicitacoes().filter((s) => s.gomUsername === username);
+    const id = this.conversa()?.id;
+    return this.pedidosService.solicitacoes().filter((s) => s.comunidadeId === id);
   });
 
   protected readonly pedidoInicial = computed(

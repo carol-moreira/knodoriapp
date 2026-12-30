@@ -10,6 +10,16 @@ import type { Autoria } from "./autoria";
 
 export type PapelComunidade = "DONA" | "ADMIN";
 
+/** Comunidade de cuja equipe a conta faz parte, para o seletor. */
+export interface EquipeDaConta {
+  id: string;
+  nome: string;
+  papel: PapelComunidade;
+  /** O mesmo que os contadores do menu: claims, envios e pedidos de entrada. */
+  pendencias: number;
+  ativa: boolean;
+}
+
 /** CONVIDADO até o primeiro login com o e-mail cadastrado. */
 export type StatusMembro = "CONVIDADO" | "ATIVO";
 

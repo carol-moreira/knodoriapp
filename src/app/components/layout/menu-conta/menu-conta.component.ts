@@ -1,12 +1,15 @@
 import { CdkMenu, CdkMenuGroup, CdkMenuItem, CdkMenuTrigger } from "@angular/cdk/menu";
 import type { ConnectedPosition } from "@angular/cdk/overlay";
-import { Component, computed, inject, input } from "@angular/core";
+import { Component, computed, inject, input, signal } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
-import type { AuthUser } from "@/lib/auth";
+import { MAX_CONTAS, type AuthUser, type ContaConectada } from "@/lib/auth";
+import { PAPEL_META } from "@/lib/comunidade-types";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
+import { ComunidadeService } from "@/services/comunidade.service";
 import { THEME_META, ThemeService, type AppMode, type ColorTheme } from "@/services/theme.service";
 import { TutorialService } from "@/services/tutorial.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
@@ -17,7 +20,7 @@ const POSICAO: ConnectedPosition[] = [
   { originX: "end", originY: "bottom", overlayX: "end", overlayY: "top", offsetY: 8 },
 ];
 
-/** Menu da foto: perfil, cores, claro/escuro e saída. */
+/** Menu da foto: comunidades da equipe, perfil, cores, claro/escuro, contas conectadas e saída. */
 @Component({
   selector: "app-menu-conta",
   imports: [
@@ -35,12 +38,20 @@ const POSICAO: ConnectedPosition[] = [
 })
 export class MenuContaComponent {
   private readonly auth = inject(AuthService);
+  private readonly avisos = inject(AvisosService);
   private readonly router = inject(Router);
+  protected readonly equipes = inject(ComunidadeService).equipes;
   protected readonly tema = inject(ThemeService);
   protected readonly tutorial = inject(TutorialService);
 
   readonly user = input.required<AuthUser>();
 
+  /** Contas conectadas neste aparelho. Lidas ao abrir o menu. */
+  private readonly contas = signal<ContaConectada[]>([]);
+  protected readonly outrasContas = computed(() => this.contas().filter((c) => !c.atual));
+  protected readonly podeAdicionar = computed(() => this.contas().length < MAX_CONTAS);
+
+  protected readonly PAPEL_META = PAPEL_META;
   protected readonly posicao = POSICAO;
   protected readonly modos: { valor: AppMode; label: string; icone: IconeNome }[] = [
     { valor: "light", label: "claro", icone: "sun-one" },
@@ -58,6 +69,26 @@ export class MenuContaComponent {
 
   /** Link do próprio perfil (sem o @). */
   protected readonly meuPerfil = computed(() => rotaPerfil(this.user().username));
+
+  protected async lerContas(): Promise<void> {
+    // Sem a lista, o resto do menu continua funcionando
+    await this.auth.contas().then(
+      (c) => this.contas.set(c),
+      () => undefined,
+    );
+  }
+
+  protected trocarConta(id: string): void {
+    void this.avisos.tentar(this.auth.trocarConta(id));
+  }
+
+  protected trocarComunidade(id: string): void {
+    if (id !== this.user().comunidadeId) void this.avisos.tentar(this.auth.trocarComunidade(id));
+  }
+
+  protected sairDeTodas(): void {
+    void this.avisos.tentar(this.auth.sairDeTodas());
+  }
 
   protected async sair(): Promise<void> {
     await this.auth.signOut();

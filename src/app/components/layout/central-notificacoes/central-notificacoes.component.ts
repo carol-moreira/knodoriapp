@@ -14,6 +14,7 @@ import {
   type Notificacao,
   type TipoNotificacao,
 } from "@/lib/notificacoes-types";
+import { AuthService } from "@/services/auth.service";
 import { NotificacoesService } from "@/services/notificacoes.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { DialogComponent } from "@/shared/dialog.component";
@@ -82,6 +83,7 @@ export class CentralNotificacoesComponent {
 
   protected readonly notificacoes = inject(NotificacoesService);
   private readonly avisos = inject(AvisosService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   protected readonly filtros = FILTROS_NOTIFICACAO;
   protected readonly semEmojiFinal = semEmojiFinal;
@@ -124,10 +126,15 @@ export class CentralNotificacoesComponent {
     if (this.temMais()) this.limite.update((l) => l + PAGINA);
   }
 
-  protected abrir(n: Notificacao): void {
+  protected async abrir(n: Notificacao): Promise<void> {
     // Se falhar, ela só continua como não lida
-    void this.notificacoes.marcarLida(n.id).catch(() => undefined);
+    const lida = this.notificacoes.marcarLida(n.id).catch(() => undefined);
     this.closed.emit();
+    if (n.comunidade) {
+      await lida;
+      await this.avisos.tentar(this.auth.trocarComunidade(n.comunidade.id, n.linkUrl));
+      return;
+    }
     if (n.linkUrl) void this.router.navigateByUrl(n.linkUrl);
   }
 

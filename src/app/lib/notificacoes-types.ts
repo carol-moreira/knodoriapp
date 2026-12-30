@@ -75,6 +75,8 @@ export interface Notificacao {
   message: string;
   /** Rota do app aberta ao tocar na notificação. */
   linkUrl?: string;
+  /** Só quando é de outra comunidade da equipe: abrir troca para ela. */
+  comunidade?: { id: string; nome: string };
   readAt: string | null; // ISO
   createdAt: string; // ISO
 }

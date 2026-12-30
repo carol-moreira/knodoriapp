@@ -1,4 +1,15 @@
-import { Component, computed, effect, inject, signal } from "@angular/core";
+import {
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { ActivatedRoute } from "@angular/router";
 import { PAPEL_META, STATUS_MEMBRO_META } from "@/lib/comunidade-types";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
@@ -10,6 +21,7 @@ import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { CadastrarComunidadeComponent } from "@/components/joiner/cadastrar-comunidade/cadastrar-comunidade.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 /** Dados da comunidade + cadastro das administradoras (só a dona gerencia). */
@@ -17,6 +29,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
   selector: "app-comunidade-ajustes",
   imports: [
     AvatarComponent,
+    CadastrarComunidadeComponent,
     LinkPerfilComponent,
     IconeSolidoDirective,
     AssinaturaComponent,
@@ -53,7 +66,16 @@ export class ComunidadeAjustesComponent {
   protected readonly erro = signal("");
   protected readonly convidada = signal("");
 
+  /** "/ajustes#outra-comunidade", do menu da foto. */
+  private readonly fragmento = toSignal(inject(ActivatedRoute).fragment);
+  private readonly outra = viewChild("outra", { read: ElementRef<HTMLElement> });
+
   constructor() {
+    afterRenderEffect(() => {
+      if (this.fragmento() === "outra-comunidade") {
+        this.outra()?.nativeElement.scrollIntoView({ block: "center" });
+      }
+    });
     effect(() => {
       const c = this.comunidade();
       this.nomeComunidade.set(c.nome);
@@ -124,7 +146,7 @@ export class ComunidadeAjustesComponent {
   protected async remover(id: string, nome: string): Promise<void> {
     const ok = await this.confirm.confirmar({
       titulo: `remover ${nome}?`,
-      mensagem: "a pessoa perde o acesso à comunidade na hora.",
+      mensagem: "a pessoa perde o acesso a esta comunidade na hora. as outras dela continuam.",
       confirmar: "remover",
       icone: "people-delete-one",
     });

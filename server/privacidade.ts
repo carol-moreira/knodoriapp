@@ -72,7 +72,8 @@ const PARTES: Record<string, string> = {
   usernames_anteriores: `SELECT de, para, em FROM username_historico WHERE user_id = ?1 ORDER BY em`,
   tutorial: `SELECT role AS papel, vistos AS assuntos_vistos, passo AS parou_em, em
                FROM tutoriais WHERE user_id = ?1`,
-  sessoes: `SELECT criada_em, ultimo_uso, expira_em, ip, user_agent AS navegador
+  sessoes: `SELECT criada_em, ultimo_uso, expira_em, ip, user_agent AS navegador,
+              (SELECT nome FROM comunidades c WHERE c.id = comunidade_id) AS comunidade_ativa
               FROM sessoes WHERE user_id = ?1 ORDER BY criada_em`,
   aparelhos_com_push: `SELECT user_agent AS navegador, criado_em FROM push_subscriptions WHERE user_id = ?1`,
   comunidades: `SELECT c.nome, j.desde FROM comunidade_joiners j
@@ -372,8 +373,9 @@ export async function excluirConta(
         .prepare(`DELETE FROM tentativas_login WHERE chave IN (SELECT value FROM json_each(?))`)
         .bind(
           JSON.stringify([
-            `email:${row.email}`,
-            ...["senha", "esqueci", "comunidade", "entrada", "dados"].map((c) => `${c}:${id}`),
+            ...["login", "senha", "esqueci", "comunidade", "entrada", "dados"].map(
+              (c) => `${c}:${id}`,
+            ),
           ]),
         ),
       auditar(db, user, "MODERACAO", "excluiu a própria conta", id),

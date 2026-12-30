@@ -55,23 +55,31 @@ let base = "";
 const chamadas = new Set();
 
 class Conta {
-  cookie = "";
+  /** Cookies do "aparelho": sessão em uso e outras contas conectadas. */
+  pote = new Map();
+  get cookie() {
+    return [...this.pote].map(([k, v]) => `${k}=${v}`).join("; ");
+  }
   constructor(email) {
     this.email = email;
   }
   /** Faz a chamada e exige o status. `corpo` pode ser objeto (JSON) ou FormData. */
-  async api(metodo, caminho, corpo, esperado = [200, 201]) {
+  async api(metodo, caminho, corpo, esperado = [200, 201], extra = {}) {
     const form = corpo instanceof FormData;
     const r = await fetch(base + caminho, {
       method: metodo,
       headers: {
         ...(this.cookie ? { cookie: this.cookie } : {}),
         ...(corpo && !form ? { "content-type": "application/json" } : {}),
+        ...extra,
       },
       body: corpo && !form ? JSON.stringify(corpo) : corpo,
     });
-    const novo = r.headers.getSetCookie().find((c) => c.startsWith("knodori_sessao="));
-    if (novo) this.cookie = novo.split(";")[0];
+    for (const c of r.headers.getSetCookie()) {
+      const [, nome, valor] = /^([^=]+)=([^;]*)/.exec(c);
+      if (valor) this.pote.set(nome, valor);
+      else this.pote.delete(nome);
+    }
     if (r.ok) chamadas.add(`${metodo} ${caminho.split("?")[0]}`);
     const tipo = r.headers.get("content-type") ?? "";
     const dados = tipo.includes("json") ? await r.json() : await r.arrayBuffer();
@@ -211,6 +219,7 @@ async function contas() {
   });
   await passo("joiners criam conta, usam o código e são aprovadas", async () => {
     const { comunidade } = await c.gom.get("/api/comunidade");
+    c.comunidade = comunidade.id;
     exigir(comunidade.codigoEntrada, "a comunidade nasceu sem código de entrada");
     for (const j of ["j1", "j2", "j3", "j4", "j5"]) {
       c[j] = await novaConta(j);
@@ -888,7 +897,7 @@ async function bancoDeItens() {
 
 async function mensagens() {
   await passo("conversa com imagem, leitura e privacidade", async () => {
-    await c.j1.post(`/api/conversas/${c.gom.id}/mensagens`, formulario({ texto: "oi, GOM" }));
+    await c.j1.post(`/api/conversas/${c.comunidade}/mensagens`, formulario({ texto: "oi, GOM" }));
     const [conversa] = await c.gom.get("/api/conversas");
     igual(conversa.naoLidas, 1, "não lidas da GOM");
     const [m] = await c.gom.get(`/api/conversas/${c.j1.id}/mensagens`);
@@ -900,7 +909,7 @@ async function mensagens() {
     igual((await c.j1.get("/api/conversas"))[0].naoLidas, 1, "não lidas da joiner");
   });
   await passo("reenvio não duplica, e a leitura traz só o que é novo", async () => {
-    const conversa = `/api/conversas/${c.gom.id}/mensagens`;
+    const conversa = `/api/conversas/${c.comunidade}/mensagens`;
     const envioId = crypto.randomUUID();
     const enviar = (conta, url, anexos) =>
       conta.post(url, formulario({ texto: "de novo", envioId }, anexos));
@@ -1015,7 +1024,7 @@ async function contaPropria() {
     await c.gom.post(`/api/comunidade/pedidos/${outro}/recusar`);
   });
   await passo("cópia dos dados e exclusão da conta", async () => {
-    await c.j5.post(`/api/conversas/${c.gom.id}/mensagens`, formulario({ texto: "tchau" }));
+    await c.j5.post(`/api/conversas/${c.comunidade}/mensagens`, formulario({ texto: "tchau" }));
     exigir((await c.j5.get("/api/auth/dados")).conta?.length === 1, "a cópia veio sem a conta");
     igual((await c.j5.get("/api/auth/exclusao")).pendencias.length, 0, "pendências");
     await c.j5.post("/api/auth/excluir", { senha: "errada123" }, 400);
@@ -1024,6 +1033,130 @@ async function contaPropria() {
     exigir(
       (await c.gom.get("/api/auth/exclusao")).pendencias.length > 0,
       "dona poderia se excluir",
+    );
+  });
+}
+
+/** Só roda depois dos outros fluxos: mexe em papéis e equipes. */
+async function variasContas() {
+  await passo("login pelo @ atual, com um limite só por conta", async () => {
+    const login = (email, password, esperado) =>
+      new Conta().post("/api/auth/login", { email, password }, esperado);
+    for (const como of ["@teste_j2", "teste_j2", "@TESTE_J2", c.j2.email.toUpperCase()]) {
+      igual((await login(como, SENHA)).user.id, c.j2.id, `login como ${como}`);
+    }
+    await login("@teste_j3", "nova12345", 401); // @ antigo de j3
+    const erro = await login("@nao_existe", "errada123", 401);
+    igual((await login("@teste_j2", "errada123", 401)).message, erro.message, "mensagens");
+    // Errar pelo @ e pelo e-mail gasta as mesmas tentativas
+    let bloqueou = 0;
+    for (let i = 0; i < 30 && !bloqueou; i++) {
+      await login(i % 2 ? "@teste_j3b" : c.j3.email, "errada123", 401).catch(() => (bloqueou = i));
+    }
+    exigir(bloqueou, "o limite não bloqueou");
+    await login("@teste_j3b", "nova12345", 429);
+    await login(c.j3.email, "nova12345", 429);
+  });
+  await passo("várias contas no aparelho: adicionar, trocar, sair", async () => {
+    const ap = new Conta();
+    const login = (email, senha = "knodori123", e) =>
+      ap.post("/api/auth/login", { email, password: senha }, e);
+    const quem = async () => (await ap.get("/api/auth/me")).user.id;
+    const bia = (await login("bia@exemplo.com")).user.id;
+    const lia = (await login("lia@knodori.app")).user.id;
+    await login("lia@knodori.app"); // de novo: não duplica
+    let contas = await ap.get("/api/auth/contas");
+    igual(contas.map((x) => x.id).join(), [lia, bia].join(), "contas conectadas");
+    exigir(!JSON.stringify(contas).includes("token"), "token exposto");
+    await ap.post("/api/auth/contas/trocar", { id: bia });
+    igual(await quem(), bia, "conta depois da troca");
+    // Aba que ficou na conta anterior: nada é gravado na conta nova
+    const velha = { "x-knodori-contexto": `${lia}.com_01` };
+    await ap.api("POST", "/api/entrada", { codigo: "X" }, 412, velha);
+    await ap.api("PATCH", "/api/auth/perfil", { faves: "x" }, 412, velha);
+    await ap.post("/api/auth/contas/trocar", { id: c.j1.id }, 404);
+    for (const [e, s] of [[c.j1.email], [c.j2.email], ["ana@exemplo.com", "knodori123"]]) {
+      await login(e, s ?? SENHA);
+    }
+    await login("sakura@exemplo.com", "knodori123", 409);
+    igual((await ap.get("/api/auth/contas")).length, 5, "limite de contas");
+    igual((await ap.post("/api/auth/logout")).outraConta, true, "sair passa para outra");
+    contas = await ap.get("/api/auth/contas");
+    igual(contas.length, 4, "contas depois de sair de uma");
+    // A sessão em uso caiu no servidor: vale a próxima
+    ap.pote.set("knodori_sessao", "x".repeat(43));
+    exigir((await quem()) !== contas[0].id, "a sessão inválida continuou valendo");
+    await ap.post("/api/auth/logout/todas");
+    igual(ap.pote.size, 0, "cookies depois de sair de todas");
+    await ap.get("/api/auth/me", 401);
+  });
+  await passo("GOM com duas comunidades: aprovação, troca e nada misturado", async () => {
+    await c.gom.post("/api/cadastro-comunidade", { nome: "Segunda", aceite: versao("GOM") });
+    const p = (await c.admin.get("/api/admin/comunidades")).find((x) => x.nome === "Segunda");
+    await c.admin.post(`/api/admin/comunidades/${p.id}/aprovar`);
+    const equipes = await c.gom.get("/api/equipes");
+    igual(equipes.map((e) => e.papel).join(), "DONA,DONA", "papéis");
+    const segunda = equipes.find((e) => e.nome === "Segunda");
+    igual(segunda.ativa, false, "a aprovação não troca a comunidade aberta");
+    const aviso = (await c.gom.get("/api/notificacoes")).find((n) => n.comunidade);
+    igual(aviso?.comunidade.id, segunda.id, "comunidade no aviso");
+    const cegs = (await c.gom.get("/api/cegs")).length;
+    exigir(cegs > 0, "a primeira comunidade ficou sem CEGs");
+
+    igual(
+      (await c.gom.post("/api/auth/comunidade", { id: segunda.id })).user.comunidadeId,
+      segunda.id,
+      "comunidade ativa",
+    );
+    igual((await c.gom.get("/api/cegs")).length, 0, "CEGs da comunidade nova");
+    igual((await c.gom.get("/api/conversas")).length, 0, "conversas da comunidade nova");
+    igual((await c.gom.get("/api/comunidade/joiners")).length, 0, "joiners da comunidade nova");
+    await c.gom.api("PATCH", `/api/cegs/${f.ceg}`, { nome: "x" }, 404);
+    await c.gom.get(`/api/conversas/${c.j2.id}/mensagens`, 404);
+    await c.gom.post("/api/auth/comunidade", { id: "com_02" }, 404);
+    // Outra sessão da mesma conta continua onde estava? Começa na última usada
+    const outra = await entrar(c.gom.email, SENHA);
+    igual((await outra.get("/api/auth/me")).user.comunidadeId, segunda.id, "última usada");
+
+    // A mesma joiner nas duas comunidades da mesma pessoa: duas conversas
+    const { comunidade } = await c.gom.get("/api/comunidade");
+    await c.j2.post("/api/entrada", { codigo: comunidade.codigoEntrada });
+    const [pedido] = await c.gom.get("/api/comunidade/pedidos");
+    igual((await c.gom.get("/api/equipes")).find((e) => e.ativa).pendencias, 1, "pendências");
+    await c.gom.post(`/api/comunidade/pedidos/${pedido.id}/aprovar`);
+    igual((await c.j2.get("/api/conversas")).length, 2, "conversas da joiner");
+    const conversa = (id) => `/api/conversas/${id}/mensagens`;
+    await c.j2.post(conversa(segunda.id), formulario({ texto: "na segunda" }, 0));
+    await c.j2.post(conversa(c.comunidade), formulario({ texto: "na primeira" }, 0));
+    const lidas = async () => (await c.gom.get(conversa(c.j2.id))).at(-1).texto;
+    igual(await lidas(), "na segunda", "conversa na segunda");
+    await c.gom.post("/api/auth/comunidade", { id: c.comunidade });
+    igual(await lidas(), "na primeira", "conversa na primeira");
+    igual((await c.gom.get("/api/cegs")).length, cegs, "CEGs de volta");
+  });
+  await passo("quem já compra como joiner não vira GOM", async () => {
+    await c.j2.post("/api/cadastro-comunidade", { nome: "Não", aceite: versao("GOM") }, 409);
+  });
+  await passo("admin em duas equipes: sair de uma não tira a outra", async () => {
+    const lia = await entrar("lia@knodori.app", "knodori123");
+    igual((await lia.get("/api/equipes")).length, 2, "equipes da Lia");
+    await lia.post("/api/auth/comunidade", { id: "com_02" });
+    const tirar = async (dona, senha = "knodori123") => {
+      const d = await entrar(dona, senha);
+      const { membros } = await d.get("/api/comunidade");
+      const m = membros.find((x) => x.userId === "adm_lia");
+      await d.api("DELETE", `/api/comunidade/membros/${m.id}`);
+    };
+    await tirar("sakura@exemplo.com");
+    const { user } = await lia.get("/api/auth/me");
+    igual(`${user.role}/${user.comunidadeId}`, "GOM/com_01", "depois da primeira remoção");
+    await lia.post("/api/auth/comunidade", { id: "com_02" }, 404);
+    await tirar("gom@knodori.app");
+    await lia.get("/api/auth/me", 401);
+    igual(
+      (await entrar("lia@knodori.app", "knodori123").then((l) => l.get("/api/auth/me"))).user.role,
+      "JOINER",
+      "sem equipe",
     );
   });
 }
@@ -1161,6 +1294,7 @@ try {
     else registrar("envios", "não rodou: depende de claims e mercari");
     await fluxo("equipe e moderação", equipeEModeracao);
     await fluxo("conta própria", contaPropria);
+    if (a && b) await fluxo("várias contas e comunidades", variasContas);
     if (a && b) await fluxo("acesso", acesso);
     else registrar("acesso entre comunidades", "não rodou: depende de claims e mercari");
   }

@@ -8,8 +8,8 @@ export interface Regra {
 }
 
 export const LIMITES = {
-  /** Senha errada para o mesmo e-mail. */
-  loginEmail: { max: 5, janelaMin: 15 },
+  /** Senha errada na mesma conta, pelo e-mail ou pelo @. */
+  loginConta: { max: 5, janelaMin: 15 },
   /** Senha errada vinda do mesmo IP (vários e-mails). */
   loginIp: { max: 20, janelaMin: 15 },
   /** Senha atual errada na própria conta (trocar senha, ações de admin). */

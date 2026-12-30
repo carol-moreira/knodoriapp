@@ -15,19 +15,23 @@ const MAX_LISTA = 300;
 
 /**
  * Linhas que a conta enxerga: ?1 = conta, ?2 = role atual. As de tipo MENSAGEM existem só para o
- * push (push.ts): o chat tem o próprio contador.
+ * push (push.ts): o chat tem o próprio contador. As da equipe somem para quem saiu dela.
  */
 const MINHAS = `FROM notifications n
   JOIN users u ON u.id = ?1
   LEFT JOIN notification_reads r ON r.notification_id = n.id AND r.user_id = ?1
-  WHERE n.role = ?2 AND n.type <> 'MENSAGEM' AND (n.user_id = ?1 OR
+  WHERE n.role = ?2 AND n.type <> 'MENSAGEM'
+    AND (n.comunidade_id IS NULL OR EXISTS (SELECT 1 FROM comunidade_membros m
+          WHERE m.comunidade_id = n.comunidade_id AND m.user_id = ?1 AND m.status = 'ATIVO'))
+    AND (n.user_id = ?1 OR
     (n.user_id IS NULL AND r.cleared_at IS NULL AND n.created_at >= u.criado_em))`;
 
 async function listar({ db, user }: Ctx) {
   const { results } = await db
     .prepare(
       `SELECT n.id, n.type, n.title, n.message, n.link_url, n.created_at,
-              COALESCE(n.read_at, r.read_at) AS read_at
+              COALESCE(n.read_at, r.read_at) AS read_at, n.comunidade_id,
+              (SELECT nome FROM comunidades c WHERE c.id = n.comunidade_id) AS comunidade
          ${MINHAS} ORDER BY n.created_at DESC, n.rowid DESC LIMIT ${MAX_LISTA}`,
     )
     .bind(user.id, user.role)
@@ -39,6 +43,8 @@ async function listar({ db, user }: Ctx) {
       link_url: string | null;
       created_at: string;
       read_at: string | null;
+      comunidade_id: string | null;
+      comunidade: string | null;
     }>();
   return json(
     results.map((r): Notificacao => ({
@@ -47,6 +53,10 @@ async function listar({ db, user }: Ctx) {
       title: r.title,
       message: r.message,
       linkUrl: r.link_url ?? undefined,
+      comunidade:
+        r.comunidade_id && r.comunidade && r.comunidade_id !== user.comunidadeId
+          ? { id: r.comunidade_id, nome: r.comunidade }
+          : undefined,
       readAt: r.read_at,
       createdAt: r.created_at,
     })),

@@ -167,6 +167,9 @@
                   </span>
                   <span class="mt-1 block text-[10px] text-muted-foreground/70">
                     {{ quando(n) }}
+                    @if (n.comunidade; as c) {
+                      · <span class="font-semibold text-primary">{{ c.nome }}</span>
+                    }
                   </span>
                 </span>
                 @if (!n.readAt) {
