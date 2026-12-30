@@ -41,7 +41,9 @@ async function rodadas({ db, user }: Ctx) {
       .prepare(
         `SELECT i.*, cl.joiner_id, u.nome AS u_nome, u.username AS u_username,
                 (SELECT b.foto_key FROM itens_banco b JOIN cegs c ON c.id = i.ceg_id
-                  WHERE b.id = i.banco_id AND c.avulsos = 1) AS foto_key FROM ceg_items i
+                  WHERE b.id = i.banco_id AND c.avulsos = 1) AS foto_key,
+                (SELECT b.etapa FROM itens_banco b JOIN cegs c ON c.id = i.ceg_id
+                  WHERE b.id = i.banco_id AND c.avulsos = 1) AS etapa FROM ceg_items i
            LEFT JOIN claims cl ON cl.id = i.claim_id LEFT JOIN users u ON u.id = i.atualizado_por_id
           WHERE i.ceg_id IN (${v.sql})`,
       )
@@ -84,6 +86,7 @@ async function rodadas({ db, user }: Ctx) {
         valor: Number(r["valor_cents"]) / 100,
         status: r["status"] as CegItem["status"],
         claimId: txt(r["claim_id"]),
+        etapa: txt(r["etapa"]) as CegItem["etapa"],
         ...(minha
           ? {}
           : {
@@ -452,7 +455,7 @@ async function darClaimAvulso(ctx: Ctx) {
     id: cegDeAvulsos(item.comunidade_id),
     nome: "itens avulsos",
     comunidade_id: item.comunidade_id,
-    status: "CHEGOU_BR",
+    status: "ENVIOS",
     avulsos: 1,
     abre_em: null,
     fecha_em: null,

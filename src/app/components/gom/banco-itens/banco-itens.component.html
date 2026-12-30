@@ -129,6 +129,12 @@
                   {{ l.item.naVitrine ? "livre · na vitrine" : "livre no banco" }}
                 </span>
               }
+              @if (!l.cegItem || l.ceg?.avulsos) {
+                <span
+                  [class]="'cozy-pill text-[10px] font-semibold ' + STATUS_META[l.item.etapa].badge"
+                  >{{ STATUS_META[l.item.etapa].label }}</span
+                >
+              }
             </div>
 
             <div class="mt-3 flex items-center gap-2 border-t border-border/60 pt-3">
@@ -283,6 +289,16 @@
                       {{ l.item.naVitrine ? "livre · na vitrine" : "livre no banco" }}
                     </span>
                   }
+                  <div class="mt-1.5 flex">
+                    @if (!l.cegItem || l.ceg?.avulsos) {
+                      <span
+                        [class]="
+                          'cozy-pill text-[10px] font-semibold ' + STATUS_META[l.item.etapa].badge
+                        "
+                        >{{ STATUS_META[l.item.etapa].label }}</span
+                      >
+                    }
+                  </div>
                 </td>
                 <td class="px-4 py-3">
                   <div class="flex justify-end gap-1.5">

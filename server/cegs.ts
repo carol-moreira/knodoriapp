@@ -10,6 +10,7 @@ import {
   type PagamentoJoiner,
 } from "../src/app/components/gom/gerenciamento-cegs/cegs.model";
 import type { AuthUser } from "../src/app/lib/auth";
+import { STATUS_DA_ORIGEM, TODOS_STATUS, statusNaOrigem } from "../src/app/lib/ceg-status";
 import { moedaDaOrigem, type Origem, type Pais } from "../src/app/lib/origem";
 import type { CegPostTipo } from "../src/app/lib/ceg-posts-types";
 import {
@@ -159,7 +160,7 @@ async function listar({ db, user }: Ctx) {
 export async function cegDaEquipe({ db, user }: Ctx, id: string) {
   const row = await db
     .prepare(
-      `SELECT id, codigo, nome, tipo, status, comunidade_id FROM cegs
+      `SELECT id, codigo, nome, tipo, origem, status, comunidade_id FROM cegs
         WHERE id = ? AND comunidade_id = ? AND avulsos = 0`,
     )
     .bind(id, comunidadeDaSessao(user))
@@ -168,6 +169,7 @@ export async function cegDaEquipe({ db, user }: Ctx, id: string) {
       codigo: string;
       nome: string;
       tipo: "CEG" | "CAIXA_MERCARI";
+      origem: Origem;
       status: CegStatus;
       comunidade_id: string;
     }>();
@@ -229,18 +231,21 @@ const DadosSchema = z.object({
   origem: z.enum(["INTER", "NACIONAL"], { error: "escolha a origem." }),
   pais: z.enum(["INA", "JP", "KR", "CH", "PH"], { error: "escolha o país de origem." }).optional(),
   prazo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "escolha o prazo de encerramento."),
-  status: z.enum(["ABERTA", "EM_COMPRA", "TRANSITO", "CHEGOU_BR", "FINALIZADA"]),
+  status: z.enum(TODOS_STATUS),
 });
 
 /** Inter exige o país. A moeda sai da origem: a que vier no corpo é ignorada. */
 const origemValida = (d: { origem?: Origem; pais?: Pais }) =>
   d.origem ? !!moedaDaOrigem(d.origem, d.pais) : !d.pais;
 const ORIGEM_INVALIDA = "escolha o país de origem.";
+const STATUS_INVALIDO = "este status não é da origem escolhida.";
 
 const CriarSchema = DadosSchema.extend({
   itens: ItensNovosSchema.default([]),
   agenda: AgendaSchema.optional(),
-}).refine(origemValida, ORIGEM_INVALIDA);
+})
+  .refine(origemValida, ORIGEM_INVALIDA)
+  .refine((d) => STATUS_DA_ORIGEM[d.origem].includes(d.status), STATUS_INVALIDO);
 
 /** CEG + itens + agenda em uma transação. */
 async function criar({ db, user, request }: Ctx) {
@@ -263,9 +268,14 @@ async function criar({ db, user, request }: Ctx) {
 
 /** Status da CEG que valem aviso às joiners. */
 const AVISO_STATUS: Partial<Record<CegStatus, string>> = {
-  EM_COMPRA: "a equipe está fazendo as compras",
-  TRANSITO: "saiu para o Brasil",
+  FECHADA: "foi fechada",
+  TRANSITO_WH: "está a caminho da warehouse",
+  CHEGOU_WH: "chegou na warehouse",
+  TRANSITO_BR: "saiu para o Brasil",
   CHEGOU_BR: "chegou no Brasil",
+  TRANSITO_GOM: "está a caminho da comunidade",
+  CHEGOU_GOM: "chegou na comunidade",
+  ENVIOS: "liberou os envios",
   FINALIZADA: "foi finalizada",
 };
 
@@ -278,6 +288,12 @@ async function editar(ctx: Ctx) {
       .refine(origemValida, ORIGEM_INVALIDA),
   );
   const ceg = await cegDaEquipe(ctx, params["id"]);
+  const origem = dados.origem ?? ceg.origem;
+  if (dados.status && !STATUS_DA_ORIGEM[origem].includes(dados.status)) {
+    throw new ErroHttp(400, STATUS_INVALIDO);
+  }
+  // Só a origem mudou: o status passa para o equivalente nela
+  dados.status ??= origem === ceg.origem ? undefined : statusNaOrigem(ceg.status, origem);
   const mudou = dados.status !== undefined && dados.status !== ceg.status;
   if (mudou && ceg.tipo === "CAIXA_MERCARI") {
     throw new ErroHttp(409, "o status da caixa mercari muda pelas ações da fila.");
@@ -320,7 +336,7 @@ async function editar(ctx: Ctx) {
             tipo: "CEG_STATUS",
             titulo: `${dados.nome ?? ceg.nome} ${texto}`,
             mensagem: `status da CEG: ${CEG_STATUS_META[dados.status!].label}.`,
-            link: "/cegs",
+            link: dados.status === "ENVIOS" ? "/envios" : "/cegs",
           }),
         ]
       : []),

@@ -11,6 +11,7 @@
  * Contrato da API e arquitetura de tempo real: docs/claims.md
  */
 
+import type { CegStatus } from "./ceg-status";
 import type { Autoria } from "./autoria";
 import type { Comprovante } from "./comprovante";
 import type { ItemKey } from "./gom-types";
@@ -43,6 +44,8 @@ export interface CegItem {
   comprovantes?: Comprovante[];
   /** Foto (proof): só de item avulso. */
   foto?: string;
+  /** Status do item: só de avulso (na CEG, vale o dela). */
+  etapa?: CegStatus;
   /** Item chegou avariado (amassado, riscado, faltando parte…). */
   avaria?: boolean;
   /** O que aconteceu com o item — visível para a dona do claim. */
@@ -68,6 +71,7 @@ export interface ItemAvulso {
   categoria?: ItemKey;
   /** Foto (proof) do item. */
   foto?: string;
+  etapa: CegStatus;
   /** Quantos claims estão na fila. */
   naFila: number;
   /** Lugar da própria conta na fila, se já deu claim. */

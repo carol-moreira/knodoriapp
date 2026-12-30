@@ -102,7 +102,23 @@
       ></textarea>
     </label>
 
-    @if (aceitaFoto()) {
+    @if (avulso()) {
+      <label class="block space-y-1.5">
+        <span class="text-xs font-semibold">status do item avulso</span>
+        <select (change)="etapa.set($any(val($event)))" [class]="INPUT_CLS">
+          @for (s of TODOS_STATUS; track s) {
+            <option [value]="s" [selected]="s === etapa()">{{ STATUS_META[s].label }}</option>
+          }
+        </select>
+        <span class="block text-[11px] text-muted-foreground">
+          @if (etapa() === "FECHADA" || etapa() === "FINALIZADA") {
+            neste status o item sai da vitrine.
+          } @else {
+            depois de pago, o envio é liberado em "chegou GOM" ou "envios joiner".
+          }
+        </span>
+      </label>
+
       <div class="space-y-1.5">
         <p class="text-xs font-semibold">
           foto do item <span class="font-normal">(opcional)</span>

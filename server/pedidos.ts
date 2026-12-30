@@ -466,7 +466,7 @@ async function caixaDaEquipe(ctx: Ctx) {
 const moverCaixa = (
   { db, user }: Ctx,
   cegId: string,
-  statusCeg: "TRANSITO" | "CHEGOU_BR" | "FINALIZADA",
+  statusCeg: "TRANSITO_BR" | "CHEGOU_BR" | "FINALIZADA",
   statusPedidos: "CAIXA_FECHADA" | "CHEGOU_GOM" | "ENVIO_LIBERADO",
 ) => {
   const agora = agoraIso();
@@ -496,7 +496,7 @@ async function fechar(ctx: Ctx) {
     },
     "para fechar, a caixa precisa estar aberta e com todos os pedidos na warehouse.",
     [
-      ...moverCaixa(ctx, c.id, "TRANSITO", "CAIXA_FECHADA"),
+      ...moverCaixa(ctx, c.id, "TRANSITO_BR", "CAIXA_FECHADA"),
       auditar(db, user, "CAIXA", `fechou a ${c.nome}`, c.id),
       notificarJoinersDaCeg(db, c.id, {
         tipo: "CEG_STATUS",
@@ -535,7 +535,7 @@ async function cobrar(ctx: Ctx) {
   await transacao(
     db,
     {
-      sql: `EXISTS (SELECT 1 FROM cegs WHERE id = ?1 AND status = 'TRANSITO')
+      sql: `EXISTS (SELECT 1 FROM cegs WHERE id = ?1 AND status = 'TRANSITO_BR')
             AND NOT EXISTS (SELECT 1 FROM caixa_cobrancas WHERE ceg_id = ?1)
             AND (SELECT json_group_array(joiner_id) FROM (${JOINERS})) = ?2`,
       binds: [c.id, JSON.stringify(joiners)],
@@ -592,7 +592,7 @@ async function chegou(ctx: Ctx) {
   await transacao(
     db,
     {
-      sql: `EXISTS (SELECT 1 FROM cegs WHERE id = ?1 AND status = 'TRANSITO')
+      sql: `EXISTS (SELECT 1 FROM cegs WHERE id = ?1 AND status = 'TRANSITO_BR')
             AND EXISTS (SELECT 1 FROM caixa_cobrancas WHERE ceg_id = ?1)`,
       binds: [c.id],
     },

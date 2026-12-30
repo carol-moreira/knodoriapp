@@ -4,6 +4,7 @@ import { CegsService } from "@/services/cegs.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
+import { STATUS_DA_ORIGEM, statusNaOrigem } from "@/lib/ceg-status";
 import type { Origem, Pais } from "@/lib/origem";
 import { CEG_STATUS_META, INPUT_CLS, type CegGOM, type CegStatus } from "../cegs.model";
 import { OrigemCamposComponent } from "../origem-campos/origem-campos.component";
@@ -23,7 +24,6 @@ export class EditarCegModalComponent {
   private readonly cegs = inject(CegsService);
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly STATUS_META = CEG_STATUS_META;
-  protected readonly statusList = Object.keys(CEG_STATUS_META) as CegStatus[];
   protected readonly val = inputValue;
 
   protected readonly nome = signal("");
@@ -31,6 +31,7 @@ export class EditarCegModalComponent {
   protected readonly pais = signal<Pais | "">("");
   protected readonly prazo = signal("");
   protected readonly status = signal<CegStatus>("ABERTA");
+  protected readonly statusList = computed(() => STATUS_DA_ORIGEM[this.origem()]);
 
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
@@ -41,6 +42,12 @@ export class EditarCegModalComponent {
       this.prazo().length > 0 &&
       (this.origem() === "NACIONAL" || !!this.pais()),
   );
+
+  /** Cada origem tem os seus status: o escolhido passa para o equivalente. */
+  protected trocarOrigem(origem: Origem): void {
+    this.origem.set(origem);
+    this.status.update((s) => statusNaOrigem(s, origem));
+  }
 
   constructor() {
     effect(() => {

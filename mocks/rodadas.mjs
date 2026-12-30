@@ -37,7 +37,7 @@ const daqui = (min) => `strftime('%Y-%m-%dT%H:%M:%fZ','now','${min} minutes')`;
 export function criarRodadas(minutos = 5) {
   const t = Date.now().toString(36);
   const sql = [
-    `UPDATE cegs SET status = 'EM_COMPRA' WHERE id LIKE 'ceg_rod_%' AND status = 'ABERTA'`,
+    `UPDATE cegs SET status = 'FECHADA' WHERE id LIKE 'ceg_rod_%' AND status = 'ABERTA'`,
   ];
   const rodada = (letra, nome, abre, aberta) => {
     const ceg = `ceg_rod_${t}${letra}`;

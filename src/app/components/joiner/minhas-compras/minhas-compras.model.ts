@@ -1,6 +1,6 @@
 import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 
-import type { CegStatus } from "@/components/gom/gerenciamento-cegs/cegs.model";
+import type { CegStatus } from "@/lib/ceg-status";
 import type { Comprovante } from "@/lib/comprovante";
 import type { OrigemItem } from "@/lib/envios-types";
 import {
@@ -83,7 +83,8 @@ export interface ItemClaimJoiner {
   codigo: string;
   nome: string;
   cegNome: string;
-  cegStatus: CegStatus;
+  /** O da CEG ou, no avulso, o do próprio item. */
+  status: CegStatus;
   valor: number;
   /** Quando o claim foi confirmado (ISO). */
   data: string;
@@ -112,15 +113,6 @@ export const ORIGEM_COMPRA: Record<OrigemCompra, string> = {
   MERCARI: "mercari",
   CEG: "CEG",
   AVULSO: "avulso",
-};
-
-/** Etapa do item de CEG na visão da joiner. */
-export const ETAPA_CEG: Record<CegStatus, string> = {
-  ABERTA: "CEG aberta",
-  EM_COMPRA: "em compra",
-  TRANSITO: "em trânsito",
-  CHEGOU_BR: "com a comunidade",
-  FINALIZADA: "com a comunidade",
 };
 
 /** O que falta pagar de um registro: nada, o pagamento, ou só a conferência da equipe. */

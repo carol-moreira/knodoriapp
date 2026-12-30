@@ -1,3 +1,4 @@
+import { CEG_STATUS_META } from "@/lib/ceg-status";
 import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
@@ -56,6 +57,7 @@ export class BancoItensComponent {
   private readonly avisos = inject(AvisosService);
   protected readonly recursos = [this.banco.recurso, this.claims.recurso];
   protected readonly ITEM_META = ITEM_META;
+  protected readonly STATUS_META = CEG_STATUS_META;
   protected readonly ITEM_STATUS = ITEM_STATUS_META;
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly brl = brl;

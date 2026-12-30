@@ -27,6 +27,7 @@ import {
   transacao,
   violouUnique,
 } from "./comum";
+import { PODE_ENVIAR } from "./avulsos";
 import { itensJson, resumoDosItens } from "./comunidade";
 import { ESPERA_FEEDBACK } from "./feedbacks";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
@@ -46,7 +47,7 @@ const visiveis = (user: AuthUser): { sql: string; binds: unknown[] } =>
 
 /**
  * Itens de uma joiner (?1) prontos para envio: pedidos mercari com envio liberado e claims pagos
- * de CEGs que chegaram, fora de outro envio e sem repasse em análise.
+ * de CEGs em "envios joiner" (ou avulsos que estão com a GOM), fora de outro envio e sem repasse em análise.
  */
 const PRONTOS = `
   SELECT 'MERCARI' AS origem, p.id AS ref_id, p.comunidade_id, ${itensJson("p.id")} AS itens,
@@ -59,7 +60,7 @@ const PRONTOS = `
   SELECT 'CLAIM', i.id, c.comunidade_id, NULL, '#' || i.codigo || ' ' || i.nome, c.nome, k.criado_em
     FROM ceg_items i JOIN claims k ON k.id = i.claim_id JOIN cegs c ON c.id = i.ceg_id
    WHERE k.joiner_id = ?1 AND i.status = 'CONFIRMADO' AND i.abandonado = 0 AND i.pagamento = 'PAGO'
-     AND c.status IN ('CHEGOU_BR','FINALIZADA')
+     AND ${PODE_ENVIAR}
      AND NOT EXISTS (SELECT 1 FROM envio_itens e WHERE e.origem = 'CLAIM' AND e.ref_id = i.id)
      AND NOT EXISTS (SELECT 1 FROM repasses r WHERE r.ceg_item_id = i.id AND r.status = 'PENDENTE')`;
 
@@ -169,7 +170,7 @@ async function listar({ db, user }: Ctx) {
               WHERE k.joiner_id = ? AND c.comunidade_id = ? AND i.status = 'CONFIRMADO'
                 AND i.abandonado = 0
                 AND (COALESCE(i.pagamento,'PENDENTE') <> 'PAGO'
-                     OR c.status NOT IN ('CHEGOU_BR','FINALIZADA'))`,
+                     OR NOT ${PODE_ENVIAR})`,
           )
           .bind(user.id, comunidadeAtiva(user))
           .first<{ n: number }>()

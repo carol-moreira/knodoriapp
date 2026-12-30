@@ -1,3 +1,4 @@
+import { CEG_STATUS_META } from "@/lib/ceg-status";
 import { Component, computed, inject, input, output } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { rotuloEtapa } from "@/lib/envios-types";
@@ -14,7 +15,6 @@ import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 import {
-  ETAPA_CEG,
   ORIGEM_COMPRA,
   SITUACAO_META,
   brl,
@@ -52,7 +52,7 @@ export class ItemClaimCardComponent {
   private readonly comprovantes = inject(ComprovanteService);
   private readonly avisos = inject(AvisosService);
   protected readonly ORIGEM = ORIGEM_COMPRA;
-  protected readonly ETAPA = ETAPA_CEG;
+  protected readonly STATUS = CEG_STATUS_META;
   protected readonly brl = brl;
   protected readonly fmtDate = fmtDate;
 
