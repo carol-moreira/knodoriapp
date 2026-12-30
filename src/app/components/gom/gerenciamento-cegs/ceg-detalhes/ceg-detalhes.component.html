@@ -859,6 +859,19 @@
       }
     </section>
   }
+
+  <!-- Só aqui, no fim dos detalhes: longe das ações do dia a dia, para ninguém tocar sem querer -->
+  @if (!selecionando()) {
+    <div class="border-t border-border/60 pt-4 text-center">
+      <button
+        type="button"
+        (click)="excluir.emit()"
+        class="h-9 rounded-lg px-3 text-xs text-muted-foreground underline underline-offset-4 transition hover:text-destructive"
+      >
+        excluir esta CEG
+      </button>
+    </div>
+  }
 </div>
 
 @if (itemModal(); as m) {
