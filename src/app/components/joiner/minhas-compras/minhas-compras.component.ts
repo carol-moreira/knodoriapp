@@ -15,6 +15,7 @@ import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { ItemClaimCardComponent } from "./item-claim-card/item-claim-card.component";
 import {
   SITUACAO_META,
+  brl,
   resumoItens,
   situacaoDoClaim,
   situacaoDoPedido,
@@ -25,6 +26,7 @@ import {
   type PedidoJoiner,
   type SituacaoCompra,
 } from "./minhas-compras.model";
+import { PagarItensModalComponent } from "./pagar-itens-modal/pagar-itens-modal.component";
 import { PedidoCardComponent } from "./pedido-card/pedido-card.component";
 import { SolicitarRepasseModalComponent } from "./solicitar-repasse-modal/solicitar-repasse-modal.component";
 
@@ -36,6 +38,9 @@ interface Compra {
   pedido?: PedidoJoiner;
   item?: ItemClaimJoiner;
 }
+
+const somar = (itens: ItemClaimJoiner[]) =>
+  itens.reduce((t, i) => t + Math.round(i.valor * 100), 0) / 100;
 
 const ORIGENS: { value: OrigemCompra | null; label: string }[] = [
   { value: null, label: "tudo" },
@@ -55,6 +60,7 @@ const ORIGENS: { value: OrigemCompra | null; label: string }[] = [
     FeedbackModalComponent,
     IconeSolidoDirective,
     ItemClaimCardComponent,
+    PagarItensModalComponent,
     PedidoCardComponent,
     SolicitarRepasseModalComponent,
   ],
@@ -109,6 +115,7 @@ export class MinhasComprasComponent {
         if (!item || !ceg || item.abandonado) return [];
         return {
           id: item.id,
+          cegId: ceg.id,
           origem: ceg.avulsos ? "AVULSO" : "CEG",
           codigo: item.codigo,
           nome: item.nome,
@@ -165,6 +172,64 @@ export class MinhasComprasComponent {
         ? "bg-primary text-primary-foreground shadow-sm"
         : "bg-muted text-muted-foreground hover:text-foreground"
     }`;
+  }
+
+  // ── Pagar vários de uma vez ──
+
+  protected readonly brl = brl;
+  protected readonly vazio: ReadonlySet<string> = new Set();
+  /** Itens ganhos em claims sem pagamento nem comprovante, por CEG. */
+  protected readonly gruposAPagar = computed(() => {
+    const grupos = new Map<string, { id: string; nome: string; itens: ItemClaimJoiner[] }>();
+    for (const i of this.itens()) {
+      if (situacaoDoClaim(i) !== "A_PAGAR") continue;
+      const nome = i.origem === "AVULSO" ? "itens avulsos" : i.cegNome;
+      const g = grupos.get(i.cegId) ?? { id: i.cegId, nome, itens: [] };
+      g.itens.push(i);
+      grupos.set(i.cegId, g);
+    }
+    return [...grupos.values()]
+      .map((g) => ({
+        ...g,
+        total: somar(g.itens),
+        marcados: g.itens.filter((i) => this.escolhas().has(i.id)).length,
+      }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  });
+  protected readonly escolhas = signal<ReadonlySet<string>>(new Set());
+  /** O que está marcado e ainda pode ser pago. */
+  protected readonly escolhidos = computed(() =>
+    this.gruposAPagar()
+      .flatMap((g) => g.itens)
+      .filter((i) => this.escolhas().has(i.id)),
+  );
+  protected readonly totalEscolhido = computed(() => somar(this.escolhidos()));
+  /** Ids no pagamento aberto. */
+  protected readonly pagando = signal<string[] | null>(null);
+
+  protected alternarItem(id: string): void {
+    this.escolhas.update((s) => {
+      const novo = new Set(s);
+      if (!novo.delete(id)) novo.add(id);
+      return novo;
+    });
+  }
+
+  /** Marca a CEG inteira; se já estiver toda marcada, desmarca. */
+  protected alternarGrupo(g: { itens: ItemClaimJoiner[]; marcados: number }): void {
+    const marcar = g.marcados < g.itens.length;
+    this.escolhas.update((s) => {
+      const novo = new Set(s);
+      for (const { id } of g.itens) {
+        if (marcar) novo.add(id);
+        else novo.delete(id);
+      }
+      return novo;
+    });
+  }
+
+  protected pagarEscolhidos(): void {
+    this.pagando.set(this.escolhidos().map((i) => i.id));
   }
 
   protected readonly avaliando = signal<ItemParaAvaliar[] | null>(null);

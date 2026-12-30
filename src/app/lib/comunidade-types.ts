@@ -7,6 +7,7 @@
  */
 
 import type { Autoria } from "./autoria";
+import type { TipoChavePix } from "./pix";
 
 export type PapelComunidade = "DONA" | "ADMIN";
 
@@ -34,6 +35,18 @@ export interface Comunidade {
   /** Código para entrar na equipe como admin (só a dona recebe). */
   codigoEquipe?: string;
   atualizadoPor?: Autoria;
+  recebimento?: Recebimento;
+}
+
+/** Como a comunidade recebe. Joiners dela veem na hora de pagar. */
+export interface DadosRecebimento {
+  pix: { tipo: TipoChavePix; chave: string; nome: string; cidade: string } | null;
+  /** Para combinar o pagamento no cartão; vazio = sem WhatsApp. */
+  whatsapp: string;
+}
+
+export interface Recebimento extends DadosRecebimento {
+  por?: Autoria;
 }
 
 /** Pedido de entrada que a equipe precisa responder. */

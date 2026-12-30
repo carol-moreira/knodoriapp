@@ -77,6 +77,7 @@ export function toPedidoJoiner(s: SolicitacaoGOM, cobranca?: CobrancaDaJoiner): 
 
 /** Item ganho por claim confirmado, de CEG ou avulso. */
 export interface ItemClaimJoiner {
+  cegId: string;
   id: string;
   origem: "CEG" | "AVULSO";
   codigo: string;

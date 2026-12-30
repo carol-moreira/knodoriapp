@@ -117,6 +117,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
             "Telefone: pedido ao criar a conta, para a equipe da sua comunidade falar com você sobre pedidos e envios. Avisos de pagamento no WhatsApp, só se você ativar.",
             "Data de nascimento: pedida ao criar a conta, para a equipe da comunidade saber com quem está negociando. A equipe vê só a idade e recebe um aviso se você tem 16 anos ou menos.",
             "Endereço: usado no envio nacional dos seus itens.",
+            "Recebimento: se você é responsável por uma comunidade e quiser informar, a chave Pix, o nome, a cidade e o WhatsApp para receber pagamentos.",
             "Compras: claims, pedidos, valores, comprovantes, repasses e fretes.",
             "Feedbacks: estrelas, comentário e foto que você publica sobre os itens que recebeu. Tiramos da foto os dados escondidos, como a localização.",
             "Mensagens: conversas com GOM e nas salas de claims.",
@@ -144,6 +145,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
           [
             "Quem entrou no app com a própria conta: nome, @, foto, capa, faves e wishlist do seu perfil.",
             "Participantes da comunidade: o que você escreve nas salas de claims, a sua posição na fila e os seus feedbacks, com nome, @, foto do perfil e o item avaliado. Isso inclui as avaliações de envio que você já tinha feito.",
+            "Joiners da comunidade, ao pagar: a chave Pix, o nome, a cidade e o WhatsApp que a pessoa responsável cadastrou para receber.",
             "Equipe da comunidade: suas compras nela, a sua idade, telefone, endereço de envio, comprovantes e mensagens.",
             "Administração da KNODORI: nome, @, e-mail, idade e situação da conta, e o que for preciso para suporte, segurança e moderação.",
           ],

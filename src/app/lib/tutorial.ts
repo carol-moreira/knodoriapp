@@ -126,7 +126,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["compras"],
           titulo: "minhas compras",
           texto:
-            "tudo o que você comprou no Mercari, em CEGs e avulso fica aqui. pague, acompanhe a etapa e, se quiser, repasse um item já pago.",
+            "tudo o que você comprou no Mercari, em CEGs e avulso fica aqui. marque itens ou uma CEG inteira para pagar de uma vez, no Pix ou no cartão, acompanhe a etapa e, se quiser, repasse um item já pago.",
         },
         {
           id: "extrato",
@@ -205,7 +205,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["ajustes", "topo:perfil"],
           titulo: "ajustes da comunidade",
           texto:
-            "eles abrem pelo menu da sua foto. em comunidade estão o código de entrada para passar a joiners, a equipe e o código para chamar admins. em mensagens você muda os textos prontos enviados a joiners. em taxas você define como as cotações são calculadas.",
+            "eles abrem pelo menu da sua foto. em comunidade estão o código de entrada para passar a joiners, a equipe e o código para chamar admins. em recebimento, a chave Pix e o WhatsApp com que joiners pagam. em mensagens você muda os textos prontos enviados a joiners. em taxas você define como as cotações são calculadas.",
         },
         {
           id: "membros",

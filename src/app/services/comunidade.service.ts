@@ -4,6 +4,7 @@ import type {
   Comunidade,
   ComunidadeDaConta,
   DadosCadastroComunidade,
+  DadosRecebimento,
   MembroComunidade,
   MeuCadastroComunidade,
   MeuPedidoEntrada,
@@ -119,5 +120,10 @@ export class ComunidadeService {
 
   atualizarComunidade(dados: { nome: string; instagram: string }): Promise<void> {
     return this.api.patch("/api/comunidade", dados);
+  }
+
+  /** Chave Pix e WhatsApp com que a comunidade recebe. */
+  salvarRecebimento(dados: DadosRecebimento): Promise<void> {
+    return this.api.put("/api/comunidade/recebimento", dados);
   }
 }

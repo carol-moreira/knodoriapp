@@ -285,7 +285,7 @@ export const routes: Routes = [
       },
       {
         path: "ajustes",
-        title: "ajustes · KNODORI",
+        title: "ajustes da comunidade · KNODORI",
         data: { seo: seo("taxas, comunidade e admins.") },
         loadComponent: () =>
           import("./components/gom/ajustes/ajustes.component").then((m) => m.AjustesComponent),

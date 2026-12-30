@@ -30,6 +30,7 @@ import { rotasMensagens } from "./mensagens";
 import { rotasMensagensProntas } from "./mensagens-prontas";
 import { rotasModeracao } from "./moderacao";
 import { rotasNotificacoes } from "./notificacoes";
+import { rotasPagamentos } from "./pagamentos";
 import { rotasPedidos } from "./pedidos";
 import { rotasPerfis } from "./perfis";
 import { enviarPushes, rotasPush } from "./push";
@@ -56,6 +57,7 @@ const ROTAS: Rota[] = [
   ...rotasClaims,
   ...rotasAvulsos,
   ...rotasComprovantes,
+  ...rotasPagamentos,
   ...rotasPedidos,
   ...rotasRepasses,
   ...rotasEnvios,

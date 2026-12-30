@@ -1,7 +1,7 @@
 /** Comunidade: dados, equipe, joiners e taxas da GOM logada; comunidades da joiner. */
 
 import { z } from "zod";
-import { idadeDe, type AuthUser } from "../src/app/lib/auth";
+import { idadeDe, telefoneValido, type AuthUser } from "../src/app/lib/auth";
 import type {
   Comunidade,
   ComunidadeDaConta,
@@ -14,6 +14,13 @@ import {
   type ItemKey,
   type JoinerResumo,
 } from "../src/app/lib/gom-types";
+import {
+  PIX_CIDADE_MAX,
+  PIX_NOME_MAX,
+  normalizarChave,
+  textoPix,
+  type TipoChavePix,
+} from "../src/app/lib/pix";
 import { auditar, autoria, avatarSql, novoId } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { CONFIG_TAXAS_DEFAULT, MINIMO_PARA_SET } from "./pricing-engine";
@@ -62,8 +69,10 @@ async function ver({ db, user }: Ctx) {
   const [com, membros] = await Promise.all([
     db
       .prepare(
-        `SELECT c.*, a.nome AS a_nome, a.username AS a_username FROM comunidades c
-           LEFT JOIN users a ON a.id = c.atualizado_por_id WHERE c.id = ?`,
+        `SELECT c.*, a.nome AS a_nome, a.username AS a_username,
+                r.nome AS r_nome, r.username AS r_username FROM comunidades c
+           LEFT JOIN users a ON a.id = c.atualizado_por_id
+           LEFT JOIN users r ON r.id = c.recebimento_por_id WHERE c.id = ?`,
       )
       .bind(id)
       .first<Record<string, string | null>>(),
@@ -96,6 +105,23 @@ async function ver({ db, user }: Ctx) {
       com["a_username"],
       com["atualizado_em"],
     ),
+    recebimento: {
+      pix: com["pix_chave"]
+        ? {
+            tipo: com["pix_tipo"] as TipoChavePix,
+            chave: com["pix_chave"],
+            nome: com["pix_nome"]!,
+            cidade: com["pix_cidade"]!,
+          }
+        : null,
+      whatsapp: com["whatsapp"] ?? "",
+      por: autoria(
+        com["recebimento_por_id"],
+        com["r_nome"],
+        com["r_username"],
+        com["recebimento_em"],
+      ),
+    },
   };
   return json({
     comunidade,
@@ -141,6 +167,63 @@ async function editar({ db, user, request }: Ctx) {
       )
       .bind(nome, instagram || null, user.id, agoraIso(), id),
     auditar(db, user, "COMUNIDADE", "editou os dados da comunidade", id),
+  ]);
+  return json({ ok: true });
+}
+
+const TIPOS = ["CPF", "CNPJ", "CELULAR", "EMAIL", "ALEATORIA"] as const satisfies TipoChavePix[];
+
+const RecebimentoSchema = z.object({
+  pix: z
+    .object({
+      tipo: z.enum(TIPOS),
+      chave: z.string().max(120),
+      nome: z.string().max(100),
+      cidade: z.string().max(100),
+    })
+    .transform((p, ctx) => {
+      const chave = normalizarChave(p.tipo, p.chave);
+      const nome = textoPix(p.nome, PIX_NOME_MAX);
+      const cidade = textoPix(p.cidade, PIX_CIDADE_MAX);
+      const falta = !chave
+        ? "a chave Pix não é válida para o tipo escolhido."
+        : !nome
+          ? "informe o nome de quem recebe."
+          : !cidade
+            ? "informe a cidade de quem recebe."
+            : null;
+      if (falta) ctx.addIssue({ code: "custom", message: falta });
+      return { tipo: p.tipo, chave: chave ?? "", nome, cidade };
+    })
+    .nullable(),
+  whatsapp: z
+    .string()
+    .trim()
+    .max(30)
+    .refine((s) => !s || telefoneValido(s), "informe o WhatsApp com DDD."),
+});
+
+/** Só quem é responsável muda para onde vai o dinheiro. */
+async function salvarRecebimento({ db, user, request }: Ctx) {
+  const id = comunidadeDaDona(user);
+  const { pix, whatsapp } = await corpo(request, RecebimentoSchema);
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE comunidades SET pix_tipo = ?, pix_chave = ?, pix_nome = ?, pix_cidade = ?,
+                whatsapp = ?, recebimento_por_id = ?, recebimento_em = ? WHERE id = ?`,
+      )
+      .bind(
+        pix?.tipo ?? null,
+        pix?.chave ?? null,
+        pix?.nome ?? null,
+        pix?.cidade ?? null,
+        whatsapp || null,
+        user.id,
+        agoraIso(),
+        id,
+      ),
+    auditar(db, user, "COMUNIDADE", "mudou os dados de recebimento", id),
   ]);
   return json({ ok: true });
 }
@@ -418,6 +501,7 @@ async function salvarTaxas({ db, user, request }: Ctx) {
 export const rotasComunidade = [
   rota("GET", "/api/comunidade", ["GOM"], ver),
   rota("PATCH", "/api/comunidade", ["GOM"], editar),
+  rota("PUT", "/api/comunidade/recebimento", ["GOM"], salvarRecebimento),
   rota("DELETE", "/api/comunidade/membros/:id", ["GOM"], removerAdmin),
   rota("GET", "/api/comunidade/joiners", ["GOM"], joiners),
   rota("GET", "/api/comunidade/joiners/:id/historico", ["GOM"], historico),
