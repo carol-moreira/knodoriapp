@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod";
+import { erroNascimento } from "../src/app/lib/auth";
 import { VERSOES, type DocumentoAceite, type SituacaoExclusao } from "../src/app/lib/legal";
 import { conferirSenha } from "./auth/cripto";
 import { LIMITES, tentar, zerar } from "./auth/limite";
@@ -21,9 +22,12 @@ export const MSG_VERSAO = "os termos mudaram. recarregue a página e leia a vers
 /** A versão enviada tem que ser a que está em vigor: ninguém aceita um texto que não viu. */
 export const versaoAtual = (doc: DocumentoAceite) => z.literal(VERSOES[doc], { error: MSG_VERSAO });
 
-export const maiorDeIdade = z.literal(true, {
-  error: "a KNODORI é só para maiores de 18 anos.",
-});
+export const nascimento = z
+  .string({ error: "informe a sua data de nascimento." })
+  .superRefine((v, ctx) => {
+    const message = erroNascimento(v);
+    if (message) ctx.addIssue({ code: "custom", message });
+  });
 
 /** Grava o aceite da versão em vigor. `se` limita a gravação (ex.: só se o cadastro valeu). */
 export const gravarAceite = (
@@ -45,26 +49,37 @@ const AceiteSchema = z.object({
     TERMOS: versaoAtual("TERMOS").optional(),
     GOM: versaoAtual("GOM").optional(),
   }),
-  maiorDeIdade: z.boolean().default(false),
+  nascimento: nascimento.optional(),
 });
 
 /** POST /api/auth/aceite: contas antigas ou versão nova dos documentos. */
 export async function aceitar(request: Request, env: WorkerEnv, { user }: SessaoAtual) {
-  const { versoes, maiorDeIdade: maior } = await corpo(request, AceiteSchema);
+  const { versoes, nascimento: data } = await corpo(request, AceiteSchema);
   const docs = user.aceitesPendentes;
   if (docs.some((d) => !versoes[d]))
     throw new ErroHttp(400, "aceite os documentos para continuar.");
-  if (docs.includes("TERMOS") && !maior) {
-    throw new ErroHttp(400, "a KNODORI é só para maiores de 18 anos.");
+  if (!docs.length) return;
+  if (docs.includes("TERMOS") && !user.temNascimento && !data) {
+    throw new ErroHttp(400, "informe a sua data de nascimento.");
   }
-  if (docs.length) await env.DB.batch(docs.map((d) => gravarAceite(env.DB, user.id, d, maior)));
+  await env.DB.batch([
+    ...docs.map((d) => gravarAceite(env.DB, user.id, d, d === "TERMOS")),
+    // Informada uma vez: um aceite seguinte não troca a data
+    ...(data
+      ? [
+          env.DB.prepare(
+            `UPDATE users SET nascimento = ? WHERE id = ? AND nascimento IS NULL`,
+          ).bind(data, user.id),
+        ]
+      : []),
+  ]);
 }
 
 // ── Cópia dos dados ─────────────────────────────────────────────────────────
 
 /** Cada parte do arquivo: ?1 é sempre a própria conta. Nunca traz dados de outras pessoas. */
 const PARTES: Record<string, string> = {
-  conta: `SELECT nome, username, email, email_verificado, telefone, faves, wishlist_url, avatar_url,
+  conta: `SELECT nome, username, email, email_verificado, telefone, nascimento, faves, wishlist_url, avatar_url,
             role AS papel, criado_em, ultima_atividade, whatsapp_pagamentos_em,
             google_sub IS NOT NULL AS entra_com_google FROM users WHERE id = ?1`,
   capa_do_perfil: `SELECT imagem, atualizado_em FROM perfil_capas WHERE user_id = ?1`,
@@ -384,7 +399,7 @@ export async function excluirConta(
         .prepare(
           `UPDATE users SET nome = 'conta removida', username = '@removida_' || lower(hex(randomblob(5))),
              email = 'removida-' || lower(hex(randomblob(12))) || '@invalido', email_verificado = 0,
-             telefone = NULL, avatar_url = NULL, faves = NULL, wishlist_url = NULL,
+             telefone = NULL, nascimento = NULL, avatar_url = NULL, faves = NULL, wishlist_url = NULL,
              password_hash = NULL, google_sub = NULL, auth_uid = NULL, codigo_cadastro = NULL,
              whatsapp_pagamentos_em = NULL, username_trocado_em = NULL, ultima_atividade = NULL,
              role = 'JOINER', status = 'SUSPENSO', excluida_em = ?2, atualizado_em = ?2

@@ -19,6 +19,7 @@ export interface UserRow {
   status: "ATIVO" | "SUSPENSO";
   avatar_url: string | null;
   telefone: string | null;
+  nascimento: string | null;
   whatsapp_pagamentos_em: string | null;
   faves: string | null;
   wishlist_url: string | null;
@@ -39,7 +40,7 @@ const aceitou = (doc: DocumentoAceite) =>
      AND a.versao = '${VERSOES[doc]}')`;
 
 export const COLUNAS_USER =
-  "id, email, username, username_trocado_em, nome, role, status, avatar_url, telefone, whatsapp_pagamentos_em, faves, wishlist_url, " +
+  "id, email, username, username_trocado_em, nome, role, status, avatar_url, telefone, nascimento, whatsapp_pagamentos_em, faves, wishlist_url, " +
   `onboarding_ok, password_hash, google_sub, email_verificado, ${aceitou("TERMOS")} AS aceitou_termos, ` +
   `${aceitou("GOM")} AS aceitou_gom, ` +
   `(SELECT json_object('vistos', json(t.vistos), 'passo', t.passo) FROM tutoriais t
@@ -121,6 +122,7 @@ export async function montarSessaoUsuaria(
     nome: row.nome,
     role: row.role,
     temSenha: !!row.password_hash,
+    temNascimento: !!row.nascimento,
     aceitesPendentes,
     ...(row.tutorial ? { tutorial: JSON.parse(row.tutorial) as ProgressoTutorial } : {}),
     ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),

@@ -69,6 +69,7 @@
                         <p class="font-semibold">{{ u.nome }}</p>
                         <p class="text-xs text-muted-foreground">
                           <app-link-perfil [username]="u.username" />
+                          · {{ u.idade ? u.idade + " anos" : "idade não informada" }}
                         </p>
                       </div>
                     </div>

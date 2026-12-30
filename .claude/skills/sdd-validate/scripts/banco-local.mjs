@@ -118,10 +118,23 @@ async function novaConta(apelido, extra = {}) {
     nome: `Teste ${apelido}`,
     username: `@teste_${apelido}`,
     aceiteTermos: versao("TERMOS"),
-    maiorDeIdade: true,
+    nascimento: "1999-02-28",
   };
   await c.api("PATCH", "/api/auth/onboarding", semTelefone, 400);
   await c.api("PATCH", "/api/auth/onboarding", { ...semTelefone, telefone: "1234" }, 400);
+  const comTelefone = { ...semTelefone, telefone: "(11) 98888-7777" };
+  const anos = (n) => `${new Date().getFullYear() - n}-01-01`;
+  for (const nascimento of [
+    undefined,
+    "",
+    "2000-02-31",
+    "28/02/1999",
+    "1850-01-01",
+    anos(17),
+    anos(-1),
+  ]) {
+    await c.api("PATCH", "/api/auth/onboarding", { ...comTelefone, nascimento }, 400);
+  }
   const { user } = await c.api("PATCH", "/api/auth/onboarding", {
     ...semTelefone,
     telefone: "(11) 98888-7777",
@@ -1029,6 +1042,12 @@ async function contaPropria() {
     await c.j3.get("/api/auth/me", 401);
     c.j3 = Object.assign(await entrar(c.j3.email, "nova12345"), { username: "@teste_j3b" });
     await c.j3.post("/api/auth/aceite", { versoes: {} });
+    const daGom = await c.gom.get("/api/comunidade/joiners");
+    exigir(daGom.find((j) => j.id === c.j1.id)?.idade >= 27, "a GOM não vê a idade");
+    exigir(!JSON.stringify(daGom).includes("1999-02-28"), "a data de nascimento vazou para a GOM");
+    const perfil = JSON.stringify(await c.j2.get(`/api/perfis/${c.j1.username.slice(1)}`));
+    exigir(!/idade"|nascimento|1999-02-28/i.test(perfil), "a idade aparece no perfil público");
+    igual((await c.j1.get("/api/auth/dados")).conta[0].nascimento, "1999-02-28", "cópia dos dados");
   });
   await passo("pedidos de entrada e de comunidade cancelados", async () => {
     const { comunidade } = await c.gom.get("/api/comunidade");

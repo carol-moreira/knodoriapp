@@ -7,6 +7,9 @@
       </p>
     </div>
     <div class="space-y-5">
+      @if (pedeNascimento()) {
+        <app-nascimento-campo [(valor)]="nascimento" />
+      }
       <app-aceite-campos [documentos]="documentos()" (aceitoChange)="aceito.set($event)" />
       @if (erro()) {
         <p role="alert" class="text-xs font-medium text-destructive">{{ erro() }}</p>
@@ -14,7 +17,7 @@
       <button
         type="button"
         (click)="continuar()"
-        [disabled]="!aceito() || enviando()"
+        [disabled]="!podeContinuar()"
         class="w-full rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground shadow-sm transition hover:opacity-90 disabled:opacity-50"
       >
         {{ enviando() ? "salvando…" : "aceitar e continuar" }}

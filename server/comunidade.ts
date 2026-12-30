@@ -1,7 +1,7 @@
 /** Comunidade: dados, equipe, joiners e taxas da GOM logada; comunidades da joiner. */
 
 import { z } from "zod";
-import type { AuthUser } from "../src/app/lib/auth";
+import { idadeDe, type AuthUser } from "../src/app/lib/auth";
 import type { Comunidade, EquipeDaConta, MembroComunidade } from "../src/app/lib/comunidade-types";
 import {
   ITEM_META,
@@ -241,7 +241,7 @@ async function joiners({ db, user }: Ctx) {
   const limite = new Date(Date.now() - DIAS_INADIMPLENCIA * 86_400_000).toISOString();
   const { results } = await db
     .prepare(
-      `SELECT u.id, u.nome, u.username, u.telefone, ${avatarSql("u")} AS avatar,
+      `SELECT u.id, u.nome, u.username, u.telefone, u.nascimento, ${avatarSql("u")} AS avatar,
               COALESCE(c.total, 0) AS total, COALESCE(c.ativos, 0) AS ativos,
               COALESCE(c.pago, 0) AS pago, c.ultimo,
               COALESCE(d.fretes, 0) AS fretes, COALESCE(d.valor_fretes, 0) AS valor_fretes, d.desde
@@ -266,6 +266,7 @@ async function joiners({ db, user }: Ctx) {
       nome: string;
       username: string;
       telefone: string | null;
+      nascimento: string | null;
       avatar: string | null;
       total: number;
       ativos: number;
@@ -282,6 +283,7 @@ async function joiners({ db, user }: Ctx) {
       username: r.username,
       avatarUrl: r.avatar ?? undefined,
       telefone: r.telefone ?? undefined,
+      idade: idadeDe(r.nascimento) ?? undefined,
       pedidosTotais: r.total,
       pedidosAtivos: r.ativos,
       valorTotalComprado: r.pago / 100,

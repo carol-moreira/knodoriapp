@@ -9,6 +9,7 @@ import {
   type OnboardingData,
 } from "@/lib/auth";
 import { VERSOES, type SituacaoExclusao } from "@/lib/legal";
+import { pularProximaAbertura } from "./abertura.service";
 
 /** Resposta das rotas /api/auth/* que devolvem a conta. */
 interface SessaoResposta {
@@ -36,6 +37,7 @@ export function mensagemDeErro(err: unknown, padrao: string): string {
  * vai sair, e quem esperava não deve navegar nem mexer na tela antiga.
  */
 function recomecar(destino = "/"): Promise<never> {
+  pularProximaAbertura();
   window.location.assign(destino);
   return new Promise(() => undefined);
 }
@@ -168,6 +170,7 @@ export class AuthService {
    * com a sessão criada (ou para /login?erro=… se algo falhar).
    */
   signInWithGoogle(): void {
+    pularProximaAbertura();
     window.location.assign("/api/auth/google");
   }
 
@@ -195,13 +198,13 @@ export class AuthService {
   }
 
   /** Aceita a versão em vigor dos documentos pendentes (a tela só envia com tudo marcado). */
-  async aceitarDocumentos(): Promise<void> {
+  async aceitarDocumentos(nascimento?: string): Promise<void> {
     const pendentes = this._user()?.aceitesPendentes ?? [];
     await this.autenticar(
       "/api/auth/aceite",
       {
         versoes: Object.fromEntries(pendentes.map((d) => [d, VERSOES[d]])),
-        maiorDeIdade: pendentes.includes("TERMOS"),
+        nascimento: nascimento || undefined,
       },
       "não deu para salvar. tente novamente.",
     );

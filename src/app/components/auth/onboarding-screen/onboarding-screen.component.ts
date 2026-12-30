@@ -1,6 +1,11 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
-import { DIAS_TROCA_USERNAME, telefoneValido, type OnboardingData } from "@/lib/auth";
+import {
+  DIAS_TROCA_USERNAME,
+  erroNascimento,
+  telefoneValido,
+  type OnboardingData,
+} from "@/lib/auth";
 import { AVATAR_PRESETS, type AvatarPreset } from "@/lib/avatar";
 import { VERSOES, type DocumentoAceite } from "@/lib/legal";
 import { lerImagem } from "@/lib/perfil";
@@ -8,10 +13,11 @@ import { AuthService } from "@/services/auth.service";
 import { inputValue } from "@/shared/dom";
 import { inputCls, labelCls } from "../auth-form.styles";
 import { AceiteCamposComponent } from "../aceite-campos/aceite-campos.component";
+import { NascimentoCampoComponent } from "../nascimento-campo/nascimento-campo.component";
 
 @Component({
   selector: "app-onboarding-screen",
-  imports: [IconeSolidoDirective, AceiteCamposComponent],
+  imports: [IconeSolidoDirective, AceiteCamposComponent, NascimentoCampoComponent],
   templateUrl: "./onboarding-screen.component.html",
   styleUrl: "./onboarding-screen.component.scss",
 })
@@ -26,6 +32,7 @@ export class OnboardingScreenComponent {
   protected readonly nome = signal(this.auth.user()?.nome ?? "");
   protected readonly username = signal("");
   protected readonly telefone = signal("");
+  protected readonly nascimento = signal("");
   protected readonly selectedPreset = signal<string | null>(null);
   protected readonly uploadedAvatar = signal<string | null>(null);
   /** GOM pede o cadastro da comunidade já aqui; a conta só muda depois da aprovação. */
@@ -69,6 +76,7 @@ export class OnboardingScreenComponent {
       this.rawUsername().length >= 3 &&
       !this.usernameError() &&
       telefoneValido(this.telefone()) &&
+      !erroNascimento(this.nascimento()) &&
       (!this.ehGom() || this.comunidade().trim().length >= 3) &&
       this.aceito() &&
       !this.loading(),
@@ -147,7 +155,7 @@ export class OnboardingScreenComponent {
       // PENDENTE: upload real: await uploadToStorage(uploadedAvatar) → URL
       avatarUrl: this.uploadedAvatar() ?? this.selectedPreset() ?? undefined,
       aceiteTermos: VERSOES.TERMOS,
-      maiorDeIdade: true, // sem as caixas marcadas o botão não envia
+      nascimento: this.nascimento(),
       ...(this.ehGom()
         ? {
             comunidade: {

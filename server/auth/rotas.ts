@@ -10,7 +10,7 @@
  *   POST  /api/auth/contas/trocar    { id }                       → passa a usar outra conectada
  *   POST  /api/auth/comunidade       { id }                       → comunidade ativa da sessão
  *   GET   /api/auth/me                                            → { user, needsOnboarding } | 401
- *   PATCH /api/auth/onboarding       { nome, username, avatarUrl?, comunidade?, aceiteTermos, maiorDeIdade }
+ *   PATCH /api/auth/onboarding       { nome, username, avatarUrl?, comunidade?, aceiteTermos, nascimento }
  *   PATCH /api/auth/perfil           { nome?, username?, avatarUrl?, telefone?, faves?, wishlistUrl?, capaUrl? }
  *   POST  /api/auth/senha            { novaSenha, senhaAtual? }   → cria ou troca a senha
  *   POST  /api/auth/senha/esqueci   ·  POST /api/auth/senha/redefinir  (recuperacao.ts)
@@ -33,7 +33,7 @@ import {
   excluirConta,
   exportarDados,
   gravarAceite,
-  maiorDeIdade,
+  nascimento,
   situacaoExclusao,
   versaoAtual,
 } from "../privacidade";
@@ -155,7 +155,7 @@ const OnboardingSchema = z.object({
   /** Quem é GOM já pede o cadastro da comunidade junto com o perfil. */
   comunidade: CadastroComunidadeSchema.optional(),
   aceiteTermos: versaoAtual("TERMOS"),
-  maiorDeIdade,
+  nascimento,
 });
 const PerfilSchema = z
   .object({
@@ -290,14 +290,14 @@ async function onboarding(request: Request, env: WorkerEnv, sessao: SessaoAtual)
 
   const corpo = await lerCorpo(request, OnboardingSchema);
   if (!corpo.ok) return corpo.resposta;
-  const { nome, username, telefone, avatarUrl, comunidade } = corpo.data;
+  const { nome, username, telefone, avatarUrl, comunidade, nascimento } = corpo.data;
   try {
     const [{ meta }] = await env.DB.batch([
       env.DB.prepare(
         `UPDATE users SET username = ?1, nome = ?3, avatar_url = COALESCE(?4, avatar_url),
-              telefone = ?6, onboarding_ok = 1, atualizado_em = ?5
+              telefone = ?6, nascimento = ?7, onboarding_ok = 1, atualizado_em = ?5
         WHERE id = ?2 AND onboarding_ok = 0 AND ${NAO_RESERVADO}`,
-      ).bind(username, sessao.user.id, nome, avatarUrl ?? null, agoraIso(), telefone),
+      ).bind(username, sessao.user.id, nome, avatarUrl ?? null, agoraIso(), telefone, nascimento),
       gravarAceite(env.DB, sessao.user.id, "TERMOS", true, {
         sql: `EXISTS (SELECT 1 FROM users WHERE id = ? AND onboarding_ok = 1)`,
         binds: [sessao.user.id],

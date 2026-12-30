@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input } from "@angular/core";
 import { Router } from "@angular/router";
 import { ROTA_INICIO } from "@/lib/auth";
+import { AberturaService } from "@/services/abertura.service";
 import { AuthService } from "@/services/auth.service";
 import { AuthScreenComponent } from "@/components/auth/auth-screen/auth-screen.component";
 
@@ -28,6 +29,9 @@ export class LoginPage {
   );
 
   constructor() {
+    // Do formulário em diante, cadastro e termos aparecem sem repetir a abertura
+    const abertura = inject(AberturaService);
+    effect(() => this.formulario() && abertura.vista.set(true));
     // Com a sessão já aberta, vai para o app
     effect(() => {
       const user = this.auth.user();
