@@ -192,14 +192,6 @@
                   </span>
                 }
               </button>
-              <button
-                type="button"
-                (click)="excluirCeg.set(ceg)"
-                [class]="ACAO_CLS + ' text-destructive'"
-              >
-                <svg appIconeSolido="delete" class="h-3.5 w-3.5"></svg>
-                excluir
-              </button>
               <select
                 (change)="onStatusChange(ceg, $event)"
                 [disabled]="ceg.tipo === 'CAIXA_MERCARI'"
@@ -227,6 +219,7 @@
                 (abrirNovidades)="novidadesCeg.set(ceg)"
                 (abrirPagamentos)="pagamentosCeg.set(ceg)"
                 (abrirRepasses)="verRepasses(ceg.id)"
+                (excluir)="excluirCeg.set(ceg)"
               />
             }
           </div>
