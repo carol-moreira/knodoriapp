@@ -1,0 +1,23 @@
+@if (grupo(); as g) {
+  <p class="flex flex-wrap items-center gap-x-1 pt-1 text-[11px] leading-tight">
+    <span
+      class="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-foreground/25"
+      [style.background-color]="COR[g.cor].hex"
+      aria-hidden="true"
+    ></span>
+    <span class="font-semibold">{{ nome(g) }}</span>
+    @if (g.saiCom.length) {
+      <span class="flex items-center gap-1 text-muted-foreground">
+        · só sai com
+        @for (c of g.saiCom; track c) {
+          <span
+            class="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-foreground/25"
+            [style.background-color]="COR[c].hex"
+            aria-hidden="true"
+          ></span>
+        }
+        {{ pares(g) }}
+      </span>
+    }
+  </p>
+}

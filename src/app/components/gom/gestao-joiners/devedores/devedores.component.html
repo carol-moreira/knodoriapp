@@ -56,6 +56,17 @@
                   </span>
                 }
               </div>
+              @for (debito of d.debitos; track debito.id) {
+                @if (debito.tipo === "ATRASO") {
+                  <button
+                    type="button"
+                    (click)="dispensar(d, debito)"
+                    class="mt-1 block text-left text-[11px] text-muted-foreground underline underline-offset-2 transition hover:text-foreground"
+                  >
+                    dispensar {{ debito.descricao }}
+                  </button>
+                }
+              }
               @if (d.ultimaCobranca; as c) {
                 <p class="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
                   <svg appIconeSolido="time" class="h-3 w-3"></svg>
@@ -70,12 +81,12 @@
               }
             </div>
 
-            <div class="flex shrink-0 items-center gap-3">
+            <div class="flex w-full items-center justify-between gap-3 sm:w-auto sm:shrink-0">
               <span class="text-sm font-bold tabular-nums">{{ textoTotal(d.debitos) }}</span>
               <button
                 type="button"
                 (click)="cobrandoId.set(d.joinerId)"
-                class="flex items-center gap-1.5 rounded-pill bg-lime-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-lime-700"
+                class="flex items-center gap-1.5 shrink-0 rounded-pill bg-lime-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-lime-700"
               >
                 <svg appIconeSolido="navigation" class="h-3.5 w-3.5"></svg>
                 cobrar

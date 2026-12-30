@@ -17,6 +17,7 @@ import {
   cegDeAvulsos,
   fotosDe,
   fotosSql,
+  grupoDe,
   valorCheio,
 } from "./avulsos";
 import { cegsVisiveis } from "./cegs";
@@ -44,7 +45,7 @@ const txt = (v: Linha[string]) => (v === null ? undefined : String(v));
 async function rodadas({ db, user }: Ctx) {
   const v = cegsVisiveis(user);
   const minha = user.role === "JOINER" ? user.id : null;
-  const [itens, agendas, claims, comprovantes, devida] = await Promise.all([
+  const [itens, agendas, claims, comprovantes, atrasos, devida] = await Promise.all([
     db
       .prepare(
         `SELECT i.*, cl.joiner_id, u.nome AS u_nome, u.username AS u_username,
@@ -52,7 +53,8 @@ async function rodadas({ db, user }: Ctx) {
                 ${fotosSql("i.banco_id")} AS fotos,
                 (SELECT ${ETAPA_AVULSO} FROM itens_banco b JOIN cegs c ON c.id = i.ceg_id
                   WHERE b.id = i.banco_id AND c.avulsos = 1) AS etapa,
-                (SELECT b.tags FROM itens_banco b WHERE b.id = i.banco_id) AS tags
+                (SELECT b.tags FROM itens_banco b WHERE b.id = i.banco_id) AS tags,
+                (SELECT b.grupo FROM itens_banco b WHERE b.id = i.banco_id) AS grupo
            FROM ceg_items i
            LEFT JOIN claims cl ON cl.id = i.claim_id LEFT JOIN users u ON u.id = i.atualizado_por_id
           WHERE i.ceg_id IN (${v.sql})`,
@@ -79,8 +81,16 @@ async function rodadas({ db, user }: Ctx) {
       { sql: `SELECT id FROM ceg_items WHERE ceg_id IN (${v.sql})`, binds: v.binds },
       minha ?? undefined,
     ),
+    db
+      .prepare(
+        `SELECT ref_id, valor_cents FROM vw_debitos WHERE tipo = 'ATRASO' AND origem = 'CLAIM'
+            AND comunidade_id = ? ${minha ? "AND joiner_id = ?" : ""}`,
+      )
+      .bind(user.comunidadeId ?? null, ...(minha ? [minha] : []))
+      .all<{ ref_id: string; valor_cents: number }>(),
     haRodadaDevida(db).first(),
   ]);
+  const atraso = new Map(atrasos.results.map((a) => [a.ref_id, a.valor_cents / 100]));
   if (devida) await abrirRodadas(db);
   return json({
     agora: agoraIso(),
@@ -102,6 +112,7 @@ async function rodadas({ db, user }: Ctx) {
         // O status muda com o pagamento: de item alheio, joiner não recebe
         etapa: meu ? (txt(r["etapa"]) as CegItem["etapa"]) : undefined,
         tags: JSON.parse(txt(r["tags"]) ?? "[]") as string[],
+        grupo: grupoDe(r["grupo"] as string | null),
         ...(minha
           ? {}
           : {
@@ -116,6 +127,7 @@ async function rodadas({ db, user }: Ctx) {
         ...(meu
           ? {
               pagamento: txt(r["pagamento"]) as CegItem["pagamento"],
+              atraso: atraso.get(id),
               avaria: !!r["avaria"],
               avariaNota: txt(r["avaria_nota"]),
               abandonado: !!r["abandonado"],

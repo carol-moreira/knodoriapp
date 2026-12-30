@@ -1,3 +1,5 @@
+import { CampoGrupoComponent } from "@/components/gom/campo-grupo/campo-grupo.component";
+import type { Grupo } from "@/lib/grupos";
 import { FotosDoItemComponent } from "@/components/gom/fotos-do-item/fotos-do-item.component";
 import { MAX_DESCONTO, comDesconto, descontoDe } from "@/lib/desconto";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -36,6 +38,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 @Component({
   selector: "app-item-modal",
   imports: [
+    CampoGrupoComponent,
     FotosDoItemComponent,
     CampoTagsComponent,
     LinkPerfilComponent,
@@ -88,6 +91,15 @@ export class ItemModalComponent {
   /** Como a categoria: são as do item no banco; null = a pessoa não mexeu. */
   private readonly tagsEscolhidas = signal<string[] | null>(null);
   protected readonly tags = computed(() => this.tagsEscolhidas() ?? this.item()?.tags ?? []);
+  /** undefined = a pessoa não mexeu. */
+  protected readonly grupoEscolhido = signal<Grupo | null | undefined>(undefined);
+  protected readonly grupo = computed(() => {
+    const escolhido = this.grupoEscolhido();
+    return escolhido === undefined ? (this.item()?.grupo ?? null) : escolhido;
+  });
+  protected readonly gruposDaCeg = computed(() =>
+    this.claims.itensDa(this.cegId()).map((i) => i.grupo ?? null),
+  );
   protected readonly avaria = signal(false);
   protected readonly avariaNota = signal("");
   protected readonly abandonado = signal(false);
@@ -126,6 +138,7 @@ export class ItemModalComponent {
       this.fotosNovas.set([]);
       this.categoriaEscolhida.set(null);
       this.tagsEscolhidas.set(null);
+      this.grupoEscolhido.set(undefined);
       this.avaria.set(!!item?.avaria);
       this.avariaNota.set(item?.avariaNota ?? "");
       this.abandonado.set(!!item?.abandonado);
@@ -160,6 +173,7 @@ export class ItemModalComponent {
       // Só vai quando a pessoa escolheu: assim não apaga a que está no banco
       categoria: this.categoriaParaEnviar(),
       tags: this.tagsEscolhidas() ?? undefined,
+      grupo: this.grupoEscolhido(),
       avaria: this.avaria(),
       avariaNota: this.avariaNota(),
       abandonado: this.abandonado(),

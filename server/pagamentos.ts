@@ -11,6 +11,7 @@ import {
   type PagamentoJunto,
 } from "../src/app/lib/financeiro-types";
 import { codigoPix, type TipoChavePix } from "../src/app/lib/pix";
+import { fixarAtraso } from "./atraso";
 import { auditar, notificarEquipe, novoId, transacao } from "./comum";
 import { comArquivos, lerArquivos } from "./comprovantes";
 import { ErroHttp, corpo, json } from "./http";
@@ -32,13 +33,18 @@ const A_PAGAR = `FROM vw_debitos d
     AND NOT EXISTS (SELECT 1 FROM comprovantes k
                      WHERE k.contexto = 'CEG_ITEM' AND k.ref_id = d.ref_id AND k.joiner_id = ?1)`;
 
+/** O item com a taxa de atraso dele, se houver. */
+const SOMADO = `MAX(CASE d.tipo WHEN 'ITEM' THEN d.descricao END)
+    || CASE WHEN COUNT(*) > 1 THEN ' (com taxa de atraso)' ELSE '' END AS descricao,
+  SUM(d.valor_cents) AS valor_cents`;
+
 /** POST /api/pagamentos — quanto dá, o código Pix e as parcelas. Não grava nada. */
 async function calcular({ db, user, request }: Ctx) {
   const { itens: ids } = await corpo(request, z.object({ itens: Itens }));
   const comunidade = comunidadeAtiva(user);
   const [itens, dados] = await db.batch([
     db
-      .prepare(`SELECT d.ref_id, d.descricao, d.valor_cents ${A_PAGAR} ORDER BY d.descricao`)
+      .prepare(`SELECT d.ref_id, ${SOMADO} ${A_PAGAR} GROUP BY d.ref_id ORDER BY 2`)
       .bind(user.id, comunidade, JSON.stringify(ids)),
     db
       .prepare(
@@ -108,7 +114,7 @@ async function enviarComprovante(ctx: Ctx) {
   const ids = r.data;
   const lista = JSON.stringify(ids);
   const { results } = await db
-    .prepare(`SELECT d.descricao, d.valor_cents ${A_PAGAR} ORDER BY d.descricao`)
+    .prepare(`SELECT ${SOMADO} ${A_PAGAR} GROUP BY d.ref_id ORDER BY 1`)
     .bind(user.id, comunidade, lista)
     .all<{ descricao: string; valor_cents: number }>();
   if (results.length !== ids.length) throw new ErroHttp(409, MUDOU);
@@ -119,11 +125,12 @@ async function enviarComprovante(ctx: Ctx) {
     transacao(
       db,
       {
-        sql: `(SELECT COUNT(*) ${A_PAGAR}) = ?4`,
+        sql: `(SELECT COUNT(DISTINCT d.ref_id) ${A_PAGAR}) = ?4`,
         binds: [user.id, comunidade, lista, ids.length],
       },
       MUDOU,
       [
+        fixarAtraso(db, { joinerId: user.id, contexto: "CEG_ITEM", refs: ids, porId: user.id }),
         db
           .prepare(
             `INSERT INTO comprovantes (id, contexto, ref_id, joiner_id, nome, tipo, tamanho, r2_key, por_id)

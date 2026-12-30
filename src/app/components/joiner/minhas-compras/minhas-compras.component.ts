@@ -1,3 +1,4 @@
+import { totalDaCobranca } from "@/lib/cobranca-ceg";
 import { Component, computed, inject, signal } from "@angular/core";
 import { Router } from "@angular/router";
 
@@ -40,7 +41,7 @@ interface Compra {
 }
 
 const somar = (itens: ItemClaimJoiner[]) =>
-  itens.reduce((t, i) => t + Math.round(i.valor * 100), 0) / 100;
+  itens.reduce((t, i) => t + Math.round((i.valor + i.atraso) * 100), 0) / 100;
 
 const ORIGENS: { value: OrigemCompra | null; label: string }[] = [
   { value: null, label: "tudo" },
@@ -89,17 +90,19 @@ export class MinhasComprasComponent {
       .solicitacoes()
       .filter((s) => s.joinerId === userId)
       .map((s) => {
-        const cob = s.cegId ? this.cegs.porId(s.cegId)?.cobranca : undefined;
-        const valor = cob?.porJoiner[userId];
+        const cobrancas = (s.cegId && this.cegs.porId(s.cegId)?.cobrancas) || [];
         return toPedidoJoiner(
           s,
-          cob && valor !== undefined
-            ? {
-                valor,
-                pago: cob.pagoPor?.includes(userId) ?? false,
-                comprovantes: cob.comprovantes?.[userId] ?? [],
-              }
-            : undefined,
+          cobrancas.flatMap((c) =>
+            c.joiners
+              .filter((j) => j.joinerId === userId)
+              .map((j) => ({
+                id: c.id,
+                valor: totalDaCobranca(j),
+                pago: j.pago,
+                comprovantes: j.comprovantes,
+              })),
+          ),
         );
       });
   });
@@ -122,6 +125,7 @@ export class MinhasComprasComponent {
           cegNome: ceg.nome,
           status: item.etapa ?? ceg.status,
           valor: item.valor,
+          atraso: item.atraso ?? 0,
           data: c.decididoEm ?? c.criadoEm,
           pago: item.pagamento === "PAGO",
           comprovantes: item.comprovantes ?? [],

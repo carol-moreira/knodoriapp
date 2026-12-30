@@ -102,6 +102,17 @@
               />
             </label>
             <div class="col-span-full space-y-1">
+              <span class="block px-1 text-[10px] text-muted-foreground"
+                >grupo (opcional) · para itens que só saem com outros</span
+              >
+              <app-campo-grupo
+                [grupo]="i.grupo"
+                (grupoChange)="atualizarLinha(i.key, { grupo: $event })"
+                [vizinhos]="grupos()"
+                [rotulo]="'grupo do item ' + (n + 1)"
+              />
+            </div>
+            <div class="col-span-full space-y-1">
               <span class="block px-1 text-[10px] text-muted-foreground">fotos (opcional)</span>
               <app-escolher-imagens
                 [imagens]="i.fotos"

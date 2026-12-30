@@ -1,3 +1,8 @@
+import { diaMes } from "@/lib/atraso";
+import { totalDaCobranca, type CobrancaDaJoiner } from "@/lib/cobranca-ceg";
+import { COMPROVANTE_ENVIADO } from "@/lib/sucesso";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import type { Imagem } from "@/lib/imagem-types";
 import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import { progresso } from "@/lib/ceg-status";
@@ -30,11 +35,14 @@ interface ItemDaJoiner {
   badge: string;
 }
 
+type MinhaCobranca = CobrancaDaJoiner & { id: string; vence?: string };
+
 interface CegDaJoiner {
   ceg: CegGOM;
   itens: ItemDaJoiner[];
   total: number;
-  cobranca: number | undefined;
+  /** Frete e taxas cobrados da pessoa. */
+  cobrancas: MinhaCobranca[];
 }
 
 /** CEGs em que a joiner logada tem itens: seus itens, status da CEG e novidades da GOM. */
@@ -60,6 +68,10 @@ export class MinhasCegsComponent {
   protected readonly POST_META = CEG_POST_META;
   protected readonly progresso = progresso;
   protected readonly brl = brl;
+  protected readonly diaMes = diaMes;
+  protected readonly totalCobrado = totalDaCobranca;
+  private readonly comprovantes = inject(ComprovanteService);
+  private readonly avisos = inject(AvisosService);
   protected readonly rotuloOrigem = rotuloOrigem;
   protected readonly fmtDate = fmtDate;
 
@@ -102,7 +114,11 @@ export class MinhasCegsComponent {
               ceg,
               itens,
               total: itens.reduce((t, s) => t + s.valor, 0),
-              cobranca: ceg.cobranca?.porJoiner[userId],
+              cobrancas: ceg.cobrancas.flatMap((c) =>
+                c.joiners
+                  .filter((j) => j.joinerId === userId)
+                  .map((j) => ({ ...j, id: c.id, vence: c.vence })),
+              ),
             }
           : null;
       })
@@ -111,6 +127,17 @@ export class MinhasCegsComponent {
         (a, b) => Number(a.ceg.status === "FINALIZADA") - Number(b.ceg.status === "FINALIZADA"),
       );
   });
+
+  protected async pagar(ceg: CegGOM, c: MinhaCobranca): Promise<void> {
+    const r = await this.comprovantes.pedir({
+      titulo: `frete e taxas da ${ceg.nome}`,
+      mensagem: "faça o pix para a comunidade e anexe o comprovante. a equipe confere e confirma.",
+      valor: totalDaCobranca(c),
+    });
+    if (r?.arquivo) {
+      await this.avisos.tentar(this.cegs.pagarCobranca(c.id, r.arquivo), COMPROVANTE_ENVIADO);
+    }
+  }
 
   /** Pedidos que ainda não entraram em nenhuma CEG (compra não confirmada). */
   protected readonly semCeg = computed(() => this.meusPedidos().filter((s) => !s.cegId).length);

@@ -50,6 +50,15 @@
       </button>
       <button
         type="button"
+        (click)="editar('GRUPO')"
+        [disabled]="itens().length === 0 || salvando()"
+        [class]="BOTAO_CLS"
+      >
+        <svg appIconeSolido="layers" class="h-3.5 w-3.5"></svg>
+        grupo
+      </button>
+      <button
+        type="button"
         (click)="editar('TAGS')"
         [disabled]="itens().length === 0 || salvando()"
         [class]="BOTAO_CLS"
@@ -161,6 +170,15 @@
               <option value="" [selected]="categoria() === ''">sem categoria</option>
             </select>
           </label>
+        }
+        @case ("GRUPO") {
+          <div class="space-y-1.5">
+            <span class="text-xs font-semibold">grupo</span>
+            <app-campo-grupo [(grupo)]="grupo" rotulo="grupo dos itens marcados" />
+            <span class="block text-[11px] text-muted-foreground">
+              troca o grupo que cada item já tem. em "sem grupo", os itens ficam sem nenhum.
+            </span>
+          </div>
         }
         @case ("TAGS") {
           <div class="space-y-1.5">

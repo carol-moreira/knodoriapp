@@ -1,3 +1,4 @@
+import { CegsService } from "@/services/cegs.service";
 import { Component, computed, inject, input, output, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import type { ItemEnvio } from "@/lib/envios-types";
@@ -22,6 +23,7 @@ import {
   fmtDate,
   itensComQuantidade,
   resumoItens,
+  type CobrancaDoPedido,
   type PedidoJoiner,
 } from "../minhas-compras.model";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
@@ -57,6 +59,12 @@ export class PedidoCardComponent {
 
   private readonly repasses = inject(RepassesService);
   private readonly fila = inject(PedidosMercariService);
+  private readonly cegs = inject(CegsService);
+  /** Os do pedido e os da caixa. */
+  protected readonly todosComprovantes = computed(() => [
+    ...this.pedido().comprovantes,
+    ...this.pedido().cobrancas.flatMap((c) => c.comprovantes),
+  ]);
   private readonly comprovantes = inject(ComprovanteService);
   private readonly avisos = inject(AvisosService);
 
@@ -72,21 +80,18 @@ export class PedidoCardComponent {
       await this.avisos.tentar(this.fila.enviarComprovante(p.id, r.arquivo), COMPROVANTE_ENVIADO);
   }
 
-  /** Frete internacional + taxas da caixa. */
-  protected async pagarCaixa(): Promise<void> {
-    const p = this.pedido();
+  /** Frete e taxas da caixa. */
+  protected async pagarCaixa(c: CobrancaDoPedido): Promise<void> {
     const r = await this.comprovantes.pedir({
-      titulo: `frete + taxas da ${p.cegNome}`,
-      mensagem: "faça o pix para a comunidade e anexe o comprovante — a equipe confere e confirma.",
-      valor: p.cobrancaCaixa,
+      titulo: `frete e taxas da ${this.pedido().cegNome}`,
+      mensagem: "faça o pix para a comunidade e anexe o comprovante. a equipe confere e confirma.",
+      valor: c.valor,
     });
     if (r?.arquivo) {
-      await this.avisos.tentar(
-        this.fila.enviarComprovanteCaixa(p.cegId, r.arquivo),
-        COMPROVANTE_ENVIADO,
-      );
+      await this.avisos.tentar(this.cegs.pagarCobranca(c.id, r.arquivo), COMPROVANTE_ENVIADO);
     }
   }
+
   /** Repasse aguardando confirmação da GOM para este pedido. */
   protected readonly repassePendente = computed(
     () => this.repasses.pendentePorItem().get(this.pedido().id) ?? null,

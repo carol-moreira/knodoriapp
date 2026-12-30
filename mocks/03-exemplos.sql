@@ -69,11 +69,11 @@ INSERT OR IGNORE INTO pedido_mercari_itens (pedido_id, item_key, quantidade) VAL
  ('req_e1','photocard',2), ('req_e2','album',1), ('req_e3','photocard',3), ('req_e3','adesivo',1),
  ('req_e4','postcard',2), ('req_e5','pelucia_pequena',1), ('req_e6','photocard',1);
 
-INSERT OR IGNORE INTO caixa_cobrancas (ceg_id, frete_total_cents, taxa_por_joiner_cents, data, por_id) VALUES
- ('ceg_x1', 9000, 1500, strftime('%Y-%m-%dT%H:%M:%fZ','now','-18 days'), 'usr_gom_01');
-INSERT OR IGNORE INTO caixa_cobranca_joiners (ceg_id, joiner_id, valor_cents, pago_em, confirmado_por_id) VALUES
- ('ceg_x1', 'j1', 6000, strftime('%Y-%m-%dT%H:%M:%fZ','now','-16 days'), 'usr_gom_01'),
- ('ceg_x1', 'j2', 6000, NULL, NULL);
+INSERT OR IGNORE INTO ceg_cobrancas (id, ceg_id, valores, data, por_id) VALUES
+ ('ceg_x1', 'ceg_x1', '{}', strftime('%Y-%m-%dT%H:%M:%fZ','now','-18 days'), 'usr_gom_01');
+INSERT OR IGNORE INTO ceg_cobranca_joiners (cobranca_id, joiner_id, frete_cents, taxa_cents, pago_em, confirmado_por_id) VALUES
+ ('ceg_x1', 'j1', 4500, 1500, strftime('%Y-%m-%dT%H:%M:%fZ','now','-16 days'), 'usr_gom_01'),
+ ('ceg_x1', 'j2', 4500, 1500, NULL, NULL);
 
 INSERT OR IGNORE INTO repasses (id, ceg_id, pedido_id, item_descricao, valor_cents, remetente_id, destinatario_id, observacao, status, data_solicitacao) VALUES
  ('rep_e1', 'ceg_x2', 'req_e4', '2× postcard', 6380, 'j3', 'j1', 'já combinamos o pix entre a gente', 'PENDENTE', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'));

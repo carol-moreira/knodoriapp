@@ -1,3 +1,5 @@
+import { paresDoGrupo, type Grupo } from "@/lib/grupos";
+import { SeloGrupoComponent } from "@/shared/selo-grupo/selo-grupo.component";
 import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
 import { CLAIM_STATUS_META, compararClaims, type Claim } from "@/lib/claims-types";
 import { AuthService } from "@/services/auth.service";
@@ -15,6 +17,7 @@ interface FilaItem {
   codigo: string;
   nome: string;
   valor: number;
+  grupo?: Grupo;
   fila: Claim[];
 }
 
@@ -22,6 +25,7 @@ interface FilaItem {
 @Component({
   selector: "app-gom-claims",
   imports: [
+    SeloGrupoComponent,
     LinkPerfilComponent,
     IconeSolidoDirective,
     ClaimChatComponent,
@@ -40,6 +44,7 @@ export class GomClaimsComponent {
   private readonly avisos = inject(AvisosService);
   protected readonly CLAIM_META = CLAIM_STATUS_META;
   protected readonly brl = brl;
+  protected readonly pares = paresDoGrupo;
 
   /** Rodadas com agenda primeiro (abertas → agendadas → encerradas), depois as sem agenda. */
   protected readonly salas = computed(() => {
@@ -77,6 +82,7 @@ export class GomClaimsComponent {
         codigo: i.codigo,
         nome: i.nome,
         valor: i.valor,
+        grupo: i.grupo,
         fila: this.claims.filaDoItem(i.id),
       }))
       .filter((f) => f.fila.length > 0)

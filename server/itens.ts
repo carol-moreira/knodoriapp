@@ -12,6 +12,7 @@ import { MAX_ITENS_POR_VEZ } from "../src/app/lib/colar-lista";
 import { MAX_TAG, MAX_TAGS, juntarTags } from "../src/app/lib/tags";
 import { MAX_DESCONTO, comDesconto } from "../src/app/lib/desconto";
 import { IMAGENS_POR_ENVIO } from "../src/app/lib/imagem-types";
+import { CORES_GRUPO, type Grupo } from "../src/app/lib/grupos";
 import type { ItemBanco } from "../src/app/lib/banco-itens-types";
 import {
   auditar,
@@ -31,6 +32,7 @@ import {
   etapaAoSair,
   fotosDe,
   fotosSql,
+  grupoDe,
   soltarAvulsos,
   valorCheio,
 } from "./avulsos";
@@ -92,6 +94,16 @@ function preco(d: { valor: number; desconto?: number }, atual?: PrecoSalvo): Pre
   return { valor_cents: cents, valor_cheio_cents: cents < cheio ? cheio : null };
 }
 
+/** Cor do grupo e as que saem com ele; null = sem grupo. Ausente, fica como está. */
+export const grupo = z
+  .object({ cor: z.enum(CORES_GRUPO), saiCom: z.array(z.enum(CORES_GRUPO)).max(20) })
+  .transform(({ cor, saiCom }): Grupo => ({
+    cor,
+    saiCom: CORES_GRUPO.filter((c) => c !== cor && saiCom.includes(c)),
+  }))
+  .nullable();
+const grupoJson = (g: Grupo | null | undefined) => (g ? JSON.stringify(g) : null);
+
 // ── Banco de itens ──────────────────────────────────────────────────────────
 
 const BancoSchema = z.object({
@@ -104,6 +116,7 @@ const BancoSchema = z.object({
   /** Status como avulso. Ausente: novo item fica disponível; na edição, fica como está. */
   etapa: z.enum(STATUS_AVULSO).optional(),
   tags: TagsSchema.optional(),
+  grupo: grupo.optional(),
 });
 
 async function listarBanco({ db, user }: Ctx) {
@@ -129,6 +142,7 @@ async function listarBanco({ db, user }: Ctx) {
       na_vitrine: number;
       etapa_atual: AvulsoStatus;
       tags: string;
+      grupo: string | null;
       criado_em: string;
       atualizado_por_id: string | null;
       atualizado_em: string | null;
@@ -149,6 +163,7 @@ async function listarBanco({ db, user }: Ctx) {
       naVitrine: !!r.na_vitrine,
       etapa: r.etapa_atual,
       tags: JSON.parse(r.tags) as string[],
+      grupo: grupoDe(r.grupo),
       criadoEm: r.criado_em,
       atualizadoPor: autoria(r.atualizado_por_id, r.u_nome, r.u_username, r.atualizado_em),
     })),
@@ -163,13 +178,15 @@ async function cadastrarNoBanco({ db, user }: Ctx, novos: z.infer<typeof BancoSc
     db
       .prepare(
         `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, valor_cheio_cents,
-                                  categoria, notas, atualizado_por_id, atualizado_em, na_vitrine, etapa, tags)
+                                  categoria, notas, atualizado_por_id, atualizado_em, na_vitrine, etapa, tags,
+                                  grupo)
          SELECT value ->> 'id',
                 'ITM-' || printf('%04d', key + 1 + (SELECT COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0)
                                                       FROM itens_banco WHERE comunidade_id = ?1)),
                 ?1, value ->> 'nome', value ->> 'valor_cents', value ->> 'valor_cheio_cents',
                 value ->> 'categoria', value ->> 'notas',
-                ?2, ?3, value ->> 'naVitrine', value ->> 'etapa', value ->> 'tags'
+                ?2, ?3, value ->> 'naVitrine', value ->> 'etapa', value ->> 'tags',
+                value ->> 'grupo'
            FROM json_each(?4)`,
       )
       .bind(
@@ -186,6 +203,7 @@ async function cadastrarNoBanco({ db, user }: Ctx, novos: z.infer<typeof BancoSc
             naVitrine: d.naVitrine ? 1 : 0,
             etapa: d.etapa ?? "DISPONIVEL",
             tags: JSON.stringify(d.tags ?? []),
+            grupo: grupoJson(d.grupo),
           })),
         ),
       ),
@@ -295,7 +313,8 @@ async function editarBanco(ctx: Ctx) {
       db
         .prepare(
           `UPDATE itens_banco SET nome = ?, valor_cents = ?, valor_cheio_cents = ?, categoria = ?, notas = ?,
-                  na_vitrine = ?, etapa = COALESCE(?, etapa), tags = COALESCE(?, tags), atualizado_por_id = ?, atualizado_em = ?
+                  na_vitrine = ?, etapa = COALESCE(?, etapa), tags = COALESCE(?, tags),
+                  grupo = CASE WHEN ? = 1 THEN ? ELSE grupo END, atualizado_por_id = ?, atualizado_em = ?
             WHERE id = ?`,
         )
         .bind(
@@ -307,6 +326,8 @@ async function editarBanco(ctx: Ctx) {
           d.naVitrine ? 1 : 0,
           etapa ?? null,
           d.tags ? JSON.stringify(d.tags) : null,
+          d.grupo === undefined ? 0 : 1,
+          grupoJson(d.grupo),
           user.id,
           agoraIso(),
           item.id,
@@ -443,6 +464,7 @@ export const NovoItemSchema = z.object({
   categoria: categoria.optional(),
   /** Também ficam no item do banco. */
   tags: TagsSchema.optional(),
+  grupo: grupo.optional(),
   avaria: z.boolean().optional(),
   avariaNota: z.string().trim().max(500).optional(),
 });
@@ -497,12 +519,13 @@ export function comandosItensNovos(
     db
       .prepare(
         `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, valor_cheio_cents,
-                                  categoria, atualizado_por_id, atualizado_em, etapa, tags)
+                                  categoria, atualizado_por_id, atualizado_em, etapa, tags, grupo)
          SELECT value ->> 'id',
                 'ITM-' || printf('%04d', key + 1 + (SELECT COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0)
                                                       FROM itens_banco WHERE comunidade_id = ?1)),
                 ?1, value ->> 'nome', value ->> 'valor_cents', value ->> 'valor_cheio_cents',
-                value ->> 'categoria', ?2, ?3, 'DISPONIVEL', value ->> 'tags'
+                value ->> 'categoria', ?2, ?3, 'DISPONIVEL', value ->> 'tags',
+                value ->> 'grupo'
            FROM json_each(?4)`,
       )
       .bind(
@@ -517,6 +540,7 @@ export function comandosItensNovos(
             valor_cheio_cents: i.valor_cheio_cents,
             categoria: i.categoria ?? null,
             tags: JSON.stringify(i.tags ?? []),
+            grupo: grupoJson(i.grupo),
           })),
         ),
       ),
@@ -734,12 +758,14 @@ async function editarItem(ctx: Ctx) {
             agoraIso(),
             item.id,
           ),
-        // O nome é um só: vale também no banco, como a categoria e as tags. O valor é de cada CEG.
+        // O nome é um só: vale também no banco, como a categoria, as tags e o grupo. O valor é de cada CEG.
         db
           .prepare(
             `UPDATE itens_banco SET nome = ?1, atualizado_por_id = ?2, atualizado_em = ?3,
-                    categoria = CASE WHEN ?5 = 1 THEN ?6 ELSE categoria END, tags = COALESCE(?7, tags)
-              WHERE id = ?4 AND (nome <> ?1 OR (?5 = 1 AND categoria IS NOT ?6) OR tags <> ?7)`,
+                    categoria = CASE WHEN ?5 = 1 THEN ?6 ELSE categoria END, tags = COALESCE(?7, tags),
+                    grupo = CASE WHEN ?8 = 1 THEN ?9 ELSE grupo END
+              WHERE id = ?4 AND (nome <> ?1 OR (?5 = 1 AND categoria IS NOT ?6) OR tags <> ?7
+                 OR (?8 = 1 AND grupo IS NOT ?9))`,
           )
           .bind(
             d.nome,
@@ -749,6 +775,8 @@ async function editarItem(ctx: Ctx) {
             d.categoria === undefined ? 0 : 1,
             d.categoria ?? null,
             d.tags ? JSON.stringify(d.tags) : null,
+            d.grupo === undefined ? 0 : 1,
+            grupoJson(d.grupo),
           ),
         auditar(
           db,

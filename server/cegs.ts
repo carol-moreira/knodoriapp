@@ -1,12 +1,12 @@
 /** CEGs: leitura, criação, edição, novidades e pagamentos por joiner. */
 
+import { cobrancasPorCeg } from "./cobrancas-ceg";
 import { IMAGENS_POR_ENVIO } from "../src/app/lib/imagem-types";
 import { z } from "zod";
 import {
   CEG_STATUS_META,
   type CegGOM,
   type CegStatus,
-  type CobrancaCaixa,
   type PagamentoJoiner,
 } from "../src/app/components/gom/gerenciamento-cegs/cegs.model";
 import type { AuthUser } from "../src/app/lib/auth";
@@ -70,23 +70,10 @@ interface CegRow {
   a_username: string | null;
 }
 
-interface CobrancaRow {
-  ceg_id: string;
-  frete_total_cents: number;
-  taxa_por_joiner_cents: number;
-  data: string;
-  por_id: string | null;
-  p_nome: string | null;
-  p_username: string | null;
-  joiner_id: string;
-  valor_cents: number;
-  pago_em: string | null;
-}
-
 async function listar({ db, user }: Ctx) {
   const visiveis = cegsVisiveis(user);
   const joinerId = user.role === "JOINER" ? user.id : undefined;
-  const [cegs, cobrancas, comprovantes, imagens] = await Promise.all([
+  const [cegs, cobrancas, imagens] = await Promise.all([
     db
       .prepare(
         `SELECT v.*, a.nome AS a_nome, a.username AS a_username FROM vw_cegs v
@@ -95,16 +82,7 @@ async function listar({ db, user }: Ctx) {
       )
       .bind(...visiveis.binds)
       .all<CegRow>(),
-    db
-      .prepare(
-        `SELECT b.*, p.nome AS p_nome, p.username AS p_username, j.joiner_id, j.valor_cents, j.pago_em
-           FROM caixa_cobrancas b JOIN caixa_cobranca_joiners j ON j.ceg_id = b.ceg_id
-           LEFT JOIN users p ON p.id = b.por_id
-          WHERE b.ceg_id IN (${visiveis.sql}) ${joinerId ? "AND j.joiner_id = ?" : ""}`,
-      )
-      .bind(...visiveis.binds, ...(joinerId ? [joinerId] : []))
-      .all<CobrancaRow>(),
-    comprovantesPorRef(db, "COBRANCA_CAIXA", visiveis, joinerId),
+    cobrancasPorCeg(db, visiveis, joinerId),
     db
       .prepare(
         `SELECT id, ceg_id FROM ceg_imagens WHERE ceg_id IN (${visiveis.sql}) ORDER BY em, rowid`,
@@ -112,24 +90,6 @@ async function listar({ db, user }: Ctx) {
       .bind(...visiveis.binds)
       .all<{ id: string; ceg_id: string }>(),
   ]);
-
-  const porCeg = new Map<string, CobrancaCaixa>();
-  for (const r of cobrancas.results) {
-    const c = porCeg.get(r.ceg_id) ?? {
-      // O total da caixa é da GOM; a joiner só vê a parte dela
-      freteTotal: joinerId ? 0 : r.frete_total_cents / 100,
-      taxaPorJoiner: r.taxa_por_joiner_cents / 100,
-      porJoiner: {},
-      data: r.data,
-      pagoPor: [],
-      comprovantes: {},
-      por: autoria(r.por_id, r.p_nome, r.p_username, r.data),
-    };
-    c.porJoiner[r.joiner_id] = r.valor_cents / 100;
-    if (r.pago_em) c.pagoPor!.push(r.joiner_id);
-    c.comprovantes![r.joiner_id] = comprovantes.get(`${r.ceg_id}|${r.joiner_id}`) ?? [];
-    porCeg.set(r.ceg_id, c);
-  }
 
   const imagensPorCeg = new Map<string, NonNullable<CegGOM["imagens"]>>();
   for (const { id, ceg_id } of imagens.results) {
@@ -155,7 +115,7 @@ async function listar({ db, user }: Ctx) {
       ...(r.avulsos ? { avulsos: true } : {}),
       ...(r.tipo === "CAIXA_MERCARI" ? { tipo: "CAIXA_MERCARI" as const } : {}),
       imagens: imagensPorCeg.get(r.id),
-      cobranca: porCeg.get(r.id),
+      cobrancas: cobrancas.get(r.id) ?? [],
       atualizadoPor: autoria(r.atualizado_por_id, r.a_nome, r.a_username, r.atualizado_em),
     })),
   );

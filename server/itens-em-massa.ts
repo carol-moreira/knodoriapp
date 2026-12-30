@@ -7,13 +7,14 @@
 
 import { z } from "zod";
 import type { ResultadoEmMassa } from "../src/app/lib/banco-itens-types";
+import { nomeDoGrupo } from "../src/app/lib/grupos";
 import { MAX_TAGS, juntarTags } from "../src/app/lib/tags";
 import { etapaAoSair } from "./avulsos";
 import { cegDaEquipe } from "./cegs";
 import { auditar, brl, centavos, transacao } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { apagarFotos } from "./imagem";
-import { TagsSchema, categoria, desconto, dinheiro } from "./itens";
+import { TagsSchema, categoria, desconto, dinheiro, grupo } from "./itens";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 const base = {
@@ -29,6 +30,7 @@ const Schema = z.discriminatedUnion("acao", [
   /** Sobre o valor sem desconto; 0 tira o desconto. */
   z.object({ ...base, acao: z.literal("DESCONTO"), desconto }),
   z.object({ ...base, acao: z.literal("CATEGORIA"), categoria: categoria.nullable() }),
+  z.object({ ...base, acao: z.literal("GRUPO"), grupo }),
   z.object({
     ...base,
     acao: z.literal("TAGS"),
@@ -123,6 +125,15 @@ function comandos({ db, user }: Ctx, d: Dados, linhas: Linha[]): D1PreparedState
           )
           .bind(ids, d.categoria, user.id, agora),
       ];
+    case "GRUPO":
+      return [
+        db
+          .prepare(
+            `UPDATE itens_banco SET grupo = ?2, atualizado_por_id = ?3, atualizado_em = ?4
+              WHERE id IN ${DOS_IDS}`,
+          )
+          .bind(ids, d.grupo && JSON.stringify(d.grupo), user.id, agora),
+      ];
     case "TAGS":
       return [
         db
@@ -152,6 +163,7 @@ const descricao = (d: Dados): string => {
     return d.desconto ? `deu ${d.desconto}% de desconto em` : "tirou o desconto de";
   }
   if (d.acao === "CATEGORIA") return `mudou a categoria para ${d.categoria ?? "nenhuma"} em`;
+  if (d.acao === "GRUPO") return d.grupo ? `pôs no ${nomeDoGrupo(d.grupo)}` : "tirou do grupo";
   return `incluiu as tags ${d.tags.join(", ")} em`;
 };
 

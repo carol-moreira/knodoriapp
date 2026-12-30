@@ -1,3 +1,5 @@
+import { CampoGrupoComponent } from "@/components/gom/campo-grupo/campo-grupo.component";
+import type { Grupo } from "@/lib/grupos";
 import { Component, computed, inject, output, signal } from "@angular/core";
 import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
 import { INPUT_CLS, brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
@@ -26,6 +28,7 @@ interface LinhaItem {
   valor: number;
   categoria: ItemKey | "";
   tags: string[];
+  grupo: Grupo | null;
   notas: string;
   fotos: ImagemEscolhida[];
 }
@@ -36,6 +39,7 @@ const linhaVazia = (key: number): LinhaItem => ({
   valor: 0,
   categoria: "",
   tags: [],
+  grupo: null,
   notas: "",
   fotos: [],
 });
@@ -47,6 +51,7 @@ const preenchida = (i: LinhaItem) =>
     i.notas.trim() ||
     i.tags.length ||
     i.categoria ||
+    i.grupo ||
     i.fotos.length
   );
 
@@ -57,6 +62,7 @@ const preenchida = (i: LinhaItem) =>
 @Component({
   selector: "app-novos-itens-modal",
   imports: [
+    CampoGrupoComponent,
     CampoTagsComponent,
     ColarListaModalComponent,
     DialogComponent,
@@ -84,6 +90,12 @@ export class NovosItensModalComponent {
   protected readonly itens = signal<LinhaItem[]>([linhaVazia(0)]);
   protected readonly etapa = signal<AvulsoStatus>("DISPONIVEL");
   protected readonly naVitrine = signal(true);
+  /** Mesma cor, mesma regra: o último usado serve de sugestão. */
+  protected readonly grupos = computed(() =>
+    this.itens()
+      .map((i) => i.grupo)
+      .reverse(),
+  );
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
 
@@ -155,11 +167,12 @@ export class NovosItensModalComponent {
     this.salvando.set(true);
     try {
       const criados = await this.banco.adicionar(
-        itens.map(({ nome, valor, categoria, tags, notas }) => ({
+        itens.map(({ nome, valor, categoria, tags, grupo, notas }) => ({
           nome,
           valor,
           categoria: categoria || undefined,
           tags,
+          grupo,
           notas,
           naVitrine: this.naVitrine(),
           etapa: this.etapa(),

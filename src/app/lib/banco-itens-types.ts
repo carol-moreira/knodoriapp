@@ -22,6 +22,7 @@
 import type { Autoria } from "./autoria";
 import type { AvulsoStatus } from "./ceg-status";
 import type { ItemKey } from "./gom-types";
+import type { Grupo } from "./grupos";
 import type { Imagem } from "./imagem-types";
 
 export interface ItemBanco {
@@ -44,6 +45,8 @@ export interface ItemBanco {
   etapa: AvulsoStatus;
   /** Para busca e filtro; acompanham o item na CEG e na vitrine. */
   tags: string[];
+  /** Grupo que só sai com outros, se tiver. */
+  grupo?: Grupo;
   criadoEm: string; // ISO
   /** Cadastro ou última edição, e quem fez. */
   atualizadoPor?: Autoria;
@@ -59,6 +62,8 @@ export interface NovoItemBanco {
   naVitrine: boolean;
   etapa?: AvulsoStatus;
   tags?: string[];
+  /** null tira; ausente, fica como está. */
+  grupo?: Grupo | null;
 }
 
 /** Uma ação sobre vários itens. Com `cegId`, o valor é o daquela CEG, e não o do banco. */
@@ -68,6 +73,7 @@ export type AcaoEmMassa =
   | { acao: "VALOR"; valor: number }
   | { acao: "DESCONTO"; desconto: number }
   | { acao: "CATEGORIA"; categoria: ItemKey | null }
+  | { acao: "GRUPO"; grupo: Grupo | null }
   | { acao: "TAGS"; tags: string[] };
 
 export interface ResultadoEmMassa {
