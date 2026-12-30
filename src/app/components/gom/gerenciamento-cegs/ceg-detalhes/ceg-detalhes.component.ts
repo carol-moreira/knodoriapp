@@ -1,5 +1,11 @@
 import {
+  AcoesEmMassaComponent,
+  type ItemMarcado,
+} from "@/components/gom/acoes-em-massa/acoes-em-massa.component";
+import { SelecaoItensService } from "@/services/selecao-itens.service";
+import {
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -68,6 +74,7 @@ export const AVISO_OPCOES = [0, 5, 15, 30, 60];
 @Component({
   selector: "app-ceg-detalhes",
   imports: [
+    AcoesEmMassaComponent,
     LinkPerfilComponent,
     IconeSolidoDirective,
     RouterLink,
@@ -248,7 +255,46 @@ export class CegDetalhesComponent {
     };
   });
 
+  // Seleção para as ações em massa
+  protected readonly selecao = inject(SelecaoItensService);
+  protected readonly selecionando = computed(() => this.selecao.onde() === this.ceg().id);
+  private readonly visiveisIds = computed(() =>
+    this.linhasVisiveis().flatMap((l) => l.item.bancoId ?? []),
+  );
+  protected readonly todosMarcados = computed(
+    () => this.visiveisIds().length > 0 && this.visiveisIds().every((id) => this.marcado(id)),
+  );
+  /** Só o que ainda está na CEG: o que saiu dela deixa de contar. */
+  protected readonly marcados = computed<ItemMarcado[]>(() =>
+    this.linhas().flatMap(({ item }) =>
+      this.marcado(item.bancoId)
+        ? [
+            {
+              bancoId: item.bancoId!,
+              naCeg: true,
+              comClaim: item.status !== "DISPONIVEL",
+              valorTravado: item.pagamento === "PAGO",
+            },
+          ]
+        : [],
+    ),
+  );
+
+  protected marcado(bancoId: string | undefined): boolean {
+    return !!bancoId && this.selecao.ids().has(bancoId);
+  }
+
+  protected alternarSelecao(): void {
+    if (this.selecionando()) this.selecao.fechar(this.ceg().id);
+    else this.selecao.abrir(this.ceg().id);
+  }
+
+  protected marcarTodos(): void {
+    this.selecao.alternarTodos(this.visiveisIds());
+  }
+
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.selecao.fechar(this.ceg().id));
     // Preenche o formulário com a agenda salva. A consulta periódica devolve um objeto novo com
     // os mesmos valores: só preenche de novo se algo mudou, para não desfazer a edição.
     const salva = computed(() => this.agenda(), {

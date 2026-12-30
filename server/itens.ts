@@ -24,7 +24,7 @@ import { apagarFotos, lerImagens } from "./imagem";
 import { mensagensDaEquipe } from "./mensagens-prontas";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
-const dinheiro = z
+export const dinheiro = z
   .number({ error: "informe um valor maior que zero." })
   .min(0.01, "informe um valor maior que zero.")
   .max(1_000_000, "valor alto demais.");
@@ -36,7 +36,7 @@ const codigo = z
   .regex(/^\S+$/, "o código não pode ter espaços.");
 const nome = z.string().trim().min(1, "preencha código e nome.").max(200, "nome longo demais.");
 
-const categoria = z.enum([
+export const categoria = z.enum([
   "photocard",
   "postcard",
   "adesivo",

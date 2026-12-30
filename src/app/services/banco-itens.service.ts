@@ -1,5 +1,10 @@
 import { Injectable, inject } from "@angular/core";
-import type { ItemBanco, NovoItemBanco } from "@/lib/banco-itens-types";
+import type {
+  AcaoEmMassa,
+  ItemBanco,
+  NovoItemBanco,
+  ResultadoEmMassa,
+} from "@/lib/banco-itens-types";
 import { ApiService } from "./api.service";
 
 /**
@@ -36,6 +41,11 @@ export class BancoItensService {
 
   removerFoto(id: string): Promise<void> {
     return this.api.delete(`/api/banco-itens/${id}/foto`);
+  }
+
+  /** Uma ação em vários itens (ids do banco). Os que não podem mudar voltam em `ignorados`. */
+  emMassa(ids: string[], acao: AcaoEmMassa, cegId?: string): Promise<ResultadoEmMassa> {
+    return this.api.post("/api/banco-itens/em-massa", { ...acao, ids, cegId });
   }
 
   /** Exclui do banco. O servidor recusa se o item estiver em uma CEG. */
