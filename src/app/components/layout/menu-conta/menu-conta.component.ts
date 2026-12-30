@@ -1,0 +1,66 @@
+import { CdkMenu, CdkMenuGroup, CdkMenuItem, CdkMenuTrigger } from "@angular/cdk/menu";
+import type { ConnectedPosition } from "@angular/cdk/overlay";
+import { Component, computed, inject, input } from "@angular/core";
+import { Router, RouterLink } from "@angular/router";
+import type { AuthUser } from "@/lib/auth";
+import { rotaPerfil } from "@/lib/perfil";
+import { AuthService } from "@/services/auth.service";
+import { THEME_META, ThemeService, type AppMode, type ColorTheme } from "@/services/theme.service";
+import { TutorialService } from "@/services/tutorial.service";
+import { AvatarComponent } from "@/shared/avatar/avatar.component";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
+import { ItemMenuAbertoDirective } from "@/shared/item-menu-aberto.directive";
+
+/** Alinhado à direita do gatilho, 8px abaixo. */
+const POSICAO: ConnectedPosition[] = [
+  { originX: "end", originY: "bottom", overlayX: "end", overlayY: "top", offsetY: 8 },
+];
+
+/** Menu da foto: perfil, cores, claro/escuro e saída. */
+@Component({
+  selector: "app-menu-conta",
+  imports: [
+    AvatarComponent,
+    CdkMenu,
+    CdkMenuGroup,
+    CdkMenuItem,
+    CdkMenuTrigger,
+    IconeSolidoDirective,
+    ItemMenuAbertoDirective,
+    RouterLink,
+  ],
+  templateUrl: "./menu-conta.component.html",
+  styleUrl: "./menu-conta.component.scss",
+})
+export class MenuContaComponent {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  protected readonly tema = inject(ThemeService);
+  protected readonly tutorial = inject(TutorialService);
+
+  readonly user = input.required<AuthUser>();
+
+  protected readonly posicao = POSICAO;
+  protected readonly modos: { valor: AppMode; label: string; icone: IconeNome }[] = [
+    { valor: "light", label: "claro", icone: "sun-one" },
+    { valor: "dark", label: "escuro", icone: "moon" },
+  ];
+  protected readonly temas = (Object.keys(THEME_META) as ColorTheme[]).map((id) => {
+    const [a, b, c] = THEME_META[id].palette;
+    return {
+      id,
+      label: THEME_META[id].label,
+      cores: `linear-gradient(90deg, ${a} 0 33.33%, ${b} 33.33% 66.66%, ${c} 66.66%)`,
+    };
+  });
+  protected readonly temaAtual = computed(() => THEME_META[this.tema.colorTheme()].label);
+
+  /** Link do próprio perfil (sem o @). */
+  protected readonly meuPerfil = computed(() => rotaPerfil(this.user().username));
+
+  protected async sair(): Promise<void> {
+    await this.auth.signOut();
+    void this.router.navigateByUrl("/login", { replaceUrl: true });
+  }
+}

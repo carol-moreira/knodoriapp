@@ -4,7 +4,7 @@
 //
 // `alvo` são valores de `data-tutorial` nos templates, em ordem de preferência; vale o primeiro
 // visível. Os itens da navegação já têm `nav:/caminho`, e quando o item da rota está escondido o
-// destaque vai para o botão "mais". Sem alvo na tela (lista vazia, por exemplo), o destaque vai
+// destaque vai para o botão do menu. Sem alvo na tela (lista vazia, por exemplo), o destaque vai
 // para o item da navegação que leva à rota do passo.
 // ---------------------------------------------------------------------------
 
@@ -54,7 +54,7 @@ const CONTA: AssuntoTutorial = {
       alvo: ["topo:perfil"],
       titulo: "sua conta",
       texto:
-        "na sua foto ficam o perfil e a saída. pelo perfil você chega em preferências, com cores, avisos, senha e este tutorial, para rever quando quiser.",
+        "na sua foto ficam o perfil, as cores do app e a saída. pelo perfil você chega em preferências, com avisos, senha e este tutorial, para rever quando quiser.",
     },
   ],
 };

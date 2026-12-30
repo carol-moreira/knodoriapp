@@ -1,0 +1,113 @@
+<button
+  type="button"
+  data-tutorial="topo:perfil"
+  aria-label="menu do perfil"
+  class="grid h-10 w-10 place-items-center rounded-xl outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-primary"
+  [cdkMenuTriggerFor]="menu"
+  [cdkMenuPosition]="posicao"
+>
+  <app-avatar
+    [src]="user().avatarUrl"
+    [nome]="user().nome"
+    class="h-8 w-8 rounded-xl text-xs ring-2 ring-primary/20"
+  />
+</button>
+
+<ng-template #menu>
+  <div
+    cdkMenu
+    class="no-scrollbar z-50 max-h-[calc(100dvh-5rem)] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-1.5 shadow-xl animate-in fade-in zoom-in-95 duration-100"
+  >
+    <!-- Conta atual -->
+    <div class="mb-1 border-b border-border/60 px-3 py-2">
+      <p class="truncate text-xs font-semibold">{{ user().nome }}</p>
+      <p class="truncate text-[10px] text-muted-foreground">{{ user().username }}</p>
+      @if (user().comunidadeNome) {
+        <p class="mt-1 truncate text-[10px] font-medium text-primary">
+          {{ user().comunidadeNome }} · {{ user().papel === "DONA" ? "responsável" : "admin" }}
+        </p>
+      }
+    </div>
+
+    <a
+      cdkMenuItem
+      [routerLink]="meuPerfil()"
+      class="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium outline-none transition hover:bg-muted focus-visible:bg-muted"
+    >
+      <svg appIconeSolido="people" class="h-4 w-4 text-muted-foreground"></svg>
+      meu perfil
+    </a>
+    @if (tutorial.interrompido()) {
+      <button
+        type="button"
+        cdkMenuItem
+        (cdkMenuItemTriggered)="tutorial.retomar()"
+        class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium outline-none transition hover:bg-muted focus-visible:bg-muted"
+      >
+        <svg appIconeSolido="navigation" class="h-4 w-4 text-muted-foreground"></svg>
+        continuar tutorial
+      </button>
+    }
+
+    <div role="separator" class="my-1 h-px bg-border/60"></div>
+
+    <!-- Aparência: aplica na hora e o menu continua aberto -->
+    <div class="space-y-2 px-3 py-2">
+      <div
+        cdkMenuGroup
+        aria-label="modo de exibição"
+        class="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1"
+      >
+        @for (m of modos; track m.valor) {
+          <button
+            type="button"
+            appItemMenuAberto
+            [marcado]="tema.mode() === m.valor"
+            (cdkMenuItemTriggered)="tema.setMode(m.valor)"
+            [class]="
+              'flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-primary ' +
+              (tema.mode() === m.valor
+                ? 'bg-card text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground')
+            "
+          >
+            <svg [appIconeSolido]="m.icone" class="h-3.5 w-3.5"></svg>
+            {{ m.label }}
+          </button>
+        }
+      </div>
+      <p class="flex justify-between gap-2 text-[11px] text-muted-foreground">
+        cores <span class="truncate font-semibold text-foreground">{{ temaAtual() }}</span>
+      </p>
+      <div cdkMenuGroup aria-label="cores" class="grid grid-cols-5 gap-2">
+        @for (t of temas; track t.id) {
+          <button
+            type="button"
+            appItemMenuAberto
+            [marcado]="tema.colorTheme() === t.id"
+            (cdkMenuItemTriggered)="tema.setColorTheme(t.id)"
+            [attr.aria-label]="t.label"
+            [title]="t.label"
+            [style.background]="t.cores"
+            [class]="
+              'h-9 rounded-lg outline-none ring-offset-2 ring-offset-card transition focus-visible:ring-2 focus-visible:ring-ring ' +
+              (tema.colorTheme() === t.id ? 'ring-2 ring-primary' : 'ring-1 ring-border')
+            "
+          ></button>
+        }
+      </div>
+    </div>
+
+    <div role="separator" class="my-1 h-px bg-border/60"></div>
+
+    <button
+      type="button"
+      cdkMenuItem
+      (cdkMenuItemTriggered)="sair()"
+      class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-destructive outline-none transition hover:bg-destructive/10 focus-visible:bg-destructive/10"
+    >
+      <svg appIconeSolido="open-door" class="h-4 w-4"></svg>
+      sair
+    </button>
+  </div>
+</ng-template>

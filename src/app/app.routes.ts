@@ -98,7 +98,7 @@ export const routes: Routes = [
       {
         path: "preferencias",
         title: "preferências · KNODORI",
-        data: { seo: seo("aparência, avisos e senha da sua conta.") },
+        data: { seo: seo("avisos, senha e dados da sua conta.") },
         loadComponent: () =>
           import("./pages/preferencias/preferencias.page").then((m) => m.PreferenciasPage),
       },
@@ -281,7 +281,7 @@ export const routes: Routes = [
       {
         path: "ajustes",
         title: "ajustes · KNODORI",
-        data: { seo: seo("taxas, comunidade, admins e aparência.") },
+        data: { seo: seo("taxas, comunidade e admins.") },
         loadComponent: () =>
           import("./components/gom/ajustes/ajustes.component").then((m) => m.AjustesComponent),
       },

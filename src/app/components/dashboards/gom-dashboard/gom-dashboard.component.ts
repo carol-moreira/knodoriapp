@@ -110,6 +110,9 @@ export class GomDashboardComponent {
   }
 
   protected fmtDate(iso: string): string {
-    return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+    if (!iso) return "sem prazo";
+    // Data sem hora é lida como meia-noite UTC (o dia anterior no Brasil): força o horário local
+    const data = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
+    return data.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
   }
 }

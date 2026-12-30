@@ -34,14 +34,14 @@
         <!-- Título da página (celular — a navegação fica na barra inferior) -->
         <p class="min-w-0 flex-1 truncate text-base font-bold lg:hidden">{{ tituloAtual() }}</p>
 
-        <!-- Nav (desktop): o que não cabe na largura vai para o dropdown "mais" -->
+        <!-- Nav (desktop): os itens em evidência e o menu com o resto, por assunto -->
         @if (nav().length > 0) {
-          <div #navArea class="relative hidden min-w-0 flex-1 lg:block">
+          <div class="relative hidden min-w-0 flex-1 lg:block">
             <nav
               aria-label="navegação principal"
               class="flex w-fit max-w-full items-center gap-0.5 rounded-pill bg-muted/70 p-1 silver-surface"
             >
-              @for (item of navDesktop(); track item.to) {
+              @for (item of navBarra(); track item.to) {
                 <a
                   [routerLink]="item.to"
                   [attr.data-tutorial]="'nav:' + item.to"
@@ -59,78 +59,65 @@
                   }
                 </a>
               }
-              @if (navDesktopMais().length > 0) {
+              @if (navGrupos().length > 0) {
                 <button
                   type="button"
                   data-tutorial="nav:mais"
-                  [cdkMenuTriggerFor]="navMaisMenu"
-                  [cdkMenuPosition]="navMaisPosition"
-                  aria-label="mais páginas"
-                  [class]="navItemClass(desktopMaisAtivo())"
+                  [cdkMenuTriggerFor]="navMenu"
+                  [cdkMenuPosition]="menuPosition"
+                  [attr.aria-label]="
+                    menuPendentes() ? 'menu, ' + menuPendentes() + ' pendências' : 'menu'
+                  "
+                  [class]="navItemClass(menuAtivo())"
                 >
-                  <svg appIconeSolido="more-two" class="h-4 w-4"></svg>
-                  mais
-                  @if (desktopMaisPendente()) {
-                    <span class="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true"></span>
+                  <svg appIconeSolido="align-text-both-one" class="h-4 w-4"></svg>
+                  menu
+                  @if (menuPendentes() > 0) {
+                    <span
+                      class="grid h-4 min-w-4 place-items-center rounded-pill bg-amber-500 px-1 text-[9px] font-bold text-white"
+                    >
+                      {{ menuPendentes() }}
+                    </span>
                   }
                 </button>
               }
             </nav>
 
-            <ng-template #navMaisMenu>
+            <ng-template #navMenu>
               <div
                 cdkMenu
-                class="z-50 min-w-48 rounded-2xl border border-border bg-card p-1.5 shadow-xl animate-in fade-in zoom-in-95 duration-100"
+                class="z-50 max-h-[calc(100dvh-5rem)] min-w-56 overflow-y-auto rounded-2xl border border-border bg-card p-1.5 shadow-xl animate-in fade-in zoom-in-95 duration-100"
               >
-                @for (item of navDesktopMais(); track item.to) {
-                  <a
-                    cdkMenuItem
-                    [routerLink]="item.to"
-                    [attr.aria-current]="isActive(item) ? 'page' : null"
-                    [class]="
-                      'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium outline-none transition hover:bg-muted ' +
-                      (isActive(item) ? 'bg-primary/10 text-primary' : '')
-                    "
-                  >
-                    <svg [appIconeSolido]="item.icon" class="h-4 w-4"></svg>
-                    <span class="flex-1">{{ item.label }}</span>
-                    @if (badge(item) > 0) {
-                      <span
-                        class="grid h-4 min-w-4 place-items-center rounded-pill bg-amber-500 px-1 text-[9px] font-bold text-white"
+                @for (grupo of navGrupos(); track grupo.titulo) {
+                  <div cdkMenuGroup [attr.aria-label]="grupo.titulo" class="py-1">
+                    <p class="px-3 pb-1 pt-1.5 text-[11px] font-semibold text-muted-foreground">
+                      {{ grupo.titulo }}
+                    </p>
+                    @for (item of grupo.itens; track item.to) {
+                      <a
+                        cdkMenuItem
+                        [routerLink]="item.to"
+                        [attr.aria-current]="isActive(item) ? 'page' : null"
+                        [class]="
+                          'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium outline-none transition hover:bg-muted focus-visible:bg-muted ' +
+                          (isActive(item) ? 'bg-primary/10 text-primary' : '')
+                        "
                       >
-                        {{ badge(item) }}
-                      </span>
+                        <svg [appIconeSolido]="item.icon" class="h-4 w-4"></svg>
+                        <span class="flex-1">{{ item.label }}</span>
+                        @if (badge(item) > 0) {
+                          <span
+                            class="grid h-4 min-w-4 place-items-center rounded-pill bg-amber-500 px-1 text-[9px] font-bold text-white"
+                          >
+                            {{ badge(item) }}
+                          </span>
+                        }
+                      </a>
                     }
-                  </a>
+                  </div>
                 }
               </div>
             </ng-template>
-
-            <!-- Medição (invisível): largura de cada item para decidir quantos cabem -->
-            <div
-              aria-hidden="true"
-              inert
-              class="pointer-events-none invisible absolute inset-0 overflow-hidden"
-            >
-              <div #navMedida class="flex w-max gap-0.5 whitespace-nowrap">
-                @for (item of nav(); track item.to) {
-                  <span [class]="navItemClass(true)">
-                    <svg [appIconeSolido]="item.icon" class="h-4 w-4"></svg>
-                    {{ item.label }}
-                    @if (badge(item) > 0) {
-                      <span class="grid h-4 min-w-4 place-items-center px-1 text-[9px] font-bold">
-                        {{ badge(item) }}
-                      </span>
-                    }
-                  </span>
-                }
-                <span [class]="navItemClass(true)">
-                  <svg appIconeSolido="more-two" class="h-4 w-4"></svg>
-                  mais
-                  <span class="h-2 w-2"></span>
-                </span>
-              </div>
-            </div>
           </div>
         }
 
@@ -194,73 +181,7 @@
 
             <div role="separator" class="mx-1 hidden h-6 w-px bg-border lg:block"></div>
 
-            <!-- Dropdown de perfil -->
-            <div class="shrink-0">
-              <button
-                type="button"
-                data-tutorial="topo:perfil"
-                aria-label="menu do perfil"
-                class="grid h-10 w-10 place-items-center rounded-xl outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-primary"
-                [cdkMenuTriggerFor]="profileMenu"
-                [cdkMenuPosition]="menuPosition"
-              >
-                <app-avatar
-                  [src]="user.avatarUrl"
-                  [nome]="user.nome"
-                  class="h-8 w-8 rounded-xl text-xs ring-2 ring-primary/20"
-                />
-              </button>
-
-              <ng-template #profileMenu>
-                <div
-                  cdkMenu
-                  class="z-50 min-w-45 rounded-2xl border border-border bg-card p-1.5 shadow-xl animate-in fade-in zoom-in-95 duration-100"
-                >
-                  <!-- Info -->
-                  <div class="px-3 py-2 mb-1 border-b border-border/60">
-                    <p class="text-xs font-semibold truncate">{{ user.nome }}</p>
-                    <p class="text-[10px] text-muted-foreground truncate">{{ user.username }}</p>
-                    @if (user.comunidadeNome) {
-                      <p class="mt-1 text-[10px] font-medium text-primary truncate">
-                        {{ user.comunidadeNome }} ·
-                        {{ user.papel === "DONA" ? "responsável" : "admin" }}
-                      </p>
-                    }
-                  </div>
-
-                  <a
-                    cdkMenuItem
-                    [routerLink]="meuPerfil()"
-                    class="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium outline-none transition hover:bg-muted"
-                  >
-                    <svg appIconeSolido="people" class="h-4 w-4 text-muted-foreground"></svg>
-                    meu perfil
-                  </a>
-                  @if (tutorial.interrompido()) {
-                    <button
-                      type="button"
-                      cdkMenuItem
-                      (cdkMenuItemTriggered)="tutorial.retomar()"
-                      class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium outline-none transition hover:bg-muted"
-                    >
-                      <svg appIconeSolido="navigation" class="h-4 w-4 text-muted-foreground"></svg>
-                      continuar tutorial
-                    </button>
-                  }
-
-                  <div role="separator" class="my-1 h-px bg-border/60"></div>
-
-                  <div
-                    cdkMenuItem
-                    (cdkMenuItemTriggered)="handleSignOut()"
-                    class="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-destructive outline-none transition hover:bg-destructive/10"
-                  >
-                    <svg appIconeSolido="open-door" class="h-4 w-4"></svg>
-                    sair
-                  </div>
-                </div>
-              </ng-template>
-            </div>
+            <app-menu-conta [user]="user" />
           </div>
         }
       </div>
@@ -319,71 +240,82 @@
               <span class="max-w-full truncate">{{ item.curto ?? item.label }}</span>
             </a>
           }
-          @if (navMais().length > 0) {
+          @if (navGrupos().length > 0) {
             <button
               type="button"
               data-tutorial="nav:mais"
-              (click)="maisOpen.set(true)"
-              [attr.aria-expanded]="maisOpen()"
+              (click)="menuOpen.set(true)"
+              [attr.aria-expanded]="menuOpen()"
               [class]="
                 'flex min-w-0 flex-col items-center gap-0.5 py-2 text-[10px] font-medium transition ' +
-                (maisAtivo() ? 'text-primary' : 'text-muted-foreground active:text-foreground')
+                (menuAtivo() ? 'text-primary' : 'text-muted-foreground active:text-foreground')
               "
             >
               <span
                 [class]="
                   'relative grid h-7 w-12 place-items-center rounded-pill transition ' +
-                  (maisAtivo() ? 'bg-primary/15' : '')
+                  (menuAtivo() ? 'bg-primary/15' : '')
                 "
               >
                 <svg appIconeSolido="align-text-both-one" class="h-5 w-5"></svg>
-                @if (maisPendente()) {
+                @if (menuPendentes() > 0) {
                   <span
-                    class="absolute right-2.5 top-0.5 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-background"
-                  ></span>
+                    class="absolute -top-1 right-1 grid h-4 min-w-4 place-items-center rounded-pill bg-amber-500 px-1 text-[9px] font-bold text-white"
+                  >
+                    {{ menuPendentes() }}
+                  </span>
                 }
               </span>
-              mais
+              menu
             </button>
           }
         </div>
       </nav>
 
       <app-dialog
-        [open]="maisOpen()"
-        (openChange)="maisOpen.set($event)"
+        [open]="menuOpen()"
+        (openChange)="menuOpen.set($event)"
         contentClass="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl border-t border-border bg-card px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl animate-in slide-in-from-bottom duration-200 lg:hidden"
       >
         <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-border" aria-hidden="true"></div>
-        <p class="mb-2 px-1 text-xs font-semibold text-muted-foreground">mais opções</p>
         <div
           tabindex="-1"
           data-foco-inicial
-          class="outline-none grid max-h-[60dvh] grid-cols-3 gap-2 overflow-y-auto overscroll-contain no-scrollbar"
+          class="max-h-[70dvh] space-y-4 overflow-y-auto overscroll-contain outline-none no-scrollbar"
         >
-          @for (item of navMais(); track item.to) {
-            <a
-              [routerLink]="item.to"
-              (click)="maisOpen.set(false)"
-              [class]="
-                'flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-center text-xs font-medium transition ' +
-                (isActive(item)
-                  ? 'bg-primary/10 text-primary'
-                  : 'bg-muted/50 text-foreground active:bg-muted')
-              "
-            >
-              <span class="relative">
-                <svg [appIconeSolido]="item.icon" class="h-5 w-5"></svg>
-                @if (badge(item) > 0) {
-                  <span
-                    class="absolute -right-3 -top-2 grid h-4 min-w-4 place-items-center rounded-pill bg-amber-500 px-1 text-[9px] font-bold text-white"
+          @for (grupo of navGrupos(); track grupo.titulo) {
+            <section>
+              <h2 class="mb-2 px-1 text-xs font-semibold text-muted-foreground">
+                {{ grupo.titulo }}
+              </h2>
+              <div class="grid grid-cols-3 gap-2">
+                @for (item of grupo.itens; track item.to) {
+                  <a
+                    [routerLink]="item.to"
+                    (click)="menuOpen.set(false)"
+                    [attr.aria-current]="isActive(item) ? 'page' : null"
+                    [class]="
+                      'flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-center text-xs font-medium transition ' +
+                      (isActive(item)
+                        ? 'bg-primary/10 text-primary'
+                        : 'bg-muted/50 text-foreground active:bg-muted')
+                    "
                   >
-                    {{ badge(item) }}
-                  </span>
+                    <span class="relative">
+                      <svg [appIconeSolido]="item.icon" class="h-5 w-5"></svg>
+                      @if (badge(item) > 0) {
+                        <span
+                          class="absolute -right-3 -top-2 grid h-4 min-w-4 place-items-center rounded-pill bg-amber-500 px-1 text-[9px] font-bold text-white"
+                        >
+                          {{ badge(item) }}
+                        </span>
+                      }
+                    </span>
+                    {{ item.label }}
+                  </a>
                 }
-              </span>
-              {{ item.label }}
-            </a>
+              </div>
+            </section>
           }
         </div>
       </app-dialog>
