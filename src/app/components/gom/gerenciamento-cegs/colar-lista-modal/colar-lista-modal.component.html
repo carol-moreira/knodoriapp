@@ -57,53 +57,69 @@
             <div
               class="grid grid-cols-[4.5rem_1fr_auto] gap-2 sm:grid-cols-[5rem_1fr_6.5rem_10rem_auto]"
             >
-              <input
-                [value]="l.codigo"
-                (input)="mudar(l.key, { codigo: val($event) })"
-                placeholder="cód."
-                [attr.aria-label]="'código do item ' + (n + 1)"
-                [class]="INPUT_CLS"
-              />
-              <input
-                [value]="l.nome"
-                (input)="mudar(l.key, { nome: val($event) })"
-                placeholder="nome / descrição"
-                [attr.aria-label]="'nome do item ' + (n + 1)"
-                [class]="INPUT_CLS"
-              />
+              <label class="block min-w-0 space-y-1">
+                <span class="block px-1 text-[10px] text-muted-foreground">código</span>
+                <input
+                  [value]="l.codigo"
+                  (input)="mudar(l.key, { codigo: val($event) })"
+                  placeholder="01"
+                  [attr.aria-label]="'código do item ' + (n + 1)"
+                  [class]="INPUT_CLS"
+                />
+              </label>
+              <label class="block min-w-0 space-y-1">
+                <span class="block px-1 text-[10px] text-muted-foreground">nome / descrição</span>
+                <input
+                  [value]="l.nome"
+                  (input)="mudar(l.key, { nome: val($event) })"
+                  placeholder="ex: pc karina"
+                  [attr.aria-label]="'nome do item ' + (n + 1)"
+                  [class]="INPUT_CLS"
+                />
+              </label>
               <button
                 type="button"
                 (click)="remover(l.key, l.codigo)"
                 [attr.aria-label]="'tirar da lista o item ' + (n + 1)"
-                class="grid h-10 w-10 place-items-center self-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-destructive sm:order-last"
+                class="grid h-10 w-10 place-items-center self-end rounded-xl text-muted-foreground transition hover:bg-muted hover:text-destructive sm:order-last"
               >
                 <svg appIconeSolido="delete" class="h-4 w-4"></svg>
               </button>
-              <input
-                inputmode="decimal"
-                [value]="l.valor"
-                (input)="mudar(l.key, { valor: val($event) })"
-                placeholder="R$"
-                [attr.aria-label]="'valor do item ' + (n + 1)"
-                [class]="INPUT_CLS"
-              />
-              <select
-                (change)="mudarCategoria(l.key, val($event))"
-                [attr.aria-label]="'categoria do item ' + (n + 1)"
-                [class]="INPUT_CLS + ' col-span-2 sm:col-span-1'"
-              >
-                <option value="" [selected]="!l.categoria">sem categoria</option>
-                @for (c of categorias; track c[0]) {
-                  <option [value]="c[0]" [selected]="l.categoria === c[0]">{{ c[1].label }}</option>
-                }
-              </select>
+              <label class="block min-w-0 space-y-1">
+                <span class="block px-1 text-[10px] text-muted-foreground">valor (R$)</span>
+                <input
+                  inputmode="decimal"
+                  [value]="l.valor"
+                  (input)="mudar(l.key, { valor: val($event) })"
+                  placeholder="0,00"
+                  [attr.aria-label]="'valor do item ' + (n + 1)"
+                  [class]="INPUT_CLS"
+                />
+              </label>
+              <label class="block min-w-0 space-y-1 col-span-2 sm:col-span-1">
+                <span class="block px-1 text-[10px] text-muted-foreground">categoria</span>
+                <select
+                  (change)="mudarCategoria(l.key, val($event))"
+                  [attr.aria-label]="'categoria do item ' + (n + 1)"
+                  [class]="INPUT_CLS"
+                >
+                  <option value="" [selected]="!l.categoria">sem categoria</option>
+                  @for (c of categorias; track c[0]) {
+                    <option [value]="c[0]" [selected]="l.categoria === c[0]">
+                      {{ c[1].label }}
+                    </option>
+                  }
+                </select>
+              </label>
             </div>
-            <app-campo-tags
-              [tags]="l.tags"
-              (tagsChange)="mudar(l.key, { tags: $event })"
-              [rotulo]="'tags do item ' + (n + 1)"
-              placeholder="tags do item"
-            />
+            <div class="space-y-1">
+              <span class="block px-1 text-[10px] text-muted-foreground">tags (opcional)</span>
+              <app-campo-tags
+                [tags]="l.tags"
+                (tagsChange)="mudar(l.key, { tags: $event })"
+                [rotulo]="'tags do item ' + (n + 1)"
+              />
+            </div>
             @if (erros()[n]; as e) {
               <p class="px-1 text-[11px] font-medium text-destructive">
                 linha {{ n + 1 }}: {{ e }}
