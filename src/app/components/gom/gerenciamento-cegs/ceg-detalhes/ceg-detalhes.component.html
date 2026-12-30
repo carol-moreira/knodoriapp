@@ -454,6 +454,21 @@
           <svg appIconeSolido="peoples" class="h-3.5 w-3.5"></svg>
           claims por joiner
         </button>
+        <button
+          type="button"
+          (click)="alternarSelecao()"
+          [attr.aria-pressed]="selecionando()"
+          [disabled]="linhas().length === 0"
+          [class]="
+            'flex items-center gap-1.5 rounded-pill border px-3 py-1.5 text-xs font-medium transition disabled:opacity-40 ' +
+            (selecionando()
+              ? 'border-primary bg-primary/10 text-primary'
+              : 'border-border bg-card hover:bg-muted')
+          "
+        >
+          <svg appIconeSolido="list-success" class="h-3.5 w-3.5"></svg>
+          {{ selecionando() ? "encerrar seleção" : "selecionar vários" }}
+        </button>
       </div>
 
       @if (linhas().length === 0) {
@@ -482,6 +497,18 @@
         }
 
         <!-- Celular: cards -->
+        @if (selecionando()) {
+          <label class="flex cursor-pointer items-center gap-2 px-1 text-xs font-medium">
+            <input
+              type="checkbox"
+              class="h-5 w-5 accent-primary"
+              [checked]="todosMarcados()"
+              (change)="marcarTodos()"
+            />
+            selecionar todos ({{ linhasVisiveis().length }})
+          </label>
+        }
+
         <ul class="space-y-2 sm:hidden">
           @for (l of linhasVisiveis(); track l.item.id) {
             <li
@@ -493,6 +520,15 @@
               "
             >
               <div class="flex items-start gap-2">
+                @if (selecionando()) {
+                  <input
+                    type="checkbox"
+                    class="h-5 w-5 shrink-0 accent-primary"
+                    [checked]="marcado(l.item.bancoId)"
+                    (change)="selecao.alternar(l.item.bancoId!)"
+                    [attr.aria-label]="'selecionar ' + l.item.codigo"
+                  />
+                }
                 <span class="font-bold">#{{ l.item.codigo }}</span>
                 <div class="min-w-0 flex-1">
                   <p class="font-medium leading-snug">{{ l.item.nome }}</p>
@@ -629,6 +665,9 @@
               class="border-b border-border/60 text-[10px] uppercase tracking-wide text-muted-foreground"
             >
               <tr>
+                @if (selecionando()) {
+                  <th class="py-2 pl-3"><span class="sr-only">seleção</span></th>
+                }
                 <th class="px-3 py-2 font-semibold">código</th>
                 <th class="px-3 py-2 font-semibold">item</th>
                 <th class="px-3 py-2 text-right font-semibold">valor</th>
@@ -642,6 +681,17 @@
             <tbody class="divide-y divide-border/60">
               @for (l of linhasVisiveis(); track l.item.id) {
                 <tr [class]="l.aguardando ? 'bg-sky-50/70 dark:bg-sky-500/10' : ''">
+                  @if (selecionando()) {
+                    <td class="py-2 pl-3">
+                      <input
+                        type="checkbox"
+                        class="h-5 w-5 shrink-0 accent-primary"
+                        [checked]="marcado(l.item.bancoId)"
+                        (change)="selecao.alternar(l.item.bancoId!)"
+                        [attr.aria-label]="'selecionar ' + l.item.codigo"
+                      />
+                    </td>
+                  }
                   <td class="px-3 py-2.5 font-bold">#{{ l.item.codigo }}</td>
                   <td class="px-3 py-2.5">
                     <p>{{ l.item.nome }}</p>
@@ -799,6 +849,13 @@
             </tbody>
           </table>
         </div>
+        @if (selecionando()) {
+          <app-acoes-em-massa
+            [itens]="marcados()"
+            [cegId]="ceg().id"
+            (fechar)="selecao.fechar(ceg().id)"
+          />
+        }
       }
     </section>
   }

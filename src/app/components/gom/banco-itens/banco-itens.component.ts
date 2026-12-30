@@ -1,8 +1,13 @@
+import {
+  AcoesEmMassaComponent,
+  type ItemMarcado,
+} from "@/components/gom/acoes-em-massa/acoes-em-massa.component";
+import { SelecaoItensService } from "@/services/selecao-itens.service";
 import { ListaTagsComponent } from "@/shared/lista-tags/lista-tags.component";
 import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
 import { achou, tagsEmUso, temTags } from "@/lib/tags";
 import { CEG_STATUS_META } from "@/lib/ceg-status";
-import { Component, computed, inject, signal } from "@angular/core";
+import { Component, DestroyRef, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
@@ -39,6 +44,7 @@ interface Linha {
 @Component({
   selector: "app-banco-itens",
   imports: [
+    AcoesEmMassaComponent,
     FiltroTagsComponent,
     ListaTagsComponent,
     FotoItemComponent,
@@ -144,6 +150,41 @@ export class BancoItensComponent {
         ? "bg-primary text-primary-foreground shadow-sm"
         : "bg-muted text-muted-foreground hover:text-foreground"
     }`;
+  }
+
+  // Seleção para as ações em massa
+  protected readonly selecao = inject(SelecaoItensService);
+  protected readonly selecionando = computed(() => this.selecao.onde() === "banco");
+  protected readonly todosMarcados = computed(
+    () => this.linhas().length > 0 && this.linhas().every((l) => this.marcado(l.item.id)),
+  );
+  /** Só o que está na tela: mudar o filtro não deixa item marcado escondido. */
+  protected readonly marcados = computed<ItemMarcado[]>(() =>
+    this.linhas()
+      .filter((l) => this.marcado(l.item.id))
+      .map((l) => ({
+        bancoId: l.item.id,
+        naCeg: !!l.cegItem && !l.ceg?.avulsos,
+        comClaim: !!l.cegItem && l.cegItem.status !== "DISPONIVEL",
+        valorTravado: !!l.ceg?.avulsos,
+      })),
+  );
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.selecao.fechar("banco"));
+  }
+
+  protected marcado(id: string): boolean {
+    return this.selecao.ids().has(id);
+  }
+
+  protected alternarSelecao(): void {
+    if (this.selecionando()) this.selecao.fechar("banco");
+    else this.selecao.abrir("banco");
+  }
+
+  protected marcarTodos(): void {
+    this.selecao.alternarTodos(this.linhas().map((l) => l.item.id));
   }
 
   protected abrirClaims(ci: CegItem): void {
