@@ -8,8 +8,9 @@
 
 import {
   AVULSO_ENVIA,
-  AVULSO_FORA_DA_VENDA,
+  AVULSO_EM_VENDA,
   CEG_ENVIA,
+  type AvulsoStatus,
   type CegStatus,
 } from "../src/app/lib/ceg-status";
 import type { ItemAvulso } from "../src/app/lib/claims-types";
@@ -64,21 +65,41 @@ export const abrirAvulso = (
   ];
 };
 
-const lista = (status: readonly CegStatus[]) => status.map((s) => `'${s}'`).join(",");
+const lista = (status: readonly (CegStatus | AvulsoStatus)[]) =>
+  status.map((s) => `'${s}'`).join(",");
+
+/**
+ * SQL: status atual do avulso `b` (com `i` e `c` do vínculo, que podem ser nulos). Disponível e
+ * reservado acompanham o claim sem ninguém mexer; pago, o item já está com a GOM, a não ser que ela
+ * tenha marcado outra etapa do transporte.
+ */
+export const ETAPA_AVULSO = `(CASE
+  WHEN b.etapa NOT IN (${lista(AVULSO_EM_VENDA)}) OR COALESCE(c.avulsos, 0) = 0 THEN b.etapa
+  WHEN i.status = 'CONFIRMADO' AND i.pagamento = 'PAGO' THEN 'CHEGOU_GOM'
+  WHEN i.status <> 'DISPONIVEL' THEN 'RESERVADO' ELSE b.etapa END)`;
+
+/** SQL: status que o item leva ao sair de uma CEG que não está aberta (`status`: o dela). */
+export const etapaAoSair = (status: string) =>
+  `CASE ${status} WHEN 'FECHADA' THEN 'DISPONIVEL' ELSE ${status} END`;
 
 /**
  * Condição SQL: o item `i` da CEG `c` já pode ir para um envio. A CEG interna dos avulsos não tem
  * status próprio: vale o de cada item (`itens_banco.etapa`).
  */
 export const PODE_ENVIAR = `(CASE WHEN c.avulsos = 1
-  THEN (SELECT etapa FROM itens_banco WHERE id = i.banco_id) IN (${lista(AVULSO_ENVIA)})
+  THEN (SELECT ${ETAPA_AVULSO} FROM itens_banco b WHERE b.id = i.banco_id) IN (${lista(AVULSO_ENVIA)})
   ELSE c.status IN (${lista(CEG_ENVIA)}) END)`;
 
-/** Itens do banco à venda como avulsos: visíveis, sem CEG e sem claim confirmado. */
-export const A_VENDA = `FROM itens_banco b
+/** Itens do banco na vitrine como avulsos: sem CEG, até alguém pagar por eles. */
+export const NA_VITRINE = `FROM itens_banco b
   LEFT JOIN ceg_items i ON i.banco_id = b.id LEFT JOIN cegs c ON c.id = i.ceg_id
- WHERE b.na_vitrine = 1 AND b.valor_cents > 0 AND b.etapa NOT IN (${lista(AVULSO_FORA_DA_VENDA)})
-   AND (i.id IS NULL OR (c.avulsos = 1 AND i.status <> 'CONFIRMADO'))`;
+ WHERE b.na_vitrine = 1 AND b.valor_cents > 0 AND b.etapa <> 'FINALIZADA'
+   AND (i.id IS NULL OR (c.avulsos = 1
+        AND NOT (i.status = 'CONFIRMADO' AND COALESCE(i.pagamento, '') = 'PAGO')))`;
+
+/** Reservado pela equipe ou com claim confirmado, aparece na vitrine mas não aceita claim. */
+const ACEITA_CLAIM = `(b.etapa <> 'RESERVADO' AND COALESCE(i.status, '') <> 'CONFIRMADO')`;
+export const A_VENDA = `${NA_VITRINE} AND ${ACEITA_CLAIM}`;
 
 /**
  * GET /api/vitrine/avulsos: os da comunidade ativa, se a conta participa dela. Só dados do item, o
@@ -87,15 +108,17 @@ export const A_VENDA = `FROM itens_banco b
 async function listar({ db, user }: Ctx) {
   const { results } = await db
     .prepare(
-      `SELECT b.id, b.comunidade_id, b.codigo, b.nome, b.valor_cents, b.categoria, b.foto_key, b.etapa, b.tags,
+      `SELECT b.id, b.comunidade_id, b.codigo, b.nome, b.valor_cents, b.categoria, b.foto_key, b.tags,
+              ${ETAPA_AVULSO} AS etapa, ${ACEITA_CLAIM} AS aceita,
+              EXISTS (SELECT 1 FROM claims k WHERE k.id = i.claim_id AND k.joiner_id = ?1) AS meu,
               (SELECT COUNT(*) FROM claims k WHERE k.item_id = i.id AND k.status = 'PENDENTE') AS fila,
               (SELECT 1 + (SELECT COUNT(*) FROM claims x WHERE x.item_id = i.id
                               AND x.status = 'PENDENTE' AND x.seq < k.seq)
                  FROM claims k WHERE k.item_id = i.id AND k.joiner_id = ?1
                   AND k.status = 'PENDENTE') AS posicao
-         ${A_VENDA} AND b.comunidade_id = ?2 AND b.comunidade_id IN
+         ${NA_VITRINE} AND b.comunidade_id = ?2 AND b.comunidade_id IN
               (SELECT comunidade_id FROM comunidade_joiners WHERE joiner_id = ?1)
-        ORDER BY b.criado_em DESC, b.codigo DESC`,
+        ORDER BY aceita DESC, b.criado_em DESC, b.codigo DESC`,
     )
     .bind(user.id, comunidadeAtiva(user))
     .all<{
@@ -106,7 +129,9 @@ async function listar({ db, user }: Ctx) {
       valor_cents: number;
       categoria: ItemAvulso["categoria"] | null;
       foto_key: string | null;
-      etapa: CegStatus;
+      etapa: AvulsoStatus;
+      aceita: number;
+      meu: number;
       tags: string;
       fila: number;
       posicao: number | null;
@@ -121,6 +146,8 @@ async function listar({ db, user }: Ctx) {
       categoria: r.categoria ?? undefined,
       foto: urlDaFoto(r.id, r.foto_key),
       etapa: r.etapa,
+      aceitaClaim: !!r.aceita,
+      meu: !!r.meu,
       tags: JSON.parse(r.tags) as string[],
       naFila: r.fila,
       minhaPosicao: r.posicao ?? undefined,

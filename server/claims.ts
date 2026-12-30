@@ -10,7 +10,7 @@ import {
   type ClaimMensagem,
 } from "../src/app/lib/claims-types";
 import { MAX_MENSAGENS_LEITURA } from "../src/app/lib/mensagens-types";
-import { A_VENDA, abrirAvulso, cegDeAvulsos, urlDaFoto } from "./avulsos";
+import { A_VENDA, ETAPA_AVULSO, abrirAvulso, cegDeAvulsos, urlDaFoto } from "./avulsos";
 import { cegsVisiveis } from "./cegs";
 import { comprovantesPorRef } from "./comprovantes";
 import {
@@ -42,7 +42,7 @@ async function rodadas({ db, user }: Ctx) {
         `SELECT i.*, cl.joiner_id, u.nome AS u_nome, u.username AS u_username,
                 (SELECT b.foto_key FROM itens_banco b JOIN cegs c ON c.id = i.ceg_id
                   WHERE b.id = i.banco_id AND c.avulsos = 1) AS foto_key,
-                (SELECT b.etapa FROM itens_banco b JOIN cegs c ON c.id = i.ceg_id
+                (SELECT ${ETAPA_AVULSO} FROM itens_banco b JOIN cegs c ON c.id = i.ceg_id
                   WHERE b.id = i.banco_id AND c.avulsos = 1) AS etapa,
                 (SELECT b.tags FROM itens_banco b WHERE b.id = i.banco_id) AS tags
            FROM ceg_items i
@@ -88,7 +88,8 @@ async function rodadas({ db, user }: Ctx) {
         valor: Number(r["valor_cents"]) / 100,
         status: r["status"] as CegItem["status"],
         claimId: txt(r["claim_id"]),
-        etapa: txt(r["etapa"]) as CegItem["etapa"],
+        // O status muda com o pagamento: de item alheio, joiner não recebe
+        etapa: meu ? (txt(r["etapa"]) as CegItem["etapa"]) : undefined,
         tags: JSON.parse(txt(r["tags"]) ?? "[]") as string[],
         ...(minha
           ? {}

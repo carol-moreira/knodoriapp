@@ -805,7 +805,7 @@ async function envios() {
     igual(tirou.feitos, 1, "itens tirados");
     igual(tirou.ignorados.map((i) => i.codigo + i.motivo).join(), "#M1tem claim", "ignorados");
     igual((await daCeg()).map((i) => i.codigo).join(), "M1,M3,M4", "itens que ficaram");
-    exigir(await banco(m2), "o item tirado sumiu do banco");
+    igual((await banco(m2)).etapa, "DISPONIVEL", "status do item tirado");
     await massa({ ids: [m1], acao: "EXCLUIR" }, 409);
     await massa({ ids: [m2], cegId: id, acao: "VALOR", valor: 5 }, 404); // não é mais desta CEG
     igual((await massa({ ids: [m1, m2, m3], acao: "EXCLUIR" })).feitos, 2, "itens excluídos");
@@ -826,10 +826,13 @@ async function envios() {
     const existe = async (ceg) => (await c.gom.get("/api/cegs")).some((x) => x.id === ceg);
     const noBanco = async (b) => (await c.gom.get("/api/banco-itens")).some((x) => x.id === b);
     await c.j1.api("DELETE", `/api/cegs/${id}`, undefined, 403);
-    // A fila é cancelada com aviso, e os itens voltam para o banco
+    // A fila é cancelada com aviso, e os itens voltam para o banco, disponíveis
+    await c.gom.api("PATCH", `/api/cegs/${id}`, { status: "FECHADA" });
     await c.gom.api("DELETE", `/api/cegs/${id}?itens=BANCO`);
     igual(await existe(id), false, "CEG excluída na lista");
     igual((await noBanco(m1)) && (await noBanco(m4)), true, "itens de volta ao banco");
+    const { etapa } = (await c.gom.get("/api/banco-itens")).find((x) => x.id === m1);
+    igual(etapa, "DISPONIVEL", "status de quem voltou de uma CEG fechada");
     exigir(
       (await c.j2.get("/api/notificacoes")).some((n) => /em massa foi cancelada/.test(n.title)),
       "quem estava na fila não foi avisado",
@@ -865,25 +868,44 @@ async function envios() {
       c.gom.api("PATCH", `/api/banco-itens/${id}`, { ...avulso, etapa: e }, esperado);
     const aVenda = async () =>
       (await c.j2.get("/api/vitrine/avulsos")).find((i) => i.id === id)?.etapa;
-    igual(await aVenda(), "CHEGOU_GOM", "status inicial do avulso");
-    await etapa("EM_COMPRA", 400);
-    // O avulso aceita os status das duas origens; fechado ou finalizado, sai da vitrine
-    for (const e of ["ABERTA", "TRANSITO_WH", "CHEGOU_WH", "TRANSITO_BR", "CHEGOU_BR", "ENVIOS"]) {
+    igual(await aVenda(), "DISPONIVEL", "status inicial do avulso");
+    await etapa("ABERTA", 400); // aberta e fechada são só de CEG
+    await etapa("FECHADA", 400);
+    for (const e of ["TRANSITO_WH", "CHEGOU_WH", "TRANSITO_BR", "CHEGOU_BR", "ENVIOS"]) {
       await etapa(e);
       igual(await aVenda(), e, "status do avulso na vitrine");
     }
-    for (const e of ["FECHADA", "FINALIZADA"]) {
-      await etapa(e);
-      igual(await aVenda(), undefined, `avulso ${e} na vitrine`);
-      await c.j2.post(`/api/vitrine/avulsos/${id}/claims`, {}, 409);
-    }
-    await etapa("TRANSITO_GOM");
+    // Finalizado, sai da vitrine; reservado pela equipe, fica lá sem aceitar claim
+    await etapa("FINALIZADA");
+    igual(await aVenda(), undefined, "avulso finalizado na vitrine");
+    await c.j2.post(`/api/vitrine/avulsos/${id}/claims`, {}, 409);
+    await etapa("RESERVADO");
+    igual(await aVenda(), "RESERVADO", "avulso reservado na vitrine");
+    await c.j2.post(`/api/vitrine/avulsos/${id}/claims`, {}, 409);
+    await etapa("DISPONIVEL");
     await c.j2.post(`/api/vitrine/avulsos/${id}/claims`);
+    igual(await aVenda(), "RESERVADO", "avulso com claim na fila");
+    // Salvar com o "reservado" que veio do claim não vira reserva da equipe
+    await etapa("RESERVADO");
     const dados = await c.gom.get("/api/claims");
     const item = dados.itens.find((i) => i.bancoId === id).id;
     await c.gom.post(`/api/claims/${dados.claims.find((x) => x.itemId === item).id}/confirmar`);
+    const naVitrine = async (quem) =>
+      (await quem.get("/api/vitrine/avulsos")).find((i) => i.id === id);
+    const v = await naVitrine(c.j2);
+    igual(`${v.etapa} ${v.aceitaClaim} ${v.meu}`, "RESERVADO false true", "avulso confirmado");
     await c.j2.post(`/api/comprovantes/CEG_ITEM/${item}`, formulario());
-    await c.gom.post(`/api/itens/${item}/pagamento`, { pagamento: "PAGO" });
+    const pagar = (pagamento) => c.gom.post(`/api/itens/${item}/pagamento`, { pagamento });
+    const doBanco = async () =>
+      (await c.gom.get("/api/banco-itens")).find((i) => i.id === id).etapa;
+    await pagar("PAGO");
+    igual(await naVitrine(c.j2), undefined, "avulso pago na vitrine");
+    igual(await doBanco(), "CHEGOU_GOM", "status do avulso pago");
+    await etapa("DISPONIVEL", 409);
+    await pagar("PENDENTE");
+    igual(await doBanco(), "RESERVADO", "status depois de desfazer o pagamento");
+    await pagar("PAGO");
+    await etapa("TRANSITO_GOM");
     const pedido = { itens: [{ origem: "CLAIM", refId: item }], endereco: ENDERECO };
     const pronto = async () =>
       (await c.j2.get("/api/envios")).prontos.some((i) => i.refId === item);
@@ -949,7 +971,7 @@ async function envios() {
     await (await entrar("anak@exemplo.com", "knodori123")).get(foto, 404);
     await (await entrar("sakura@exemplo.com", "knodori123")).get(foto, 404);
 
-    // Vendido como avulso: só a equipe e quem ficou com ele veem
+    // Pago: só a equipe e quem ficou com ele veem
     await c.j2.post(`/api/vitrine/avulsos/${id}/claims`);
     const dados = await c.gom.get("/api/claims");
     const item = dados.itens.find((i) => i.bancoId === id).id;
@@ -958,9 +980,11 @@ async function envios() {
       (await conta.get("/api/claims")).itens.find((i) => i.id === item)?.foto;
     await c.j2.get(await doClaim(c.j2));
     igual(await doClaim(c.j1), undefined, "foto do item de outra pessoa");
-    await c.j1.get(foto, 404);
+    await c.j1.get(foto); // reservado, continua na vitrine até o pagamento
     await c.j2.post(`/api/comprovantes/CEG_ITEM/${item}`, formulario());
     await c.gom.post(`/api/itens/${item}/pagamento`, { pagamento: "PAGO" });
+    await c.j1.get(foto, 404);
+    await c.j2.get(foto);
     await c.gom.api("DELETE", foto);
     await c.j2.get(foto, 404);
 
