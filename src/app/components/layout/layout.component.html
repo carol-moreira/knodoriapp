@@ -17,12 +17,13 @@
           class="flex shrink-0 items-center gap-2 text-lg font-bold"
         >
           <span class="grid h-8 w-8 place-items-center lg:h-9 lg:w-9">
-            @if (!logoFailed()) {
+            @if (logo(); as src) {
               <img
-                src="/images/init/logo.svg"
+                [src]="src"
+                data-logo
                 alt=""
-                class="h-full w-full object-contain dark:rounded-lg dark:bg-slate-200 dark:p-0.5"
-                (error)="logoFailed.set(true)"
+                class="h-full w-full rounded-lg object-contain dark:bg-slate-200 dark:p-0.5"
+                (error)="logoFalhou(src)"
               />
             } @else {
               <svg appIconeSolido="like" class="h-5 w-5 text-primary"></svg>

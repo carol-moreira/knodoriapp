@@ -77,6 +77,8 @@ export interface Notificacao {
   linkUrl?: string;
   /** Só quando é de outra comunidade da equipe: abrir troca para ela. */
   comunidade?: { id: string; nome: string };
+  /** Logo da comunidade do aviso; ausente = sem logo ou aviso da plataforma. */
+  logoUrl?: string;
   readAt: string | null; // ISO
   createdAt: string; // ISO
 }

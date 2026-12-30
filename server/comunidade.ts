@@ -21,7 +21,7 @@ import {
   textoPix,
   type TipoChavePix,
 } from "../src/app/lib/pix";
-import { auditar, autoria, avatarSql, novoId } from "./comum";
+import { auditar, autoria, avatarSql, novoId, urlDaLogo } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { CONFIG_TAXAS_DEFAULT, MINIMO_PARA_SET } from "./pricing-engine";
 import { comunidadesDaJoiner, equipesDaConta } from "./auth/usuario";
@@ -94,6 +94,7 @@ async function ver({ db, user }: Ctx) {
     id,
     nome: com["nome"]!,
     instagram: com["instagram"] ?? undefined,
+    logoUrl: urlDaLogo(com["logo_key"]),
     gomId: com["gom_id"]!,
     codigoEntrada: com["codigo_entrada"] ?? undefined,
     // Só quem é responsável chama gente para a equipe
@@ -370,10 +371,12 @@ async function historico({ db, user, params }: Ctx) {
  * mensagens não lidas.
  */
 async function minhas({ db, user }: Ctx) {
-  const [equipes, joiner] = await db.batch<Omit<ComunidadeDaConta, "ativa">>([
+  const [equipes, joiner] = await db.batch<
+    Omit<ComunidadeDaConta, "ativa" | "logoUrl"> & { logo_key: string | null }
+  >([
     db
       .prepare(
-        `SELECT c.id, c.nome, m.papel, 1 AS participa,
+        `SELECT c.id, c.nome, c.logo_key, m.papel, 1 AS participa,
                 (SELECT COUNT(*) FROM claims k JOIN cegs g ON g.id = k.ceg_id
                   WHERE g.comunidade_id = c.id AND k.status = 'PENDENTE')
               + (SELECT COUNT(*) FROM envios e WHERE e.comunidade_id = c.id
@@ -390,7 +393,7 @@ async function minhas({ db, user }: Ctx) {
       .bind(user.id),
     db
       .prepare(
-        `SELECT c.id, c.nome, 'JOINER' AS papel, p.joiner_id IS NOT NULL AS participa,
+        `SELECT c.id, c.nome, c.logo_key, 'JOINER' AS papel, p.joiner_id IS NOT NULL AS participa,
                 (SELECT COUNT(DISTINCT d.origem || d.ref_id) FROM vw_debitos d
                   WHERE d.joiner_id = ?1 AND d.comunidade_id = c.id
                     AND NOT EXISTS (SELECT 1 FROM comprovantes k
@@ -407,8 +410,9 @@ async function minhas({ db, user }: Ctx) {
   return json(
     [...equipes.results, ...joiner.results]
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
-      .map((r): ComunidadeDaConta => ({
+      .map(({ logo_key, ...r }): ComunidadeDaConta => ({
         ...r,
+        logoUrl: urlDaLogo(logo_key),
         participa: !!r.participa,
         ativa: r.id === user.comunidadeId,
       })),

@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { novoId } from "./comum";
+import { novoId, urlDaLogo } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, type WorkerEnv } from "./http";
 import { TODAS, rota, type Ctx } from "./rotas";
 import { assinarVapid, criptografar, type Inscricao, type Vapid } from "./webpush";
@@ -57,6 +57,8 @@ interface Pendente {
   message: string;
   link_url: string | null;
   comunidade_id: string | null;
+  /** Chave da logo da comunidade, para o ícone do aviso. */
+  logo_key?: string | null;
 }
 
 /** Envia um lote; devolve true se talvez ainda haja mais. */
@@ -75,7 +77,8 @@ async function lote(db: D1Database, vapid: Vapid): Promise<boolean> {
     .prepare(
       `UPDATE notifications SET push_em = ?1 WHERE push_em IS NULL AND id IN
          (SELECT id FROM notifications WHERE push_em IS NULL ORDER BY created_at LIMIT ${LOTE})
-       RETURNING id, user_id, title, message, link_url, comunidade_id`,
+       RETURNING id, user_id, title, message, link_url, comunidade_id,
+         (SELECT logo_key FROM comunidades c WHERE c.id = notifications.comunidade_id) AS logo_key`,
     )
     .bind(agora)
     .all<Pendente>();
@@ -145,6 +148,7 @@ export async function enviarUm(
         id: n.id,
         titulo: cortar(n.title, 120),
         mensagem: (a.conta ? `${a.conta} · ` : "") + cortar(n.message, 300),
+        ...(n.logo_key ? { icone: urlDaLogo(n.logo_key) } : {}),
         // O aviso pode ser de outra conta ou comunidade: /abrir troca antes de mostrar a tela
         link: `/abrir?${new URLSearchParams({
           conta: n.user_id,

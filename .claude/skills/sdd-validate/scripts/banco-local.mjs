@@ -812,6 +812,39 @@ async function envios() {
     await c.gom.get(imagens[0].url, 404);
     igual((await da(c.gom)).length, 1, "imagens depois de excluir");
   });
+  await passo("logo da comunidade: só a dona muda, e aparece na sessão e nos avisos", async () => {
+    const url = "/api/comunidade/logo";
+    const enviar = (conta, b, esperado) => {
+      const form = formulario({}, 0);
+      if (b) form.append("arquivo", new Blob([b]), "logo.jpg");
+      return conta.post(url, form, esperado);
+    };
+    const daSessao = async (conta) => (await conta.get("/api/auth/me")).user.comunidadeLogo;
+    igual(await daSessao(c.j1), undefined, "logo antes de definir");
+    await enviar(c.j1, PNG, 403);
+    await enviar(c.gom, null, 400);
+    await enviar(c.gom, Buffer.from("<svg onload=alert(1)>"), 400);
+    const { logoUrl: primeira } = await enviar(c.gom, JPEG_COM_GPS);
+    igual(await daSessao(c.j1), primeira, "logo na sessão da joiner");
+    const aberta = await fetch(new URL(primeira, base));
+    igual(aberta.status, 200, "logo sem sessão (ícone do push)");
+    const lida = Buffer.from(await aberta.arrayBuffer());
+    exigir(lida.length > 200 && !lida.includes("SEGREDOPHONE"), "a logo ainda tem os metadados");
+    const { logoUrl } = await enviar(c.gom, PNG);
+    igual((await fetch(new URL(primeira, base))).status, 404, "logo trocada");
+    igual((await fetch(new URL("/api/logos/log_nada", base))).status, 404, "logo que não existe");
+    igual((await c.gom.get("/api/comunidade")).comunidade.logoUrl, logoUrl, "logo nos ajustes");
+    const minha = (await c.j1.get("/api/minhas-comunidades")).find((x) => x.ativa);
+    igual(minha.logoUrl, logoUrl, "logo no menu da foto");
+    const avisos = await c.j1.get("/api/notificacoes");
+    exigir(
+      avisos.some((n) => n.logoUrl === logoUrl),
+      "avisos sem a logo",
+    );
+    await c.j1.api("DELETE", url, undefined, 403);
+    await c.gom.api("DELETE", url);
+    igual(await daSessao(c.gom), undefined, "logo depois de tirar");
+  });
   await passo(
     "pagar vários itens de uma vez: Pix com o valor, cartão e um comprovante",
     async () => {

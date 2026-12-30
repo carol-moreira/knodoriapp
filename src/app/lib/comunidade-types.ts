@@ -15,6 +15,7 @@ export type PapelComunidade = "DONA" | "ADMIN";
 export interface ComunidadeDaConta {
   id: string;
   nome: string;
+  logoUrl?: string;
   papel: PapelComunidade | "JOINER";
   /** false: saiu, mas tem compras ou conversa lá como joiner. */
   participa: boolean;
@@ -27,6 +28,8 @@ export interface Comunidade {
   id: string;
   nome: string;
   instagram?: string;
+  /** Aparece no topo do app e nas notificações; ausente = a da KNODORI. */
+  logoUrl?: string;
   /** Conta da GOM dona — escopo de todos os dados da comunidade. */
   gomId: string;
   criadaEm: string; // ISO

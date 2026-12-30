@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, signal } from "@angular/core";
+import { prepararLogo } from "@/lib/imagem";
 import { PAPEL_META } from "@/lib/comunidade-types";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
@@ -51,6 +52,36 @@ export class ComunidadeAjustesComponent {
       this.nomeComunidade.set(c.nome);
       this.instagram.set(c.instagram ?? "");
     });
+  }
+
+  protected readonly salvandoLogo = signal(false);
+
+  protected async escolherLogo(e: Event): Promise<void> {
+    const el = e.target as HTMLInputElement;
+    const arquivo = el.files?.[0];
+    el.value = ""; // permite escolher o mesmo arquivo de novo
+    if (arquivo) await this.trocarLogo(prepararLogo(arquivo));
+  }
+
+  protected async tirarLogo(): Promise<void> {
+    const ok = await this.confirm.confirmar({
+      titulo: "tirar a logo da comunidade?",
+      mensagem: "o app volta a mostrar a logo da KNODORI para todo mundo.",
+      confirmar: "tirar",
+    });
+    if (ok) await this.trocarLogo(Promise.resolve(null));
+  }
+
+  private async trocarLogo(nova: Promise<File | null>): Promise<void> {
+    if (this.salvandoLogo()) return;
+    this.salvandoLogo.set(true);
+    const salvar = async () => {
+      const logo = await this.comunidadeService.salvarLogo(await nova);
+      // Troca também a do topo do app
+      this.auth.updateUser({ comunidadeLogo: logo ?? undefined });
+    };
+    await this.avisos.tentar(salvar());
+    this.salvandoLogo.set(false);
   }
 
   protected async salvarComunidade(): Promise<void> {
