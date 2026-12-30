@@ -100,12 +100,15 @@ export async function comArquivos<T>(
   }
 }
 
+/** O arquivo de uma chave do banco: comprovante de vários itens tem uma cópia "#n" por item. */
+const chaveDoArquivo = (chave: string) => chave.split("#")[0];
+
 export async function servirArquivo(
   env: WorkerEnv,
   chave: string,
   { nome, baixar = false }: { nome: string; baixar?: boolean },
 ): Promise<Response> {
-  const obj = await env.ARQUIVOS.get(chave);
+  const obj = await env.ARQUIVOS.get(chaveDoArquivo(chave));
   if (!obj) throw naoEncontrado();
   return new Response(obj.body, {
     headers: {

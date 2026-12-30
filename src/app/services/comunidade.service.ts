@@ -4,6 +4,7 @@ import type {
   Comunidade,
   ComunidadeDaConta,
   DadosCadastroComunidade,
+  DadosRecebimento,
   MembroComunidade,
   MeuCadastroComunidade,
   MeuPedidoEntrada,
@@ -119,5 +120,21 @@ export class ComunidadeService {
 
   atualizarComunidade(dados: { nome: string; instagram: string }): Promise<void> {
     return this.api.patch("/api/comunidade", dados);
+  }
+
+  /** Define a logo; `null` volta para a da KNODORI. */
+  async salvarLogo(logo: File | null): Promise<string | null> {
+    if (!logo) {
+      await this.api.delete("/api/comunidade/logo");
+      return null;
+    }
+    const form = new FormData();
+    form.append("arquivo", logo);
+    return (await this.api.post<{ logoUrl: string }>("/api/comunidade/logo", form)).logoUrl;
+  }
+
+  /** Chave Pix e WhatsApp com que a comunidade recebe. */
+  salvarRecebimento(dados: DadosRecebimento): Promise<void> {
+    return this.api.put("/api/comunidade/recebimento", dados);
   }
 }

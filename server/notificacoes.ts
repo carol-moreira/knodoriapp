@@ -9,6 +9,7 @@
 import { z } from "zod";
 import type { Notificacao } from "../src/app/lib/notificacoes-types";
 import { comunidadesDaJoiner } from "./auth/usuario";
+import { urlDaLogo } from "./comum";
 import { agoraIso, corpo, json, naoEncontrado } from "./http";
 import { TODAS, rota, type Ctx } from "./rotas";
 
@@ -34,7 +35,8 @@ async function listar({ db, user }: Ctx) {
       `SELECT n.id, n.type, n.title, n.message, n.link_url, n.created_at,
               COALESCE(n.read_at, r.read_at) AS read_at, n.comunidade_id,
               (SELECT nome FROM comunidades c WHERE c.id = n.comunidade_id
-                  AND (n.role <> 'JOINER' OR c.id IN (${comunidadesDaJoiner("?1")}))) AS comunidade
+                  AND (n.role <> 'JOINER' OR c.id IN (${comunidadesDaJoiner("?1")}))) AS comunidade,
+              (SELECT logo_key FROM comunidades c WHERE c.id = n.comunidade_id) AS logo_key
          ${MINHAS} ORDER BY n.created_at DESC, n.rowid DESC LIMIT ${MAX_LISTA}`,
     )
     .bind(user.id, user.role)
@@ -48,6 +50,7 @@ async function listar({ db, user }: Ctx) {
       read_at: string | null;
       comunidade_id: string | null;
       comunidade: string | null;
+      logo_key: string | null;
     }>();
   return json(
     results.map((r): Notificacao => ({
@@ -60,6 +63,7 @@ async function listar({ db, user }: Ctx) {
         r.comunidade_id && r.comunidade && r.comunidade_id !== user.comunidadeId
           ? { id: r.comunidade_id, nome: r.comunidade }
           : undefined,
+      logoUrl: urlDaLogo(r.logo_key),
       readAt: r.read_at,
       createdAt: r.created_at,
     })),

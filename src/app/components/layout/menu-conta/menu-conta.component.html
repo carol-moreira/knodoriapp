@@ -38,10 +38,18 @@
             (cdkMenuItemTriggered)="trocarComunidade(e.id)"
             class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium outline-none transition hover:bg-muted focus-visible:bg-muted"
           >
-            <svg
-              [appIconeSolido]="e.ativa ? 'correct' : 'home'"
-              [class]="'h-4 w-4 shrink-0 ' + (e.ativa ? 'text-primary' : 'text-muted-foreground')"
-            ></svg>
+            @if (e.logoUrl) {
+              <img
+                [src]="e.logoUrl"
+                alt=""
+                class="-mx-1 h-6 w-6 shrink-0 rounded-md object-contain dark:bg-slate-200"
+              />
+            } @else {
+              <svg
+                [appIconeSolido]="e.ativa ? 'correct' : 'home'"
+                [class]="'h-4 w-4 shrink-0 ' + (e.ativa ? 'text-primary' : 'text-muted-foreground')"
+              ></svg>
+            }
             <span class="min-w-0 flex-1">
               <span class="block truncate">{{ e.nome }}</span>
               @if (e.detalhe) {
@@ -50,6 +58,9 @@
                 }}</span>
               }
             </span>
+            @if (e.logoUrl && e.ativa) {
+              <svg appIconeSolido="correct" class="h-4 w-4 shrink-0 text-primary"></svg>
+            }
             @if (e.pendencias > 0) {
               <span
                 [attr.aria-label]="e.pendencias + ' pendências'"

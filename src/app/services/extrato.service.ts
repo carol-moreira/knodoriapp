@@ -1,6 +1,6 @@
 import { Injectable, computed, inject } from "@angular/core";
 import { somaDebitos } from "@/lib/financeiro-types";
-import type { Extrato, Pendencia } from "@/lib/financeiro-types";
+import type { Extrato, PagamentoJunto, Pendencia } from "@/lib/financeiro-types";
 import { ApiService } from "./api.service";
 
 /** Financeiro da joiner logada: compras pagas, pendências e fretes. */
@@ -33,5 +33,17 @@ export class ExtratoService {
       `/api/comprovantes/${pagar.contexto}/${encodeURIComponent(pagar.refId)}`,
       comprovante,
     );
+  }
+
+  /** Total, código Pix e parcelas de vários itens ganhos em claims. Não grava nada. */
+  calcularPagamento(itens: string[]): Promise<PagamentoJunto> {
+    return this.api.post("/api/pagamentos", { itens }, []);
+  }
+
+  /** Um comprovante para todos os itens. */
+  enviarComprovanteDosItens(itens: string[], comprovante: File): Promise<void> {
+    return this.api.enviarArquivo("/api/pagamentos/comprovante", comprovante, {
+      itens: JSON.stringify(itens),
+    });
   }
 }

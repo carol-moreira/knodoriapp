@@ -6,6 +6,7 @@ import type { ProgressoTutorial } from "../../src/app/lib/tutorial";
 import { DIAS_TROCA_USERNAME, type AuthUser, type UserRole } from "../../src/app/lib/auth";
 import { VERSOES, type DocumentoAceite } from "../../src/app/lib/legal";
 import type { PapelComunidade } from "../../src/app/lib/comunidade-types";
+import { urlDaLogo } from "../comum";
 
 /** Colunas de `users` que a autenticação lê. */
 export interface UserRow {
@@ -60,6 +61,7 @@ export interface EquipeRow {
   papel: PapelComunidade;
   comunidade_id: string;
   comunidade_nome: string;
+  logo_key: string | null;
   gom_id: string;
   /** É a comunidade escolhida na sessão. */
   escolhida: number | null;
@@ -94,7 +96,7 @@ const ULTIMA_USADA = `m.ultimo_acesso DESC, m.papel = 'DONA' DESC, m.adicionado_
  * parte dela; senão, a última usada. `conta` é SQL: "?2" ou uma subconsulta.
  */
 export const equipeSql = (conta: string) =>
-  `SELECT m.papel, c.id AS comunidade_id, c.nome AS comunidade_nome, c.gom_id, m.ultimo_acesso,
+  `SELECT m.papel, c.id AS comunidade_id, c.nome AS comunidade_nome, c.logo_key, c.gom_id, m.ultimo_acesso,
           c.id = (SELECT comunidade_id FROM sessoes WHERE id = ?1) AS escolhida
      FROM comunidade_membros m JOIN comunidades c ON c.id = m.comunidade_id
      JOIN users u ON u.id = m.user_id AND u.role = 'GOM'
@@ -127,7 +129,7 @@ export const comunidadesDaJoiner = (conta: string) =>
  * joiner não participa da candidata.
  */
 export const comunidadeJoinerSql = (conta: string) =>
-  `SELECT c.id AS comunidade_id, c.nome AS comunidade_nome, p.ultimo_acesso,
+  `SELECT c.id AS comunidade_id, c.nome AS comunidade_nome, c.logo_key, p.ultimo_acesso,
           p.joiner_id IS NOT NULL AS participa,
           c.id = (SELECT comunidade_id FROM sessoes WHERE id = ?1) AS escolhida
      FROM comunidades c
@@ -216,6 +218,7 @@ export async function montarSessaoUsuaria(
     ...(row.wishlist_url ? { wishlistUrl: row.wishlist_url } : {}),
     ...(liberadoEm ? { usernameLiberadoEm: liberadoEm } : {}),
     ...(ativa ? { comunidadeId: ativa.comunidade_id, comunidadeNome: ativa.comunidade_nome } : {}),
+    ...(ativa?.logo_key ? { comunidadeLogo: urlDaLogo(ativa.logo_key) } : {}),
     ...(equipe ? { gomId: equipe.gom_id, papel: equipe.papel } : {}),
   };
 

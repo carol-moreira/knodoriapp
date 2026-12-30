@@ -1,6 +1,6 @@
 /**
  * Mensagens prontas para joiners: texto padrão, variáveis e quando cada uma sai. A equipe
- * personaliza em Ajustes › mensagens; o servidor (avisos do app) e a tela (WhatsApp) montam o
+ * personaliza em Ajustes da comunidade › mensagens; o servidor (avisos do app) e a tela (WhatsApp) montam o
  * texto com a mesma função.
  */
 

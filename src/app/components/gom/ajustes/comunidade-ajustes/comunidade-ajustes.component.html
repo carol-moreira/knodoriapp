@@ -21,6 +21,61 @@
         }
       </div>
 
+      <div class="flex items-center gap-4">
+        <span
+          class="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-border bg-muted/40 dark:bg-slate-200"
+        >
+          <img
+            [src]="comunidade().logoUrl ?? '/images/init/logo.svg'"
+            [alt]="comunidade().logoUrl ? 'logo da comunidade' : 'logo da KNODORI'"
+            [class]="
+              'object-contain ' + (comunidade().logoUrl ? 'h-full w-full' : 'h-9 w-9 opacity-40')
+            "
+          />
+        </span>
+        <div class="min-w-0 flex-1 space-y-2">
+          <div>
+            <p class="text-xs font-semibold">logo da comunidade</p>
+            <p class="mt-0.5 text-xs text-muted-foreground">
+              aparece no topo do app e nas notificações de quem está na comunidade. fica melhor
+              quadrada.
+            </p>
+          </div>
+          @if (ehDona()) {
+            <div class="flex flex-wrap gap-2">
+              <label
+                [class]="
+                  'cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:opacity-90 ' +
+                  (salvandoLogo() ? 'pointer-events-none opacity-60' : '')
+                "
+              >
+                {{
+                  salvandoLogo() ? "salvando…" : comunidade().logoUrl ? "trocar" : "escolher imagem"
+                }}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  aria-label="logo da comunidade"
+                  class="sr-only"
+                  [disabled]="salvandoLogo()"
+                  (change)="escolherLogo($event)"
+                />
+              </label>
+              @if (comunidade().logoUrl) {
+                <button
+                  type="button"
+                  (click)="tirarLogo()"
+                  [disabled]="salvandoLogo()"
+                  class="rounded-xl border border-border px-3 py-2 text-xs font-semibold text-destructive transition hover:bg-muted"
+                >
+                  tirar
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
       <form
         class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
         (submit)="$event.preventDefault(); salvarComunidade()"

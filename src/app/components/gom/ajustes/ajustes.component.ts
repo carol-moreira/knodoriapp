@@ -5,17 +5,19 @@ import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directi
 import { PainelTaxasComponent } from "../painel-taxas/painel-taxas.component";
 import { ComunidadeAjustesComponent } from "./comunidade-ajustes/comunidade-ajustes.component";
 import { MensagensAjustesComponent } from "./mensagens-ajustes/mensagens-ajustes.component";
+import { RecebimentoAjustesComponent } from "./recebimento-ajustes/recebimento-ajustes.component";
 
-type Aba = "comunidade" | "mensagens" | "taxas";
+type Aba = "comunidade" | "recebimento" | "mensagens" | "taxas";
 
 const ABAS: { value: Aba; label: string; icon: IconeNome }[] = [
   { value: "comunidade", label: "comunidade & admins", icon: "peoples" },
+  { value: "recebimento", label: "recebimento", icon: "bill" },
   { value: "mensagens", label: "mensagens", icon: "message" },
   { value: "taxas", label: "taxas", icon: "percentage" },
 ];
 
 /**
- * Rota "/ajustes" — comunidade (admins), mensagens prontas e taxas.
+ * Rota "/ajustes" — comunidade (admins), recebimento, mensagens prontas e taxas.
  * Perfil fica em /perfil/:username; senha, em /preferencias; cores, no menu da foto.
  */
 @Component({
@@ -25,6 +27,7 @@ const ABAS: { value: Aba; label: string; icon: IconeNome }[] = [
     PainelTaxasComponent,
     ComunidadeAjustesComponent,
     MensagensAjustesComponent,
+    RecebimentoAjustesComponent,
   ],
   templateUrl: "./ajustes.component.html",
   styleUrl: "./ajustes.component.scss",

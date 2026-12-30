@@ -50,6 +50,50 @@
         </div>
       </div>
 
+      @if (gruposAPagar().length > 0) {
+        <section class="cozy-card space-y-3 p-5" aria-labelledby="pagar-juntos">
+          <div>
+            <h2 id="pagar-juntos" class="text-sm font-semibold">pagar de uma vez</h2>
+            <p class="mt-0.5 text-xs text-muted-foreground">
+              marque a CEG inteira ou só os itens que quiser, na lista abaixo.
+            </p>
+          </div>
+          <ul class="space-y-1.5">
+            @for (g of gruposAPagar(); track g.id) {
+              <li>
+                <label
+                  [class]="
+                    'flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2 transition ' +
+                    (g.marcados
+                      ? 'border-primary bg-primary/5'
+                      : 'border-border/60 hover:border-primary/40')
+                  "
+                >
+                  <input
+                    type="checkbox"
+                    [checked]="g.marcados === g.itens.length"
+                    [indeterminate]="g.marcados > 0 && g.marcados < g.itens.length"
+                    (change)="alternarGrupo(g)"
+                    class="h-5 w-5 shrink-0 cursor-pointer accent-primary"
+                  />
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-semibold wrap-break-word">{{ g.nome }}</span>
+                    <span class="block text-[11px] text-muted-foreground">
+                      {{ g.itens.length }} {{ g.itens.length === 1 ? "item" : "itens" }} a pagar{{
+                        g.marcados && g.marcados < g.itens.length
+                          ? " · " + g.marcados + (g.marcados === 1 ? " marcado" : " marcados")
+                          : ""
+                      }}
+                    </span>
+                  </span>
+                  <span class="shrink-0 text-sm font-bold tabular-nums">{{ brl(g.total) }}</span>
+                </label>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
       @for (c of visiveis(); track c.id) {
         @if (c.pedido; as pedido) {
           <app-pedido-card
@@ -63,6 +107,9 @@
         } @else if (c.item; as item) {
           <app-item-claim-card
             [item]="item"
+            [escolhido]="escolhas().has(item.id) && !item.pago && !item.comprovantes.length"
+            (escolher)="alternarItem(item.id)"
+            (pagar)="pagando.set([item.id])"
             (repassar)="repassarItem(item)"
             (darFeedback)="avaliar(item.id)"
           />
@@ -72,9 +119,49 @@
           nenhuma compra com esse filtro.
         </p>
       }
+
+      @if (escolhidos().length > 0) {
+        <div class="h-20" aria-hidden="true"></div>
+      }
     </div>
   }
 </app-estado-lista>
+
+@if (escolhidos().length > 0) {
+  <!-- No celular fica logo acima da barra de navegação -->
+  <div
+    class="fixed inset-x-0 bottom-[calc(3.875rem+env(safe-area-inset-bottom))] z-20 border-t border-border/60 bg-card shadow-[0_-4px_16px_rgb(0_0_0/0.08)] lg:bottom-0"
+    role="region"
+    aria-label="itens escolhidos para pagar"
+  >
+    <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
+      <div class="min-w-0 flex-1" aria-live="polite">
+        <p class="text-lg font-bold leading-tight tabular-nums">{{ brl(totalEscolhido()) }}</p>
+        <p class="text-[11px] text-muted-foreground">
+          {{ escolhidos().length }} {{ escolhidos().length === 1 ? "item" : "itens" }}
+        </p>
+      </div>
+      <button
+        type="button"
+        (click)="escolhas.set(vazio)"
+        class="h-11 rounded-xl px-3 text-xs font-medium text-muted-foreground transition hover:bg-muted"
+      >
+        limpar
+      </button>
+      <button
+        type="button"
+        (click)="pagarEscolhidos()"
+        class="flex h-11 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+      >
+        <svg appIconeSolido="bill" class="h-4 w-4"></svg>
+        pagar
+      </button>
+    </div>
+  </div>
+}
+@if (pagando(); as itens) {
+  <app-pagar-itens-modal [itens]="itens" (closed)="pagando.set(null)" (pago)="pagando.set(null)" />
+}
 
 @if (avaliando(); as itens) {
   <app-feedback-modal [itens]="itens" (closed)="avaliando.set(null)" />

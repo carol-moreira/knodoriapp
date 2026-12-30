@@ -115,7 +115,16 @@ export class LayoutComponent {
   protected readonly menuOpen = signal(false);
   /** Central de notificações. */
   protected readonly notifOpen = signal(false);
-  protected readonly logoFailed = signal(false);
+  /** Imagens que não carregaram: a logo da comunidade dá lugar à da KNODORI, e ela a um ícone. */
+  private readonly logosComFalha = signal<string[]>([]);
+  protected logoFalhou(src: string): void {
+    this.logosComFalha.update((l) => [...l, src]);
+  }
+  protected readonly logo = computed(() =>
+    [this.auth.user()?.comunidadeLogo, "/images/init/logo.svg"].find(
+      (src) => src && !this.logosComFalha().includes(src),
+    ),
+  );
 
   /** pathname atual (sem query/hash). */
   protected readonly path = toSignal(
@@ -176,7 +185,10 @@ export class LayoutComponent {
     }`;
   }
 
-  /** Com mais de uma comunidade, o header diz em qual a conta está. */
+  /** Ao lado da logo, no computador: a comunidade aberta; sem uma, a KNODORI. */
+  protected readonly nomeNoTopo = computed(() => this.auth.user()?.comunidadeNome || "KNODORI");
+
+  /** Com mais de uma comunidade, o header do celular diz em qual a conta está. */
   protected readonly comunidadeAtiva = computed(() =>
     this.comunidade.recursoMinhas.valor().length > 1 ? this.auth.user()?.comunidadeNome : undefined,
   );

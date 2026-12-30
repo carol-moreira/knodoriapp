@@ -7,6 +7,10 @@ import { ErroHttp } from "./http";
 
 export const novoId = (prefixo: string) => `${prefixo}_${crypto.randomUUID()}`;
 
+/** "logos/log_…" (coluna `logo_key`, que é a chave no R2) → endereço da imagem. */
+export const urlDaLogo = (chave: string | null | undefined): string | undefined =>
+  chave ? `/api/${chave}` : undefined;
+
 /** Autoria a partir das colunas de um JOIN com users; undefined se ninguém assinou. */
 export const autoria = (
   id: string | null,

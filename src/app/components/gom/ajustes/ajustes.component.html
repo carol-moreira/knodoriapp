@@ -1,9 +1,9 @@
 <div class="space-y-6">
   <div>
-    <h1 class="text-2xl font-bold tracking-tight">ajustes</h1>
+    <h1 class="text-2xl font-bold tracking-tight">ajustes da comunidade</h1>
     <p class="mt-0.5 text-sm text-muted-foreground">
-      comunidade, admins, mensagens prontas e taxas. o seu perfil, a senha e as cores ficam no menu
-      da sua foto.
+      comunidade, admins, chave Pix, mensagens prontas e taxas. o seu perfil, a senha e as cores
+      ficam no menu da sua foto.
     </p>
   </div>
 
@@ -29,6 +29,9 @@
   @switch (atual()) {
     @case ("comunidade") {
       <app-comunidade-ajustes />
+    }
+    @case ("recebimento") {
+      <app-recebimento-ajustes />
     }
     @case ("mensagens") {
       <app-mensagens-ajustes [modelo]="modelo()" />

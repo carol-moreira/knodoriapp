@@ -15,6 +15,28 @@ export async function prepararImagem(arquivo: File): Promise<File> {
   return menor;
 }
 
+const LADO_LOGO = 256;
+
+/** Logo quadrada em PNG: a imagem inteira, centralizada, sem corte. */
+export async function prepararLogo(arquivo: File): Promise<File> {
+  if (!TIPOS_IMAGEM.includes(arquivo.type)) {
+    throw new Error("selecione apenas imagens (JPG, PNG, WebP).");
+  }
+  const imagem = await createImageBitmap(arquivo).catch(() => null);
+  if (!imagem) throw new Error("não deu para ler a imagem. tente outra.");
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = LADO_LOGO;
+  const escala = LADO_LOGO / Math.max(imagem.width, imagem.height);
+  const [w, h] = [imagem.width * escala, imagem.height * escala];
+  const ctx = canvas.getContext("2d");
+  if (ctx) ctx.imageSmoothingQuality = "high";
+  ctx?.drawImage(imagem, (LADO_LOGO - w) / 2, (LADO_LOGO - h) / 2, w, h);
+  imagem.close();
+  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/png"));
+  if (!blob) throw new Error("não deu para ler a imagem. tente outra.");
+  return new File([blob], "logo.png", { type: "image/png" });
+}
+
 async function reduzir(arquivo: File): Promise<File | null> {
   const imagem = await createImageBitmap(arquivo);
   try {

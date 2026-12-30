@@ -812,6 +812,113 @@ async function envios() {
     await c.gom.get(imagens[0].url, 404);
     igual((await da(c.gom)).length, 1, "imagens depois de excluir");
   });
+  await passo("logo da comunidade: só a dona muda, e aparece na sessão e nos avisos", async () => {
+    const url = "/api/comunidade/logo";
+    const enviar = (conta, b, esperado) => {
+      const form = formulario({}, 0);
+      if (b) form.append("arquivo", new Blob([b]), "logo.jpg");
+      return conta.post(url, form, esperado);
+    };
+    const daSessao = async (conta) => (await conta.get("/api/auth/me")).user.comunidadeLogo;
+    igual(await daSessao(c.j1), undefined, "logo antes de definir");
+    await enviar(c.j1, PNG, 403);
+    await enviar(c.gom, null, 400);
+    await enviar(c.gom, Buffer.from("<svg onload=alert(1)>"), 400);
+    const { logoUrl: primeira } = await enviar(c.gom, JPEG_COM_GPS);
+    igual(await daSessao(c.j1), primeira, "logo na sessão da joiner");
+    const aberta = await fetch(new URL(primeira, base));
+    igual(aberta.status, 200, "logo sem sessão (ícone do push)");
+    const lida = Buffer.from(await aberta.arrayBuffer());
+    exigir(lida.length > 200 && !lida.includes("SEGREDOPHONE"), "a logo ainda tem os metadados");
+    const { logoUrl } = await enviar(c.gom, PNG);
+    igual((await fetch(new URL(primeira, base))).status, 404, "logo trocada");
+    igual((await fetch(new URL("/api/logos/log_nada", base))).status, 404, "logo que não existe");
+    igual((await c.gom.get("/api/comunidade")).comunidade.logoUrl, logoUrl, "logo nos ajustes");
+    const minha = (await c.j1.get("/api/minhas-comunidades")).find((x) => x.ativa);
+    igual(minha.logoUrl, logoUrl, "logo no menu da foto");
+    const avisos = await c.j1.get("/api/notificacoes");
+    exigir(
+      avisos.some((n) => n.logoUrl === logoUrl),
+      "avisos sem a logo",
+    );
+    await c.j1.api("DELETE", url, undefined, 403);
+    await c.gom.api("DELETE", url);
+    igual(await daSessao(c.gom), undefined, "logo depois de tirar");
+  });
+  await passo(
+    "pagar vários itens de uma vez: Pix com o valor, cartão e um comprovante",
+    async () => {
+      const nova = await c.gom.post("/api/cegs", {
+        ...{ nome: "pagamento junto", prazo: "2099-12-31", origem: "NACIONAL", status: "ABERTA" },
+        itens: [1, 2, 3].map((n) => ({ codigo: `P${n}`, nome: `Peca ${n}`, valor: 10.1 * n })),
+        agenda: { abreEm: new Date(Date.now() - 60_000).toISOString(), avisoMinutos: 0 },
+      });
+      const lista = (await c.gom.get("/api/claims")).itens.filter((i) => i.cegId === nova.id);
+      igual(lista.length, 3, "itens da CEG");
+      const ids = lista.map((i) => i.id);
+      await c.j1.post(`/api/cegs/${nova.id}/mensagens`, {
+        envioId: crypto.randomUUID(),
+        texto: "P1 P2 P3",
+      });
+      for (const k of (await c.gom.get("/api/claims")).claims.filter((x) => x.cegId === nova.id)) {
+        await c.gom.post(`/api/claims/${k.id}/confirmar`);
+      }
+      const sem = await c.j1.post("/api/pagamentos", { itens: ids });
+      exigir(!sem.pix && !sem.whatsapp, "sem chave cadastrada não pode haver Pix");
+      const pix = {
+        tipo: "EMAIL",
+        chave: "Loja@Teste.invalid",
+        nome: "José da Conceição",
+        cidade: "São Paulo",
+      };
+      const receber = (d, st) => c.gom.api("PUT", "/api/comunidade/recebimento", d, st);
+      await receber({ pix: { ...pix, tipo: "CPF", chave: "111.111.111-11" }, whatsapp: "" }, 400);
+      await receber({ pix, whatsapp: "123" }, 400);
+      await receber({ pix, whatsapp: "(11) 98765-4321" });
+      const p = await c.j1.post("/api/pagamentos", { itens: ids });
+      igual(p.totalCents, 6060, "total somado pelo servidor");
+      igual(p.whatsapp, "5511987654321", "WhatsApp da equipe");
+      exigir(p.pix.codigo.includes("540560.60"), `código sem o valor: ${p.pix.codigo}`);
+      exigir(p.pix.codigo.includes("5917Jose da Conceicao6009Sao Paulo"), p.pix.codigo);
+      exigir(p.cartao.length === 7 && p.cartao[2].totalCents === 6741, "parcelas do cartão");
+      exigir(!JSON.stringify(p).includes("taxa"), "a taxa do cartão não pode sair do servidor");
+      await c.j2.post("/api/pagamentos", { itens: ids }, 409);
+      await c.j2.post(
+        "/api/pagamentos/comprovante",
+        formulario({ itens: JSON.stringify(ids) }),
+        409,
+      );
+      const dois = JSON.stringify(ids.slice(0, 2));
+      const cliques = await Promise.all(
+        [1, 2].map(() =>
+          c.j1.post("/api/pagamentos/comprovante", formulario({ itens: dois })).then(
+            () => 1,
+            () => 0,
+          ),
+        ),
+      );
+      igual(cliques[0] + cliques[1], 1, "comprovantes aceitos em dois cliques");
+      const depois = (await c.gom.get("/api/claims")).itens.filter((i) => i.cegId === nova.id);
+      igual(depois.map((i) => i.comprovantes?.length ?? 0).join(), "1,1,0", "comprovante por item");
+      for (const i of depois.slice(0, 2)) {
+        const arquivo = Buffer.from(await c.gom.get(i.comprovantes[0].url));
+        exigir(arquivo.equals(PNG), "o mesmo arquivo abre em cada item");
+        await c.gom.post(`/api/itens/${i.id}/pagamento`, { pagamento: "PAGO" });
+      }
+      await c.j1.post("/api/pagamentos", { itens: ids }, 409);
+      igual(
+        (await c.j1.post("/api/pagamentos", { itens: [ids[2]] })).totalCents,
+        3030,
+        "o que falta",
+      );
+      // Sem dívida nem item pago por entregar: a exclusão da conta é testada no fim
+      for (const [n, id] of ids.entries()) {
+        if (n < 2) await c.gom.post(`/api/itens/${id}/pagamento`, { pagamento: "PENDENTE" });
+        const { codigo, nome, valor } = lista[n];
+        await c.gom.api("PATCH", `/api/itens/${id}`, { codigo, nome, valor, abandonado: true });
+      }
+    },
+  );
   await passo("item de claim: pagar pelo financeiro e repassar", async () => {
     const { id: banco } = await c.gom.post("/api/banco-itens", { nome: "Repassado", valor: 22.5 });
     await c.j1.post(`/api/vitrine/avulsos/${banco}/claims`);

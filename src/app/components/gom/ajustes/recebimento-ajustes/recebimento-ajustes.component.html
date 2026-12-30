@@ -1,0 +1,129 @@
+<app-estado-lista [de]="comunidade.recurso">
+  <form class="space-y-5" (submit)="$event.preventDefault(); salvar()">
+    <section class="cozy-card space-y-4 p-5">
+      <div>
+        <h3 class="flex items-center gap-1.5 text-sm font-semibold">
+          <svg appIconeSolido="bill" class="h-4 w-4 text-primary"></svg>
+          chave Pix
+        </h3>
+        <p class="mt-1 text-xs text-muted-foreground">
+          com ela, o app gera o código Pix já com o valor dos itens escolhidos. o dinheiro cai
+          direto na sua conta e você confere o comprovante.
+        </p>
+        @if (salvo()?.por; as por) {
+          <p class="mt-1 text-[10px] text-muted-foreground">
+            <app-assinatura [por]="por" acao="alterado por" />
+          </p>
+        }
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="block space-y-1.5">
+          <span class="text-xs font-semibold">tipo da chave</span>
+          <select
+            (change)="tipo.set($any(val($event)))"
+            [disabled]="!ehDona()"
+            [class]="INPUT_CLS + ' disabled:opacity-60'"
+          >
+            @for (t of TIPOS; track t.value) {
+              <option [value]="t.value" [selected]="tipo() === t.value">{{ t.label }}</option>
+            }
+          </select>
+        </label>
+        <label class="block space-y-1.5">
+          <span class="text-xs font-semibold">chave</span>
+          <input
+            [value]="chave()"
+            (input)="chave.set(val($event))"
+            [disabled]="!ehDona()"
+            [placeholder]="exemplo()"
+            maxlength="120"
+            autocomplete="off"
+            [class]="INPUT_CLS + ' disabled:opacity-60'"
+          />
+        </label>
+        <label class="block space-y-1.5">
+          <span class="text-xs font-semibold">nome de quem recebe</span>
+          <input
+            [value]="nome()"
+            (input)="nome.set(val($event))"
+            [disabled]="!ehDona()"
+            [attr.maxlength]="NOME_MAX"
+            placeholder="como está no banco"
+            [class]="INPUT_CLS + ' disabled:opacity-60'"
+          />
+        </label>
+        <label class="block space-y-1.5">
+          <span class="text-xs font-semibold">cidade</span>
+          <input
+            [value]="cidade()"
+            (input)="cidade.set(val($event))"
+            [disabled]="!ehDona()"
+            [attr.maxlength]="CIDADE_MAX"
+            placeholder="ex.: São Paulo"
+            [class]="INPUT_CLS + ' disabled:opacity-60'"
+          />
+        </label>
+      </div>
+      <p class="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+        <svg appIconeSolido="protect" class="mt-px h-3.5 w-3.5 shrink-0"></svg>
+        joiners da comunidade veem estes dados ao pagar. se não quiser mostrar CPF ou telefone, use
+        um e-mail ou uma chave aleatória.
+      </p>
+    </section>
+
+    <section class="cozy-card space-y-4 p-5">
+      <div>
+        <h3 class="flex items-center gap-1.5 text-sm font-semibold">
+          <svg appIconeSolido="message" class="h-4 w-4 text-primary"></svg>
+          WhatsApp para cartão
+        </h3>
+        <p class="mt-1 text-xs text-muted-foreground">
+          quem escolher cartão abre uma conversa neste número, com os itens, as parcelas e o total
+          já com a taxa.
+        </p>
+      </div>
+      <label class="block space-y-1.5">
+        <span class="text-xs font-semibold">número com DDD</span>
+        <input
+          type="tel"
+          [value]="whatsapp()"
+          (input)="whatsapp.set(val($event))"
+          [disabled]="!ehDona()"
+          placeholder="(11) 98765-4321"
+          maxlength="30"
+          [class]="INPUT_CLS + ' disabled:opacity-60 sm:max-w-xs'"
+        />
+      </label>
+      @if (ehDona() && !whatsapp() && meuTelefone()) {
+        <button
+          type="button"
+          (click)="whatsapp.set(meuTelefone())"
+          class="h-9 rounded-xl border border-border px-3 text-xs font-semibold transition hover:bg-muted"
+        >
+          usar o meu número
+        </button>
+      }
+    </section>
+
+    @if (ehDona()) {
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="submit"
+          [disabled]="enviando() || !!erro()"
+          class="h-11 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+        >
+          {{ enviando() ? "salvando…" : "salvar" }}
+        </button>
+        @if (erro(); as e) {
+          <p role="status" class="text-xs font-medium text-amber-700">{{ e }}</p>
+        }
+      </div>
+    } @else {
+      <p class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <svg appIconeSolido="lock" class="h-3.5 w-3.5"></svg>
+        só quem é responsável pela comunidade muda estes dados.
+      </p>
+    }
+  </form>
+</app-estado-lista>

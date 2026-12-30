@@ -115,6 +115,8 @@ const PARTES: Record<string, string> = {
                   JOIN comunidades c ON c.id = j.comunidade_id WHERE j.joiner_id = ?1`,
   equipe: `SELECT c.nome AS comunidade, m.papel, m.adicionado_em FROM comunidade_membros m
              JOIN comunidades c ON c.id = m.comunidade_id WHERE m.user_id = ?1`,
+  recebimento_das_minhas_comunidades: `SELECT nome AS comunidade, pix_tipo, pix_chave, pix_nome, pix_cidade,
+             whatsapp FROM comunidades WHERE gom_id = ?1`,
   pedidos_de_entrada: `SELECT c.nome AS comunidade, p.papel, p.status, p.criado_em, p.decidido_em
                          FROM comunidade_pedidos p JOIN comunidades c ON c.id = p.comunidade_id
                         WHERE p.joiner_id = ?1`,

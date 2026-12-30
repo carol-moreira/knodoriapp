@@ -23,7 +23,7 @@ const POSICAO: ConnectedPosition[] = [
 
 /** Telas de configuração; as com `role` só aparecem para ele. */
 export const CONFIGURACOES: { to: string; label: string; icone: IconeNome; role?: UserRole }[] = [
-  { to: "/ajustes", label: "ajustes", icone: "home", role: "GOM" },
+  { to: "/ajustes", label: "ajustes da comunidade", icone: "home", role: "GOM" },
   { to: "/configuracoes", label: "configurações", icone: "all-application", role: "ADMIN" },
   { to: "/preferencias", label: "preferências", icone: "setting-two" },
 ];

@@ -1,0 +1,210 @@
+<app-dialog
+  [open]="true"
+  (openChange)="closed.emit()"
+  overlayClass="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm animate-in fade-in duration-150"
+  contentClass="fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto no-scrollbar rounded-t-3xl border-t border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl animate-in slide-in-from-bottom duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[calc(100%-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-5"
+>
+  <div class="space-y-4" role="dialog" aria-labelledby="pagar-titulo">
+    <div class="mx-auto h-1 w-10 rounded-full bg-border sm:hidden" aria-hidden="true"></div>
+
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h2 id="pagar-titulo" class="text-base font-bold leading-snug">
+          pagar {{ itens().length }} {{ itens().length === 1 ? "item" : "itens" }}
+        </h2>
+        @if (dados(); as d) {
+          <p class="mt-0.5 text-2xl font-bold tabular-nums">{{ brl(total()) }}</p>
+          @if (metodo() === "cartao") {
+            <p class="text-[11px] text-muted-foreground">
+              {{ brl(d.totalCents) }} dos itens + taxa do cartão
+            </p>
+          }
+        }
+      </div>
+      <button
+        type="button"
+        (click)="closed.emit()"
+        aria-label="fechar"
+        class="grid h-9 w-9 shrink-0 place-items-center rounded-circulo text-muted-foreground transition hover:bg-muted"
+      >
+        <svg appIconeSolido="error" class="h-4 w-4"></svg>
+      </button>
+    </div>
+
+    @if (erro()) {
+      <div role="alert" class="space-y-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-800">
+        <p>{{ erro() }}</p>
+        <button
+          type="button"
+          (click)="calcular()"
+          class="h-9 rounded-xl border border-amber-300 px-3 text-xs font-semibold"
+        >
+          tentar de novo
+        </button>
+      </div>
+    } @else if (dados(); as d) {
+      <details class="rounded-2xl bg-muted/50 px-4 py-3 text-xs">
+        <summary class="cursor-pointer font-semibold">ver itens</summary>
+        <ul class="mt-2 max-h-40 space-y-1.5 overflow-y-auto">
+          @for (i of d.itens; track i.id) {
+            <li class="flex justify-between gap-3">
+              <span class="min-w-0 wrap-break-word">{{ i.descricao }}</span>
+              <span class="shrink-0 tabular-nums text-muted-foreground">{{
+                brl(i.valorCents)
+              }}</span>
+            </li>
+          }
+        </ul>
+      </details>
+
+      <div class="grid grid-cols-2 gap-2" role="group" aria-label="forma de pagamento">
+        <button
+          type="button"
+          (click)="escolher('pix')"
+          [attr.aria-pressed]="metodo() === 'pix'"
+          [class]="
+            'flex h-12 items-center justify-center gap-2 rounded-2xl border text-sm font-semibold transition ' +
+            (metodo() === 'pix'
+              ? 'border-primary bg-primary/10 text-primary'
+              : 'border-border text-muted-foreground hover:border-primary/40')
+          "
+        >
+          <svg appIconeSolido="bill" class="h-4 w-4"></svg>
+          Pix
+        </button>
+        <button
+          type="button"
+          (click)="escolher('cartao')"
+          [attr.aria-pressed]="metodo() === 'cartao'"
+          [class]="
+            'flex h-12 items-center justify-center gap-2 rounded-2xl border text-sm font-semibold transition ' +
+            (metodo() === 'cartao'
+              ? 'border-primary bg-primary/10 text-primary'
+              : 'border-border text-muted-foreground hover:border-primary/40')
+          "
+        >
+          <svg appIconeSolido="bank-card" class="h-4 w-4"></svg>
+          cartão
+        </button>
+      </div>
+
+      @if (metodo() === "pix") {
+        @if (d.pix; as pix) {
+          @if (codigoAberto()) {
+            <div class="space-y-3">
+              <p class="text-xs text-muted-foreground" role="status">
+                {{
+                  copiado()
+                    ? "código copiado! cole no Pix copia e cola do seu banco."
+                    : "copie o código e cole no Pix copia e cola do seu banco."
+                }}
+                quem recebe:
+                <span class="font-semibold text-foreground">{{ pix.nome }}</span
+                >.
+              </p>
+              <code
+                data-codigo-pix
+                class="block max-h-24 select-all overflow-y-auto break-all rounded-2xl bg-muted p-3 text-[11px]"
+                >{{ pix.codigo }}</code
+              >
+              <button
+                type="button"
+                (click)="copiar()"
+                class="flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border text-sm font-semibold transition hover:bg-muted"
+              >
+                <svg [appIconeSolido]="copiado() ? 'correct' : 'copy'" class="h-4 w-4"></svg>
+                {{ copiado() ? "copiado! copiar de novo" : "copiar código" }}
+              </button>
+              <button
+                type="button"
+                (click)="anexar()"
+                [disabled]="enviando()"
+                class="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+              >
+                <svg appIconeSolido="upload" class="h-4 w-4"></svg>
+                já paguei, anexar comprovante
+              </button>
+            </div>
+          } @else {
+            <button
+              type="button"
+              (click)="pagarComPix()"
+              class="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+            >
+              pagar {{ brl(d.totalCents) }}
+            </button>
+          }
+        } @else {
+          <div class="space-y-3">
+            <p class="rounded-2xl bg-amber-50 p-4 text-xs text-amber-800">
+              a equipe ainda não cadastrou a chave Pix. peça a chave
+              <a routerLink="/mensagens" class="font-semibold underline">no chat</a>, pague e anexe
+              o comprovante aqui.
+            </p>
+            <button
+              type="button"
+              (click)="anexar()"
+              [disabled]="enviando()"
+              class="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+            >
+              <svg appIconeSolido="upload" class="h-4 w-4"></svg>
+              anexar comprovante
+            </button>
+          </div>
+        }
+      } @else {
+        <fieldset class="space-y-1.5">
+          <legend class="mb-1.5 text-xs font-semibold">em quantas vezes?</legend>
+          @for (o of d.cartao; track o.parcelas) {
+            <label
+              [class]="
+                'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-sm transition ' +
+                (parcelas() === o.parcelas
+                  ? 'border-primary bg-primary/10'
+                  : 'border-border/60 hover:border-primary/40')
+              "
+            >
+              <input
+                type="radio"
+                name="parcelas"
+                [checked]="parcelas() === o.parcelas"
+                (change)="parcelas.set(o.parcelas)"
+                class="h-4 w-4 accent-primary"
+              />
+              <span class="font-semibold tabular-nums"
+                >{{ o.parcelas }}x de {{ brl(o.parcelaCents) }}</span
+              >
+              <span class="ml-auto text-xs tabular-nums text-muted-foreground"
+                >total {{ brl(o.totalCents) }}</span
+              >
+            </label>
+          }
+        </fieldset>
+        @if (linkCartao(); as link) {
+          <a
+            [href]="link"
+            target="_blank"
+            rel="noopener"
+            class="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-lime-600 text-sm font-semibold text-white transition hover:bg-lime-700"
+          >
+            <svg appIconeSolido="message" class="h-4 w-4"></svg>
+            pedir no WhatsApp
+          </a>
+          <p class="text-[11px] text-muted-foreground">
+            a mensagem vai pronta para a equipe, com os itens e o total. o pagamento é feito por lá
+            e os itens ficam pagos aqui quando a equipe confirmar.
+          </p>
+        } @else {
+          <p class="rounded-2xl bg-amber-50 p-4 text-xs text-amber-800">
+            a equipe ainda não cadastrou um WhatsApp. combine o cartão
+            <a routerLink="/mensagens" class="font-semibold underline">no chat</a>.
+          </p>
+        }
+      }
+    } @else {
+      <p role="status" class="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+        <svg appIconeSolido="ring-one" class="h-4 w-4 animate-spin"></svg> calculando…
+      </p>
+    }
+  </div>
+</app-dialog>
