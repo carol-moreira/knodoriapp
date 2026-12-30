@@ -59,8 +59,11 @@ export class ChatThreadComponent {
   /** null = carregando. */
   readonly mensagens = input.required<MensagemNaTela[] | null>();
   readonly falhou = input(false);
-  /** Conversa encerrada (a joiner saiu da comunidade): sem campo de envio. */
+  /** Conversa encerrada (ex.: a joiner saiu da comunidade): sem campo de envio. */
   readonly soLeitura = input(false);
+  readonly avisoEncerrada = input(
+    "esta conversa está encerrada: vocês não estão mais na mesma comunidade.",
+  );
   /** Pedidos da joiner da conversa — podem ser vinculados às mensagens. */
   readonly pedidos = input<SolicitacaoGOM[]>([]);
   /** Pedido já selecionado ao abrir (ex.: vindo do card em minhas compras). */

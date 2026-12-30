@@ -163,6 +163,10 @@ const PARTES: Record<string, string> = {
              (SELECT json_group_array('/api/mensagens/imagens/' || i.id) FROM mensagem_imagens i
                WHERE i.mensagem_id = m.id) AS imagens
              FROM mensagens m WHERE COALESCE(m.enviado_por_id, m.autor_id) = ?1 ORDER BY m.data`,
+  mensagens_enviadas_ao_suporte: `SELECT m.texto, m.data,
+             (SELECT json_group_array('/api/suporte/imagens/' || i.id) FROM suporte_imagens i
+               WHERE i.mensagem_id = m.id) AS imagens
+             FROM suporte_mensagens m WHERE m.autor_id = ?1 ORDER BY m.data`,
   notificacoes: `SELECT title AS titulo, message AS mensagem, created_at AS data
              FROM notifications WHERE user_id = ?1 ORDER BY created_at`,
 };
@@ -346,11 +350,14 @@ export async function excluirConta(
     { sql: `NOT (${IMPEDIMENTOS.map((i) => i.se).join(" OR ")})`, binds: [id] },
     "sua conta tem pendências. resolva antes de excluir.",
     [
-      // Os dois primeiros comandos devolvem as imagens a apagar do R2
+      // Os três primeiros comandos devolvem as imagens a apagar do R2
       da(`DELETE FROM mensagem_imagens WHERE mensagem_id IN
             (SELECT id FROM mensagens WHERE autor_id = ?1) RETURNING r2_key`),
       // As imagens incluídas como equipe são da comunidade e ficam, sem o nome da pessoa
       da(`DELETE FROM feedbacks WHERE por_id = ?1 AND tipo <> 'EQUIPE' RETURNING r2_key`),
+      da(`DELETE FROM suporte_imagens WHERE mensagem_id IN
+            (SELECT id FROM suporte_mensagens WHERE conta_id = ?1) RETURNING r2_key`),
+      da(`DELETE FROM suporte_mensagens WHERE conta_id = ?1`),
       da(`UPDATE mensagens SET texto = '[mensagem apagada]' WHERE autor_id = ?1`),
       // Claims ainda na fila são retirados, e o item sem fila volta a ficar disponível
       db
@@ -427,7 +434,7 @@ export async function excluirConta(
     ],
   );
 
-  const imagens = [...chavesDe(resultados[0]), ...chavesDe(resultados[1])];
+  const imagens = resultados.slice(0, 3).flatMap(chavesDe);
   for (let i = 0; i < imagens.length; i += 1000) {
     // A conta já foi excluída: uma falha aqui fica no log, para apagar à mão
     await env.ARQUIVOS.delete(imagens.slice(i, i + 1000)).catch((e) =>

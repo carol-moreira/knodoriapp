@@ -1,13 +1,19 @@
 /** Administração da plataforma: usuários, métricas, sistema e chaves. Só role ADMIN. */
 
 import { z } from "zod";
-import type { ChaveApi, DbStatus, GlobalUser, PontoMetrica } from "../src/app/lib/admin-types";
+import type {
+  ChaveApi,
+  ComunidadeAtiva,
+  DbStatus,
+  GlobalUser,
+  PontoMetrica,
+} from "../src/app/lib/admin-types";
 import { idadeDe } from "../src/app/lib/auth";
 import { conferirSenha } from "./auth/cripto";
 import { LIMITES, tentar, zerar } from "./auth/limite";
 import { equipesDaConta } from "./auth/usuario";
 import { criarComunidade } from "./cadastro-comunidade";
-import { auditar, avatarSql, novoId } from "./comum";
+import { auditar, avatarSql, novoId, urlDaLogo } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { rota, type Ctx } from "./rotas";
 
@@ -178,6 +184,66 @@ async function cegsDoUsuario({ db, params }: Ctx) {
   return json(results);
 }
 
+/**
+ * GET /api/admin/comunidades-ativas: quantas pessoas há em cada comunidade e quem responde por ela.
+ * Só leitura: a gestão é de quem é responsável, e daqui não saem dados de compras nem de joiners.
+ */
+async function comunidadesAtivas({ db }: Ctx) {
+  const { results } = await db
+    .prepare(
+      `SELECT c.id, c.nome, c.instagram, c.logo_key, c.criada_em,
+              u.id AS gom_id, u.nome AS gom_nome, u.username AS gom_username,
+              ${avatarSql("u")} AS gom_avatar, u.role = 'GOM' AND u.status = 'ATIVO' AS gom_ativa,
+              (SELECT COUNT(*) FROM comunidade_joiners j JOIN users x ON x.id = j.joiner_id
+                WHERE j.comunidade_id = c.id AND x.status = 'ATIVO' AND x.onboarding_ok = 1) AS joiners,
+              (SELECT COUNT(*) FROM comunidade_membros m JOIN users x ON x.id = m.user_id
+                WHERE m.comunidade_id = c.id AND m.papel = 'ADMIN' AND m.status = 'ATIVO'
+                  AND x.status = 'ATIVO') AS admins,
+              (SELECT COUNT(*) FROM cegs g WHERE g.comunidade_id = c.id
+                  AND g.status <> 'FINALIZADA' AND g.avulsos = 0) AS cegs,
+              (SELECT MAX(ultimo_acesso) FROM comunidade_membros m
+                WHERE m.comunidade_id = c.id) AS ultimo_acesso
+         FROM comunidades c JOIN users u ON u.id = c.gom_id
+        ORDER BY c.nome COLLATE NOCASE`,
+    )
+    .all<{
+      id: string;
+      nome: string;
+      instagram: string | null;
+      logo_key: string | null;
+      criada_em: string;
+      gom_id: string;
+      gom_nome: string;
+      gom_username: string;
+      gom_avatar: string | null;
+      gom_ativa: number;
+      joiners: number;
+      admins: number;
+      cegs: number;
+      ultimo_acesso: string | null;
+    }>();
+  return json(
+    results.map((r): ComunidadeAtiva => ({
+      id: r.id,
+      nome: r.nome,
+      instagram: r.instagram ?? undefined,
+      logoUrl: urlDaLogo(r.logo_key),
+      criadaEm: r.criada_em,
+      responsavel: {
+        id: r.gom_id,
+        nome: r.gom_nome,
+        username: r.gom_username,
+        avatarUrl: r.gom_avatar ?? undefined,
+        ativa: !!r.gom_ativa,
+      },
+      joiners: r.joiners,
+      admins: r.admins,
+      cegsAbertas: r.cegs,
+      ultimoAcesso: r.ultimo_acesso ?? undefined,
+    })),
+  );
+}
+
 /** Últimos 6 meses com movimento, dos pedidos mercari e dos claims confirmados. Mês em Brasília. */
 async function metricas({ db }: Ctx) {
   const { results } = await db
@@ -229,6 +295,7 @@ export const rotasAdmin = [
   rota("POST", "/api/admin/usuarios/:id/status", ADMIN, alterarStatus),
   rota("POST", "/api/admin/usuarios/:id/role", ADMIN, alterarRole),
   rota("GET", "/api/admin/usuarios/:id/cegs", ADMIN, cegsDoUsuario),
+  rota("GET", "/api/admin/comunidades-ativas", ADMIN, comunidadesAtivas),
   rota("GET", "/api/admin/metricas", ADMIN, metricas),
   rota("GET", "/api/admin/sistema", ADMIN, sistema),
 ];

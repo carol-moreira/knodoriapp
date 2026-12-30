@@ -1039,6 +1039,44 @@ async function mensagens() {
     await c.gom.post(`/api/conversas/${c.j1.id}/mensagens`, formulario({ texto: "oi!" }, 0));
     igual((await c.j1.get("/api/conversas"))[0].naoLidas, 1, "não lidas da joiner");
   });
+  await passo("suporte: cada conta fala com a administração, e só com ela", async () => {
+    const daConta = (conta) => `/api/suporte/${conta.id}/mensagens`;
+    const envioId = crypto.randomUUID();
+    const pedido = () => formulario({ texto: "achei um problema", envioId });
+    const [minha] = await c.j1.get("/api/suporte");
+    igual(minha.ultima, undefined, "conversa antes da primeira mensagem");
+    const um = await c.j1.post(daConta(c.j1), pedido());
+    igual(JSON.stringify(await c.j1.post(daConta(c.j1), pedido())), JSON.stringify(um), "reenvio");
+    await c.gom.post(daConta(c.gom), formulario({ texto: "e eu, outro" }, 0));
+    const conversa = async (conta) =>
+      (await c.admin.get("/api/suporte")).find((x) => x.id === conta.id);
+    igual((await conversa(c.j1)).naoLidas, 1, "não lidas da administração");
+    exigir((await conversa(c.gom)).detalhe.includes("responsável em"), "papel de quem escreveu");
+    await c.admin.get(um.imagens[0]);
+    await c.gom.get(um.imagens[0], 404);
+    await c.gom.get(daConta(c.j1), 404);
+    await c.j1.post(daConta(c.gom), formulario({ texto: "oi" }, 0), 404);
+    igual((await c.gom.get("/api/suporte")).length, 1, "a GOM só vê a própria conversa");
+    await c.admin.post(`/api/suporte/${c.j1.id}/lidas`, { ate: um.data });
+    igual((await conversa(c.j1)).naoLidas, 0, "não lidas depois de ler");
+    await c.admin.post(daConta(c.j1), formulario({ texto: "vou olhar" }, 0));
+    await c.admin.post(
+      "/api/suporte/conta_que_nao_existe/mensagens",
+      formulario({ texto: "x" }, 0),
+      409,
+    );
+    igual((await c.j1.get("/api/suporte"))[0].naoLidas, 1, "resposta não lida");
+    const lista = await c.j1.get(daConta(c.j1));
+    igual(lista.map((m) => m.minha).join(), "true,false", "lados da conversa");
+    igual(lista[1].enviadoPor, undefined, "quem respondeu não aparece para a conta");
+    await c.j1.post(`/api/suporte/${c.j1.id}/lidas`, { ate: lista[1].data });
+    igual((await c.j1.get("/api/suporte"))[0].naoLidas, 0, "resposta lida");
+    igual(
+      (await c.j1.get("/api/auth/dados")).mensagens_enviadas_ao_suporte.length,
+      1,
+      "cópia dos dados",
+    );
+  });
   await passo("reenvio não duplica, e a leitura traz só o que é novo", async () => {
     const conversa = `/api/conversas/${c.comunidade}/mensagens`;
     const envioId = crypto.randomUUID();
@@ -1125,6 +1163,14 @@ async function equipeEModeracao() {
     await c.admin.post(`${alvo}/role`, { role: "GOM", senha: "errada123" }, 400);
     await c.admin.post(`${alvo}/role`, { role: "GOM", senha: "knodori123" });
     await c.admin.get(`${alvo}/cegs`);
+    const daGom = (await c.admin.get("/api/admin/comunidades-ativas")).find(
+      (x) => x.id === c.comunidade,
+    );
+    const equipe = (await c.gom.get("/api/comunidade")).membros;
+    igual(daGom.joiners, (await c.gom.get("/api/comunidade/joiners")).length, "joiners");
+    igual(daGom.admins, equipe.filter((m) => m.papel === "ADMIN").length, "admins");
+    igual(daGom.responsavel.id, c.gom.id, "responsável");
+    await c.gom.get("/api/admin/comunidades-ativas", 403);
     exigir((await c.admin.get("/api/admin/metricas")).length > 0, "métricas vazias");
     exigir((await c.admin.get("/api/admin/sistema")).banco.versaoMigracao, "migração não lida");
   });

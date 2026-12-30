@@ -49,3 +49,26 @@ export interface ChaveApi {
   prefixo: string;
   ultimoUso: string | null; // ISO
 }
+
+/** Comunidade vista pela administração da plataforma: só contagens e quem responde por ela. */
+export interface ComunidadeAtiva {
+  id: string;
+  nome: string;
+  instagram?: string;
+  logoUrl?: string;
+  criadaEm: string; // ISO
+  responsavel: {
+    id: string;
+    nome: string;
+    username: string;
+    avatarUrl?: string;
+    /** false: conta suspensa ou que deixou de ser GOM. */
+    ativa: boolean;
+  };
+  joiners: number;
+  /** Sem contar quem é responsável. */
+  admins: number;
+  cegsAbertas: number;
+  /** Última vez que alguém da equipe abriu a comunidade. */
+  ultimoAcesso?: string; // ISO
+}

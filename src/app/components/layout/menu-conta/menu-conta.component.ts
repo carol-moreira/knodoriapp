@@ -7,6 +7,7 @@ import { PAPEL_LABEL } from "@/lib/comunidade-types";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
+import { SuporteService } from "@/services/suporte.service";
 import { THEME_META, ThemeService, type AppMode, type ColorTheme } from "@/services/theme.service";
 import { TutorialService } from "@/services/tutorial.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -54,6 +55,12 @@ export class MenuContaComponent {
   protected readonly tutorial = inject(TutorialService);
 
   readonly user = input.required<AuthUser>();
+
+  private readonly suporte = inject(SuporteService);
+  /** Respostas da KNODORI ainda não lidas. Na administração, elas contam no ícone do header. */
+  protected readonly respostas = computed(() =>
+    this.user().role === "ADMIN" ? 0 : this.suporte.naoLidas(),
+  );
 
   /** Comunidades entre as quais a conta pode trocar, com o papel dela em cada uma. */
   protected readonly comunidades = computed(() =>

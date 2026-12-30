@@ -132,6 +132,12 @@ UPDATE ceg_items SET status = 'CONFIRMADO', claim_id = 'clm_e31', pagamento = 'P
 UPDATE ceg_items SET status = 'CONFIRMADO', claim_id = 'clm_av1', pagamento = 'PAGO'
  WHERE id = 'it_av1' AND status = 'DISPONIVEL' AND EXISTS (SELECT 1 FROM claims WHERE id = 'clm_av1');
 
+-- ── Suporte (chat com a administração da plataforma) ──────────────────
+INSERT OR IGNORE INTO suporte_mensagens (id, conta_id, autor_id, texto, data, lida_em) VALUES
+ ('sup_e1', 'j2', 'j2', 'oi! não consigo trocar a foto do meu perfil', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'), strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day')),
+ ('sup_e2', 'j2', 'usr_admin_01', 'oi, Ana! a foto tem mais de 4 MB?', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day'), strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day')),
+ ('sup_e3', 'usr_gom_01', 'usr_gom_01', 'o app fechou sozinho quando abri a fila mercari', strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 hours'), NULL);
+
 -- ── Mensagens ─────────────────────────────────────────────────────────
 INSERT OR IGNORE INTO conversas (id, joiner_id, comunidade_id) VALUES
  ('conv_e1', 'j1', 'com_01'), ('conv_e2', 'j2', 'com_01');
