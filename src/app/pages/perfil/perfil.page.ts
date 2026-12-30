@@ -10,7 +10,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { Title } from "@angular/platform-browser";
-import { Router, RouterLink } from "@angular/router";
+import { Router } from "@angular/router";
 import type { Subscription } from "rxjs";
 import { linkHttp, rotaPerfil, type PerfilPublico } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
@@ -23,7 +23,7 @@ type Estado = "carregando" | "pronto" | "nao-encontrado" | "erro";
 /** Rota "/perfil/:username" — perfil público; a dona também edita por aqui. */
 @Component({
   selector: "app-perfil-page",
-  imports: [AvatarComponent, EditarPerfilComponent, IconeSolidoDirective, RouterLink],
+  imports: [AvatarComponent, EditarPerfilComponent, IconeSolidoDirective],
   templateUrl: "./perfil.page.html",
   styleUrl: "./perfil.page.scss",
 })

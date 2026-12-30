@@ -87,6 +87,16 @@
       <svg appIconeSolido="people" class="h-4 w-4 text-muted-foreground"></svg>
       meu perfil
     </a>
+    @for (c of configuracoes(); track c.to) {
+      <a
+        cdkMenuItem
+        [routerLink]="c.to"
+        class="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium outline-none transition hover:bg-muted focus-visible:bg-muted"
+      >
+        <svg [appIconeSolido]="c.icone" class="h-4 w-4 text-muted-foreground"></svg>
+        {{ c.label }}
+      </a>
+    }
     @if (tutorial.interrompido()) {
       <button
         type="button"
