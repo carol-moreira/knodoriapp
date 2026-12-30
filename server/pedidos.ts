@@ -22,6 +22,7 @@ import {
 import { comunidadeDaJoiner, itensJson, resumoDosItens, taxasDaComunidade } from "./comunidade";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { calcularPreco } from "./pricing-engine";
+import { mensagensDaEquipe, type Montar } from "./mensagens-prontas";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 const EQUIPE_E_JOINER = ["GOM", "JOINER"] as const;
@@ -251,6 +252,7 @@ const condicaoPedido = (id: string, status: MercariStatus, exigeComprovante: boo
 
 const avisoPagamento = (
   db: D1Database,
+  montar: Montar,
   p: { joiner_id: string; valor_brl_cents: number; resumo: string },
   comunicado?: string,
 ) =>
@@ -258,14 +260,14 @@ const avisoPagamento = (
     tipo: "PAGAMENTO_CONFIRMADO",
     titulo: "pagamento confirmado",
     mensagem:
-      comunicado ?? `a equipe conferiu o pagamento de ${p.resumo} (${brl(p.valor_brl_cents)}).`,
+      comunicado ?? montar("pagamento_pedido", { itens: p.resumo, valor: brl(p.valor_brl_cents) }),
     link: "/compras",
   });
 
 const StatusSchema = z.object({
   status: z.enum(["PENDENTE", "AGUARDANDO_PAGAMENTO", "PAGO", "PEDIDO_FEITO", "NA_WAREHOUSE"]),
   /** Comunicado da GOM: substitui o texto do aviso de pagamento confirmado. */
-  mensagem: z.string().trim().min(1).max(1000).optional(),
+  mensagem: z.string().trim().min(1).max(2000).optional(),
 });
 
 /** Etapas alteradas pedido a pedido. "compra confirmada" e as da caixa têm rotas próprias. */
@@ -285,6 +287,7 @@ async function mudarStatus(ctx: Ctx) {
   }
   const pagou = antesDePagar(p.status) && !antesDePagar(status);
   const avancou = etapaMercari(status) > etapaMercari(p.status);
+  const montar = await mensagensDaEquipe(db, user);
   await transacao(
     db,
     condicaoPedido(p.id, p.status, pagou),
@@ -304,13 +307,13 @@ async function mudarStatus(ctx: Ctx) {
         `mudou o pedido de ${p.j_username} (${p.resumo}) para “${MERCARI_STATUS_META[status].label}”`,
         p.id,
       ),
-      ...(pagou ? [avisoPagamento(db, p, mensagem)] : []),
+      ...(pagou ? [avisoPagamento(db, montar, p, mensagem)] : []),
       ...(avancou && status === "PEDIDO_FEITO"
         ? [
             notificar(db, p.joiner_id, {
               tipo: "PEDIDO_STATUS",
               titulo: "pedido feito",
-              mensagem: `a equipe fez a compra de ${p.resumo} com a proxy. assim que a compra for confirmada você recebe o proof.`,
+              mensagem: montar("pedido_feito", { itens: p.resumo }),
               link: "/compras",
             }),
           ]
@@ -320,7 +323,7 @@ async function mudarStatus(ctx: Ctx) {
             notificar(db, p.joiner_id, {
               tipo: "PEDIDO_STATUS",
               titulo: "chegou na warehouse",
-              mensagem: `${p.resumo} chegou na warehouse e está aguardando o fechamento da ${p.ceg_nome ?? "caixa"}.`,
+              mensagem: montar("na_warehouse", { itens: p.resumo, caixa: p.ceg_nome ?? "caixa" }),
               link: "/compras",
             }),
           ]
@@ -378,6 +381,7 @@ async function confirmarCompra(ctx: Ctx) {
 
   const pagou = antesDePagar(p.status);
   const base = condicaoPedido(p.id, p.status, pagou);
+  const montar = await mensagensDaEquipe(db, user);
   const proofs = arquivos.map((arquivo) => {
     const id = novoId("prf");
     return { id, chave: `proofs/${p.comunidade_id}/${id}`, arquivo };
@@ -415,11 +419,11 @@ async function confirmarCompra(ctx: Ctx) {
           `confirmou a compra de ${p.j_username} (${p.resumo}) e colocou na ${caixa.nome}`,
           p.id,
         ),
-        ...(pagou ? [avisoPagamento(db, p)] : []),
+        ...(pagou ? [avisoPagamento(db, montar, p)] : []),
         notificar(db, p.joiner_id, {
           tipo: "PEDIDO_STATUS",
           titulo: "compra confirmada",
-          mensagem: `a compra de ${p.resumo} foi confirmada e o proof já está disponível. seu pedido entrou na ${caixa.nome}.`,
+          mensagem: montar("compra_confirmada", { itens: p.resumo, caixa: caixa.nome }),
           link: "/compras",
         }),
       ],
@@ -470,6 +474,7 @@ const moverCaixa = (
 async function fechar(ctx: Ctx) {
   const { db, user } = ctx;
   const c = await caixaDaEquipe(ctx);
+  const montar = await mensagensDaEquipe(db, user);
   await transacao(
     db,
     {
@@ -485,7 +490,7 @@ async function fechar(ctx: Ctx) {
       notificarJoinersDaCeg(db, c.id, {
         tipo: "CEG_STATUS",
         titulo: `${c.nome} fechada`,
-        mensagem: `a ${c.nome} foi fechada e vai sair da warehouse. em breve você recebe a cobrança do frete internacional e das taxas.`,
+        mensagem: montar("caixa_fechada", { caixa: c.nome }),
         link: "/cegs",
       }),
     ],
@@ -514,6 +519,7 @@ async function cobrar(ctx: Ctx) {
   const taxa = centavos(d.taxaPorJoiner);
   const parte = Math.floor(frete / joiners.length);
   const sobra = frete % joiners.length;
+  const montar = await mensagensDaEquipe(db, user);
   const agora = agoraIso();
   await transacao(
     db,
@@ -542,7 +548,12 @@ async function cobrar(ctx: Ctx) {
           notificar(db, joinerId, {
             tipo: "COBRANCA",
             titulo: "frete e taxas da caixa",
-            mensagem: `cobrança da ${c.nome}: ${brl(doFrete + taxa)} (frete internacional ${brl(doFrete)} + taxas ${brl(taxa)}).`,
+            mensagem: montar("caixa_cobranca", {
+              caixa: c.nome,
+              total: brl(doFrete + taxa),
+              frete: brl(doFrete),
+              taxas: brl(taxa),
+            }),
             link: "/compras",
           }),
         ];
@@ -565,6 +576,7 @@ async function cobrar(ctx: Ctx) {
 async function chegou(ctx: Ctx) {
   const { db, user } = ctx;
   const c = await caixaDaEquipe(ctx);
+  const montar = await mensagensDaEquipe(db, user);
   await transacao(
     db,
     {
@@ -579,8 +591,7 @@ async function chegou(ctx: Ctx) {
       notificarJoinersDaCeg(db, c.id, {
         tipo: "CEG_STATUS",
         titulo: `${c.nome} chegou no Brasil`,
-        mensagem:
-          "a caixa passou pela alfândega e está com a equipe. o envio nacional é liberado em breve.",
+        mensagem: montar("caixa_chegou", { caixa: c.nome }),
         link: "/cegs",
       }),
     ],
@@ -591,6 +602,7 @@ async function chegou(ctx: Ctx) {
 async function liberarEnvio(ctx: Ctx) {
   const { db, user } = ctx;
   const c = await caixaDaEquipe(ctx);
+  const montar = await mensagensDaEquipe(db, user);
   await transacao(
     db,
     { sql: `EXISTS (SELECT 1 FROM cegs WHERE id = ? AND status = 'CHEGOU_BR')`, binds: [c.id] },
@@ -601,7 +613,7 @@ async function liberarEnvio(ctx: Ctx) {
       notificarJoinersDaCeg(db, c.id, {
         tipo: "CEG_STATUS",
         titulo: "envio nacional liberado",
-        mensagem: `seus itens da ${c.nome} chegaram na comunidade! já pode solicitar o envio nacional em minhas compras.`,
+        mensagem: montar("caixa_liberada", { caixa: c.nome }),
         link: "/envios",
       }),
     ],
@@ -621,6 +633,7 @@ async function confirmarFrete(ctx: Ctx) {
     .bind(c.id, params["joiner"])
     .first<{ id: string; username: string }>();
   if (!joiner) throw naoEncontrado();
+  const montar = await mensagensDaEquipe(db, user);
   await transacao(
     db,
     {
@@ -648,7 +661,7 @@ async function confirmarFrete(ctx: Ctx) {
       notificar(db, joiner.id, {
         tipo: "PAGAMENTO_CONFIRMADO",
         titulo: "frete + taxas confirmados",
-        mensagem: `${user.username} conferiu o pagamento do frete internacional + taxas da ${c.nome}.`,
+        mensagem: montar("caixa_paga", { caixa: c.nome }),
         link: "/compras",
       }),
     ],

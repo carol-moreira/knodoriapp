@@ -76,6 +76,16 @@
           <p class="whitespace-pre-line rounded-xl bg-muted/50 px-3 py-2.5 text-xs">
             {{ textoGrupo() }}
           </p>
+          <p class="text-xs text-muted-foreground">
+            <a
+              routerLink="/ajustes"
+              [queryParams]="{ aba: 'mensagens', modelo: 'grupo' }"
+              target="_blank"
+              class="font-semibold text-primary hover:underline"
+              >editar texto padrão</a
+            >
+            (abre em outra aba)
+          </p>
           <div class="flex gap-2">
             <button
               type="button"
@@ -96,6 +106,15 @@
           </div>
         </section>
       } @else {
+        <p class="text-xs text-muted-foreground">
+          quer mudar o que está escrito antes de enviar?
+          <a
+            routerLink="/ajustes"
+            [queryParams]="{ aba: 'mensagens', modelo: 'cobranca' }"
+            class="font-semibold text-primary hover:underline"
+            >editar texto padrão</a
+          >
+        </p>
         @for (g of grupos(); track g.titulo) {
           <section class="space-y-2">
             <h3 class="flex items-center gap-1.5 text-xs font-semibold">

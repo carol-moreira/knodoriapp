@@ -30,6 +30,7 @@ import {
 import { itensJson, resumoDosItens } from "./comunidade";
 import { ESPERA_FEEDBACK } from "./feedbacks";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
+import { mensagensDaEquipe } from "./mensagens-prontas";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 // ── Leitura ─────────────────────────────────────────────────────────────────
@@ -432,14 +433,11 @@ async function embalar(ctx: Ctx) {
   const e = await envioDaSessao(ctx);
   const erro = "este envio já foi embalado ou cancelado.";
   exigirEtapa(e, "PENDENTE", erro);
+  const montar = await mensagensDaEquipe(ctx.db, ctx.user);
   return avancar(ctx, e, {
     para: "EMBALADO",
     erro,
-    aviso: [
-      "PACOTE_STATUS",
-      "pacote embalado",
-      `${ctx.user.username} embalou seus itens e vai mandar as opções de frete.`,
-    ],
+    aviso: ["PACOTE_STATUS", "pacote embalado", montar("envio_embalado", {})],
   });
 }
 
@@ -459,6 +457,7 @@ async function opcoesDeFrete(ctx: Ctx) {
   const erro = "embale o pacote antes de mandar as opções de frete.";
   exigirEtapa(e, "EMBALADO", erro);
   const prazo = new Date(Date.now() + PRAZO_PAGAMENTO_DIAS * 86_400_000).toISOString();
+  const montar = await mensagensDaEquipe(ctx.db, ctx.user);
   return avancar(ctx, e, {
     para: "COTACAO_ENVIADA",
     erro,
@@ -466,7 +465,7 @@ async function opcoesDeFrete(ctx: Ctx) {
     aviso: [
       "COTACAO_FRETE",
       "opções de frete enviadas",
-      `${ctx.user.username} mandou as opções de frete no chat ou no WhatsApp. pague a escolhida até ${dataHora(prazo)} e anexe o comprovante.`,
+      montar("envio_opcoes", { prazo: dataHora(prazo) }),
     ],
   });
 }
@@ -474,16 +473,13 @@ async function opcoesDeFrete(ctx: Ctx) {
 async function confirmarPagamento(ctx: Ctx) {
   const e = await envioDaSessao(ctx);
   exigirEtapa(e, "COTACAO_ENVIADA", "este envio não espera pagamento.");
+  const montar = await mensagensDaEquipe(ctx.db, ctx.user);
   return avancar(ctx, e, {
     para: "FRETE_PAGO",
     nota: "frete pago",
     erro: "anexe o comprovante do frete.",
     condicao: `EXISTS (SELECT 1 FROM comprovantes WHERE contexto = 'ENVIO' AND ref_id = ?1)`,
-    aviso: [
-      "PAGAMENTO_CONFIRMADO",
-      "frete pago",
-      `${ctx.user.username} conferiu o pagamento do frete. seu pacote vai ser postado.`,
-    ],
+    aviso: ["PAGAMENTO_CONFIRMADO", "frete pago", montar("envio_frete_pago", {})],
   });
 }
 
@@ -492,13 +488,13 @@ const PostarSchema = z.object({ rastreio: z.string().max(40).optional().default(
 async function postar(ctx: Ctx) {
   const dados = await corpo(ctx.request, PostarSchema);
   const e = await envioDaSessao(ctx);
-  const { username } = ctx.user;
   const erro = "o frete ainda não foi pago.";
   exigirEtapa(e, "FRETE_PAGO", erro);
   const codigo = dados.rastreio.toUpperCase().replace(/\s+/g, "");
   if (!/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(codigo)) {
     throw new ErroHttp(400, "código de rastreio inválido (ex: AA123456785BR).");
   }
+  const montar = await mensagensDaEquipe(ctx.db, ctx.user);
   return avancar(ctx, e, {
     para: "A_CAMINHO",
     nota: `rastreio ${codigo}`,
@@ -515,7 +511,7 @@ async function postar(ctx: Ctx) {
     aviso: [
       "PACOTE_STATUS",
       "seu pacote está a caminho",
-      `${username} postou seu pacote. rastreio: ${codigo}`,
+      montar("envio_postado", { rastreio: codigo }),
     ],
   });
 }
@@ -538,7 +534,7 @@ async function entregue(ctx: Ctx) {
         : [
             "PACOTE_STATUS",
             `pacote ${rotuloEtapa("ENTREGUE")}`,
-            `${ctx.user.username} marcou seu envio como entregue. conta pra gente como chegou!`,
+            (await mensagensDaEquipe(ctx.db, ctx.user))("envio_entregue", {}),
           ],
   });
 }

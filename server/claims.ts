@@ -24,6 +24,7 @@ import {
 } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { mensagemSistema } from "./itens";
+import { mensagensDaEquipe } from "./mensagens-prontas";
 import { comunidadeDaSessao, desdeDe, idDoEnvio, rota, type Ctx } from "./rotas";
 
 const EQUIPE_E_JOINER = ["GOM", "JOINER"] as const;
@@ -489,6 +490,7 @@ const JA_DECIDIDO = "este claim já foi decidido.";
 async function confirmar(ctx: Ctx) {
   const { db, user } = ctx;
   const c = await claimDaEquipe(ctx);
+  const montar = await mensagensDaEquipe(db, user);
   const agora = agoraIso();
   await transacao(
     db,
@@ -506,7 +508,7 @@ async function confirmar(ctx: Ctx) {
                   'claim não confirmado', ?, '/claims'
              FROM claims WHERE item_id = ? AND status = 'PENDENTE' AND id <> ?`,
         )
-        .bind(`o ${c.rotulo} foi confirmado para outra pessoa da fila. :(`, c.item_id, c.id),
+        .bind(montar("claim_outra_pessoa", { item: c.rotulo }), c.item_id, c.id),
       db
         .prepare(
           `UPDATE claims SET status = 'REJEITADO', motivo = 'item confirmado para outra pessoa',
@@ -533,7 +535,7 @@ async function confirmar(ctx: Ctx) {
       notificar(db, c.joiner_id, {
         tipo: "CLAIM_DECIDIDO",
         titulo: "claim confirmado",
-        mensagem: `seu claim do ${c.rotulo} foi confirmado por ${user.username}. pague em minhas compras.`,
+        mensagem: montar("claim_confirmado", { item: c.rotulo }),
         link: "/compras",
       }),
       auditar(
@@ -554,6 +556,7 @@ async function rejeitar(ctx: Ctx) {
   const { db, user, request } = ctx;
   const { motivo } = await corpo(request, RejeitarSchema);
   const c = await claimDaEquipe(ctx);
+  const montar = await mensagensDaEquipe(db, user);
   await transacao(
     db,
     {
@@ -583,7 +586,8 @@ async function rejeitar(ctx: Ctx) {
       notificar(db, c.joiner_id, {
         tipo: "CLAIM_DECIDIDO",
         titulo: "claim rejeitado",
-        mensagem: `seu claim do ${c.rotulo} foi rejeitado por ${user.username}${motivo ? `: ${motivo}` : "."}`,
+        mensagem:
+          montar("claim_rejeitado", { item: c.rotulo }) + (motivo ? ` motivo: ${motivo}` : ""),
         link: `/claims?ceg=${c.ceg_id}`,
       }),
       auditar(

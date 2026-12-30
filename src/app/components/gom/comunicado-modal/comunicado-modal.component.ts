@@ -1,4 +1,6 @@
-import { Component, effect, input, output, signal } from "@angular/core";
+import { Component, computed, inject, input, linkedSignal, output } from "@angular/core";
+import { RouterLink } from "@angular/router";
+import { MensagensProntasService } from "@/services/mensagens-prontas.service";
 import { ITEM_META, type ItemKey, type SolicitacaoGOM } from "@/lib/gom-types";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
@@ -9,13 +11,13 @@ function brl(v: number) {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-function buildDefaultMensagem(s: SolicitacaoGOM): string {
+function valoresDoPedido(s: SolicitacaoGOM) {
   const pagamento = s.formaPagamento === "pix" ? "PIX" : `cartão ${s.parcelas}×`;
   const itens = (Object.entries(s.itens) as [ItemKey, number][])
     .filter(([, q]) => q > 0)
     .map(([k, q]) => `${q}× ${ITEM_META[k]?.label ?? k}`)
     .join(", ");
-  return `olá, ${s.joinerNome}!\n\nseu pedido (${itens}) no valor de ${brl(s.valorBrl)} via ${pagamento} foi liberado!\n\nagradecemos a confiança. 𑄝੭\n— KNODORI`;
+  return { nome: s.joinerNome.split(" ")[0], itens, valor: brl(s.valorBrl), pagamento };
 }
 
 export interface ComunicadoConfirm {
@@ -25,7 +27,7 @@ export interface ComunicadoConfirm {
 
 @Component({
   selector: "app-comunicado-modal",
-  imports: [LinkPerfilComponent, DialogComponent, IconeSolidoDirective],
+  imports: [RouterLink, LinkPerfilComponent, DialogComponent, IconeSolidoDirective],
   templateUrl: "./comunicado-modal.component.html",
   styleUrl: "./comunicado-modal.component.scss",
 })
@@ -37,16 +39,16 @@ export class ComunicadoModalComponent {
   protected readonly brl = brl;
   protected readonly val = inputValue;
 
-  protected readonly mensagem = signal("");
-
-  constructor() {
-    effect(() => {
-      const solicitacao = this.solicitacao();
-      if (this.open() && solicitacao) {
-        this.mensagem.set(buildDefaultMensagem(solicitacao));
-      }
-    });
-  }
+  private readonly prontas = inject(MensagensProntasService);
+  private readonly textoPronto = computed(() => {
+    const s = this.solicitacao();
+    return s ? this.prontas.montar("liberar_pagamento", valoresDoPedido(s)) : "";
+  });
+  /** A lista recarrega sozinha: o que já foi digitado só se perde se o texto pronto mudar. */
+  protected readonly mensagem = linkedSignal(() => {
+    this.open();
+    return this.textoPronto();
+  });
 
   protected onOpenChange(open: boolean): void {
     if (!open) this.closed.emit();

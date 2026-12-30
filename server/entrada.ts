@@ -14,6 +14,7 @@ import {
 } from "./comum";
 import { comunidadeDaDona } from "./comunidade";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
+import { mensagensDaEquipe } from "./mensagens-prontas";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 // ── Joiner ──────────────────────────────────────────────────────────────────
@@ -135,6 +136,7 @@ const decidir = (aprovar: boolean) =>
       .bind(params["id"], comunidadeId)
       .first<{ id: string; joiner_id: string; username: string; comunidade: string }>();
     if (!p) throw naoEncontrado();
+    const montar = await mensagensDaEquipe(db, user);
     await transacao(
       db,
       {
@@ -175,7 +177,7 @@ const decidir = (aprovar: boolean) =>
             ? {
                 tipo: "MODERACAO",
                 titulo: `você entrou na ${p.comunidade}`,
-                mensagem: "seu pedido foi aprovado. as CEGs da comunidade já estão na vitrine.",
+                mensagem: montar("entrada_aprovada", {}),
                 link: "/vitrine",
               }
             : {

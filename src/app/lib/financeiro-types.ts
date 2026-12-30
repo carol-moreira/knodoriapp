@@ -130,27 +130,11 @@ export function telefoneWhatsApp(telefone: string): string | null {
   return digitos.startsWith("55") && digitos.length >= 12 ? digitos : `55${digitos}`;
 }
 
-/** Aviso para os grupos do WhatsApp: sem nomes nem valores, que são de cada joiner. */
-export function mensagemGrupo(comunidade: string, link: string): string {
-  return (
-    `*pagamento liberado* · ${comunidade}\n\n` +
-    `oi, pessoal! os pagamentos em aberto já estão no app. entre em financeiro, faça o pix e ` +
-    `anexe o comprovante por lá:\n${link}\n\nqualquer dúvida é só chamar. valeu!`
-  );
-}
-
-/** Texto padrão da cobrança com os débitos selecionados. */
-export function mensagemCobranca(devedor: Devedor, debitos: Debito[], gomUsername: string): string {
-  const primeiroNome = devedor.nome.split(" ")[0];
-  const linhas = debitos
+/** Variáveis da mensagem pronta "cobranca", com os débitos selecionados. */
+export const valoresDaCobranca = (devedor: Devedor, debitos: Debito[]) => ({
+  nome: devedor.nome.split(" ")[0],
+  itens: debitos
     .map((d) => `• ${d.descricao} — ${d.valor === undefined ? VALOR_COMBINADO : brl(d.valor)}`)
-    .join("\n");
-  return (
-    `oi, ${primeiroNome}! tudo bem?\n` +
-    `passando pra lembrar ${debitos.length > 1 ? "dos pagamentos pendentes" : "do pagamento pendente"} na KNODORI:\n\n` +
-    `${linhas}\n\n` +
-    `total: ${textoTotal(debitos)}\n\n` +
-    `qualquer dúvida é só me chamar por aqui ou pelo app. valeu!\n` +
-    `— ${gomUsername}`
-  );
-}
+    .join("\n"),
+  total: textoTotal(debitos),
+});

@@ -2,7 +2,8 @@
   <div>
     <h1 class="text-2xl font-bold tracking-tight">ajustes</h1>
     <p class="mt-0.5 text-sm text-muted-foreground">
-      comunidade, admins e taxas. o seu perfil, a senha e as cores ficam no menu da sua foto.
+      comunidade, admins, mensagens prontas e taxas. o seu perfil, a senha e as cores ficam no menu
+      da sua foto.
     </p>
   </div>
 
@@ -28,6 +29,9 @@
   @switch (atual()) {
     @case ("comunidade") {
       <app-comunidade-ajustes />
+    }
+    @case ("mensagens") {
+      <app-mensagens-ajustes [modelo]="modelo()" />
     }
     @case ("taxas") {
       <app-painel-taxas />

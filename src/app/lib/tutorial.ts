@@ -205,7 +205,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["ajustes"],
           titulo: "ajustes da comunidade",
           texto:
-            "em comunidade está o código de entrada para passar a joiners e a lista da equipe. em taxas você define como as cotações são calculadas.",
+            "em comunidade está o código de entrada para passar a joiners e a lista da equipe. em mensagens você muda os textos prontos enviados a joiners. em taxas você define como as cotações são calculadas.",
         },
         {
           id: "membros",

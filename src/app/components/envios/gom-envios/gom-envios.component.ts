@@ -10,6 +10,7 @@ import {
   type EnvioNacional,
   type StatusEnvio,
 } from "@/lib/envios-types";
+import { MensagensProntasService } from "@/services/mensagens-prontas.service";
 import { EnviosService } from "@/services/envios.service";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
@@ -53,6 +54,7 @@ const SUCESSO = {
 export class GomEnviosComponent {
   protected readonly envios = inject(EnviosService);
   private readonly confirm = inject(ConfirmService);
+  private readonly prontas = inject(MensagensProntasService);
   private readonly comprovantes = inject(ComprovanteService);
   private readonly avisos = inject(AvisosService);
   protected readonly STATUS = STATUS_ENVIO_META;
@@ -141,7 +143,7 @@ export class GomEnviosComponent {
   /** Conversa da própria GOM com quem pediu; o print das opções vai por lá. */
   protected whatsapp(e: EnvioNacional): string | null {
     const tel = telefoneWhatsApp(e.joinerTelefone ?? "");
-    const texto = `oi, ${e.joinerNome.split(" ")[0]}! seu pacote está embalado. seguem as opções de frete:`;
+    const texto = this.prontas.montar("opcoes_frete", { nome: e.joinerNome.split(" ")[0] });
     return tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto)}` : null;
   }
 

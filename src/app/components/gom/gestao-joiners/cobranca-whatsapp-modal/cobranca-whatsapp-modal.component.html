@@ -98,6 +98,12 @@
         ></textarea>
         <p class="text-[11px] text-muted-foreground">
           o aviso também chega no app. mudar a seleção gera o texto de novo.
+          <a
+            routerLink="/ajustes"
+            [queryParams]="{ aba: 'mensagens', modelo: 'cobranca' }"
+            class="font-semibold text-primary hover:underline"
+            >editar texto padrão</a
+          >
         </p>
       </div>
 

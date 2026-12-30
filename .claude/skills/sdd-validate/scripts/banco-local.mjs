@@ -430,6 +430,25 @@ async function mercari() {
       formaPagamento: "pix",
       parcelas: 1,
     });
+  await passo(
+    "mensagem pronta editada vale no aviso e na equipe toda, e volta ao padrão",
+    async () => {
+      const rota = "/api/comunidade/mensagens";
+      const put = (chave, texto, e) => c.gom.api("PUT", `${rota}/${chave}`, { texto }, e);
+      await put("pagamento_pedido", "oi {nmoe}", 400);
+      await put("pagamento_pedido", " ", 400);
+      await put("pagamento_pedido", "x".repeat(1001), 400);
+      await put("nao_existe", "oi", 404);
+      await put("constructor", "oi", 404);
+      await c.j1.get(rota, 403);
+      await put("pagamento_pedido", "pix de {itens} caiu na {comunidade}!");
+      await put("pedido_feito", "compramos {itens}");
+      await c.gom.api("DELETE", `${rota}/pedido_feito`);
+      const lista = await c.gom.get(rota);
+      igual(lista.map((m) => m.chave).join(), "pagamento_pedido", "mensagens personalizadas");
+      exigir(lista[0].por?.username, "mensagem sem assinatura");
+    },
+  );
   await passo("taxas salvas valem no preço do pedido", async () => {
     const { config } = await c.gom.get("/api/comunidade/taxas");
     await c.gom.api("PUT", "/api/comunidade/taxas", { ...config, acrescimoBaseJpy: 777 });
@@ -459,6 +478,9 @@ async function mercari() {
       await c.gom.post(`/api/pedidos/${p}/confirmar-compra`, formulario({ cegId: caixa }, 2));
       caixa = f.caixa = (await c.gom.get("/api/pedidos")).find((x) => x.id === p).cegId;
     }
+    const avisos = JSON.stringify(await c.j1.get("/api/notificacoes"));
+    exigir(/pix de .+ caiu na [^{]+!/.test(avisos), "o aviso não usou o texto da equipe");
+    exigir(/a equipe conferiu|a compra de/.test(avisos), "o aviso padrão não saiu");
     const { proofs } = (await c.j1.get("/api/pedidos")).find((x) => x.id === f.p1);
     igual(proofs.length, 2, "proofs do pedido");
     await c.j1.get(proofs[0]);

@@ -19,6 +19,7 @@ import { cegDaEquipe } from "./cegs";
 import { comArquivos, servirArquivo } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { apagarFotos, lerImagens } from "./imagem";
+import { mensagensDaEquipe } from "./mensagens-prontas";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 const dinheiro = z
@@ -666,6 +667,7 @@ async function pagamentoDoItem(ctx: Ctx) {
   const item = await itemDaEquipe(ctx);
   if (item.pagamento === pagamento) return json({ ok: true });
   const pago = pagamento === "PAGO";
+  const montar = await mensagensDaEquipe(db, user);
   await transacao(
     db,
     pago
@@ -703,7 +705,7 @@ async function pagamentoDoItem(ctx: Ctx) {
             notificar(db, item.joiner_id, {
               tipo: "PAGAMENTO_CONFIRMADO",
               titulo: "pagamento confirmado",
-              mensagem: `o pagamento do ${item.codigo} (${item.nome}) foi conferido por ${user.username}.`,
+              mensagem: montar("pagamento_item", { item: `${item.codigo} (${item.nome})` }),
               link: "/compras",
             }),
           ]

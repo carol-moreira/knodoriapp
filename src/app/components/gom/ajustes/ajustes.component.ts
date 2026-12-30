@@ -4,27 +4,37 @@ import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { PainelTaxasComponent } from "../painel-taxas/painel-taxas.component";
 import { ComunidadeAjustesComponent } from "./comunidade-ajustes/comunidade-ajustes.component";
+import { MensagensAjustesComponent } from "./mensagens-ajustes/mensagens-ajustes.component";
 
-type Aba = "comunidade" | "taxas";
+type Aba = "comunidade" | "mensagens" | "taxas";
 
 const ABAS: { value: Aba; label: string; icon: IconeNome }[] = [
   { value: "comunidade", label: "comunidade & admins", icon: "peoples" },
+  { value: "mensagens", label: "mensagens", icon: "message" },
   { value: "taxas", label: "taxas", icon: "percentage" },
 ];
 
 /**
- * Rota "/ajustes" — comunidade (admins) e taxas.
+ * Rota "/ajustes" — comunidade (admins), mensagens prontas e taxas.
  * Perfil fica em /perfil/:username; senha, em /preferencias; cores, no menu da foto.
  */
 @Component({
   selector: "app-ajustes",
-  imports: [IconeSolidoDirective, PainelTaxasComponent, ComunidadeAjustesComponent],
+  imports: [
+    IconeSolidoDirective,
+    PainelTaxasComponent,
+    ComunidadeAjustesComponent,
+    MensagensAjustesComponent,
+  ],
   templateUrl: "./ajustes.component.html",
   styleUrl: "./ajustes.component.scss",
 })
 export class AjustesComponent {
   /** Query param `?aba=` — abre direto numa aba (ex.: ?aba=taxas). */
   readonly aba = input<string | undefined>();
+
+  /** Query param `?modelo=` — mensagem que já abre para editar. */
+  readonly modelo = input<string | undefined>();
 
   private readonly router = inject(Router);
 

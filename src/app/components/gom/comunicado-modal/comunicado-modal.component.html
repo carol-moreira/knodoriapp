@@ -46,7 +46,7 @@
     <div class="space-y-1.5">
       <label class="text-xs font-semibold">comunicado para joiner</label>
       <textarea
-        maxlength="1000"
+        maxlength="2000"
         [value]="mensagem()"
         (input)="mensagem.set(val($event))"
         rows="7"
@@ -55,6 +55,12 @@
       <p class="text-[11px] text-muted-foreground">
         este texto chega para joiner nas notificações quando você confirmar o pagamento. a seguir,
         confira ou anexe o comprovante.
+        <a
+          routerLink="/ajustes"
+          [queryParams]="{ aba: 'mensagens', modelo: 'liberar_pagamento' }"
+          class="font-semibold text-primary hover:underline"
+          >editar texto padrão</a
+        >
       </p>
     </div>
 

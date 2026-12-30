@@ -23,6 +23,7 @@ import { auditar, autoria, avatarSql, centavos, notificar, novoId, transacao } f
 import { comprovantesPorRef } from "./comprovantes";
 import { exigirJoiner, itensJson, resumoDosItens } from "./comunidade";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
+import { mensagensDaEquipe } from "./mensagens-prontas";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 import { enviarPagamentoLiberado, whatsappLigado } from "./whatsapp";
 
@@ -159,6 +160,7 @@ async function cobrar({ db, user, request }: Ctx) {
     .prepare(`SELECT username FROM users WHERE id = ?`)
     .bind(d.joinerId)
     .first<{ username: string }>();
+  const montar = await mensagensDaEquipe(db, user);
   const id = novoId("cob");
   const agora = agoraIso();
   await transacao(
@@ -181,7 +183,7 @@ async function cobrar({ db, user, request }: Ctx) {
       notificar(db, d.joinerId, {
         tipo: "COBRANCA",
         titulo: "pagamento pendente",
-        mensagem: `${user.username} enviou uma cobrança (${quanto}): ${lista}.`,
+        mensagem: montar("aviso_cobranca", { total: quanto, itens: lista }),
         link: "/financeiro",
       }),
     ],
@@ -230,6 +232,7 @@ async function disparar({ db, env, user, request }: Ctx) {
       .first<{ nome: string }>(),
   ]);
   if (joiners.results.length !== ids.length) throw naoEncontrado();
+  const montar = await mensagensDaEquipe(db, user);
 
   const avisar = async (j: (typeof joiners.results)[number]): Promise<ResultadoDisparo> => {
     const dela = debitos.results.filter((d) => d.joiner_id === j.id);
@@ -269,7 +272,7 @@ async function disparar({ db, env, user, request }: Ctx) {
           notificar(db, j.id, {
             tipo: "COBRANCA",
             titulo: "pagamento liberado",
-            mensagem: `${comunidade!.nome}: ${quanto} em aberto. confira os itens e anexe o comprovante.`,
+            mensagem: montar("aviso_liberado", { total: quanto }),
             link: "/financeiro",
           }),
         ],
