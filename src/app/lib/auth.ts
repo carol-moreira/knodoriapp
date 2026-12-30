@@ -89,7 +89,14 @@ export const ROTA_INICIO = "/inicio";
 export const telefoneValido = (s: string) =>
   /^(55)?[1-9]{2}(9\d{8}|[2-8]\d{7})$/.test(s.replace(/\D/g, ""));
 
-export const IDADE_MINIMA = 18;
+/** Abaixo disso a lei pede o consentimento dos pais, que o app não tem como recolher. */
+export const IDADE_MINIMA = 12;
+
+/** Até esta idade, a equipe da comunidade é avisada. */
+export const IDADE_AVISO = 16;
+
+export const avisarIdade = (idade: number | null | undefined): idade is number =>
+  typeof idade === "number" && idade <= IDADE_AVISO;
 
 /** Hoje no Brasil, AAAA-MM-DD. */
 export const dataDeHoje = (): string =>
@@ -107,11 +114,16 @@ export function idadeDe(nascimento: string | null | undefined): number | null {
   return idade >= 0 && idade <= 120 ? idade : null;
 }
 
+/** Tem 18 anos ou mais. */
+export const ehMaior = (nascimento: string | null | undefined) => (idadeDe(nascimento) ?? 0) >= 18;
+
 /** O que está errado na data informada; null se está certa. */
 export function erroNascimento(nascimento: string): string | null {
   const idade = idadeDe(nascimento);
   if (idade === null) return "informe a sua data de nascimento.";
-  return idade < IDADE_MINIMA ? `a KNODORI é só para maiores de ${IDADE_MINIMA} anos.` : null;
+  return idade < IDADE_MINIMA
+    ? `para criar a conta é preciso ter ${IDADE_MINIMA} anos ou mais.`
+    : null;
 }
 
 /** "@ana.k", "ana.k" ou um e-mail. O @ de usuário só pode estar no começo. */

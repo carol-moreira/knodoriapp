@@ -21,7 +21,7 @@
  */
 
 import { z } from "zod";
-import { pareceEmail, telefoneValido } from "../../src/app/lib/auth";
+import { ehMaior, pareceEmail, telefoneValido } from "../../src/app/lib/auth";
 import { telefoneWhatsApp } from "../../src/app/lib/financeiro-types";
 import { linkHttp } from "../../src/app/lib/perfil";
 import { agoraIso, erro, ipDe, json, lerCorpo, naoEncontrado, type WorkerEnv } from "../http";
@@ -298,7 +298,7 @@ async function onboarding(request: Request, env: WorkerEnv, sessao: SessaoAtual)
               telefone = ?6, nascimento = ?7, onboarding_ok = 1, atualizado_em = ?5
         WHERE id = ?2 AND onboarding_ok = 0 AND ${NAO_RESERVADO}`,
       ).bind(username, sessao.user.id, nome, avatarUrl ?? null, agoraIso(), telefone, nascimento),
-      gravarAceite(env.DB, sessao.user.id, "TERMOS", true, {
+      gravarAceite(env.DB, sessao.user.id, "TERMOS", ehMaior(nascimento), {
         sql: `EXISTS (SELECT 1 FROM users WHERE id = ? AND onboarding_ok = 1)`,
         binds: [sessao.user.id],
       }),

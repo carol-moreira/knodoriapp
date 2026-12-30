@@ -26,6 +26,7 @@
             <p class="truncate text-xs text-muted-foreground">
               {{ c.gom.email }} ·
               {{ c.gom.emailVerificado ? "e-mail confirmado" : "e-mail não confirmado" }}
+              · {{ c.gom.idade ? c.gom.idade + " anos" : "idade não informada" }}
             </p>
           </div>
         </div>

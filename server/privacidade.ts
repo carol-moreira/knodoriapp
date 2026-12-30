@@ -6,12 +6,12 @@
  */
 
 import { z } from "zod";
-import { erroNascimento } from "../src/app/lib/auth";
+import { avisarIdade, ehMaior, erroNascimento, idadeDe } from "../src/app/lib/auth";
 import { VERSOES, type DocumentoAceite, type SituacaoExclusao } from "../src/app/lib/legal";
 import { conferirSenha } from "./auth/cripto";
 import { LIMITES, tentar, zerar } from "./auth/limite";
 import { cookieApagado, type SessaoAtual } from "./auth/sessao";
-import { auditar, transacao } from "./comum";
+import { auditar, notificarEquipe, transacao } from "./comum";
 import { chavesDe } from "./feedbacks";
 import { ErroHttp, agoraIso, corpo, json, type WorkerEnv } from "./http";
 
@@ -53,7 +53,7 @@ const AceiteSchema = z.object({
 });
 
 /** POST /api/auth/aceite: contas antigas ou versão nova dos documentos. */
-export async function aceitar(request: Request, env: WorkerEnv, { user }: SessaoAtual) {
+export async function aceitar(request: Request, env: WorkerEnv, { user, row }: SessaoAtual) {
   const { versoes, nascimento: data } = await corpo(request, AceiteSchema);
   const docs = user.aceitesPendentes;
   if (docs.some((d) => !versoes[d]))
@@ -62,8 +62,28 @@ export async function aceitar(request: Request, env: WorkerEnv, { user }: Sessao
   if (docs.includes("TERMOS") && !user.temNascimento && !data) {
     throw new ErroHttp(400, "informe a sua data de nascimento.");
   }
+  const maior = ehMaior(row.nascimento ?? data);
+  const idade = row.nascimento ? null : idadeDe(data);
+  // Quem já estava em uma comunidade antes de o app pedir a data: a equipe fica sabendo agora
+  const comunidades = avisarIdade(idade)
+    ? (
+        await env.DB.prepare(
+          `SELECT comunidade_id AS id FROM comunidade_joiners WHERE joiner_id = ?`,
+        )
+          .bind(user.id)
+          .all<{ id: string }>()
+      ).results
+    : [];
   await env.DB.batch([
-    ...docs.map((d) => gravarAceite(env.DB, user.id, d, d === "TERMOS")),
+    ...comunidades.map((c) =>
+      notificarEquipe(env.DB, c.id, {
+        tipo: "MODERACAO",
+        titulo: "joiner com 16 anos ou menos",
+        mensagem: `${row.username} informou ter ${idade} anos.`,
+        link: "/membros",
+      }),
+    ),
+    ...docs.map((d) => gravarAceite(env.DB, user.id, d, d === "TERMOS" && maior)),
     // Informada uma vez: um aceite seguinte não troca a data
     ...(data
       ? [

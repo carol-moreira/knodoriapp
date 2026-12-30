@@ -41,6 +41,7 @@ export interface PedidoEntrada {
   id: string;
   /** ADMIN: usou o código da equipe. Só a dona vê e responde. */
   papel: "JOINER" | "ADMIN";
+  idade?: number;
   nome: string;
   username: string;
   avatarUrl?: string;
@@ -78,6 +79,7 @@ export interface CadastroComunidade {
     email: string;
     /** Comprovado pelo Google ou pelo link de senha. */
     emailVerificado: boolean;
+    idade?: number;
     avatarUrl?: string;
   };
 }

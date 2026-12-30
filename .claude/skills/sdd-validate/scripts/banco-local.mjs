@@ -130,7 +130,7 @@ async function novaConta(apelido, extra = {}) {
     "2000-02-31",
     "28/02/1999",
     "1850-01-01",
-    anos(17),
+    anos(11),
     anos(-1),
   ]) {
     await c.api("PATCH", "/api/auth/onboarding", { ...comTelefone, nascimento }, 400);
@@ -1090,6 +1090,27 @@ async function contaPropria() {
   });
 }
 
+async function idades() {
+  await passo("GOM é avisada de quem tem 16 anos ou menos", async () => {
+    const anos = (n) => `${new Date().getFullYear() - n}-01-01`;
+    const { codigoEntrada: codigo } = (await c.gom.get("/api/comunidade")).comunidade;
+    for (const [apelido, n, avisa] of [
+      ["id16", 16, true],
+      ["id17", 17, false],
+    ]) {
+      const x = await novaConta(apelido, { nascimento: anos(n) });
+      await x.post("/api/entrada", { codigo });
+      const aviso = (await c.gom.get("/api/notificacoes")).find((a) =>
+        a.message.includes(x.username),
+      );
+      igual(aviso.message.includes(`${n} anos`), avisa, `aviso com ${n} anos`);
+      const p = (await c.gom.get("/api/comunidade/pedidos")).find((q) => q.username === x.username);
+      igual(p.idade, n, "idade no pedido");
+      await c.gom.post(`/api/comunidade/pedidos/${p.id}/recusar`);
+    }
+  });
+}
+
 /** Só roda depois dos outros fluxos: mexe em papéis e equipes. */
 async function variasContas() {
   await passo("login pelo @ atual, com um limite só por conta", async () => {
@@ -1496,6 +1517,7 @@ try {
     else registrar("envios", "não rodou: depende de claims e mercari");
     await fluxo("equipe e moderação", equipeEModeracao);
     await fluxo("conta própria", contaPropria);
+    await fluxo("idades", idades);
     if (a && b) await fluxo("várias contas e comunidades", variasContas);
     if (a && b) await fluxo("acesso", acesso);
     else registrar("acesso entre comunidades", "não rodou: depende de claims e mercari");
