@@ -8,7 +8,7 @@ import type {
 import { ApiService } from "./api.service";
 
 /**
- * Banco de itens da comunidade da GOM logada: cadastro unitário, edição e exclusão.
+ * Banco de itens da comunidade da GOM logada: cadastro, edição e exclusão.
  * Atrelar a uma CEG é com o ClaimsService (`atrelarDoBanco`), que é quem cria os CegItems; o
  * vínculo é lido de lá (`itemDoBanco`). Este service não injeta o ClaimsService.
  */
@@ -24,9 +24,9 @@ export class BancoItensService {
     return this.itens().find((i) => i.id === id);
   }
 
-  /** Cadastra o item; o servidor gera o código ("ITM-0006"). */
-  adicionar(dados: NovoItemBanco): Promise<Pick<ItemBanco, "id" | "codigo" | "nome">> {
-    return this.api.post("/api/banco-itens", dados);
+  /** Cadastra um ou mais, todos ou nenhum, e devolve na mesma ordem, com o código ("ITM-0006"). */
+  adicionar(itens: NovoItemBanco[]): Promise<Pick<ItemBanco, "id" | "codigo" | "nome">[]> {
+    return this.api.post("/api/banco-itens/em-lote", itens);
   }
 
   /** Edita os dados do banco. Não mexe nos CegItems já criados (cada CEG tem o seu valor). */

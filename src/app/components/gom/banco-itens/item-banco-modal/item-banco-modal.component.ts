@@ -31,8 +31,7 @@ import { inputValue } from "@/shared/dom";
 import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
 
 /**
- * Cadastro (um item por vez) e edição de um item do banco. No cadastro dá para seguir
- * cadastrando o próximo sem fechar o modal.
+ * Edição de um item do banco. O cadastro é no NovosItensModalComponent.
  */
 @Component({
   selector: "app-item-banco-modal",
@@ -48,8 +47,7 @@ import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
 })
 export class ItemBancoModalComponent {
   readonly open = input.required<boolean>();
-  /** null = novo item. */
-  readonly itemId = input<string | null>(null);
+  readonly itemId = input.required<string>();
   readonly closed = output<void>();
 
   private readonly banco = inject(BancoItensService);
@@ -77,17 +75,12 @@ export class ItemBancoModalComponent {
     this.pago() ? STATUS_AVULSO.filter((s) => !AVULSO_EM_VENDA.includes(s)) : STATUS_AVULSO,
   );
   protected readonly STATUS_META = CEG_STATUS_META;
-  protected readonly continuar = signal(false);
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
-  /** Código do último item cadastrado com "cadastrar outro" ligado. */
-  protected readonly cadastrado = signal("");
 
   /** Foto escolhida agora, ainda não enviada. */
   private readonly foto = signal<File | null>(null);
   private readonly fotoRemovida = signal(false);
-  /** Item já cadastrado cuja foto falhou: salvar de novo não repete o cadastro. */
-  private readonly criado = signal<{ id: string; codigo: string; nome: string } | null>(null);
   private readonly previa = computed(() => {
     const foto = this.foto();
     return foto ? URL.createObjectURL(foto) : null;
@@ -101,15 +94,11 @@ export class ItemBancoModalComponent {
     return !v || !!v.ceg?.avulsos;
   });
 
-  protected readonly item = computed(() => {
-    const id = this.itemId();
-    return id ? this.banco.porId(id) : undefined;
-  });
+  protected readonly item = computed(() => this.banco.porId(this.itemId()));
 
   /** Onde o item está agora (CEG + item da CEG), se atrelado. */
   protected readonly vinculo = computed(() => {
-    const id = this.itemId();
-    const cegItem = id ? this.claims.itemDoBanco(id) : undefined;
+    const cegItem = this.claims.itemDoBanco(this.itemId());
     return cegItem ? { cegItem, ceg: this.cegs.porId(cegItem.cegId) } : undefined;
   });
 
@@ -125,7 +114,7 @@ export class ItemBancoModalComponent {
     effect(() => {
       if (!this.open()) return;
       const id = this.itemId();
-      const item = untracked(() => (id ? this.banco.porId(id) : undefined));
+      const item = untracked(() => this.banco.porId(id));
       this.nome.set(item?.nome ?? "");
       this.valor.set(item?.valor ?? 0);
       this.categoria.set(item?.categoria ?? "");
@@ -134,7 +123,6 @@ export class ItemBancoModalComponent {
       this.naVitrine.set(item?.naVitrine ?? true);
       this.etapa.set(item?.etapa ?? "DISPONIVEL");
       this.erro.set("");
-      this.cadastrado.set("");
       this.limparFoto();
     });
   }
@@ -146,7 +134,6 @@ export class ItemBancoModalComponent {
   private limparFoto(): void {
     this.foto.set(null);
     this.fotoRemovida.set(false);
-    this.criado.set(null);
   }
 
   protected async escolherFoto(e: Event): Promise<void> {
@@ -188,31 +175,14 @@ export class ItemBancoModalComponent {
     };
     const id = this.itemId();
     this.salvando.set(true);
-    let novo = this.criado();
     try {
-      const existente = id ?? novo?.id;
-      if (existente) await this.banco.atualizar(existente, dados);
-      else this.criado.set((novo = await this.banco.adicionar(dados)));
-      await this.salvarFoto(existente ?? novo!.id);
+      await this.banco.atualizar(id, dados);
+      await this.salvarFoto(id);
+      this.closed.emit();
     } catch (e) {
-      const motivo = (e as Error).message;
-      this.erro.set(
-        !id && this.criado() ? `o item foi cadastrado, mas a foto não: ${motivo}` : motivo,
-      );
-      return;
+      this.erro.set((e as Error).message);
     } finally {
       this.salvando.set(false);
     }
-    this.erro.set("");
-    if (!novo || !this.continuar()) {
-      this.closed.emit();
-      return;
-    }
-    // Próximo item: mantém a categoria e as tags (costuma ser um lote do mesmo tipo)
-    this.cadastrado.set(`${novo.codigo} · ${novo.nome}`);
-    this.nome.set("");
-    this.valor.set(0);
-    this.notas.set("");
-    this.limparFoto();
   }
 }

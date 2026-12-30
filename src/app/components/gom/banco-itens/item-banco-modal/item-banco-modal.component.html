@@ -8,7 +8,7 @@
   >
     <div class="flex items-center gap-2">
       <h2 class="text-sm font-bold">
-        {{ item() ? item()!.codigo : "novo item no banco" }}
+        {{ item()?.codigo }}
       </h2>
       @if (item()) {
         @if (vinculo(); as v) {
@@ -35,22 +35,6 @@
   </div>
 
   <form class="space-y-5 px-6 py-5" (submit)="$event.preventDefault(); salvar()">
-    @if (!item()) {
-      <p class="text-[11px] text-muted-foreground">
-        o código (ITM-…) é gerado ao salvar. o item pode ser vendido direto na vitrine ou entrar em
-        uma CEG, onde ganha o código do claim.
-      </p>
-    }
-
-    @if (cadastrado()) {
-      <p
-        class="flex items-center gap-1.5 rounded-xl bg-lime-50 px-3 py-2 text-[11px] font-medium text-lime-800 ring-1 ring-lime-200"
-      >
-        <svg appIconeSolido="correct" class="h-3.5 w-3.5 shrink-0"></svg>
-        {{ cadastrado() }} cadastrado. pode seguir com o próximo.
-      </p>
-    }
-
     <label class="block space-y-1.5">
       <span class="text-xs font-semibold">nome / descrição</span>
       <input
@@ -224,32 +208,20 @@
       <p class="text-[11px] font-medium text-destructive">{{ erro() }}</p>
     }
 
-    @if (!item()) {
-      <label class="flex items-center gap-2 text-xs">
-        <input
-          type="checkbox"
-          [checked]="continuar()"
-          (change)="continuar.set(!continuar())"
-          class="h-4 w-4 accent-primary"
-        />
-        cadastrar outro em seguida
-      </label>
-    }
-
     <div class="flex gap-2 pt-1">
       <button
         type="button"
         (click)="onOpenChange(false)"
         class="flex-1 rounded-2xl border border-border py-2.5 text-sm font-medium text-muted-foreground transition hover:text-foreground"
       >
-        {{ cadastrado() ? "fechar" : "cancelar" }}
+        cancelar
       </button>
       <button
         type="submit"
         [disabled]="salvando()"
         class="flex-1 rounded-2xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
       >
-        {{ item() ? "salvar" : "adicionar" }}
+        salvar
       </button>
     </div>
   </form>
