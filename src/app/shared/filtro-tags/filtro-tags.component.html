@@ -1,0 +1,26 @@
+@if (tags().length) {
+  <div
+    role="group"
+    aria-label="filtrar por tag"
+    class="flex gap-1.5 overflow-x-auto p-0.5 no-scrollbar"
+  >
+    @for (t of tags(); track t) {
+      <button
+        type="button"
+        (click)="alternar(t)"
+        [attr.aria-pressed]="ativa(t)"
+        [class]="
+          'flex h-8 shrink-0 items-center gap-1 rounded-pill border px-3 text-[11px] font-medium transition ' +
+          (ativa(t)
+            ? 'border-primary bg-primary/10 text-primary'
+            : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground')
+        "
+      >
+        {{ t }}
+        @if (ativa(t)) {
+          <svg appIconeSolido="error" class="h-3 w-3"></svg>
+        }
+      </button>
+    }
+  </div>
+}

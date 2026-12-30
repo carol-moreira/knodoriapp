@@ -26,6 +26,8 @@ export interface CegGOM {
   qtdItens: number;
   /** Definida pela origem (lib/origem.ts). Os valores dos itens são sempre em BRL. */
   moeda: Moeda;
+  /** Valem para a CEG inteira; cada item também pode ter as suas. */
+  tags: string[];
   /** Caixa mercari: CEG que agrupa os pedidos Mercari confirmados. */
   tipo?: "CAIXA_MERCARI";
   /** CEG interna dos itens avulsos da comunidade: só aparece nas salas de claims. */

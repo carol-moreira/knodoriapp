@@ -1,3 +1,4 @@
+import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
 import { erroDe } from "@/services/api.service";
 import { CegsService } from "@/services/cegs.service";
@@ -12,7 +13,7 @@ import { OrigemCamposComponent } from "../origem-campos/origem-campos.component"
 /** GOM edita os dados gerais da CEG (nome, origem, prazo e status). */
 @Component({
   selector: "app-editar-ceg-modal",
-  imports: [DialogComponent, IconeSolidoDirective, OrigemCamposComponent],
+  imports: [CampoTagsComponent, DialogComponent, IconeSolidoDirective, OrigemCamposComponent],
   templateUrl: "./editar-ceg-modal.component.html",
   styleUrl: "./editar-ceg-modal.component.scss",
 })
@@ -31,6 +32,7 @@ export class EditarCegModalComponent {
   protected readonly pais = signal<Pais | "">("");
   protected readonly prazo = signal("");
   protected readonly status = signal<CegStatus>("ABERTA");
+  protected readonly tags = signal<string[]>([]);
   protected readonly statusList = computed(() => STATUS_DA_ORIGEM[this.origem()]);
 
   protected readonly erro = signal("");
@@ -58,6 +60,7 @@ export class EditarCegModalComponent {
         this.pais.set(ceg.pais ?? "");
         this.prazo.set(ceg.prazo);
         this.status.set(ceg.status);
+        this.tags.set(ceg.tags);
         this.erro.set("");
       }
     });
@@ -78,6 +81,7 @@ export class EditarCegModalComponent {
         ? {}
         : {
             status: this.status(),
+            tags: this.tags(),
             origem: this.origem(),
             pais: (this.origem() === "INTER" && this.pais()) || undefined,
           }),

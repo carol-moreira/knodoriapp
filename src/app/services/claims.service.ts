@@ -41,6 +41,8 @@ export interface NovoItem {
   valor: number;
   /** null tira a categoria; ausente, ela fica como está. */
   categoria?: ItemKey | null;
+  /** Ausentes, ficam como estão. */
+  tags?: string[];
   avaria?: boolean;
   avariaNota?: string;
   abandonado?: boolean;

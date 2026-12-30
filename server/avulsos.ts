@@ -87,7 +87,7 @@ export const A_VENDA = `FROM itens_banco b
 async function listar({ db, user }: Ctx) {
   const { results } = await db
     .prepare(
-      `SELECT b.id, b.comunidade_id, b.codigo, b.nome, b.valor_cents, b.categoria, b.foto_key, b.etapa,
+      `SELECT b.id, b.comunidade_id, b.codigo, b.nome, b.valor_cents, b.categoria, b.foto_key, b.etapa, b.tags,
               (SELECT COUNT(*) FROM claims k WHERE k.item_id = i.id AND k.status = 'PENDENTE') AS fila,
               (SELECT 1 + (SELECT COUNT(*) FROM claims x WHERE x.item_id = i.id
                               AND x.status = 'PENDENTE' AND x.seq < k.seq)
@@ -107,6 +107,7 @@ async function listar({ db, user }: Ctx) {
       categoria: ItemAvulso["categoria"] | null;
       foto_key: string | null;
       etapa: CegStatus;
+      tags: string;
       fila: number;
       posicao: number | null;
     }>();
@@ -120,6 +121,7 @@ async function listar({ db, user }: Ctx) {
       categoria: r.categoria ?? undefined,
       foto: urlDaFoto(r.id, r.foto_key),
       etapa: r.etapa,
+      tags: JSON.parse(r.tags) as string[],
       naFila: r.fila,
       minhaPosicao: r.posicao ?? undefined,
     })),

@@ -28,6 +28,22 @@
     }
   </div>
 
+  <div class="relative">
+    <svg
+      appIconeSolido="search"
+      class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+    ></svg>
+    <input
+      type="search"
+      [value]="busca()"
+      (input)="busca.set(val($event))"
+      placeholder="nome, item ou tag"
+      aria-label="buscar nas CEGs"
+      [class]="INPUT_CLS + ' pl-9'"
+    />
+  </div>
+  <app-filtro-tags [opcoes]="tags()" [(escolhidas)]="tagsEscolhidas" />
+
   <!-- Lista -->
   <app-estado-lista [de]="cegsService.recurso">
     @if (filtradas().length === 0) {
@@ -36,7 +52,7 @@
         <div>
           <p class="text-sm font-semibold">nenhuma CEG encontrada</p>
           <p class="mt-0.5 text-xs text-muted-foreground">
-            tente outro filtro ou crie uma nova CEG.
+            tente outro filtro, outra busca ou crie uma nova CEG.
           </p>
         </div>
       </div>
@@ -89,6 +105,8 @@
                     {{ fmtDate(ceg.prazo) }}
                   </span>
                 </div>
+
+                <app-lista-tags [tags]="ceg.tags" />
 
                 @let pendentes = claims.pendentesDa(ceg.id).length;
                 @let conferir = porConferir(ceg);

@@ -39,6 +39,11 @@
         </select>
       </div>
 
+      <div class="space-y-1.5">
+        <span class="text-[11px] font-medium text-muted-foreground">tags para todos os itens</span>
+        <app-campo-tags [(tags)]="tagsDeTodos" rotulo="tags para todos os itens" />
+      </div>
+
       <ul class="space-y-2">
         @for (l of lista; track l.key; let n = $index) {
           <li
@@ -93,6 +98,12 @@
                 }
               </select>
             </div>
+            <app-campo-tags
+              [tags]="l.tags"
+              (tagsChange)="mudar(l.key, { tags: $event })"
+              [rotulo]="'tags do item ' + (n + 1)"
+              placeholder="tags do item"
+            />
             @if (erros()[n]; as e) {
               <p class="px-1 text-[11px] font-medium text-destructive">
                 linha {{ n + 1 }}: {{ e }}
@@ -114,7 +125,7 @@
       </label>
       <p class="text-[11px] text-muted-foreground">
         a categoria pode ir no fim da linha, se quiser. também dá para copiar as colunas direto de
-        uma planilha.
+        uma planilha: depois da categoria, uma coluna com as tags separadas por vírgula.
       </p>
     }
   </div>

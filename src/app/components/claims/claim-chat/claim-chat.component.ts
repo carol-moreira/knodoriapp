@@ -1,3 +1,5 @@
+import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
+import { tagsEmUso, temTags } from "@/lib/tags";
 import {
   Component,
   ElementRef,
@@ -30,7 +32,7 @@ interface LinhaChat {
  */
 @Component({
   selector: "app-claim-chat",
-  imports: [IconeSolidoDirective, LinkPerfilComponent, EstadoEnvioComponent],
+  imports: [FiltroTagsComponent, IconeSolidoDirective, LinkPerfilComponent, EstadoEnvioComponent],
   templateUrl: "./claim-chat.component.html",
   styleUrl: "./claim-chat.component.scss",
 })
@@ -57,6 +59,15 @@ export class ClaimChatComponent {
   /** Itens que a joiner ainda pode pedir. */
   protected readonly atalhos = computed(() =>
     this.modoJoiner() ? this.claimsService.itensParaPedir(this.cegId()) : [],
+  );
+  protected readonly tagsEscolhidas = linkedSignal<string, string[]>({
+    source: this.cegId,
+    computation: () => [],
+  });
+  /** Só as dos itens: as da CEG valem para todos e não separam nada. */
+  protected readonly tags = computed(() => tagsEmUso(this.visiveis().map((i) => i.tags)));
+  protected readonly visiveis = computed(() =>
+    this.atalhos().filter((i) => temTags(i.tags ?? [], this.tagsEscolhidas())),
   );
   /** Itens já separados, esperando o envio. */
   protected readonly rascunho = computed(() =>

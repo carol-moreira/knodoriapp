@@ -116,17 +116,19 @@
           [attr.aria-expanded]="listaAberta()"
           class="flex h-8 shrink-0 items-center gap-1 rounded-pill px-2 text-[11px] font-semibold text-primary transition hover:bg-primary/10"
         >
-          {{ listaAberta() ? "recolher" : "ver lista (" + atalhos().length + ")" }}
+          {{ listaAberta() ? "recolher" : "ver lista (" + visiveis().length + ")" }}
           <svg [appIconeSolido]="listaAberta() ? 'down-one' : 'up-one'" class="h-3 w-3"></svg>
         </button>
       </div>
+
+      <app-filtro-tags class="shrink-0" [opcoes]="tags()" [(escolhidas)]="tagsEscolhidas" />
 
       @if (listaAberta()) {
         <ul
           class="max-h-[35dvh] min-h-20 space-y-1 overflow-y-auto overscroll-contain"
           aria-label="itens da rodada"
         >
-          @for (item of atalhos(); track item.id) {
+          @for (item of visiveis(); track item.id) {
             <li>
               <button
                 type="button"
@@ -168,7 +170,7 @@
           class="flex shrink-0 gap-1.5 overflow-x-auto no-scrollbar"
           aria-label="itens da rodada"
         >
-          @for (item of atalhos(); track item.id) {
+          @for (item of visiveis(); track item.id) {
             <button
               type="button"
               (click)="alternar(item)"

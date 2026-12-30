@@ -39,6 +39,22 @@
       </p>
     </div>
   } @else {
+    <div class="relative">
+      <svg
+        appIconeSolido="search"
+        class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+      ></svg>
+      <input
+        type="search"
+        [value]="busca()"
+        (input)="busca.set(val($event))"
+        placeholder="grupo, item, CEG ou tag"
+        aria-label="buscar na vitrine"
+        [class]="INPUT_CLS + ' pl-9'"
+      />
+    </div>
+    <app-filtro-tags [opcoes]="tags()" [(escolhidas)]="tagsEscolhidas" />
+
     @for (v of vitrine(); track v.ceg.id) {
       <article class="cozy-card overflow-hidden">
         <!-- Cabeçalho da CEG -->
@@ -66,6 +82,7 @@
               até {{ fmtDate(v.ceg.prazo) }}
             </span>
           </div>
+          <app-lista-tags [tags]="v.ceg.tags" />
           @if (v.ceg.imagens; as imagens) {
             <app-galeria-imagens [imagens]="imagens" [nome]="v.ceg.nome" />
           }
@@ -104,6 +121,7 @@
                     <span class="font-bold">#{{ item.codigo }}</span>
                     {{ item.nome }}
                   </p>
+                  <app-lista-tags [tags]="item.tags" />
                   <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
                     <span class="font-semibold tabular-nums">{{ brl(item.valor) }}</span>
                     @if (claims.meuClaimNoItem(item.id); as meu) {
@@ -199,6 +217,7 @@
                   <span class="font-bold">#{{ item.codigo }}</span>
                   {{ item.nome }}
                 </p>
+                <app-lista-tags [tags]="item.tags" />
                 <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
                   <span class="font-semibold tabular-nums">{{ brl(item.valor) }}</span>
                   <span
@@ -257,7 +276,7 @@
         <svg appIconeSolido="shop" class="h-8 w-8 text-muted-foreground/40"></svg>
         <p class="text-sm font-semibold">nada por aqui ainda</p>
         <p class="text-xs text-muted-foreground">
-          tente outro filtro — ou aguarde a próxima abertura.
+          tente outro filtro ou outra busca, ou aguarde a próxima abertura.
         </p>
       </div>
     }

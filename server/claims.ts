@@ -43,7 +43,9 @@ async function rodadas({ db, user }: Ctx) {
                 (SELECT b.foto_key FROM itens_banco b JOIN cegs c ON c.id = i.ceg_id
                   WHERE b.id = i.banco_id AND c.avulsos = 1) AS foto_key,
                 (SELECT b.etapa FROM itens_banco b JOIN cegs c ON c.id = i.ceg_id
-                  WHERE b.id = i.banco_id AND c.avulsos = 1) AS etapa FROM ceg_items i
+                  WHERE b.id = i.banco_id AND c.avulsos = 1) AS etapa,
+                (SELECT b.tags FROM itens_banco b WHERE b.id = i.banco_id) AS tags
+           FROM ceg_items i
            LEFT JOIN claims cl ON cl.id = i.claim_id LEFT JOIN users u ON u.id = i.atualizado_por_id
           WHERE i.ceg_id IN (${v.sql})`,
       )
@@ -87,6 +89,7 @@ async function rodadas({ db, user }: Ctx) {
         status: r["status"] as CegItem["status"],
         claimId: txt(r["claim_id"]),
         etapa: txt(r["etapa"]) as CegItem["etapa"],
+        tags: JSON.parse(txt(r["tags"]) ?? "[]") as string[],
         ...(minha
           ? {}
           : {

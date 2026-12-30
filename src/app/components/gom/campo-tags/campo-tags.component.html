@@ -1,0 +1,51 @@
+<div
+  class="flex min-h-10 flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/40 px-2 py-1.5 transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+>
+  @for (t of tags(); track t) {
+    <span
+      class="flex items-center rounded-pill bg-primary/10 pl-2.5 text-[11px] font-medium wrap-anywhere text-primary"
+    >
+      {{ t }}
+      <button
+        type="button"
+        (click)="tirar(t)"
+        [attr.aria-label]="'tirar a tag ' + t"
+        class="grid h-7 w-7 shrink-0 place-items-center"
+      >
+        <svg appIconeSolido="error" class="h-3 w-3"></svg>
+      </button>
+    </span>
+  }
+  @if (!cheio()) {
+    <input
+      #campo
+      type="text"
+      autocomplete="off"
+      autocapitalize="none"
+      enterkeyhint="done"
+      [value]="texto()"
+      [attr.aria-label]="rotulo()"
+      [placeholder]="tags().length ? 'outra tag' : placeholder()"
+      (input)="digitar($event)"
+      (keydown)="onKeydown($event)"
+      (focus)="foco.set(true)"
+      (blur)="sair()"
+      class="h-7 min-w-24 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground/60"
+    />
+  }
+</div>
+@if (sugestoes().length) {
+  <div class="flex flex-wrap items-center gap-1.5 pt-1.5" aria-label="tags já usadas">
+    @for (t of sugestoes(); track t) {
+      <!-- mousedown sem foco: tocar na sugestão não conta como sair do campo -->
+      <button
+        type="button"
+        (mousedown)="$event.preventDefault()"
+        (click)="incluir(t)"
+        class="h-7 rounded-pill border border-dashed border-border px-2.5 text-[11px] text-muted-foreground transition hover:border-primary hover:text-primary"
+      >
+        {{ t }}
+      </button>
+    }
+  </div>
+}

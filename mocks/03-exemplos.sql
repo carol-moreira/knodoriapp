@@ -27,6 +27,14 @@ INSERT OR IGNORE INTO ceg_items (id, ceg_id, codigo, banco_id, nome, valor_cents
  ('it_e23', 'ceg_e2', '03', 'bi_it_e23', 'postcard set',     1800, 1, 'canto amassado'),
  ('it_e41', 'ceg_e4', 'A1', 'bi_it_e41', 'pc jake lucky draw', 4200, 0, NULL);
 
+-- Tags: a CEG 002 é mista (cada item tem a sua) e a 004 é de um grupo só
+UPDATE cegs SET tags = '["ktown4u"]' WHERE id = 'ceg_e2' AND tags = '[]';
+UPDATE cegs SET tags = '["enhypen"]' WHERE id = 'ceg_e4' AND tags = '[]';
+UPDATE itens_banco SET tags = '["enhypen","sunoo"]' WHERE id = 'bi_it_e21' AND tags = '[]';
+UPDATE itens_banco SET tags = '["enhypen","sunghoon"]' WHERE id = 'bi_e1' AND tags = '[]';
+UPDATE itens_banco SET tags = '["enhypen"]' WHERE id = 'bi_e3' AND tags = '[]';
+UPDATE itens_banco SET tags = '["stray kids"]' WHERE id = 'bi_it_e23' AND tags = '[]';
+
 INSERT OR IGNORE INTO ceg_schedules (ceg_id, abre_em, aviso_minutos, aviso_enviado, abertura_enviada, por_id, atualizado_em) VALUES
  ('ceg_e2', strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hour'), 15, 1, 1, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
 
