@@ -1,6 +1,16 @@
-import { Component, computed, inject, signal } from "@angular/core";
-import { RouterLink } from "@angular/router";
+import {
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { ActivatedRoute, RouterLink } from "@angular/router";
 import { CadastrarComunidadeComponent } from "@/components/joiner/cadastrar-comunidade/cadastrar-comunidade.component";
+import { EntrarComunidadeComponent } from "@/components/joiner/entrar-comunidade/entrar-comunidade.component";
 import { AvisosSettingsComponent } from "@/components/auth/avisos-settings/avisos-settings.component";
 import { MeusDadosComponent } from "@/components/auth/meus-dados/meus-dados.component";
 import { SenhaFormComponent } from "@/components/auth/senha-form/senha-form.component";
@@ -9,12 +19,13 @@ import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
-/** Rota "/preferencias" — avisos, tutorial, senha e privacidade, para todos os roles (link no menu da foto). */
+/** Rota "/preferencias" — avisos, tutorial, comunidades, senha e privacidade, para todos os roles (link no menu da foto). */
 @Component({
   selector: "app-preferencias-page",
   imports: [
     CadastrarComunidadeComponent,
     AvisosSettingsComponent,
+    EntrarComunidadeComponent,
     IconeSolidoDirective,
     MeusDadosComponent,
     RouterLink,
@@ -29,6 +40,18 @@ export class PreferenciasPage {
   protected readonly meuPerfil = computed(() => rotaPerfil(this.auth.user()?.username ?? ""));
   protected readonly trocandoSenha = signal(false);
   protected readonly senhaSalva = signal(false);
+
+  /** "/preferencias#comunidades", do menu da foto. */
+  private readonly fragmento = toSignal(inject(ActivatedRoute).fragment);
+  private readonly comunidades = viewChild("comunidades", { read: ElementRef<HTMLElement> });
+
+  constructor() {
+    afterRenderEffect(() => {
+      if (this.fragmento() === "comunidades") {
+        this.comunidades()?.nativeElement.scrollIntoView({ block: "start" });
+      }
+    });
+  }
 
   protected abrirSenha(): void {
     this.senhaSalva.set(false);

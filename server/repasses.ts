@@ -85,7 +85,7 @@ async function buscarJoiner({ db, user, params }: Ctx) {
   const row = await db
     .prepare(
       `SELECT u.id, u.nome, u.username FROM users u
-        WHERE u.username = ?1 COLLATE NOCASE AND u.role = 'JOINER' AND u.status = 'ATIVO' AND u.id <> ?2
+        WHERE u.username = ?1 COLLATE NOCASE AND u.role <> 'ADMIN' AND u.status = 'ATIVO' AND u.id <> ?2
           AND EXISTS (SELECT 1 FROM comunidade_joiners a JOIN comunidade_joiners b
                 ON b.comunidade_id = a.comunidade_id
                WHERE a.joiner_id = u.id AND b.joiner_id = ?2 AND a.comunidade_id = ?3)`,
@@ -111,7 +111,7 @@ interface ItemRepassavel {
 const destinoOk = (
   comunidade: string,
 ) => `EXISTS (SELECT 1 FROM comunidade_joiners j JOIN users u ON u.id = j.joiner_id
-  WHERE j.comunidade_id = ${comunidade} AND j.joiner_id = ?3 AND u.status = 'ATIVO' AND u.role = 'JOINER')`;
+  WHERE j.comunidade_id = ${comunidade} AND j.joiner_id = ?3 AND u.status = 'ATIVO' AND u.role <> 'ADMIN')`;
 const foraDeEnvio = (origem: OrigemItem, id: string) =>
   `NOT EXISTS (SELECT 1 FROM envio_itens e WHERE e.origem = '${origem}' AND e.ref_id = ${id})`;
 
@@ -175,7 +175,7 @@ async function solicitar(ctx: Ctx) {
   const destinatario = await db
     .prepare(
       `SELECT u.username FROM comunidade_joiners j JOIN users u ON u.id = j.joiner_id
-        WHERE j.comunidade_id = ? AND u.id = ? AND u.role = 'JOINER' AND u.status = 'ATIVO'`,
+        WHERE j.comunidade_id = ? AND u.id = ? AND u.role <> 'ADMIN' AND u.status = 'ATIVO'`,
     )
     .bind(item.comunidade_id, destinatarioId)
     .first<{ username: string }>();

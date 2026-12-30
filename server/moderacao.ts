@@ -89,7 +89,7 @@ async function pedir({ db, user, request }: Ctx) {
   const joiner = await db
     .prepare(
       `SELECT u.username FROM users u JOIN comunidade_joiners p ON p.joiner_id = u.id
-        WHERE u.id = ? AND p.comunidade_id = ? AND u.role = 'JOINER'`,
+        WHERE u.id = ? AND p.comunidade_id = ? AND u.role <> 'ADMIN'`,
     )
     .bind(joinerId, comunidadeId)
     .first<{ username: string }>();
@@ -156,7 +156,7 @@ const decidir = (decisao: "APROVADA" | "RECUSADA") => async (ctx: Ctx) => {
     ...(aprovada && row.tipo === "BANIMENTO"
       ? [
           db
-            .prepare(`UPDATE users SET status = 'SUSPENSO' WHERE id = ? AND role = 'JOINER'`)
+            .prepare(`UPDATE users SET status = 'SUSPENSO' WHERE id = ? AND role <> 'ADMIN'`)
             .bind(row.joiner_id),
           db.prepare(`DELETE FROM sessoes WHERE user_id = ?`).bind(row.joiner_id),
         ]

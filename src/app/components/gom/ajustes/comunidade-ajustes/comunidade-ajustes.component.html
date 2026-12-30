@@ -64,8 +64,8 @@
           código de entrada
         </h3>
         <p class="mt-0.5 text-xs text-muted-foreground">
-          passe para quem quer entrar. a pessoa digita no app e o pedido aparece em joiners para
-          você aprovar.
+          passe para quem quer entrar como joiner. a pessoa digita no app e o pedido aparece em
+          joiners para você aprovar.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -74,16 +74,19 @@
         }}</code>
         <button
           type="button"
-          (click)="copiarCodigo()"
+          (click)="copiar(comunidade().codigoEntrada!)"
           class="flex h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold transition hover:bg-muted"
         >
-          <svg [appIconeSolido]="codigoCopiado() ? 'correct' : 'copy'" class="h-3.5 w-3.5"></svg>
-          {{ codigoCopiado() ? "copiado!" : "copiar" }}
+          <svg
+            [appIconeSolido]="copiado() === comunidade().codigoEntrada! ? 'correct' : 'copy'"
+            class="h-3.5 w-3.5"
+          ></svg>
+          {{ copiado() === comunidade().codigoEntrada! ? "copiado!" : "copiar" }}
         </button>
         @if (ehDona()) {
           <button
             type="button"
-            (click)="gerarCodigo()"
+            (click)="gerarCodigo(false)"
             class="flex h-10 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
           >
             <svg appIconeSolido="refresh-one" class="h-3.5 w-3.5"></svg> gerar outro
@@ -100,8 +103,8 @@
           admins da comunidade ({{ membros().length }})
         </h3>
         <p class="mt-0.5 text-xs text-muted-foreground">
-          cada admin entra com o Google, no próprio e-mail, e já entra como GOM na
-          {{ comunidade().nome }}.
+          admins gerenciam CEGs, fila, claims e mensagens da {{ comunidade().nome }}, cada pessoa
+          com o próprio login.
         </p>
       </div>
 
@@ -132,9 +135,6 @@
               <span [class]="'cozy-pill text-[10px] font-semibold ' + PAPEL_META[m.papel].badge">
                 {{ PAPEL_META[m.papel].label }}
               </span>
-              <span [class]="'cozy-pill text-[10px] font-semibold ' + STATUS_META[m.status].badge">
-                {{ STATUS_META[m.status].label }}
-              </span>
               @if (ehDona() && m.papel !== "DONA") {
                 <button
                   type="button"
@@ -151,70 +151,48 @@
       </ul>
 
       @if (ehDona()) {
-        <!-- Nova admin -->
-        <form
-          class="space-y-3 rounded-2xl bg-muted/40 p-4"
-          (submit)="$event.preventDefault(); cadastrar()"
-        >
-          <p class="flex items-center gap-1.5 text-xs font-semibold">
-            <svg appIconeSolido="people-plus" class="h-3.5 w-3.5 text-primary"></svg>
-            cadastrar admin
-          </p>
-          <div class="grid gap-2 sm:grid-cols-3">
-            <input
-              [value]="nome()"
-              (input)="nome.set(val($event))"
-              placeholder="nome"
-              aria-label="nome de admin"
-              [class]="INPUT_CLS"
-            />
-            <input
-              type="email"
-              [value]="email()"
-              (input)="email.set(val($event))"
-              placeholder="email@exemplo.com"
-              aria-label="e-mail de login de admin"
-              [class]="INPUT_CLS"
-            />
-            <input
-              [value]="username()"
-              (input)="username.set(val($event))"
-              placeholder="@usuario"
-              aria-label="@ de admin"
-              [class]="INPUT_CLS"
-            />
+        <div class="space-y-3 rounded-2xl bg-muted/40 p-4">
+          <div>
+            <p class="flex items-center gap-1.5 text-xs font-semibold">
+              <svg appIconeSolido="people-plus" class="h-3.5 w-3.5 text-primary"></svg>
+              código da equipe
+            </p>
+            <p class="mt-0.5 text-[11px] text-muted-foreground">
+              passe só para quem vai ser admin. a pessoa digita em “entrar em outra comunidade”, no
+              menu da foto, e o pedido aparece em joiners para você aprovar. quem já compra nesta
+              comunidade não pode ser admin dela com a mesma conta.
+            </p>
           </div>
-          @if (erro()) {
-            <p class="text-[11px] font-medium text-destructive">{{ erro() }}</p>
-          } @else if (convidada()) {
-            <p class="flex items-center gap-1 text-[11px] text-lime-700">
-              <svg appIconeSolido="mail" class="h-3 w-3"></svg>
-              {{ convidada() }} já tem cadastro — agora é só entrar com o Google usando esse e-mail.
-            </p>
-          }
-          <div class="flex items-center justify-between gap-3">
-            <p class="text-[11px] text-muted-foreground">
-              admins gerenciam CEGs, fila, claims e mensagens. se a pessoa já compra como joiner, a
-              administração da KNODORI precisa transformar o perfil dela em GOM. só quem criou a
-              comunidade cadastra admins.
-            </p>
+          <div class="flex flex-wrap items-center gap-2">
+            <code class="rounded-xl bg-card px-4 py-2.5 text-base font-bold tracking-widest">{{
+              comunidade().codigoEquipe
+            }}</code>
             <button
-              type="submit"
-              [disabled]="enviando()"
-              class="shrink-0 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+              type="button"
+              (click)="copiar(comunidade().codigoEquipe!)"
+              class="flex h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold transition hover:bg-muted"
             >
-              cadastrar
+              <svg
+                [appIconeSolido]="copiado() === comunidade().codigoEquipe! ? 'correct' : 'copy'"
+                class="h-3.5 w-3.5"
+              ></svg>
+              {{ copiado() === comunidade().codigoEquipe! ? "copiado!" : "copiar" }}
+            </button>
+            <button
+              type="button"
+              (click)="gerarCodigo(true)"
+              class="flex h-10 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+            >
+              <svg appIconeSolido="refresh-one" class="h-3.5 w-3.5"></svg> gerar outro
             </button>
           </div>
-        </form>
+        </div>
       } @else {
         <p class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <svg appIconeSolido="protect" class="h-3.5 w-3.5"></svg>
-          só quem criou a comunidade pode cadastrar ou remover admins.
+          só quem é responsável pela comunidade adiciona ou remove admins.
         </p>
       }
     </section>
-
-    <app-cadastrar-comunidade #outra />
   </div>
 </app-estado-lista>

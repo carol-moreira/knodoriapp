@@ -62,19 +62,12 @@
         }
         <a
           cdkMenuItem
-          [routerLink]="user().role === 'GOM' ? '/ajustes' : '/vitrine'"
-          [queryParams]="user().role === 'GOM' ? {} : { entrar: 1 }"
-          [fragment]="user().role === 'GOM' ? 'outra-comunidade' : undefined"
+          routerLink="/preferencias"
+          fragment="comunidades"
           class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium outline-none transition hover:bg-muted focus-visible:bg-muted"
         >
           <svg appIconeSolido="add-one" class="h-4 w-4 text-muted-foreground"></svg>
-          {{
-            user().role === "GOM"
-              ? "cadastrar outra comunidade"
-              : comunidades().length
-                ? "entrar em outra comunidade"
-                : "entrar em uma comunidade"
-          }}
+          {{ comunidades().length ? "entrar em outra comunidade" : "entrar em uma comunidade" }}
         </a>
       </div>
     }
@@ -203,9 +196,7 @@
       class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-destructive outline-none transition hover:bg-destructive/10 focus-visible:bg-destructive/10"
     >
       <svg appIconeSolido="open-door" class="h-4 w-4 shrink-0"></svg>
-      <span class="truncate">{{
-        outrasContas().length ? "sair de " + user().username : "sair"
-      }}</span>
+      sair
     </button>
     @if (outrasContas().length) {
       <button

@@ -3,13 +3,14 @@ import type { ConnectedPosition } from "@angular/cdk/overlay";
 import { Component, computed, inject, input, signal } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
 import { MAX_CONTAS, type AuthUser, type ContaConectada, type UserRole } from "@/lib/auth";
-import { PAPEL_META } from "@/lib/comunidade-types";
+import { PAPEL_LABEL } from "@/lib/comunidade-types";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { THEME_META, ThemeService, type AppMode, type ColorTheme } from "@/services/theme.service";
 import { TutorialService } from "@/services/tutorial.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
+import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
@@ -27,7 +28,7 @@ export const CONFIGURACOES: { to: string; label: string; icone: IconeNome; role?
   { to: "/preferencias", label: "preferências", icone: "setting-two" },
 ];
 
-/** Menu da foto: comunidades (da equipe ou da joiner), perfil, configurações, cores, claro/escuro, contas conectadas e saída. */
+/** Menu da foto: comunidades, perfil, configurações, cores, claro/escuro, contas conectadas e saída. */
 @Component({
   selector: "app-menu-conta",
   imports: [
@@ -46,6 +47,7 @@ export const CONFIGURACOES: { to: string; label: string; icone: IconeNome; role?
 export class MenuContaComponent {
   private readonly auth = inject(AuthService);
   private readonly avisos = inject(AvisosService);
+  private readonly confirm = inject(ConfirmService);
   private readonly router = inject(Router);
   private readonly comunidade = inject(ComunidadeService);
   protected readonly tema = inject(ThemeService);
@@ -53,14 +55,12 @@ export class MenuContaComponent {
 
   readonly user = input.required<AuthUser>();
 
-  /** Comunidades entre as quais a conta pode trocar. */
+  /** Comunidades entre as quais a conta pode trocar, com o papel dela em cada uma. */
   protected readonly comunidades = computed(() =>
-    this.user().role === "GOM"
-      ? this.comunidade.equipes().map((e) => ({ ...e, detalhe: PAPEL_META[e.papel].label }))
-      : this.comunidade.recursoMinhas.valor().map((c) => ({
-          ...c,
-          detalhe: c.participa ? "" : "você saiu · suas compras continuam aqui",
-        })),
+    this.comunidade.recursoMinhas.valor().map((c) => ({
+      ...c,
+      detalhe: c.participa ? PAPEL_LABEL[c.papel] : "você saiu · suas compras continuam aqui",
+    })),
   );
 
   protected readonly configuracoes = computed(() =>
@@ -110,7 +110,18 @@ export class MenuContaComponent {
     void this.avisos.tentar(this.auth.sairDeTodas());
   }
 
+  /** Com outra conta conectada, avisa antes: o app continua aberto nela. */
   protected async sair(): Promise<void> {
+    const [proxima] = this.outrasContas();
+    if (proxima) {
+      const ok = await this.confirm.confirmar({
+        titulo: `sair de ${this.user().username}?`,
+        mensagem: `só esta conta sai deste aparelho. o app continua em ${proxima.username || proxima.nome}.`,
+        confirmar: "sair desta conta",
+        icone: "open-door",
+      });
+      if (!ok) return;
+    }
     await this.auth.signOut();
     void this.router.navigateByUrl("/login", { replaceUrl: true });
   }
