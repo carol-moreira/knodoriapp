@@ -14,7 +14,7 @@
  *   PATCH /api/auth/perfil           { nome?, username?, avatarUrl?, telefone?, faves?, wishlistUrl?, capaUrl? }
  *   POST  /api/auth/senha            { novaSenha, senhaAtual? }   → cria ou troca a senha
  *   POST  /api/auth/senha/esqueci   ·  POST /api/auth/senha/redefinir  (recuperacao.ts)
- *   POST  /api/auth/aceite  ·  GET /api/auth/dados  ·  GET /api/auth/exclusao  ·  POST /api/auth/excluir
+ *   POST  /api/auth/aceite  ·  GET /api/auth/dados  ·  GET /api/auth/exclusao  ·  POST, DELETE /api/auth/excluir
  *                                                                (../privacidade.ts)
  *   PUT   /api/auth/tutorial         { role, vistos, passo? }     (../tutorial.ts)
  *   GET   /api/auth/google  ·  GET /api/auth/google/callback
@@ -30,7 +30,8 @@ import { callbackGoogle, iniciarGoogle, usernameProvisorio } from "./google";
 import { CadastroComunidadeSchema, pedirComunidade } from "../cadastro-comunidade";
 import {
   aceitar,
-  excluirConta,
+  cancelarExclusao,
+  pedirExclusao,
   exportarDados,
   gravarAceite,
   nascimento,
@@ -593,7 +594,11 @@ export async function rotasAuth(
     case "GET /api/auth/exclusao":
       return situacaoExclusao(env, sessao);
     case "POST /api/auth/excluir":
-      return excluirConta(request, env, url, sessao);
+      await pedirExclusao(request, env, sessao);
+      return respostaDaConta(env, desta(sessao));
+    case "DELETE /api/auth/excluir":
+      await cancelarExclusao(env, sessao);
+      return respostaDaConta(env, desta(sessao));
   }
 
   return erro(404, "não encontrado.");

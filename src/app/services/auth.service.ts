@@ -233,10 +233,21 @@ export class AuthService {
     }
   }
 
-  /** Exclui a própria conta. O app recomeça na próxima conta conectada ou no login. */
-  async excluirConta(senha: string): Promise<void> {
-    await this.enviar("/api/auth/excluir", { senha });
-    await recomecar();
+  /** Pede a exclusão: os dados são apagados em DIAS_EXCLUSAO dias (`user.exclusaoEm`). */
+  async pedirExclusao(senha: string): Promise<void> {
+    await this.autenticar(
+      "/api/auth/excluir",
+      { senha },
+      "não deu para pedir a exclusão. tente novamente.",
+    );
+  }
+
+  async cancelarExclusao(): Promise<void> {
+    try {
+      this.aplicar(await firstValueFrom(this.http.delete<SessaoResposta>("/api/auth/excluir")));
+    } catch (err) {
+      throw new Error(mensagemDeErro(err, "não deu para cancelar. tente novamente."));
+    }
   }
 
   /** Pede o link de recuperação. A resposta é a mesma para e-mail sem conta. */

@@ -1163,6 +1163,25 @@ async function equipeEModeracao() {
     await c.admin.post(`${alvo}/role`, { role: "GOM", senha: "errada123" }, 400);
     await c.admin.post(`${alvo}/role`, { role: "GOM", senha: "knodori123" });
     await c.admin.get(`${alvo}/cegs`);
+    // Trocar o tipo de acesso não apaga nada: o vínculo fica guardado e volta
+    const conta = async (id) => (await c.admin.get("/api/admin/usuarios")).find((u) => u.id === id);
+    const cargos = async (id) =>
+      (await conta(id)).vinculos.map((v) => `${v.papel}:${v.pausado}`).join();
+    const antes = await cargos(c.j4.id);
+    exigir(antes.includes("DONA:false"), `cargos: ${antes}`);
+    await c.admin.post(`${alvo}/role`, { role: "JOINER", senha: "knodori123" });
+    igual(await cargos(c.j4.id), antes.replaceAll("DONA:false", "DONA:true"), "vínculos pausados");
+    await c.admin.post(`${alvo}/role`, { role: "GOM", senha: "knodori123" });
+    igual(await cargos(c.j4.id), antes, "vínculos de volta");
+    const lia = (await c.admin.get("/api/admin/usuarios")).find(
+      (u) => u.email === "lia@knodori.app",
+    );
+    const daLia = await cargos(lia.id);
+    exigir(daLia.includes("ADMIN:false"), `cargos da admin de comunidade: ${daLia}`);
+    for (const role of ["JOINER", "GOM"]) {
+      await c.admin.post(`/api/admin/usuarios/${lia.id}/role`, { role, senha: "knodori123" });
+    }
+    igual(await cargos(lia.id), daLia, "admin de comunidade depois da troca");
     const daGom = (await c.admin.get("/api/admin/comunidades-ativas")).find(
       (x) => x.id === c.comunidade,
     );
@@ -1226,8 +1245,21 @@ async function contaPropria() {
     exigir((await c.j5.get("/api/auth/dados")).conta?.length === 1, "a cópia veio sem a conta");
     igual((await c.j5.get("/api/auth/exclusao")).pendencias.length, 0, "pendências");
     await c.j5.post("/api/auth/excluir", { senha: "errada123" }, 400);
-    await c.j5.post("/api/auth/excluir", { senha: SENHA });
+    const { user } = await c.j5.post("/api/auth/excluir", { senha: SENHA });
+    const dias = (Date.parse(user.exclusaoEm) - Date.now()) / 86_400_000;
+    exigir(dias > 29.9 && dias <= 30, `exclusão em ${dias} dias`);
+    // Dentro do prazo nada é apagado, e dá para desistir
+    vencerPrazo(c.j5.id, 29);
+    await rodarCron();
+    igual((await c.j5.get("/api/auth/me")).user.email, c.j5.email, "conta antes do prazo");
+    const naLista = async () =>
+      (await c.admin.get("/api/admin/usuarios")).find((u) => u.id === c.j5.id);
+    exigir((await naLista()).exclusaoEm, "admin não vê o pedido");
+    igual((await c.j5.api("DELETE", "/api/auth/excluir")).user.exclusaoEm, undefined, "cancelado");
+    await rodarCron();
+    await excluirDeVez(c.j5);
     await new Conta().post("/api/auth/login", { email: c.j5.email, password: SENHA }, 401);
+    igual(await naLista(), undefined, "conta excluída na lista da admin");
     exigir(
       (await c.gom.get("/api/auth/exclusao")).pendencias.length > 0,
       "dona poderia se excluir",
@@ -1568,7 +1600,7 @@ async function acesso() {
     const { feedbacks } = await c.j1.get("/api/auth/dados");
     igual(feedbacks.length, 2, "feedbacks na cópia dos dados");
     await c.j1.get(feedbacks.find((x) => x.foto).foto);
-    await c.j1.post("/api/auth/excluir", { senha: SENHA });
+    await excluirDeVez(c.j1);
     igual((await c.gom.get("/api/feedbacks")).resumo.total, 0, "feedbacks depois da exclusão");
     await c.gom.get(`/api/feedbacks/${f.fb}/foto`, 404);
   });
@@ -1610,12 +1642,41 @@ function rotasDeclaradas() {
 /** Dependem de serviço externo. */
 const NAO_TESTAVEIS = [/google/, /\/api\/push\//];
 
-function conferirArquivo() {
+function arquivoDoBanco() {
   const pasta = join(estado, "v3", "d1");
   const arquivo = readdirSync(pasta, { recursive: true })
     .map(String)
     .find((a) => a.endsWith(".sqlite") && !a.includes("metadata"));
-  const db = new DatabaseSync(join(pasta, arquivo), { readOnly: true });
+  return join(pasta, arquivo);
+}
+
+/** O prazo da exclusão é de 30 dias: põe a data do pedido no passado. */
+function vencerPrazo(id, dias) {
+  const db = new DatabaseSync(arquivoDoBanco());
+  try {
+    db.exec("PRAGMA busy_timeout = 5000");
+    db.prepare("UPDATE users SET exclusao_pedida_em = ? WHERE id = ?").run(
+      new Date(Date.now() - dias * 86_400_000).toISOString(),
+      id,
+    );
+  } finally {
+    db.close();
+  }
+}
+
+async function rodarCron() {
+  igual((await fetch(`${base}/cdn-cgi/handler/scheduled`)).status, 200, "execução do cron");
+}
+
+async function excluirDeVez(conta) {
+  await conta.post("/api/auth/excluir", { senha: SENHA });
+  vencerPrazo(conta.id, 31);
+  await rodarCron();
+  await conta.get("/api/auth/me", 401);
+}
+
+function conferirArquivo() {
+  const db = new DatabaseSync(arquivoDoBanco(), { readOnly: true });
   try {
     const fk = db.prepare("PRAGMA foreign_key_check").all();
     registrar(

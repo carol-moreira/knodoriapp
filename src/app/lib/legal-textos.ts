@@ -1,5 +1,5 @@
 import { IDADE_AVISO } from "./auth";
-import { PLATAFORMA } from "./legal";
+import { DIAS_EXCLUSAO, PLATAFORMA } from "./legal";
 
 // ---------------------------------------------------------------------------
 // Textos dos documentos legais. Minuta: precisa da revisão de uma pessoa advogada.
@@ -77,7 +77,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
       {
         titulo: "6. Encerrar a conta",
         blocos: [
-          "Você pode excluir a conta em preferências. Antes, é preciso resolver pagamentos, entregas e repasses em aberto. Quem criou uma comunidade pede o encerramento pelo contato, porque há registros de outras pessoas envolvidos.",
+          `Você pode pedir a exclusão da conta no fim da tela de preferências. Os dados são apagados ${DIAS_EXCLUSAO} dias depois do pedido, e até lá dá para cancelar. Antes, é preciso resolver pagamentos, entregas e repasses em aberto. Quem criou uma comunidade pede o encerramento pelo contato, porque há registros de outras pessoas envolvidos.`,
         ],
       },
       {
@@ -183,7 +183,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
           [
             "Corrigir: em editar perfil. A data de nascimento, pelo contato abaixo.",
             "Baixar uma cópia: em preferências, “baixar meus dados”.",
-            "Excluir: em preferências, “excluir minha conta”.",
+            `Excluir: no fim da tela de preferências, “excluir minha conta”. Os dados são apagados em ${DIAS_EXCLUSAO} dias, e até lá dá para cancelar.`,
             `Outros pedidos: ${contato}. Se a resposta não resolver, você pode procurar a ANPD.`,
           ],
         ],
@@ -191,7 +191,8 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
       {
         titulo: "8. O que acontece quando você exclui a conta",
         blocos: [
-          "Apagamos nome, @, e-mail, telefone, data de nascimento, endereços, foto, perfil, acessos, seus feedbacks com as fotos e o conteúdo das mensagens que você enviou. Não dá para desfazer.",
+          `O pedido pode ser cancelado em preferências por ${DIAS_EXCLUSAO} dias, e até lá a conta continua funcionando. Se surgir uma pendência de pagamento ou entrega nesse prazo, a exclusão espera ela ser resolvida.`,
+          "Depois do prazo, apagamos nome, @, e-mail, telefone, data de nascimento, endereços, foto, perfil, acessos, seus feedbacks com as fotos e o conteúdo das mensagens que você enviou. Não dá para desfazer.",
           "Continuam guardados, sem o seu nome na conta: valores, datas e itens das compras, e os comprovantes, que podem mostrar seus dados na própria imagem. Textos escritos por outras pessoas, como a resposta de GOM, e imagens incluídas pela equipe nos feedbacks podem citar você.",
         ],
       },

@@ -250,7 +250,8 @@ async function enviar(ctx: Ctx) {
     ? { sql: `SELECT ? AS id`, bind: p.joinerId }
     : {
         sql: `SELECT user_id AS id FROM comunidade_membros
-               WHERE comunidade_id = ? AND status = 'ATIVO' AND user_id IS NOT NULL`,
+               WHERE comunidade_id = ? AND status = 'ATIVO'
+                 AND user_id IN (SELECT id FROM users WHERE role = 'GOM')`,
         bind: p.comunidadeId,
       };
   const gravar = () =>

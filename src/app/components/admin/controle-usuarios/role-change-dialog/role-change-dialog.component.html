@@ -6,7 +6,7 @@
 >
   <div class="mb-4 flex items-start justify-between">
     <div>
-      <h2 class="text-base font-bold">confirmar alteração de cargo</h2>
+      <h2 class="text-base font-bold">confirmar alteração de acesso</h2>
       <p class="mt-0.5 text-xs text-muted-foreground">
         {{ pending()?.userName }} →
         <strong>{{ pending() ? ROLE_META[pending()!.newRole].label : "" }}</strong>
@@ -22,13 +22,18 @@
   </div>
 
   <p class="mb-4 text-sm text-muted-foreground">
-    alteração de cargo é uma ação sensível. confirme sua senha de admin para prosseguir.
+    alteração de acesso é uma ação sensível. confirme sua senha de admin para prosseguir.
   </p>
 
   @if (pending()?.newRole === "GOM") {
     <p class="mb-4 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-      quem ainda não tem equipe ganha uma comunidade nova, como responsável. as comunidades em que a
-      pessoa é joiner continuam, e ela troca de uma para outra no menu da foto.
+      quem ainda não tem equipe ganha uma comunidade nova, como responsável. quem já teve volta às
+      equipes de antes. as comunidades em que a pessoa é joiner continuam.
+    </p>
+  } @else if (pending()?.currentRole === "GOM") {
+    <p class="mb-4 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+      a pessoa deixa de abrir as comunidades em que é responsável ou admin, mas nada é apagado: tudo
+      volta se ela voltar a ser GOM.
     </p>
   }
 

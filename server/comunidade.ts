@@ -84,7 +84,7 @@ async function ver({ db, user }: Ctx) {
                 a.username AS a_username
            FROM comunidade_membros m LEFT JOIN users u ON u.id = m.user_id
            LEFT JOIN users a ON a.id = m.adicionado_por_id
-          WHERE m.comunidade_id = ?`,
+          WHERE m.comunidade_id = ? AND u.role = 'GOM'`,
       )
       .bind(id)
       .all<Record<string, string | null>>(),

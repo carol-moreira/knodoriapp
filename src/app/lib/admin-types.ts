@@ -1,10 +1,19 @@
 import type { UserRole } from "@/lib/auth";
+import type { PapelComunidade } from "@/lib/comunidade-types";
 
 // ---------------------------------------------------------------------------
 // Usuário global (visão Admin)
 // ---------------------------------------------------------------------------
 
 export type UserStatus = "ATIVO" | "SUSPENSO";
+
+/** Papel da conta em uma comunidade. A mesma conta pode ter vários. */
+export interface VinculoConta {
+  comunidade: string;
+  papel: PapelComunidade | "JOINER";
+  /** Está na equipe, mas a conta perdeu o acesso de GOM. Volta quando o acesso voltar. */
+  pausado: boolean;
+}
 
 export interface GlobalUser {
   id: string;
@@ -15,9 +24,13 @@ export interface GlobalUser {
   /** null em contas antigas, até o próximo aceite dos termos. */
   idade: number | null;
   role: UserRole;
+  /** Responsável, admin e joiner, nessa ordem. */
+  vinculos: VinculoConta[];
   status: UserStatus;
   cadastro: string; // ISO date
   ultimaAtividade: string; // ISO date
+  /** Data (ISO) em que a conta será apagada, se a pessoa pediu a exclusão. */
+  exclusaoEm: string | null;
   totalCegs: number; // CEGs abertas (relevante para GOM)
 }
 
