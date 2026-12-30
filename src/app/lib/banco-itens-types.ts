@@ -39,6 +39,8 @@ export interface ItemBanco {
   naVitrine: boolean;
   /** Status como item avulso; em uma CEG, vale o dela. */
   etapa: CegStatus;
+  /** Para busca e filtro; acompanham o item na CEG e na vitrine. */
+  tags: string[];
   criadoEm: string; // ISO
   /** Cadastro ou última edição, e quem fez. */
   atualizadoPor?: Autoria;
@@ -51,6 +53,7 @@ export interface NovoItemBanco {
   notas?: string;
   naVitrine: boolean;
   etapa?: CegStatus;
+  tags?: string[];
 }
 
 // ---------------------------------------------------------------------------

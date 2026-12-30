@@ -1,3 +1,6 @@
+import { ListaTagsComponent } from "@/shared/lista-tags/lista-tags.component";
+import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
+import { achou, tagsEmUso, temTags } from "@/lib/tags";
 import { STATUS_DA_ORIGEM, progresso } from "@/lib/ceg-status";
 import { Component, ElementRef, computed, inject, signal, viewChild } from "@angular/core";
 import { rotuloOrigem } from "@/lib/origem";
@@ -12,6 +15,7 @@ import { inputValue } from "@/shared/dom";
 import {
   CEG_STATUS_META,
   FILTROS,
+  INPUT_CLS,
   fmtDate,
   type CegGOM,
   type CegStatus,
@@ -30,6 +34,8 @@ import { PagamentosModalComponent } from "./pagamentos-modal/pagamentos-modal.co
 @Component({
   selector: "app-gerenciamento-cegs",
   imports: [
+    FiltroTagsComponent,
+    ListaTagsComponent,
     EstadoListaComponent,
     IconeSolidoDirective,
     CriarCegModalComponent,
@@ -62,6 +68,10 @@ export class GerenciamentoCegsComponent {
   protected readonly cegs = this.cegsService.cegs;
   protected readonly pagamentos = this.cegsService.pagamentos;
   protected readonly filtro = signal<CegStatus | "TODAS">("TODAS");
+  protected readonly busca = signal("");
+  protected readonly tagsEscolhidas = signal<string[]>([]);
+  protected readonly INPUT_CLS = INPUT_CLS;
+  protected readonly val = inputValue;
   protected readonly criarOpen = signal(false);
   protected readonly pagamentosCeg = signal<CegGOM | null>(null);
   /** Joiner aberta no painel de claims a partir dos pagamentos. */
@@ -75,8 +85,25 @@ export class GerenciamentoCegsComponent {
 
   protected readonly filtradas = computed(() => {
     const filtro = this.filtro();
-    return filtro === "TODAS" ? this.cegs() : this.cegs().filter((c) => c.status === filtro);
+    const escolhidas = this.tagsEscolhidas();
+    return this.cegs().filter(
+      (c) =>
+        (filtro === "TODAS" || c.status === filtro) &&
+        temTags(this.tagsDa(c), escolhidas) &&
+        achou(this.busca(), [
+          c.codigo,
+          c.nome,
+          ...this.tagsDa(c),
+          ...this.claims.itensDa(c.id).map((i) => i.nome),
+        ]),
+    );
   });
+  protected readonly tags = computed(() => tagsEmUso(this.filtradas().map((c) => this.tagsDa(c))));
+
+  /** As da CEG e as dos itens dela. */
+  private tagsDa(c: CegGOM): string[] {
+    return [...c.tags, ...this.claims.itensDa(c.id).flatMap((i) => i.tags ?? [])];
+  }
 
   protected readonly pagamentosDoModal = computed(() => {
     const ceg = this.pagamentosCeg();
@@ -144,6 +171,8 @@ export class GerenciamentoCegsComponent {
   /** O modal já criou a CEG (com itens e agenda): abre o card dela já expandido. */
   protected handleCriar(id: string): void {
     this.filtro.set("TODAS");
+    this.busca.set("");
+    this.tagsEscolhidas.set([]);
     this.expandidas.update((prev) => new Set(prev).add(id));
   }
 }

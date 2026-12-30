@@ -53,6 +53,18 @@
       </label>
     </div>
 
+    @if (ceg()?.tipo !== "CAIXA_MERCARI") {
+      <div class="space-y-1.5">
+        <span class="text-xs font-semibold"
+          >tags da CEG <span class="font-normal">(opcional)</span></span
+        >
+        <app-campo-tags [(tags)]="tags" rotulo="tags da CEG" />
+        <span class="block text-[11px] text-muted-foreground"
+          >valem para a CEG inteira. em CEG mista, use as tags de cada item.</span
+        >
+      </div>
+    }
+
     @if (erro()) {
       <p role="alert" class="text-[11px] font-medium text-destructive">{{ erro() }}</p>
     }

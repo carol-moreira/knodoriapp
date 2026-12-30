@@ -1,3 +1,4 @@
+import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
 import {
   Component,
   computed,
@@ -31,6 +32,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 @Component({
   selector: "app-item-modal",
   imports: [
+    CampoTagsComponent,
     LinkPerfilComponent,
     DialogComponent,
     IconeSolidoDirective,
@@ -69,6 +71,9 @@ export class ItemModalComponent {
   /** null = a pessoa não mexeu (vale a do banco, que pode chegar depois do modal abrir). */
   private readonly categoriaEscolhida = signal<ItemKey | "" | null>(null);
   protected readonly categoria = computed(() => this.categoriaEscolhida() ?? this.categoriaSalva());
+  /** Como a categoria: são as do item no banco; null = a pessoa não mexeu. */
+  private readonly tagsEscolhidas = signal<string[] | null>(null);
+  protected readonly tags = computed(() => this.tagsEscolhidas() ?? this.item()?.tags ?? []);
   protected readonly avaria = signal(false);
   protected readonly avariaNota = signal("");
   protected readonly abandonado = signal(false);
@@ -104,6 +109,7 @@ export class ItemModalComponent {
       this.nome.set(item?.nome ?? "");
       this.valor.set(item?.valor ?? 0);
       this.categoriaEscolhida.set(null);
+      this.tagsEscolhidas.set(null);
       this.avaria.set(!!item?.avaria);
       this.avariaNota.set(item?.avariaNota ?? "");
       this.abandonado.set(!!item?.abandonado);
@@ -113,6 +119,10 @@ export class ItemModalComponent {
 
   protected onOpenChange(open: boolean): void {
     if (!open) this.closed.emit();
+  }
+
+  protected mudarTags(tags: string[]): void {
+    this.tagsEscolhidas.set(tags);
   }
 
   protected mudarCategoria(valor: string): void {
@@ -132,6 +142,7 @@ export class ItemModalComponent {
       valor: this.valor() || 0,
       // Só vai quando a pessoa escolheu: assim não apaga a que está no banco
       categoria: this.categoriaParaEnviar(),
+      tags: this.tagsEscolhidas() ?? undefined,
       avaria: this.avaria(),
       avariaNota: this.avariaNota(),
       abandonado: this.abandonado(),

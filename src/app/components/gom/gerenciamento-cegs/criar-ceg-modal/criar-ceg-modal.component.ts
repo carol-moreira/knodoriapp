@@ -1,3 +1,4 @@
+import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
 import { CegsService } from "@/services/cegs.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
@@ -28,6 +29,7 @@ interface LinhaItem {
   nome: string;
   valor: number;
   categoria: ItemKey | "";
+  tags: string[];
 }
 
 const linhaVazia = (key: number): LinhaItem => ({
@@ -36,6 +38,7 @@ const linhaVazia = (key: number): LinhaItem => ({
   nome: "",
   valor: 0,
   categoria: "",
+  tags: [],
 });
 
 /**
@@ -46,6 +49,7 @@ const linhaVazia = (key: number): LinhaItem => ({
 @Component({
   selector: "app-criar-ceg-modal",
   imports: [
+    CampoTagsComponent,
     DialogComponent,
     EscolherImagensComponent,
     IconeSolidoDirective,
@@ -79,6 +83,7 @@ export class CriarCegModalComponent {
   protected readonly pais = signal<Pais | "">("");
   protected readonly prazo = signal("");
   protected readonly status = signal<CegStatus>("ABERTA");
+  protected readonly tags = signal<string[]>([]);
   protected readonly statusList = computed(() => STATUS_DA_ORIGEM[this.origem()]);
 
   /** Vão depois que a CEG é criada. */
@@ -134,6 +139,7 @@ export class CriarCegModalComponent {
       this.pais.set("");
       this.prazo.set("");
       this.status.set("ABERTA");
+      this.tags.set([]);
       this.imagens.set([]);
       this.proximaKey = 1;
       this.itens.set([linhaVazia(0)]);
@@ -169,6 +175,7 @@ export class CriarCegModalComponent {
       ...novos.map((i) => ({
         ...i,
         categoria: i.categoria ?? ("" as const),
+        tags: i.tags ?? [],
         key: this.proximaKey++,
       })),
     ]);
@@ -232,11 +239,13 @@ export class CriarCegModalComponent {
         pais: (this.origem() === "INTER" && this.pais()) || undefined,
         prazo: this.prazo(),
         status: this.status(),
-        itens: this.itensPreenchidos().map(({ codigo, nome, valor, categoria }) => ({
+        tags: this.tags(),
+        itens: this.itensPreenchidos().map(({ codigo, nome, valor, categoria, tags }) => ({
           codigo,
           nome,
           valor,
           categoria: categoria || undefined,
+          tags,
         })),
         agenda: this.agendar()
           ? {

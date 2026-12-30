@@ -1,5 +1,6 @@
 /** Lista de itens colada como texto: um item por linha (código, nome, valor e, se houver, categoria). */
 
+import { lerTags } from "./tags";
 import { ITEM_META, type ItemKey } from "./gom-types";
 
 /** Limite do servidor por envio. */
@@ -12,6 +13,8 @@ export interface LinhaColada {
   nome: string;
   valor: string;
   categoria: ItemKey | "";
+  /** Só de planilha: a coluna depois da categoria. */
+  tags: string[];
   /** Categoria escrita na lista que não existe no app. */
   categoriaDesconhecida?: string;
 }
@@ -53,16 +56,16 @@ function lerLinha(texto: string): LinhaColada {
   // Tabulação (planilha), ponto e vírgula ou barra separam as colunas sem dúvida
   const separador = ["\t", ";", "|"].find((s) => texto.includes(s));
   if (separador) {
-    const [codigo = "", nome = "", valor = "", ...resto] = texto
+    const [codigo = "", nome = "", valor = "", escrita = "", ...resto] = texto
       .split(separador)
       .map((c) => c.trim());
-    const escrita = resto.filter(Boolean).join(" ");
     const categoria = lerCategoria(escrita);
     return {
       codigo: codigo.replace(/^#/, ""),
       nome,
       valor,
       categoria: categoria ?? "",
+      tags: lerTags(resto.join(",")),
       categoriaDesconhecida: escrita && !categoria ? escrita : undefined,
     };
   }
@@ -86,6 +89,7 @@ function lerLinha(texto: string): LinhaColada {
     nome: nome.replace(/[\s,–—-]+$/, "").trim(),
     valor: comValor?.[2] ?? "",
     categoria,
+    tags: [],
     categoriaDesconhecida,
   };
 }

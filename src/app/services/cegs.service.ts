@@ -5,11 +5,15 @@ import type { ItemKey } from "@/lib/gom-types";
 import { ApiService } from "./api.service";
 
 /** A moeda não vai: o servidor a tira da origem. */
-type DadosCeg = Pick<CegGOM, "nome" | "prazo" | "status"> & { origem: Origem; pais?: Pais };
+type DadosCeg = Pick<CegGOM, "nome" | "prazo" | "status"> & {
+  origem: Origem;
+  pais?: Pais;
+  tags?: string[];
+};
 
 /** CEG nova com os itens e, se houver, a agenda dos claims. */
 export interface NovaCeg extends DadosCeg {
-  itens: { codigo: string; nome: string; valor: number; categoria?: ItemKey }[];
+  itens: { codigo: string; nome: string; valor: number; categoria?: ItemKey; tags?: string[] }[];
   agenda?: { abreEm: string; fechaEm?: string; avisoMinutos: number };
 }
 

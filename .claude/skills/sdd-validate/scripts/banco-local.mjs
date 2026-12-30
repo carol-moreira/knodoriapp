@@ -713,6 +713,58 @@ async function envios() {
     igual(fretes, 11001, "fretes esperados (centavos)");
     exigir((await c.gom.get(`/api/comunidade/joiners/${c.j1.id}/historico`)).length > 0, "vazio");
   });
+  await passo(
+    "tags da CEG e do item: limpas, mantidas na edição e vistas pela joiner",
+    async () => {
+      const dados = {
+        nome: "mista",
+        origem: "NACIONAL",
+        prazo: "2099-12-31",
+        status: "ABERTA",
+        tags: ["#K-Pop", "k-pop ", "", "  Pré  Venda"],
+        itens: [
+          { codigo: "T1", nome: "pc 1", valor: 10, tags: ["Stray Kids"] },
+          { codigo: "T2", nome: "pc 2", valor: 10 },
+        ],
+      };
+      await c.gom.post("/api/cegs", { ...dados, tags: ["x".repeat(31)] }, 400);
+      await c.gom.post("/api/cegs", { ...dados, tags: [..."abcdefghijk"] }, 400);
+      const { id } = await c.gom.post("/api/cegs", dados);
+      const daCeg = async () =>
+        (await c.j1.get("/api/cegs")).find((x) => x.id === id).tags.join("|");
+      const doItem = async (conta, codigo) =>
+        (await conta.get("/api/claims")).itens.find((i) => i.cegId === id && i.codigo === codigo);
+      igual(await daCeg(), "k-pop|pré venda", "tags da CEG");
+      igual((await doItem(c.j1, "T1")).tags.join(), "stray kids", "tags do item");
+      igual((await doItem(c.j1, "T2")).tags.length, 0, "item sem tags");
+
+      // Editar outra coisa não apaga; lista vazia apaga
+      const t1 = await doItem(c.gom, "T1");
+      const item = { codigo: "T1", nome: "pc 1 b", valor: 10 };
+      await c.gom.api("PATCH", `/api/itens/${t1.id}`, item);
+      await c.gom.api("PATCH", `/api/cegs/${id}`, { nome: "mista 2" });
+      igual((await doItem(c.j1, "T1")).tags.join(), "stray kids", "tags depois de editar o nome");
+      igual(await daCeg(), "k-pop|pré venda", "tags da CEG depois de editar o nome");
+      await c.gom.api("PATCH", `/api/itens/${t1.id}`, { ...item, tags: ["BTS", "jimin"] });
+      const noBanco = async () =>
+        (await c.gom.get("/api/banco-itens")).find((b) => b.id === t1.bancoId).tags.join();
+      igual(await noBanco(), "bts,jimin", "tags no banco de itens");
+      await c.gom.api("PATCH", `/api/banco-itens/${t1.bancoId}`, {
+        nome: "pc 1 b",
+        valor: 10,
+        tags: [],
+      });
+      igual((await doItem(c.j1, "T1")).tags.length, 0, "tags apagadas pelo banco");
+      await c.gom.api("PATCH", `/api/cegs/${id}`, { tags: [] });
+      igual(await daCeg(), "", "tags da CEG apagadas");
+
+      const avulso = await c.gom.post("/api/banco-itens", { nome: "tag", valor: 5, tags: ["TXT"] });
+      const visto = (await c.j2.get("/api/vitrine/avulsos")).find((i) => i.id === avulso.id);
+      igual(visto.tags.join(), "txt", "tags do avulso na vitrine");
+      await c.gom.api("DELETE", `/api/banco-itens/${avulso.id}`);
+      await c.gom.api("PATCH", `/api/cegs/${id}`, { status: "FINALIZADA" });
+    },
+  );
   await passo("item avulso: do claim na vitrine ao feedback", async () => {
     const avulso = { nome: "Avulso", valor: 15 };
     const { id } = await c.gom.post("/api/banco-itens", avulso);

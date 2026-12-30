@@ -1,0 +1,11 @@
+@if (tags()?.length) {
+  <ul aria-label="tags" class="flex flex-wrap gap-1 pt-1">
+    @for (t of tags(); track t) {
+      <li
+        class="rounded-pill border border-border px-2 py-0.5 text-[10px] font-medium wrap-anywhere text-muted-foreground"
+      >
+        {{ t }}
+      </li>
+    }
+  </ul>
+}
