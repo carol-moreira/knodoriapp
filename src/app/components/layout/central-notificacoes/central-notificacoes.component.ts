@@ -88,6 +88,12 @@ export class CentralNotificacoesComponent {
   protected readonly filtros = FILTROS_NOTIFICACAO;
   protected readonly semEmojiFinal = semEmojiFinal;
 
+  /** Logos que não carregaram: o aviso volta a mostrar só o ícone. */
+  protected readonly semLogo = signal<string[]>([]);
+  protected logoFalhou(src: string): void {
+    this.semLogo.update((l) => [...l, src]);
+  }
+
   protected readonly filtro = signal<FiltroNotificacao>("TODAS");
   private readonly limite = signal(PAGINA);
 

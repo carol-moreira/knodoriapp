@@ -39,6 +39,10 @@ import {
 })
 export class ItemClaimCardComponent {
   readonly item = input.required<ItemClaimJoiner>();
+  /** Marcado para pagar junto com outros. */
+  readonly escolhido = input(false);
+  readonly escolher = output<void>();
+  readonly pagar = output<void>();
   readonly repassar = output<void>();
   readonly darFeedback = output<void>();
 
@@ -68,11 +72,12 @@ export class ItemClaimCardComponent {
     void this.repasses.cancelar(r);
   }
 
-  protected async pagar(): Promise<void> {
+  /** O primeiro comprovante vai pelo pagamento em grupo; aqui só os seguintes. */
+  protected async enviarOutro(): Promise<void> {
     const i = this.item();
     const r = await this.comprovantes.pedir({
-      titulo: `pagar #${i.codigo}`,
-      mensagem: `${i.nome}: faça o pix para a comunidade e anexe o comprovante.`,
+      titulo: `outro comprovante de #${i.codigo}`,
+      mensagem: `${i.nome}: a equipe confere junto com o que você já enviou.`,
       valor: i.valor,
     });
     if (r?.arquivo) {

@@ -26,10 +26,12 @@ import { rotasEnvios } from "./envios";
 import { rotasFeedbacks } from "./feedbacks";
 import { rotasFinanceiro } from "./financeiro";
 import { rotasItens } from "./itens";
+import { abrirLogo, rotasLogos } from "./logos";
 import { rotasMensagens } from "./mensagens";
 import { rotasMensagensProntas } from "./mensagens-prontas";
 import { rotasModeracao } from "./moderacao";
 import { rotasNotificacoes } from "./notificacoes";
+import { rotasPagamentos } from "./pagamentos";
 import { rotasPedidos } from "./pedidos";
 import { rotasPerfis } from "./perfis";
 import { enviarPushes, rotasPush } from "./push";
@@ -52,10 +54,12 @@ const ROTAS: Rota[] = [
   ...rotasAdmin,
   ...rotasModeracao,
   ...rotasComunidade,
+  ...rotasLogos,
   ...rotasItens,
   ...rotasClaims,
   ...rotasAvulsos,
   ...rotasComprovantes,
+  ...rotasPagamentos,
   ...rotasPedidos,
   ...rotasRepasses,
   ...rotasEnvios,
@@ -79,6 +83,7 @@ export default {
 
       if (!origemPermitida(request, env, url)) return erro(403, "origem não permitida.");
       const resposta =
+        (await abrirLogo(request, env, url)) ??
         (await rotasAuth(request, env, url, exec)) ??
         (await despachar(ROTAS, request, env, url)) ??
         erro(404, "não encontrado.");

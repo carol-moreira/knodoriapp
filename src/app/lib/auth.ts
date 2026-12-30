@@ -42,6 +42,8 @@ export interface AuthUser {
   gomId?: string;
   comunidadeId?: string;
   comunidadeNome?: string;
+  /** Endereço da logo da comunidade; ausente = a da KNODORI. */
+  comunidadeLogo?: string;
   papel?: PapelComunidade;
 }
 

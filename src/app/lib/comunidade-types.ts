@@ -7,6 +7,7 @@
  */
 
 import type { Autoria } from "./autoria";
+import type { TipoChavePix } from "./pix";
 
 export type PapelComunidade = "DONA" | "ADMIN";
 
@@ -14,6 +15,7 @@ export type PapelComunidade = "DONA" | "ADMIN";
 export interface ComunidadeDaConta {
   id: string;
   nome: string;
+  logoUrl?: string;
   papel: PapelComunidade | "JOINER";
   /** false: saiu, mas tem compras ou conversa lá como joiner. */
   participa: boolean;
@@ -26,6 +28,8 @@ export interface Comunidade {
   id: string;
   nome: string;
   instagram?: string;
+  /** Aparece no topo do app e nas notificações; ausente = a da KNODORI. */
+  logoUrl?: string;
   /** Conta da GOM dona — escopo de todos os dados da comunidade. */
   gomId: string;
   criadaEm: string; // ISO
@@ -34,6 +38,18 @@ export interface Comunidade {
   /** Código para entrar na equipe como admin (só a dona recebe). */
   codigoEquipe?: string;
   atualizadoPor?: Autoria;
+  recebimento?: Recebimento;
+}
+
+/** Como a comunidade recebe. Joiners dela veem na hora de pagar. */
+export interface DadosRecebimento {
+  pix: { tipo: TipoChavePix; chave: string; nome: string; cidade: string } | null;
+  /** Para combinar o pagamento no cartão; vazio = sem WhatsApp. */
+  whatsapp: string;
+}
+
+export interface Recebimento extends DadosRecebimento {
+  por?: Autoria;
 }
 
 /** Pedido de entrada que a equipe precisa responder. */

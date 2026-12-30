@@ -90,6 +90,8 @@ export function criarRodadas(minutos = 5) {
     }
   };
   claim("j4", ["01"], -9, true);
+  // Bia já ganhou quatro: dá para testar "pagar de uma vez" em minhas compras
+  claim("j1", ["11", "12", "13", "15"], -9, true);
   claim("j2", ["07"], -8);
   claim("j3", ["02", "07"], -7);
   return sql.join(";\n") + ";";

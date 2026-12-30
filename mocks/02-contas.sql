@@ -79,5 +79,10 @@ INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES
 INSERT OR IGNORE INTO comunidade_pedidos (id, comunidade_id, joiner_id, papel) VALUES
  ('ped_equipe_01', 'com_01', 'j5', 'ADMIN');
 
+-- Recebimento de exemplo da Knodori (chave que não existe: não pague de verdade)
+UPDATE comunidades SET pix_tipo = 'EMAIL', pix_chave = 'teste@exemplo.invalid', pix_nome = 'Knodori Teste',
+  pix_cidade = 'Sao Paulo', whatsapp = '(11) 90000-0000'
+WHERE id = 'com_01' AND pix_chave IS NULL AND recebimento_em IS NULL;
+
 -- Contas de teste entram sem o tutorial abrir sozinho (para ver a abertura, crie uma conta nova)
 INSERT OR IGNORE INTO tutoriais (user_id, role) SELECT id, role FROM users WHERE onboarding_ok = 1;

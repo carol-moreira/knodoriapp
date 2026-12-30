@@ -26,6 +26,45 @@ export interface Pendencia extends Debito {
   comprovantes: Comprovante[];
 }
 
+/** Itens de CEG e avulsos por pagamento em grupo. */
+export const MAX_ITENS_POR_PAGAMENTO = 100;
+
+/** POST /api/pagamentos: itens ganhos em claims pagos de uma vez. */
+export interface PagamentoJunto {
+  comunidade: string;
+  totalCents: number;
+  itens: { id: string; descricao: string; valorCents: number }[];
+  /** Código copia e cola com o valor; vazio se a equipe não cadastrou a chave. */
+  pix?: { codigo: string; nome: string };
+  /** Totais no cartão, já com a taxa. */
+  cartao: { parcelas: number; totalCents: number; parcelaCents: number }[];
+  /** WhatsApp da equipe no formato do wa.me, para combinar o cartão. */
+  whatsapp?: string;
+}
+
+/** Pedido de pagamento no cartão que a joiner manda para a equipe. */
+export function textoCartao(
+  p: PagamentoJunto,
+  parcelas: number,
+  quem: { nome: string; username: string },
+): string {
+  const opcao = p.cartao.find((o) => o.parcelas === parcelas)!;
+  // O link do WhatsApp tem limite de tamanho
+  const mostrados = p.itens.slice(0, 25);
+  const resto = p.itens.length - mostrados.length;
+  return [
+    `oi! quero pagar no cartão o que ganhei em claims na ${p.comunidade}:`,
+    "",
+    ...mostrados.map((i) => `• ${i.descricao}: ${brl(i.valorCents / 100)}`),
+    ...(resto > 0 ? [`• e mais ${resto} ${resto === 1 ? "item" : "itens"}`] : []),
+    "",
+    `total dos itens: ${brl(p.totalCents / 100)}`,
+    `no cartão: ${parcelas}x de ${brl(opcao.parcelaCents / 100)} (total ${brl(opcao.totalCents / 100)})`,
+    "",
+    `${quem.nome} (${quem.username})`,
+  ].join("\n");
+}
+
 export interface Cobranca {
   id: string;
   valor: number;

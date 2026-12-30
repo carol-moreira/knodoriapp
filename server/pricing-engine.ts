@@ -12,7 +12,7 @@ import { z } from "zod";
 import type { ConfigTaxasGOM, ItemKey } from "../src/app/lib/gom-types";
 import type { PricingResult, InstallmentOption } from "../src/app/lib/pricing";
 
-/** Taxas de uma comunidade que ainda não salvou as suas (Ajustes › taxas). */
+/** Taxas de uma comunidade que ainda não salvou as suas (Ajustes da comunidade › taxas). */
 export const CONFIG_TAXAS_DEFAULT: ConfigTaxasGOM = {
   spreadWise: 2.5,
   taxaIdrBrl: 0.000286,
@@ -130,6 +130,10 @@ function pricingEngine(
 // ---------------------------------------------------------------------------
 // Construtor da tabela de parcelamento
 // ---------------------------------------------------------------------------
+
+/** Parcelas de um valor em real que já está fechado (itens de CEG): as mesmas taxas da calculadora. */
+export const opcoesNoCartao = (baseCents: number): InstallmentOption[] =>
+  buildInstallments(baseCents).filter((o) => o.formaPagamento === "cartao");
 
 function buildInstallments(baseCents: number): InstallmentOption[] {
   const result: InstallmentOption[] = [];

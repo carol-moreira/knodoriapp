@@ -9,10 +9,12 @@ self.addEventListener("push", (e) => {
   } catch {
     // conteúdo inesperado: mostra o aviso genérico
   }
+  // Logo da comunidade, só do próprio app
+  const logo = String(d.icone || "").startsWith("/api/logos/") && d.icone;
   e.waitUntil(
     self.registration.showNotification(d.titulo || "KNODORI", {
       body: d.mensagem || "você tem uma novidade no app.",
-      icon: "/images/init/app-192.png",
+      icon: logo || "/images/init/app-192.png",
       tag: d.id,
       data: { link: d.link },
     }),
