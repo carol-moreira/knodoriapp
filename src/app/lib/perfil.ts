@@ -1,4 +1,37 @@
-/** Perfil público: resposta de GET /api/perfis/:username. Nunca inclui e-mail, telefone ou role. */
+/** Item da pessoa na comunidade aberta. */
+export interface ItemPerfil {
+  id: string;
+  descricao: string;
+  /** Nome da CEG ou "Mercari". */
+  origem: string;
+  /** Daqui para baixo, só para a própria pessoa e a equipe da comunidade. */
+  foto?: string;
+  valorCents?: number;
+  pago?: boolean;
+  data?: string; // ISO
+}
+
+export interface AtividadePerfil {
+  id: string;
+  tipo: "ENTRADA" | "CLAIM" | "MERCARI" | "FEEDBACK" | "PAGAMENTO" | "REPASSE" | "ENVIO";
+  texto: string;
+  em: string; // ISO
+}
+
+/** O que a pessoa tem e fez na comunidade aberta. */
+export interface PerfilNaComunidade {
+  nome: string;
+  /** Com valores, pagamentos e o que está em andamento (a própria pessoa e a equipe). */
+  completo: boolean;
+  totalItens: number;
+  itens: ItemPerfil[];
+  atividades: AtividadePerfil[];
+  totalPagoCents?: number;
+  /** Só para a equipe. */
+  contato?: { telefone: string | null; idade: number | null };
+}
+
+/** Resposta de GET /api/perfis/:username. Nunca inclui e-mail ou role. */
 export interface PerfilPublico {
   nome: string;
   username: string; // com @
@@ -9,6 +42,11 @@ export interface PerfilPublico {
   desde: string; // ISO
   /** É o perfil de quem está logada. */
   meu: boolean;
+  privado: boolean;
+  /** Privado para quem está olhando: vieram só nome, @, foto e capa. */
+  restrito: boolean;
+  /** Ausente sem comunidade em comum aberta, ou com o perfil restrito. */
+  comunidade?: PerfilNaComunidade;
 }
 
 /** O servidor aceita imagens de até ~700 KB (guardadas no banco). */

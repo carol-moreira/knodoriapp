@@ -295,10 +295,11 @@ async function confirmar(ctx: Ctx) {
             WHERE id = ?`,
         )
         .bind(agora, user.id, r.id),
-      // Quem é da equipe pode receber antes da primeira compra
+      // Admin pode receber antes da primeira compra; quem é responsável não vira joiner
       db
         .prepare(
-          `INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES (?, ?)`,
+          `INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id)
+           SELECT id, ?2 FROM comunidades WHERE id = ?1 AND gom_id <> ?2`,
         )
         .bind(r.comunidade_id, r.destinatario_id),
       ...alvo.trocarDono.map((sql) => {

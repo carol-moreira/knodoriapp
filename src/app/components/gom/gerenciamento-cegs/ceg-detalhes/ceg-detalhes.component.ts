@@ -307,6 +307,23 @@ export class CegDetalhesComponent {
     if (ok) await this.avisos.tentar(this.claims.removerItem(item.id));
   }
 
+  protected async atrelarAMim(item: CegItem): Promise<void> {
+    await this.avisos.tentar(this.claims.atrelarAMim(item.id), {
+      titulo: "o item é seu",
+      icone: "like",
+    });
+  }
+
+  protected async devolver(item: CegItem): Promise<void> {
+    const ok = await this.confirm.confirmar({
+      titulo: `devolver o #${item.codigo}?`,
+      mensagem: `${item.nome} deixa de ser seu e volta a ficar disponível.`,
+      confirmar: "devolver",
+      icone: "caution",
+    });
+    if (ok) await this.avisos.tentar(this.claims.devolverMeuItem(item.id));
+  }
+
   /** "pago" pede o comprovante: o que a joiner enviou (para conferir) ou um anexado agora. */
   protected async onPagamento(item: CegItem, e: Event): Promise<void> {
     const select = e.target as HTMLSelectElement;

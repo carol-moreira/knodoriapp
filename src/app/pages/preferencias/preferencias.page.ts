@@ -13,13 +13,14 @@ import { CadastrarComunidadeComponent } from "@/components/joiner/cadastrar-comu
 import { EntrarComunidadeComponent } from "@/components/joiner/entrar-comunidade/entrar-comunidade.component";
 import { AvisosSettingsComponent } from "@/components/auth/avisos-settings/avisos-settings.component";
 import { MeusDadosComponent } from "@/components/auth/meus-dados/meus-dados.component";
+import { PrivacidadePerfilComponent } from "@/components/auth/privacidade-perfil/privacidade-perfil.component";
 import { SenhaFormComponent } from "@/components/auth/senha-form/senha-form.component";
 import { TutorialSettingsComponent } from "@/components/tutorial/tutorial-settings/tutorial-settings.component";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
-/** Rota "/preferencias" — avisos, tutorial, comunidades, senha e privacidade, para todos os roles (link no menu da foto). */
+/** Rota "/preferencias" — avisos, perfil privado, tutorial, comunidades, senha e privacidade, para todos os roles (link no menu da foto). */
 @Component({
   selector: "app-preferencias-page",
   imports: [
@@ -28,6 +29,7 @@ import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directi
     EntrarComunidadeComponent,
     IconeSolidoDirective,
     MeusDadosComponent,
+    PrivacidadePerfilComponent,
     RouterLink,
     SenhaFormComponent,
     TutorialSettingsComponent,

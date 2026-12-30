@@ -161,6 +161,22 @@
                   <svg appIconeSolido="copy-link" class="h-3.5 w-3.5"></svg>
                   atrelar à CEG
                 </button>
+                <button
+                  type="button"
+                  (click)="atrelarAMim(l)"
+                  class="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border text-[11px] font-medium text-primary transition active:bg-muted"
+                >
+                  <svg appIconeSolido="like" class="h-3.5 w-3.5"></svg> atrelar a mim
+                </button>
+              }
+              @if (l.cegItem && claims.ehMeu(l.cegItem)) {
+                <button
+                  type="button"
+                  (click)="devolver(l)"
+                  class="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border text-[11px] font-medium text-primary transition active:bg-muted"
+                >
+                  devolver
+                </button>
               }
               <button
                 type="button"
@@ -303,6 +319,22 @@
                       >
                         <svg appIconeSolido="copy-link" class="h-3.5 w-3.5"></svg>
                         atrelar
+                      </button>
+                      <button
+                        type="button"
+                        (click)="atrelarAMim(l)"
+                        class="flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-border px-2.5 text-[11px] font-medium text-primary transition hover:bg-muted"
+                      >
+                        <svg appIconeSolido="like" class="h-3.5 w-3.5"></svg> atrelar a mim
+                      </button>
+                    }
+                    @if (l.cegItem && claims.ehMeu(l.cegItem)) {
+                      <button
+                        type="button"
+                        (click)="devolver(l)"
+                        class="flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-border px-2.5 text-[11px] font-medium text-primary transition hover:bg-muted"
+                      >
+                        devolver
                       </button>
                     }
                     <button

@@ -36,6 +36,8 @@ export interface AuthUser {
   whatsappPagamentos?: boolean;
   faves?: string;
   wishlistUrl?: string;
+  /** Outros joiners veem só nome, @, foto e capa. */
+  perfilPrivado?: boolean;
   /** Data (ISO) em que a próxima troca de @ será liberada; ausente se já pode trocar. */
   usernameLiberadoEm?: string;
   /** Data (ISO) em que os dados serão apagados; só com um pedido de exclusão em andamento. */

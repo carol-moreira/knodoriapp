@@ -16,14 +16,22 @@ import { linkHttp, rotaPerfil, type PerfilPublico } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
+import { PrivacidadePerfilComponent } from "@/components/auth/privacidade-perfil/privacidade-perfil.component";
+import { PerfilComunidadeComponent } from "./perfil-comunidade/perfil-comunidade.component";
 import { EditarPerfilComponent } from "./editar-perfil/editar-perfil.component";
 
 type Estado = "carregando" | "pronto" | "nao-encontrado" | "erro";
 
-/** Rota "/perfil/:username" — perfil público; a dona também edita por aqui. */
+/** Rota "/perfil/:username" — perfil, com os itens e as atividades na comunidade; a própria pessoa edita por aqui. */
 @Component({
   selector: "app-perfil-page",
-  imports: [AvatarComponent, EditarPerfilComponent, IconeSolidoDirective],
+  imports: [
+    AvatarComponent,
+    EditarPerfilComponent,
+    IconeSolidoDirective,
+    PerfilComunidadeComponent,
+    PrivacidadePerfilComponent,
+  ],
   templateUrl: "./perfil.page.html",
   styleUrl: "./perfil.page.scss",
 })

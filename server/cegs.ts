@@ -181,7 +181,9 @@ export const notificarJoinersDaCeg = (db: D1Database, cegId: string, a: Aviso) =
     .prepare(
       `INSERT INTO notifications (id, user_id, role, type, title, message, link_url, comunidade_id)
        SELECT 'ntf_' || lower(hex(randomblob(16))), j.joiner_id, 'JOINER', ?, ?, ?, ?, c.comunidade_id
-         FROM vw_joiners_da_ceg j JOIN cegs c ON c.id = j.ceg_id WHERE j.ceg_id = ?`,
+         FROM vw_joiners_da_ceg j JOIN cegs c ON c.id = j.ceg_id
+         JOIN comunidades m ON m.id = c.comunidade_id
+        WHERE j.ceg_id = ? AND j.joiner_id <> m.gom_id`,
     )
     .bind(a.tipo, a.titulo, a.mensagem, a.link ?? null, cegId);
 

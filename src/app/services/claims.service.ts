@@ -307,6 +307,26 @@ export class ClaimsService {
     return this.api.post(`/api/itens/${id}/liberar`);
   }
 
+  /** Item livre fica com quem está na equipe, sem claim. */
+  atrelarAMim(cegItemId: string): Promise<void> {
+    return this.api.post(`/api/itens/${cegItemId}/para-mim`);
+  }
+
+  /** O mesmo, com um item livre do banco. */
+  atrelarDoBancoAMim(bancoId: string): Promise<void> {
+    return this.api.post(`/api/banco-itens/${bancoId}/para-mim`);
+  }
+
+  /** Item que atrelei a mim volta a ficar livre. */
+  devolverMeuItem(cegItemId: string): Promise<void> {
+    return this.api.delete(`/api/itens/${cegItemId}/para-mim`);
+  }
+
+  /** O item é da conta logada. */
+  ehMeu(item: CegItem): boolean {
+    return item.status === "CONFIRMADO" && this.donoDo(item)?.joinerId === this.auth.user()?.id;
+  }
+
   /** Só itens sem claims. O item volta a ficar livre no banco. */
   removerItem(id: string): Promise<void> {
     return this.api.delete(`/api/itens/${id}`);
