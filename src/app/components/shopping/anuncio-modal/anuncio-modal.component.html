@@ -1,0 +1,219 @@
+<app-dialog
+  [open]="true"
+  (openChange)="closed.emit()"
+  contentClass="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-3xl border-t border-border bg-card shadow-2xl animate-in slide-in-from-bottom duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:zoom-in-95 sm:fade-in"
+>
+  <div class="flex items-center justify-between border-b border-border/60 px-5 py-4 sm:px-6">
+    <h2 class="text-sm font-bold">{{ editar() ? "editar anúncio" : "novo anúncio" }}</h2>
+    <button
+      type="button"
+      (click)="closed.emit()"
+      aria-label="fechar"
+      class="grid h-9 w-9 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted"
+    >
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
+    </button>
+  </div>
+
+  <form
+    id="form-anuncio"
+    tabindex="-1"
+    data-foco-inicial
+    class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 outline-none no-scrollbar sm:px-6"
+    (submit)="$event.preventDefault(); salvar()"
+  >
+    <fieldset>
+      <legend class="pb-1.5 text-xs font-semibold">como você quer vender</legend>
+      <div class="grid grid-cols-2 gap-2">
+        @for (t of TIPOS; track t.id) {
+          <label
+            class="flex cursor-pointer items-start gap-2 rounded-2xl border border-border p-3 has-checked:border-primary has-checked:bg-primary/5"
+          >
+            <input
+              type="radio"
+              name="tipo-anuncio"
+              class="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+              [checked]="tipo() === t.id"
+              (change)="escolherTipo(t.id)"
+            />
+            <span>
+              <span class="block text-xs font-semibold">{{ t.nome }}</span>
+              <span class="block text-[11px] text-muted-foreground">{{ t.ajuda }}</span>
+            </span>
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <label class="block space-y-1.5">
+      <span class="text-xs font-semibold">título</span>
+      <input
+        [value]="titulo()"
+        (input)="titulo.set(val($event))"
+        [attr.maxlength]="MAX.titulo"
+        placeholder="ex: photocards do aespa"
+        [class]="INPUT_CLS"
+      />
+    </label>
+
+    <section class="space-y-2">
+      <h3 class="text-xs font-semibold">
+        {{ tipo() === "SET" ? "o que vem no set" : "itens à venda" }}
+      </h3>
+      <ul class="space-y-2">
+        @for (i of itens(); track i.key; let n = $index) {
+          <li class="flex items-end gap-2">
+            <label class="block min-w-0 flex-1 space-y-1">
+              <span class="block px-1 text-[10px] text-muted-foreground">nome do item</span>
+              <input
+                [value]="i.nome"
+                (input)="mudar(i.key, { nome: val($event) })"
+                [attr.maxlength]="MAX.nome"
+                placeholder="ex: pc karina"
+                [attr.aria-label]="'nome do item ' + (n + 1)"
+                [class]="INPUT_CLS"
+              />
+            </label>
+            @if (tipo() === "UNITARIO") {
+              <label class="block w-24 shrink-0 space-y-1">
+                <span class="block px-1 text-[10px] text-muted-foreground">valor (R$)</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputmode="decimal"
+                  [appNumberValue]="i.valor"
+                  (input)="mudar(i.key, { valor: +val($event) })"
+                  [attr.aria-label]="'valor do item ' + (n + 1)"
+                  [class]="INPUT_CLS"
+                />
+              </label>
+            }
+            <button
+              type="button"
+              (click)="tirar(i)"
+              [attr.aria-label]="'excluir item ' + (n + 1)"
+              class="grid h-10 w-9 shrink-0 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-destructive"
+            >
+              <svg appIconeSolido="delete" class="h-4 w-4"></svg>
+            </button>
+          </li>
+        }
+      </ul>
+      @if (itens().length < MAX.itens) {
+        <button
+          type="button"
+          (click)="adicionar()"
+          class="flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+        >
+          <svg appIconeSolido="add-one" class="h-3.5 w-3.5"></svg>
+          adicionar item
+        </button>
+      }
+    </section>
+
+    @if (tipo() === "SET") {
+      <label class="block space-y-1.5">
+        <span class="block text-xs font-semibold">valor do set (R$)</span>
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          inputmode="decimal"
+          [appNumberValue]="valor()"
+          (input)="valor.set(+val($event))"
+          [class]="INPUT_CLS + ' max-w-40'"
+        />
+      </label>
+    }
+
+    <label class="block space-y-1.5">
+      <span class="text-xs font-semibold">descrição (opcional)</span>
+      <textarea
+        rows="3"
+        [value]="descricao()"
+        (input)="descricao.set(val($event))"
+        [attr.maxlength]="MAX.descricao"
+        placeholder="estado, avarias, frete, cidade…"
+        [class]="INPUT_CLS + ' resize-none'"
+      ></textarea>
+    </label>
+
+    <section class="space-y-2">
+      <h3 class="text-xs font-semibold">fotos (opcional, até {{ MAX.fotos }})</h3>
+      @if (fotosSalvas().length) {
+        <app-galeria-imagens
+          [imagens]="fotosSalvas()"
+          nome="anúncio"
+          [editavel]="true"
+          (excluir)="excluirFoto($event)"
+        />
+      }
+      <app-escolher-imagens
+        [(imagens)]="fotos"
+        [max]="MAX.fotos - fotosSalvas().length"
+        [desabilitado]="salvando()"
+      />
+      <p class="text-[11px] text-muted-foreground">
+        cubra nome, endereço e telefone que apareçam na foto.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h3 class="text-xs font-semibold">como falam com você</h3>
+      @if (telefone()) {
+        <label class="flex items-start gap-2 text-xs">
+          <input
+            type="checkbox"
+            [checked]="whatsapp()"
+            (change)="whatsapp.set(!whatsapp())"
+            class="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+          />
+          <span>
+            <span class="block font-semibold">mostrar meu WhatsApp</span>
+            <span class="block text-[11px] text-muted-foreground"
+              >{{ telefone() }} fica visível para toda a comunidade neste anúncio.</span
+            >
+          </span>
+        </label>
+      }
+      <label class="block space-y-1.5">
+        <span class="block text-[11px] text-muted-foreground">{{
+          telefone() ? "outro contato" : "contato"
+        }}</span>
+        <input
+          [value]="contato()"
+          (input)="contato.set(val($event))"
+          [attr.maxlength]="MAX.contato"
+          placeholder="ex: instagram @minhaloja"
+          [class]="INPUT_CLS"
+        />
+      </label>
+    </section>
+  </form>
+
+  <div
+    class="space-y-2 border-t border-border/60 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-4"
+  >
+    @if (erro()) {
+      <p role="alert" class="text-[11px] font-medium text-destructive">{{ erro() }}</p>
+    }
+    <div class="flex gap-2">
+      <button
+        type="button"
+        (click)="closed.emit()"
+        class="h-11 flex-1 rounded-2xl border border-border text-sm font-medium text-muted-foreground transition hover:text-foreground"
+      >
+        cancelar
+      </button>
+      <button
+        type="submit"
+        form="form-anuncio"
+        [disabled]="salvando()"
+        class="h-11 flex-1 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+      >
+        {{ salvando() ? "salvando…" : editar() ? "salvar" : "publicar anúncio" }}
+      </button>
+    </div>
+  </div>
+</app-dialog>

@@ -170,6 +170,15 @@ const PARTES: Record<string, string> = {
              f.em, f.editado_em, f.oculto_em
              FROM feedbacks f JOIN comunidades c ON c.id = f.comunidade_id
             WHERE f.por_id = ?1 ORDER BY f.em`,
+  anuncios: `SELECT c.nome AS comunidade, a.tipo, a.titulo, a.descricao, a.valor_cents AS valor_centavos,
+             a.whatsapp AS mostra_o_telefone, a.contato, a.criado_em, a.editado_em, a.oculto_em,
+             (SELECT json_group_array(json_object('nome', i.nome, 'valor_centavos', i.valor_cents,
+                                                  'situacao', i.status))
+                FROM anuncio_itens i WHERE i.anuncio_id = a.id) AS itens,
+             (SELECT json_group_array('/api/anuncio-fotos/' || f.id) FROM anuncio_fotos f
+               WHERE f.anuncio_id = a.id) AS imagens
+             FROM anuncios a JOIN comunidades c ON c.id = a.comunidade_id
+            WHERE a.autor_id = ?1 ORDER BY a.criado_em`,
   mensagens_diretas_enviadas: `SELECT m.texto, m.data,
              (SELECT json_group_array('/api/mensagens/imagens/' || i.id) FROM mensagem_imagens i
                WHERE i.mensagem_id = m.id) AS imagens
@@ -462,13 +471,17 @@ async function apagarConta(env: WorkerEnv, conta: ContaVencida, limite: string):
     },
     "a conta não pode mais ser apagada agora.",
     [
-      // Os três primeiros comandos devolvem as imagens a apagar do R2
+      // Os quatro primeiros comandos devolvem as imagens a apagar do R2
       da(`DELETE FROM mensagem_imagens WHERE mensagem_id IN
             (SELECT id FROM mensagens WHERE autor_id = ?1) RETURNING r2_key`),
       // As imagens incluídas como equipe são da comunidade e ficam, sem o nome da pessoa
       da(`DELETE FROM feedbacks WHERE por_id = ?1 AND tipo <> 'EQUIPE' RETURNING r2_key`),
       da(`DELETE FROM suporte_imagens WHERE mensagem_id IN
             (SELECT id FROM suporte_mensagens WHERE conta_id = ?1) RETURNING r2_key`),
+      da(`DELETE FROM anuncio_fotos WHERE anuncio_id IN
+            (SELECT id FROM anuncios WHERE autor_id = ?1) RETURNING r2_key`),
+      da(`DELETE FROM anuncios WHERE autor_id = ?1`),
+      da(`UPDATE anuncios SET oculto_por_id = NULL WHERE oculto_por_id = ?1`),
       da(`DELETE FROM suporte_mensagens WHERE conta_id = ?1`),
       da(`UPDATE mensagens SET texto = '[mensagem apagada]' WHERE autor_id = ?1`),
       // Claims ainda na fila são retirados, e o item sem fila volta a ficar disponível
@@ -546,7 +559,7 @@ async function apagarConta(env: WorkerEnv, conta: ContaVencida, limite: string):
     ],
   );
 
-  const imagens = resultados.slice(0, 3).flatMap(chavesDe);
+  const imagens = resultados.slice(0, 4).flatMap(chavesDe);
   for (let i = 0; i < imagens.length; i += 1000) {
     // A conta já foi excluída: uma falha aqui fica no log, para apagar à mão
     await env.ARQUIVOS.delete(imagens.slice(i, i + 1000)).catch((e) =>

@@ -37,31 +37,21 @@
       </p>
     }
 
-    <div class="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1" role="tablist">
-      <button
-        type="button"
-        role="tab"
-        [attr.aria-selected]="aba() === 'itens'"
-        (click)="aba.set('itens')"
-        [class]="
-          'h-10 rounded-xl text-sm font-semibold transition ' +
-          (aba() === 'itens' ? 'bg-card shadow-sm' : 'text-muted-foreground')
-        "
-      >
-        itens ({{ dados().totalItens }})
-      </button>
-      <button
-        type="button"
-        role="tab"
-        [attr.aria-selected]="aba() === 'atividades'"
-        (click)="aba.set('atividades')"
-        [class]="
-          'h-10 rounded-xl text-sm font-semibold transition ' +
-          (aba() === 'atividades' ? 'bg-card shadow-sm' : 'text-muted-foreground')
-        "
-      >
-        atividades
-      </button>
+    <div class="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1" role="tablist">
+      @for (a of ABAS; track a.id) {
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="aba() === a.id"
+          (click)="aba.set(a.id)"
+          [class]="
+            'h-10 rounded-xl text-xs font-semibold transition sm:text-sm ' +
+            (aba() === a.id ? 'bg-card shadow-sm' : 'text-muted-foreground')
+          "
+        >
+          {{ a.nome }}{{ quantos(a.id) }}
+        </button>
+      }
     </div>
   </header>
 
@@ -105,6 +95,25 @@
           </li>
         }
       </ul>
+    } @else if (aba() === "anuncios") {
+      <div class="space-y-3 border-t border-border/60 p-4">
+        @for (a of anuncios(); track a.id) {
+          <app-anuncio-card [anuncio]="a" />
+        } @empty {
+          <p class="px-1 py-4 text-center text-sm text-muted-foreground">
+            {{ meu() ? "seus anúncios de venda aparecem aqui." : "nenhum item à venda agora." }}
+          </p>
+        }
+        @if (meu()) {
+          <a
+            routerLink="/shopping"
+            class="flex h-11 items-center justify-center rounded-2xl border border-border text-sm font-semibold transition hover:bg-muted"
+            >{{
+              dados().anuncios.length ? "gerenciar no joiner shopping" : "ir ao joiner shopping"
+            }}</a
+          >
+        }
+      </div>
     } @else {
       <ul class="divide-y divide-border/60 border-t border-border/60">
         @for (a of atividades(); track a.id) {

@@ -1,5 +1,7 @@
 import { DatePipe } from "@angular/common";
 import { Component, computed, input, linkedSignal, signal } from "@angular/core";
+import { RouterLink } from "@angular/router";
+import { AnuncioCardComponent } from "@/components/shopping/anuncio-card/anuncio-card.component";
 import { brl, telefoneWhatsApp } from "@/lib/financeiro-types";
 import type { AtividadePerfil, PerfilNaComunidade } from "@/lib/perfil";
 import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
@@ -21,7 +23,7 @@ const ICONE: Record<AtividadePerfil["tipo"], IconeNome> = {
 /** Itens e atividades da pessoa na comunidade aberta. O servidor já manda só o que se pode ver. */
 @Component({
   selector: "app-perfil-comunidade",
-  imports: [DatePipe, FotoItemComponent, IconeSolidoDirective],
+  imports: [AnuncioCardComponent, DatePipe, FotoItemComponent, IconeSolidoDirective, RouterLink],
   templateUrl: "./perfil-comunidade.component.html",
   styleUrl: "./perfil-comunidade.component.scss",
 })
@@ -30,7 +32,12 @@ export class PerfilComunidadeComponent {
   readonly meu = input(false);
 
   protected readonly ICONE = ICONE;
-  protected readonly aba = signal<"itens" | "atividades">("itens");
+  protected readonly ABAS = [
+    { id: "itens", nome: "itens" },
+    { id: "anuncios", nome: "à venda" },
+    { id: "atividades", nome: "atividades" },
+  ] as const;
+  protected readonly aba = signal<"itens" | "anuncios" | "atividades">("itens");
   /** Volta ao começo quando a aba ou o perfil muda. */
   protected readonly limite = linkedSignal({
     source: () => [this.aba(), this.dados()],
@@ -38,9 +45,9 @@ export class PerfilComunidadeComponent {
   });
   protected readonly itens = computed(() => this.dados().itens.slice(0, this.limite()));
   protected readonly atividades = computed(() => this.dados().atividades.slice(0, this.limite()));
+  protected readonly anuncios = computed(() => this.dados().anuncios.slice(0, this.limite()));
   protected readonly temMais = computed(() => {
-    const { itens, atividades } = this.dados();
-    return (this.aba() === "itens" ? itens : atividades).length > this.limite();
+    return this.dados()[this.aba()].length > this.limite();
   });
   protected readonly whatsapp = computed(() => {
     const numero = telefoneWhatsApp(this.dados().contato?.telefone ?? "");
@@ -48,6 +55,11 @@ export class PerfilComunidadeComponent {
   });
 
   protected readonly valor = (cents: number) => brl(cents / 100);
+  protected quantos(aba: "itens" | "anuncios" | "atividades"): string {
+    const { totalItens, anuncios } = this.dados();
+    if (aba === "atividades") return "";
+    return ` (${aba === "itens" ? totalItens : anuncios.length})`;
+  }
   protected verMais(): void {
     this.limite.update((n) => n + POR_VEZ);
   }

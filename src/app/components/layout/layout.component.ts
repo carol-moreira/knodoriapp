@@ -66,6 +66,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { to: "/envios", label: "envios", icon: "transporter", grupo: "entregas" },
     { to: "/feedbacks", label: "feedbacks", icon: "star", grupo: "entregas" },
     { to: "/membros", label: "joiners", icon: "peoples", grupo: "comunidade" },
+    { to: "/shopping", label: "joiner shopping", icon: "shopping", grupo: "comunidade" },
   ],
   JOINER: [
     { to: "/inicio", label: "dashboard", curto: "início", icon: "all-application", exact: true },
@@ -75,6 +76,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { to: "/vitrine", label: "vitrine", icon: "shop", grupo: "compras" },
     { to: "/compras", label: "minhas compras", icon: "shopping-bag", grupo: "compras" },
     { to: "/calculadora", label: "calculadora", icon: "calculator", grupo: "compras" },
+    { to: "/shopping", label: "joiner shopping", icon: "shopping", grupo: "compras" },
     { to: "/envios", label: "envios", icon: "transporter", grupo: "entregas" },
     { to: "/feedbacks", label: "feedbacks", icon: "star", grupo: "entregas" },
   ],

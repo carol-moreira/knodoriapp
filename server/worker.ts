@@ -26,6 +26,7 @@ import { rotasCadastroComunidade } from "./cadastro-comunidade";
 import { rotasEntrada } from "./entrada";
 import { rotasEnvios } from "./envios";
 import { rotasFeedbacks } from "./feedbacks";
+import { rotasAnuncios } from "./anuncios";
 import { rotasFinanceiro } from "./financeiro";
 import { rotasItens } from "./itens";
 import { rotasItensEmMassa } from "./itens-em-massa";
@@ -74,6 +75,7 @@ const ROTAS: Rota[] = [
   ...rotasRepasses,
   ...rotasEnvios,
   ...rotasFeedbacks,
+  ...rotasAnuncios,
   ...rotasFinanceiro,
   ...rotasMensagens,
   ...rotasMensagensProntas,
