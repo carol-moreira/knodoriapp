@@ -397,9 +397,8 @@ async function minhas({ db, user }: Ctx) {
       .bind(user.id),
     db
       .prepare(
-        // Quem é da equipe pode comprar na própria comunidade, mesmo que ainda não tenha comprado
         `SELECT c.id, c.nome, c.logo_key, 'JOINER' AS papel,
-                p.joiner_id IS NOT NULL OR c.id IN (${equipesDaConta("?1")}) AS participa,
+                p.joiner_id IS NOT NULL AS participa,
                 (SELECT COUNT(DISTINCT d.origem || d.ref_id) FROM vw_debitos d
                   WHERE d.joiner_id = ?1 AND d.comunidade_id = c.id
                     AND NOT EXISTS (SELECT 1 FROM comprovantes k
@@ -409,7 +408,7 @@ async function minhas({ db, user }: Ctx) {
                     AND m.lida_em IS NULL AND m.autor_id <> ?1) AS pendencias
            FROM comunidades c
            LEFT JOIN comunidade_joiners p ON p.comunidade_id = c.id AND p.joiner_id = ?1
-          WHERE c.id IN (${comunidadesDaJoiner("?1")}) OR c.id IN (${equipesDaConta("?1")})`,
+          WHERE c.id IN (${comunidadesDaJoiner("?1")})`,
       )
       .bind(user.id),
   ]);

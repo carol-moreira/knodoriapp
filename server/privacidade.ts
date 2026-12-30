@@ -106,7 +106,7 @@ export async function aceitar(request: Request, env: WorkerEnv, { user, row }: S
 
 /** Cada parte do arquivo: ?1 é sempre a própria conta. Nunca traz dados de outras pessoas. */
 const PARTES: Record<string, string> = {
-  conta: `SELECT nome, username, email, email_verificado, telefone, nascimento, faves, wishlist_url, avatar_url,
+  conta: `SELECT nome, username, email, email_verificado, telefone, nascimento, faves, wishlist_url, perfil_privado, avatar_url,
             role AS papel, criado_em, ultima_atividade, whatsapp_pagamentos_em,
             exclusao_pedida_em, google_sub IS NOT NULL AS entra_com_google FROM users WHERE id = ?1`,
   capa_do_perfil: `SELECT imagem, atualizado_em FROM perfil_capas WHERE user_id = ?1`,
@@ -532,7 +532,7 @@ async function apagarConta(env: WorkerEnv, conta: ContaVencida, limite: string):
         .prepare(
           `UPDATE users SET nome = 'conta removida', username = '@removida_' || lower(hex(randomblob(5))),
              email = 'removida-' || lower(hex(randomblob(12))) || '@invalido', email_verificado = 0,
-             telefone = NULL, nascimento = NULL, avatar_url = NULL, faves = NULL, wishlist_url = NULL,
+             telefone = NULL, nascimento = NULL, avatar_url = NULL, faves = NULL, wishlist_url = NULL, perfil_privado = 1,
              password_hash = NULL, google_sub = NULL, auth_uid = NULL, codigo_cadastro = NULL,
              whatsapp_pagamentos_em = NULL, username_trocado_em = NULL, ultima_atividade = NULL,
              role = 'JOINER', status = 'SUSPENSO', excluida_em = ?2, atualizado_em = ?2

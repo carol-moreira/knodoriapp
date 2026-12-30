@@ -304,7 +304,9 @@ async function resumo({ db, user }: Ctx) {
   const r = (await db
     .prepare(
       `SELECT
-        (SELECT COALESCE(SUM(valor_cents), 0) FROM vw_compras WHERE comunidade_id = ?1 AND pago) AS itens,
+        (SELECT COALESCE(SUM(valor_cents), 0) FROM vw_compras WHERE comunidade_id = ?1 AND pago
+            -- Item que quem é responsável atrelou a si não é dinheiro recebido
+            AND joiner_id <> (SELECT gom_id FROM comunidades WHERE id = ?1)) AS itens,
         (SELECT COALESCE(SUM(j.valor_cents), 0) FROM caixa_cobranca_joiners j
            JOIN cegs c ON c.id = j.ceg_id WHERE c.comunidade_id = ?1 AND j.pago_em IS NOT NULL)
         + (SELECT COALESCE(SUM(frete_cents), 0) FROM envios e

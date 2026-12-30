@@ -65,7 +65,11 @@ export const notificar = (
   role: UserRole = "JOINER",
 ): D1PreparedStatement =>
   db
-    .prepare(`INSERT INTO notifications (${COLUNAS_NOTIF}) SELECT ${ID_NOTIF}, ?, ?, ?, ?, ?, ?, ?`)
+    .prepare(
+      `INSERT INTO notifications (${COLUNAS_NOTIF}) SELECT ${ID_NOTIF}, ?1, ?2, ?3, ?4, ?5, ?6, ?7
+        -- Quem é responsável não tem o acesso de joiner na própria comunidade
+        WHERE NOT (?2 = 'JOINER' AND EXISTS (SELECT 1 FROM comunidades WHERE id = ?7 AND gom_id = ?1))`,
+    )
     .bind(userId, role, a.tipo, a.titulo, a.mensagem, a.link ?? null, a.comunidadeId);
 
 /** Notifica cada pessoa da equipe de uma comunidade, menos quem está sem o acesso de GOM. */

@@ -1,8 +1,8 @@
 /**
  * Entrada na comunidade por código. Cada uma tem dois: o de entrada (joiner), aprovado por qualquer
  * pessoa da equipe, e o da equipe (admin), aprovado só por quem é responsável. A mesma conta pode
- * ser joiner em umas e equipe em outras. Quem é da equipe compra na própria comunidade sem código
- * (ver escolherComunidade), e joiner que entra na equipe continua com as compras.
+ * ser joiner em umas e equipe em outras. Quem é da equipe atrela itens a si sem código
+ * (ver itens-da-equipe.ts), e joiner que entra na equipe continua com as compras.
  */
 
 import { z } from "zod";
@@ -91,7 +91,9 @@ async function pedir({ db, user, sessao, request }: Ctx) {
     throw new ErroHttp(
       409,
       `você já faz parte da equipe da ${c.nome}.` +
-        (c.equipe ? "" : " para comprar, escolha a opção de joiner dela no menu da sua foto."),
+        (c.equipe
+          ? ""
+          : " para ficar com um item, use 'atrelar a mim' no banco de itens ou na CEG."),
     );
   }
   if (!c.equipe && c.participa) throw new ErroHttp(409, `você já participa da ${c.nome}.`);

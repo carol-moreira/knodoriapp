@@ -1,7 +1,5 @@
 import { Component, computed, inject, input } from "@angular/core";
 import type { NovaMensagem } from "@/lib/mensagens-types";
-import { AuthService } from "@/services/auth.service";
-import { ComunidadeService } from "@/services/comunidade.service";
 import { MensagensService } from "@/services/mensagens.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
@@ -32,14 +30,6 @@ export class JoinerMensagensComponent {
 
   /** A da comunidade ativa: a única que o servidor manda. */
   protected readonly conversa = computed(() => this.mensagensService.conversas()[0] ?? null);
-
-  private readonly auth = inject(AuthService);
-  private readonly comunidades = inject(ComunidadeService);
-  /** Compra na comunidade pela qual é responsável: não há com quem conversar. */
-  protected readonly responsavel = computed(() => {
-    const id = this.auth.user()?.comunidadeId;
-    return this.comunidades.minhas().some((c) => c.id === id && c.papel === "DONA");
-  });
 
   private readonly abertaId = computed(() => this.conversa()?.id ?? null);
   protected readonly aberta = this.mensagensService.acompanhar(this.abertaId);

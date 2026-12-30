@@ -20,7 +20,16 @@ interface SessaoResposta {
 
 /** Campos do perfil que a própria usuária edita (PATCH /api/auth/perfil). */
 export type PerfilEditavel = Partial<
-  Pick<AuthUser, "nome" | "username" | "telefone" | "faves" | "wishlistUrl" | "whatsappPagamentos">
+  Pick<
+    AuthUser,
+    | "nome"
+    | "username"
+    | "telefone"
+    | "faves"
+    | "wishlistUrl"
+    | "whatsappPagamentos"
+    | "perfilPrivado"
+  >
 > & { avatarUrl?: string | null; capaUrl?: string | null };
 
 /** Mensagem do servidor ({ message }) ou um texto padrão. */

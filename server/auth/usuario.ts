@@ -24,6 +24,7 @@ export interface UserRow {
   whatsapp_pagamentos_em: string | null;
   faves: string | null;
   wishlist_url: string | null;
+  perfil_privado: number;
   onboarding_ok: number;
   password_hash: string | null;
   google_sub: string | null;
@@ -39,7 +40,7 @@ const aceitou = (doc: DocumentoAceite) =>
      AND a.versao = '${VERSOES[doc]}')`;
 
 export const COLUNAS_USER =
-  "id, email, username, username_trocado_em, exclusao_pedida_em, nome, role, status, avatar_url, telefone, nascimento, whatsapp_pagamentos_em, faves, wishlist_url, " +
+  "id, email, username, username_trocado_em, exclusao_pedida_em, nome, role, status, avatar_url, telefone, nascimento, whatsapp_pagamentos_em, faves, wishlist_url, perfil_privado, " +
   `onboarding_ok, password_hash, google_sub, email_verificado, ${aceitou("TERMOS")} AS aceitou_termos, ` +
   `${aceitou("GOM")} AS aceitou_gom, ` +
   `(SELECT json_group_object(t.role, json_object('vistos', json(t.vistos), 'passo', t.passo))
@@ -90,8 +91,8 @@ const ULTIMA_USADA = `m.ultimo_acesso DESC, m.papel = 'DONA' DESC, m.adicionado_
 
 /**
  * O papel vem da comunidade em que a pessoa está, não da conta: o mesmo login pode ser joiner em
- * uma e equipe em outra. Quem é da equipe também compra na própria comunidade: ela abre de dois
- * jeitos, e `sessoes.como_joiner` diz em qual a pessoa está. `users.role` só diz se a conta é ADMIN da
+ * uma e equipe em outra. Admin com compras na própria comunidade abre ela de dois jeitos, e
+ * `sessoes.como_joiner` diz em qual está; quem é responsável tem um acesso só. `users.role` só diz se a conta é ADMIN da
  * plataforma e se pode ter equipes (GOM).
  *
  * Melhor candidata entre as equipes da conta: a escolhida na sessão (?1), se a pessoa ainda faz
@@ -113,7 +114,7 @@ export const equipesDaConta = (conta: string) =>
 
 /**
  * Comunidades que a conta pode abrir como joiner: as de que participa e as que deixou com compras ou
- * conversa. O D1 aceita no máximo 5 SELECTs por UNION.
+ * conversa. A de que a conta é responsável fica de fora: nela os itens são atrelados pela equipe. O D1 aceita no máximo 5 SELECTs por UNION.
  */
 export const comunidadesDaJoiner = (conta: string) =>
   `SELECT comunidade_id FROM (
@@ -122,7 +123,8 @@ export const comunidadesDaJoiner = (conta: string) =>
    UNION SELECT c.comunidade_id FROM claims k JOIN cegs c ON c.id = k.ceg_id
           WHERE k.joiner_id = ${conta} AND k.status = 'CONFIRMADO'
    UNION SELECT comunidade_id FROM envios WHERE joiner_id = ${conta}
-   UNION SELECT comunidade_id FROM conversas WHERE joiner_id = ${conta})`;
+   UNION SELECT comunidade_id FROM conversas WHERE joiner_id = ${conta})
+   WHERE comunidade_id NOT IN (SELECT id FROM comunidades WHERE gom_id = ${conta})`;
 
 /**
  * O mesmo que `equipeSql`, para joiner: a escolhida na sessão (?1); senão, a última usada entre as
@@ -142,6 +144,7 @@ export const comunidadeJoinerSql = (conta: string) =>
                        WHERE k.joiner_id = ${conta} AND k.status = 'CONFIRMADO' LIMIT 1)
            OR c.id = (SELECT comunidade_id FROM envios WHERE joiner_id = ${conta} LIMIT 1)
            OR c.id = (SELECT comunidade_id FROM conversas WHERE joiner_id = ${conta} LIMIT 1))
+      AND c.gom_id <> ${conta}
       AND (p.joiner_id IS NOT NULL OR c.id IN (${comunidadesDaJoiner(conta)}))
     ORDER BY escolhida DESC, participa DESC, p.ultimo_acesso DESC, p.desde, c.id
     LIMIT 1`;
@@ -216,6 +219,7 @@ export async function montarSessaoUsuaria(
     ...(row.whatsapp_pagamentos_em ? { whatsappPagamentos: true } : {}),
     ...(row.faves ? { faves: row.faves } : {}),
     ...(row.wishlist_url ? { wishlistUrl: row.wishlist_url } : {}),
+    ...(row.perfil_privado ? { perfilPrivado: true } : {}),
     ...(liberadoEm ? { usernameLiberadoEm: liberadoEm } : {}),
     ...(row.exclusao_pedida_em ? { exclusaoEm: dataExclusao(row.exclusao_pedida_em) } : {}),
     ...(ativa ? { comunidadeId: ativa.comunidade_id, comunidadeNome: ativa.comunidade_nome } : {}),

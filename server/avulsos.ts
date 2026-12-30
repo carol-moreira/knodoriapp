@@ -37,6 +37,7 @@ export const abrirAvulso = (
   db: D1Database,
   comunidadeId: string,
   bancoId: string,
+  soDaVitrine = true,
 ): D1PreparedStatement[] => {
   const cegId = cegDeAvulsos(comunidadeId);
   return [
@@ -51,7 +52,7 @@ export const abrirAvulso = (
         `INSERT OR IGNORE INTO ceg_items (id, ceg_id, codigo, banco_id, nome, valor_cents,
                                           atualizado_por_id, atualizado_em)
          SELECT ?, ?, codigo, id, nome, valor_cents, atualizado_por_id, atualizado_em FROM itens_banco
-          WHERE id = ? AND comunidade_id = ? AND na_vitrine = 1`,
+          WHERE id = ? AND comunidade_id = ? ${soDaVitrine ? "AND na_vitrine = 1" : ""}`,
       )
       .bind(novoId("it"), cegId, bancoId, comunidadeId),
   ];

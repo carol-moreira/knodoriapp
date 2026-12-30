@@ -1,0 +1,39 @@
+<section class="flex items-center gap-3 rounded-2xl border border-border bg-muted/20 p-4">
+  <div class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10">
+    <svg
+      [appIconeSolido]="privado() ? 'lock' : 'preview-open'"
+      class="h-3.5 w-3.5 text-primary"
+    ></svg>
+  </div>
+  <div class="min-w-0 flex-1">
+    <h2 id="perfil-privado" class="text-sm font-semibold">perfil privado</h2>
+    <p class="text-xs text-muted-foreground">
+      @if (privado()) {
+        outros joiners veem só seu nome, &#64;, foto e capa. a equipe da comunidade vê o perfil
+        completo.
+      } @else {
+        seu perfil é público: joiners da comunidade veem seus itens e atividades, sem valores nem
+        pagamentos.
+      }
+    </p>
+  </div>
+  <button
+    type="button"
+    role="switch"
+    [attr.aria-checked]="privado()"
+    aria-labelledby="perfil-privado"
+    [disabled]="salvando()"
+    (click)="alternar()"
+    [class]="
+      'relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ' +
+      (privado() ? 'bg-primary' : 'bg-foreground/25')
+    "
+  >
+    <span
+      [class]="
+        'absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition ' +
+        (privado() ? 'translate-x-5' : '')
+      "
+    ></span>
+  </button>
+</section>

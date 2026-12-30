@@ -50,7 +50,7 @@ interface Linha {
 })
 export class BancoItensComponent {
   private readonly banco = inject(BancoItensService);
-  private readonly claims = inject(ClaimsService);
+  protected readonly claims = inject(ClaimsService);
   private readonly cegs = inject(CegsService);
   private readonly confirm = inject(ConfirmService);
   private readonly avisos = inject(AvisosService);
@@ -148,6 +148,24 @@ export class BancoItensComponent {
       icone: "caution",
     });
     if (ok) await this.avisos.tentar(this.claims.removerItem(l.cegItem.id));
+  }
+
+  protected async atrelarAMim(l: Linha): Promise<void> {
+    await this.avisos.tentar(this.claims.atrelarDoBancoAMim(l.item.id), {
+      titulo: "o item é seu",
+      icone: "like",
+    });
+  }
+
+  protected async devolver(l: Linha): Promise<void> {
+    if (!l.cegItem) return;
+    const ok = await this.confirm.confirmar({
+      titulo: `devolver ${l.item.codigo}?`,
+      mensagem: `${l.item.nome} deixa de ser seu e volta a ficar livre.`,
+      confirmar: "devolver",
+      icone: "caution",
+    });
+    if (ok) await this.avisos.tentar(this.claims.devolverMeuItem(l.cegItem.id));
   }
 
   protected async excluir(l: Linha): Promise<void> {

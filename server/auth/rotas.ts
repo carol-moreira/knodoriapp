@@ -169,6 +169,7 @@ const PerfilSchema = z
     telefone,
     /** Aceita receber avisos de pagamento no WhatsApp. */
     whatsappPagamentos: z.boolean(),
+    perfilPrivado: z.boolean(),
     faves: textoOpcional(1000),
     wishlistUrl: linkOpcional,
     capaUrl: capaUrl.nullable(),
@@ -432,6 +433,16 @@ async function salvarPerfil(request: Request, env: WorkerEnv, sessao: SessaoAtua
     );
   }
 
+  const { perfilPrivado } = corpo.data;
+  if (perfilPrivado !== undefined) {
+    comandos.push(
+      env.DB.prepare(`UPDATE users SET perfil_privado = ? WHERE id = ?`).bind(
+        perfilPrivado ? 1 : 0,
+        id,
+      ),
+    );
+  }
+
   const { capaUrl } = corpo.data;
   if (capaUrl !== undefined) {
     const dona = `SELECT id FROM users WHERE id = ?1 AND (?2 IS NULL OR username = ?2)`;
@@ -486,12 +497,7 @@ async function escolherComunidade(request: Request, env: WorkerEnv, sessao: Sess
     .first<number>("sim");
   if (como === "EQUIPE" && !daEquipe) throw naoEncontrado();
   const joiner = como === "JOINER" || !daEquipe;
-  const participar = env.DB.prepare(
-    `INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id)
-     SELECT ?1, ?2 WHERE ?1 IN (${equipesDaConta("?2")})`,
-  ).bind(id, conta);
   const resultados = await env.DB.batch([
-    ...(joiner ? [participar] : []),
     // A próxima vez que a pessoa entrar começa por aqui
     env.DB.prepare(
       joiner

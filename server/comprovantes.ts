@@ -300,7 +300,7 @@ async function enviar(ctx: Ctx) {
 }
 
 /** Comunidade do registro a que o comprovante pertence. */
-const COMUNIDADE_DO_COMPROVANTE = `CASE k.contexto
+export const COMUNIDADE_DO_COMPROVANTE = `CASE k.contexto
   WHEN 'CEG_ITEM' THEN (SELECT c.comunidade_id FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id WHERE i.id = k.ref_id)
   WHEN 'PEDIDO_MERCARI' THEN (SELECT comunidade_id FROM pedidos_mercari WHERE id = k.ref_id)
   WHEN 'COBRANCA_CAIXA' THEN (SELECT comunidade_id FROM cegs WHERE id = k.ref_id)
