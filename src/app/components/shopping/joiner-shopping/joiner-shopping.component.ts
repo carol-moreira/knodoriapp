@@ -1,5 +1,5 @@
-import { Component, computed, inject, signal } from "@angular/core";
-import { statusDoAnuncio, type Anuncio, type StatusAnuncio } from "@/lib/anuncios";
+import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
+import { AVISO_VENDA, statusDoAnuncio, type Anuncio, type StatusAnuncio } from "@/lib/anuncios";
 import { achou } from "@/lib/tags";
 import { AnunciosService } from "@/services/anuncios.service";
 import { AuthService } from "@/services/auth.service";
@@ -33,13 +33,18 @@ export class JoinerShoppingComponent {
   private readonly avisos = inject(AvisosService);
   protected readonly service = inject(AnunciosService);
   protected readonly val = inputValue;
+  protected readonly AVISO = AVISO_VENDA;
+  /** `?ver=meus`: o aviso de interesse abre já nos próprios anúncios. */
+  readonly ver = input<string>();
 
   protected readonly equipe = computed(() => this.auth.user()?.role === "GOM");
   protected readonly recursoMinhas = this.comunidades.recursoMinhas;
   protected readonly semComunidade = computed(() => !this.equipe() && !this.comunidades.daJoiner());
 
   protected readonly busca = signal("");
-  protected readonly filtro = signal<Filtro>("TODOS");
+  protected readonly filtro = linkedSignal<Filtro>(() =>
+    this.ver() === "meus" && !this.equipe() ? "MEUS" : "TODOS",
+  );
   protected readonly filtros = computed<{ id: Filtro; nome: string }[]>(() => [
     { id: "TODOS", nome: "todos" },
     { id: "SET", nome: "sets" },

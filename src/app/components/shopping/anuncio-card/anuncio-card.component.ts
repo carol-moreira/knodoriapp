@@ -1,10 +1,12 @@
-import { Component, computed, input, output, signal } from "@angular/core";
+import { DatePipe } from "@angular/common";
+import { Component, computed, inject, input, linkedSignal, output, signal } from "@angular/core";
 import { ImageLightboxComponent } from "@/components/joiner/minhas-compras/image-lightbox/image-lightbox.component";
 import {
   STATUS_ANUNCIO,
   STATUS_ANUNCIO_META,
   statusDoAnuncio,
   type Anuncio,
+  type Interesse,
   type ItemAnuncio,
   type StatusAnuncio,
 } from "@/lib/anuncios";
@@ -13,11 +15,22 @@ import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { inputValue } from "@/shared/dom";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
+import { AnunciosService } from "@/services/anuncios.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
+import { InteresseModalComponent } from "../interesse-modal/interesse-modal.component";
 
 /** Um anúncio, no joiner shopping e no perfil de quem vende. */
 @Component({
   selector: "app-anuncio-card",
-  imports: [AvatarComponent, IconeSolidoDirective, ImageLightboxComponent, LinkPerfilComponent],
+  imports: [
+    AvatarComponent,
+    DatePipe,
+    IconeSolidoDirective,
+    ImageLightboxComponent,
+    InteresseModalComponent,
+    LinkPerfilComponent,
+  ],
   templateUrl: "./anuncio-card.component.html",
   styleUrl: "./anuncio-card.component.scss",
 })
@@ -49,6 +62,30 @@ export class AnuncioCardComponent {
     const menor = Math.min(...valores);
     return `${valores.some((v) => v !== menor) ? "a partir de " : ""}${brl(menor)}`;
   });
+
+  private readonly service = inject(AnunciosService);
+  private readonly avisos = inject(AvisosService);
+  private readonly confirm = inject(ConfirmService);
+  protected readonly interessando = signal(false);
+  /** No perfil o anúncio não é recarregado: a marca muda aqui. */
+  protected readonly interessada = linkedSignal(() => !!this.anuncio().meuInteresse);
+
+  protected async tirarInteresse(): Promise<void> {
+    const ok = await this.confirm.confirmar({
+      titulo: "tirar seu interesse?",
+      mensagem: "quem vende deixa de ver o seu contato neste anúncio.",
+      confirmar: "tirar",
+    });
+    if (ok && (await this.avisos.tentar(this.service.tirarInteresse(this.anuncio().id)))) {
+      this.interessada.set(false);
+    }
+  }
+
+  protected linkDe(i: Interesse): string | null {
+    const numero = telefoneWhatsApp(i.whatsapp ?? "");
+    const texto = `oi! vi seu interesse em “${this.anuncio().titulo}” no joiner shopping da KNODORI. vamos combinar?`;
+    return numero ? `https://wa.me/${numero}?text=${encodeURIComponent(texto)}` : null;
+  }
 
   protected readonly whatsapp = computed(() => {
     const { whatsapp, titulo } = this.anuncio();

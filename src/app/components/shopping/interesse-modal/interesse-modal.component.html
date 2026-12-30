@@ -1,0 +1,110 @@
+<app-dialog
+  [open]="true"
+  (openChange)="closed.emit()"
+  contentClass="fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col cozy-card shadow-2xl animate-in zoom-in-95 fade-in duration-150"
+>
+  <div class="flex items-start justify-between gap-3 border-b border-border/60 px-5 py-4">
+    <div class="min-w-0">
+      <h2 class="text-sm font-bold">tenho interesse</h2>
+      <p class="truncate text-[11px] text-muted-foreground">
+        {{ anuncio().titulo }} · {{ anuncio().autor.username }}
+      </p>
+    </div>
+    <button
+      type="button"
+      (click)="closed.emit()"
+      aria-label="fechar"
+      class="grid h-9 w-9 shrink-0 place-items-center rounded-circulo text-muted-foreground transition hover:bg-muted"
+    >
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
+    </button>
+  </div>
+
+  <div
+    class="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 outline-none"
+    tabindex="-1"
+    data-foco-inicial
+  >
+    @if (aVenda().length) {
+      <fieldset>
+        <legend class="pb-1 text-xs font-semibold">o que você quer</legend>
+        <div class="divide-y divide-border/50 rounded-2xl border border-border/60 px-3">
+          @for (i of aVenda(); track i.id) {
+            <label class="flex cursor-pointer items-center gap-2.5 py-2.5 text-xs">
+              <input
+                type="checkbox"
+                [checked]="escolhidos().includes(i.id)"
+                (change)="alternar(i.id)"
+                class="h-4 w-4 shrink-0 accent-primary"
+              />
+              <span class="min-w-0 flex-1 wrap-anywhere"
+                >{{ i.nome }}{{ i.status === "RESERVADO" ? " (reservado)" : "" }}</span
+              >
+              <span class="shrink-0 font-semibold tabular-nums">{{ brl(i.valor ?? 0) }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+    }
+
+    <section class="space-y-3">
+      <div>
+        <h3 class="text-xs font-semibold">seu contato</h3>
+        <p class="text-[11px] text-muted-foreground">
+          só quem vende recebe, para falar com você sobre a compra.
+        </p>
+      </div>
+      @if (telefoneDaConta(); as t) {
+        <label class="flex cursor-pointer items-center gap-2.5 text-xs font-medium">
+          <input
+            type="checkbox"
+            [checked]="telefone()"
+            (change)="telefone.set(!telefone()); erro.set('')"
+            class="h-4 w-4 shrink-0 accent-primary"
+          />
+          enviar meu WhatsApp, {{ t }}
+        </label>
+      }
+      <label class="block space-y-1.5">
+        <span class="block text-[11px] text-muted-foreground">{{
+          telefoneDaConta() ? "outro contato (opcional)" : "contato"
+        }}</span>
+        <input
+          [value]="contato()"
+          (input)="contato.set(val($event)); erro.set('')"
+          [attr.maxlength]="MAX_CONTATO"
+          placeholder="ex: instagram @meuperfil"
+          [class]="INPUT_CLS"
+        />
+      </label>
+    </section>
+
+    <p class="flex items-start gap-1.5 rounded-2xl bg-muted/50 p-3 text-[11px]">
+      <svg appIconeSolido="info" class="mt-px h-3.5 w-3.5 shrink-0"></svg>
+      {{ AVISO }}
+    </p>
+  </div>
+
+  <div class="space-y-2 border-t border-border/60 px-5 py-4">
+    @if (erro()) {
+      <p role="alert" class="text-[11px] font-medium text-destructive">{{ erro() }}</p>
+    }
+    <div class="flex gap-2">
+      <button
+        type="button"
+        (click)="closed.emit()"
+        class="h-11 flex-1 rounded-2xl border border-border text-sm font-medium text-muted-foreground transition hover:text-foreground"
+      >
+        cancelar
+      </button>
+      <button
+        type="button"
+        (click)="enviar()"
+        [disabled]="enviando()"
+        class="h-11 flex-1 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+      >
+        {{ enviando() ? "enviando…" : "enviar aviso" }}
+      </button>
+    </div>
+  </div>
+</app-dialog>

@@ -1,7 +1,8 @@
 /**
  * Joiner shopping: joiners anunciam itens pessoais, em set ou por unidade, para a própria comunidade.
  * A venda é combinada direto entre as pessoas. A equipe só pode tirar um anúncio da página. O telefone
- * de quem anuncia só sai do servidor se a pessoa marcou isso no anúncio.
+ * de quem anuncia só sai do servidor se está visível na conta; o de quem mostra interesse, se a pessoa
+ * marcou, e só para quem vende.
  */
 
 import { z } from "zod";
@@ -15,12 +16,14 @@ import {
   MAX_TITULO_ANUNCIO,
   STATUS_ANUNCIO,
   type Anuncio,
+  type Interesse,
   type StatusAnuncio,
   type TipoAnuncio,
 } from "../src/app/lib/anuncios";
 import type { AuthUser } from "../src/app/lib/auth";
 import { IMAGENS_POR_ENVIO } from "../src/app/lib/imagem-types";
-import { auditar, avatarSql, centavos, notificar, novoId, transacao } from "./comum";
+import { LIMITES, tentar } from "./auth/limite";
+import { auditar, avatarSql, centavos, notificar, novoId, transacao, violouUnique } from "./comum";
 import { comArquivos, servirArquivo } from "./comprovantes";
 import { comunidadeDaJoiner } from "./comunidade";
 import { chavesDe } from "./feedbacks";
@@ -60,6 +63,8 @@ interface AnuncioRow {
   telefone: string | null;
   itens: string;
   fotos: string;
+  meu_interesse: string | null;
+  interesses: string | null;
 }
 
 /** Os anúncios que a conta pode ver em uma comunidade; com `autorId`, só os dessa pessoa. */
@@ -73,7 +78,15 @@ export async function anunciosVisiveis(
     .prepare(
       `SELECT a.id, a.autor_id, a.tipo, a.titulo, a.descricao, a.valor_cents, a.contato, a.criado_em,
               a.oculto_em, u.nome, u.username, ${avatarSql("u")} AS avatar,
-              CASE a.whatsapp WHEN 1 THEN u.telefone END AS telefone,
+              CASE u.telefone_visivel WHEN 1 THEN u.telefone END AS telefone,
+              (SELECT itens FROM anuncio_interesses
+                WHERE anuncio_id = a.id AND interessado_id = ?1) AS meu_interesse,
+              CASE a.autor_id WHEN ?1 THEN (SELECT json_group_array(json_object('id', x.id,
+                  'nome', p.nome, 'username', p.username, 'avatar', ${avatarSql("p")},
+                  'itens', json(x.itens), 'contato', x.contato, 'em', x.em,
+                  'telefone', CASE x.telefone WHEN 1 THEN p.telefone END))
+                 FROM anuncio_interesses x JOIN users p ON p.id = x.interessado_id
+                WHERE x.anuncio_id = a.id AND p.status = 'ATIVO') END AS interesses,
               (SELECT json_group_array(json_object('id', id, 'nome', nome, 'cents', valor_cents,
                                                    'status', status))
                  FROM (SELECT * FROM anuncio_itens WHERE anuncio_id = a.id ORDER BY ordem)) AS itens,
@@ -86,6 +99,10 @@ export async function anunciosVisiveis(
     .bind(user.id, comunidadeId, user.role === "GOM" ? 1 : 0, autorId)
     .all<AnuncioRow>();
   return results.map((r) => ({
+    ...(r.meu_interesse
+      ? { meuInteresse: { itens: JSON.parse(r.meu_interesse) as string[] } }
+      : {}),
+    ...(r.interesses ? { interesses: interessesDe(r) } : {}),
     id: r.id,
     tipo: r.tipo,
     titulo: r.titulo,
@@ -107,6 +124,33 @@ export async function anunciosVisiveis(
     criadoEm: r.criado_em,
     oculto: !!r.oculto_em,
   }));
+}
+
+function interessesDe(r: AnuncioRow): Interesse[] {
+  const nomes = new Map(
+    (JSON.parse(r.itens) as { id: string; nome: string }[]).map((i) => [i.id, i.nome]),
+  );
+  return (
+    JSON.parse(r.interesses ?? "[]") as {
+      id: string;
+      nome: string;
+      username: string;
+      avatar: string | null;
+      itens: string[];
+      contato: string | null;
+      em: string;
+      telefone: string | null;
+    }[]
+  )
+    .map((x) => ({
+      id: x.id,
+      pessoa: { nome: x.nome, username: x.username, avatarUrl: x.avatar },
+      itens: x.itens.flatMap((i) => nomes.get(i) ?? []),
+      whatsapp: x.telefone ?? undefined,
+      contato: x.contato ?? undefined,
+      em: x.em,
+    }))
+    .sort((a, b) => b.em.localeCompare(a.em));
 }
 
 async function listar({ db, user }: Ctx) {
@@ -134,6 +178,7 @@ const valor = z
   .number()
   .min(0.01, "informe um valor maior que zero.")
   .max(100_000, "o valor é alto demais.");
+const contato = z.string().trim().max(MAX_CONTATO, "o contato é longo demais.").default("");
 const Schema = z
   .object({
     tipo: z.enum(["SET", "UNITARIO"]),
@@ -162,8 +207,7 @@ const Schema = z
       )
       .min(1, "inclua pelo menos um item.")
       .max(MAX_ITENS_ANUNCIO, `são ${MAX_ITENS_ANUNCIO} itens no máximo por anúncio.`),
-    whatsapp: z.boolean(),
-    contato: z.string().trim().max(MAX_CONTATO, "o contato é longo demais.").default(""),
+    contato,
   })
   .superRefine((d, ctx) => {
     const erro = (message: string) => ctx.addIssue({ code: "custom", message });
@@ -171,7 +215,6 @@ const Schema = z
       if (d.itens.length < 2) erro("um set tem pelo menos 2 itens.");
       if (!d.valor) erro("informe o valor do set.");
     } else if (d.itens.some((i) => !i.valor)) erro("informe o valor de cada item.");
-    if (!d.whatsapp && !d.contato) erro("escolha como as pessoas falam com você.");
   });
 type Dados = z.infer<typeof Schema>;
 
@@ -196,8 +239,7 @@ async function meuAnuncio(ctx: Ctx): Promise<{ id: string; comunidadeId: string 
 const EXISTE = `EXISTS (SELECT 1 FROM anuncios WHERE id = ? AND autor_id = ?)`;
 const JA_EXCLUIDO = "este anúncio já foi excluído.";
 
-async function conferirTelefone({ db, user }: Ctx, d: Dados): Promise<void> {
-  if (!d.whatsapp) return;
+async function conferirTelefone({ db, user }: Ctx): Promise<void> {
   const row = await db
     .prepare(`SELECT telefone FROM users WHERE id = ?`)
     .bind(user.id)
@@ -236,7 +278,6 @@ const colunas = (d: Dados) => [
   d.titulo,
   d.descricao || null,
   d.tipo === "SET" ? centavos(d.valor!) : null,
-  d.whatsapp ? 1 : 0,
   d.contato || null,
 ];
 
@@ -245,7 +286,6 @@ async function criar(ctx: Ctx) {
   const lido = await corpo(request, Schema);
   const d = { ...lido, itens: lido.itens.map((i) => ({ ...i, id: undefined })) };
   const comunidadeId = await minhaComunidade(ctx);
-  await conferirTelefone(ctx, d);
   const id = novoId("anu");
   await transacao(
     db,
@@ -258,8 +298,8 @@ async function criar(ctx: Ctx) {
       db
         .prepare(
           `INSERT INTO anuncios (id, comunidade_id, autor_id, criado_em, tipo, titulo, descricao,
-                                 valor_cents, whatsapp, contato)
-           VALUES (?,?,?,?,?,?,?,?,?,?)`,
+                                 valor_cents, contato)
+           VALUES (?,?,?,?,?,?,?,?,?)`,
         )
         .bind(id, comunidadeId, user.id, agoraIso(), ...colunas(d)),
       inserirItens(db, id, d, () => "DISPONIVEL"),
@@ -274,7 +314,6 @@ async function editar(ctx: Ctx) {
   const { db, user, request } = ctx;
   const { id, comunidadeId } = await meuAnuncio(ctx);
   const lido = await corpo(request, Schema);
-  await conferirTelefone(ctx, lido);
   const { results } = await db
     .prepare(`SELECT id, status FROM anuncio_itens WHERE anuncio_id = ?`)
     .bind(id)
@@ -295,8 +334,8 @@ async function editar(ctx: Ctx) {
   await transacao(db, { sql: EXISTE, binds: [id, user.id] }, JA_EXCLUIDO, [
     db
       .prepare(
-        `UPDATE anuncios SET tipo = ?, titulo = ?, descricao = ?, valor_cents = ?, whatsapp = ?,
-                contato = ?, editado_em = ? WHERE id = ?`,
+        `UPDATE anuncios SET tipo = ?, titulo = ?, descricao = ?, valor_cents = ?, contato = ?,
+                editado_em = ? WHERE id = ?`,
       )
       .bind(...colunas(d), agoraIso(), id),
     db.prepare(`DELETE FROM anuncio_itens WHERE anuncio_id = ?`).bind(id),
@@ -393,6 +432,104 @@ async function excluirFoto({ db, env, user, params }: Ctx) {
   return json({ ok: true });
 }
 
+// ── Quem quer comprar ───────────────────────────────────────────────────────
+
+const InteresseSchema = z.object({
+  itens: z.array(z.string().max(100)).max(MAX_ITENS_ANUNCIO).default([]),
+  telefone: z.boolean(),
+  contato,
+});
+
+/** POST /api/anuncios/:id/interesse: avisa quem vende, com o contato que a pessoa escolheu dar. */
+async function mostrarInteresse(ctx: Ctx) {
+  const { db, user, params, request } = ctx;
+  const d = await corpo(request, InteresseSchema);
+  const comunidadeId =
+    user.role === "GOM" ? comunidadeDaSessao(user) : await comunidadeDaJoiner(db, user);
+  const a = await db
+    .prepare(
+      `SELECT a.id, a.autor_id, a.tipo, a.titulo,
+              (SELECT json_group_array(json_object('id', id, 'nome', nome)) FROM anuncio_itens
+                WHERE anuncio_id = a.id AND status <> 'VENDIDO') AS itens
+         FROM anuncios a WHERE a.id = ?4 AND a.oculto_em IS NULL AND ${VISIVEL}`,
+    )
+    .bind(user.id, comunidadeId ?? "", user.role === "GOM" ? 1 : 0, params["id"])
+    .first<{ id: string; autor_id: string; tipo: TipoAnuncio; titulo: string; itens: string }>();
+  if (!a) throw naoEncontrado();
+  if (a.autor_id === user.id) throw new ErroHttp(409, "este anúncio é seu.");
+  const aVenda = JSON.parse(a.itens) as { id: string; nome: string }[];
+  const escolhidos = a.tipo === "SET" ? [] : aVenda.filter((i) => d.itens.includes(i.id));
+  if (a.tipo === "UNITARIO") {
+    if (!d.itens.length) throw new ErroHttp(400, "escolha pelo menos um item.");
+    if (escolhidos.length !== new Set(d.itens).size) {
+      throw new ErroHttp(409, "um dos itens não está mais à venda. recarregue a página.");
+    }
+  }
+  if (!d.telefone && !d.contato) throw new ErroHttp(400, "deixe um contato para quem vende.");
+  if (d.telefone) await conferirTelefone(ctx);
+  if (!(await tentar(db, `interesse:${user.id}`, LIMITES.interesse))) {
+    throw new ErroHttp(429, "você mostrou interesse em muitos anúncios. tente de novo mais tarde.");
+  }
+  const oQue = escolhidos.length ? `${escolhidos.map((i) => i.nome).join(", ")}, de ` : "";
+  try {
+    await transacao(
+      db,
+      {
+        sql: `EXISTS (SELECT 1 FROM anuncios a JOIN anuncio_itens i ON i.anuncio_id = a.id
+                       WHERE a.id = ? AND a.oculto_em IS NULL AND i.status <> 'VENDIDO')`,
+        binds: [a.id],
+      },
+      "este anúncio não está mais à venda.",
+      [
+        db
+          .prepare(
+            `INSERT INTO anuncio_interesses (id, anuncio_id, interessado_id, itens, telefone, contato, em)
+             VALUES (?,?,?,?,?,?,?)`,
+          )
+          .bind(
+            novoId("int"),
+            a.id,
+            user.id,
+            JSON.stringify(escolhidos.map((i) => i.id)),
+            d.telefone ? 1 : 0,
+            d.contato || null,
+            agoraIso(),
+          ),
+        notificar(db, a.autor_id, {
+          comunidadeId,
+          tipo: "PEDIDO_NOVO",
+          titulo: "interesse no seu anúncio",
+          mensagem: `${user.username} quer comprar ${oQue}“${a.titulo}”. abra para ver o contato e combinar a venda.`,
+          link: "/shopping?ver=meus",
+        }),
+        auditar(
+          db,
+          user,
+          "COMUNIDADE",
+          "mostrou interesse em um anúncio",
+          a.id,
+          comunidadeId ?? undefined,
+        ),
+      ],
+    );
+  } catch (e) {
+    if (violouUnique(e)) throw new ErroHttp(409, "você já mostrou interesse neste anúncio.");
+    throw e;
+  }
+  return json({ ok: true }, 201);
+}
+
+/** DELETE /api/anuncios/:id/interesse: tira o próprio interesse, com o contato. */
+async function tirarInteresse({ db, user, params }: Ctx) {
+  const { meta } = await db
+    .prepare(`DELETE FROM anuncio_interesses WHERE anuncio_id = ? AND interessado_id = ?`)
+    .bind(params["id"], user.id)
+    .run();
+  if (!meta.changes) throw naoEncontrado();
+  await auditar(db, user, "COMUNIDADE", "tirou o interesse em um anúncio", params["id"]).run();
+  return json({ ok: true });
+}
+
 // ── Equipe ──────────────────────────────────────────────────────────────────
 
 const mudarVisibilidade = (ocultar: boolean) => async (ctx: Ctx) => {
@@ -444,6 +581,8 @@ export const rotasAnuncios = [
   rota("DELETE", "/api/anuncios/:id", ["JOINER"], excluir),
   rota("POST", "/api/anuncios/:id/status", ["JOINER"], mudarStatus),
   rota("POST", "/api/anuncios/:id/fotos", ["JOINER"], incluirFotos),
+  rota("POST", "/api/anuncios/:id/interesse", EQUIPE_E_JOINER, mostrarInteresse),
+  rota("DELETE", "/api/anuncios/:id/interesse", EQUIPE_E_JOINER, tirarInteresse),
   rota("GET", "/api/anuncio-fotos/:id", EQUIPE_E_JOINER, verFoto),
   rota("DELETE", "/api/anuncio-fotos/:id", ["JOINER"], excluirFoto),
   rota("POST", "/api/anuncios/:id/ocultar", ["GOM"], mudarVisibilidade(true)),

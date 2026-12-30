@@ -117,6 +117,51 @@
           <span class="min-w-0 wrap-anywhere">{{ c }}</span>
         </p>
       }
+      @if (gerencia() && anuncio().interesses?.length) {
+        <section class="space-y-2 rounded-2xl bg-primary/5 p-3">
+          <h4 class="flex items-center gap-1.5 text-xs font-semibold">
+            <svg appIconeSolido="like" class="h-3.5 w-3.5 text-primary"></svg>
+            interesse ({{ anuncio().interesses!.length }})
+          </h4>
+          <ul class="divide-y divide-border/50">
+            @for (i of anuncio().interesses; track i.id) {
+              <li class="space-y-1.5 py-2 text-xs">
+                <div class="flex items-center gap-2">
+                  <app-avatar
+                    [src]="i.pessoa.avatarUrl"
+                    [nome]="i.pessoa.nome"
+                    class="h-7 w-7 rounded-lg text-[10px]"
+                  />
+                  <p class="min-w-0 flex-1 text-[11px] text-muted-foreground">
+                    <span class="block truncate text-xs font-semibold text-foreground">{{
+                      i.pessoa.nome
+                    }}</span>
+                    <app-link-perfil [username]="i.pessoa.username" />
+                    · {{ i.em | date: "dd/MM HH:mm" }}
+                  </p>
+                </div>
+                @if (i.itens.length) {
+                  <p class="wrap-anywhere">quer: {{ i.itens.join(", ") }}</p>
+                }
+                @if (i.contato) {
+                  <p class="wrap-anywhere">contato: {{ i.contato }}</p>
+                }
+                @if (linkDe(i); as link) {
+                  <a
+                    [href]="link"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-primary text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+                  >
+                    <svg appIconeSolido="message" class="h-3.5 w-3.5"></svg>
+                    chamar no WhatsApp
+                  </a>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
       @if (gerencia()) {
         @if (anuncio().tipo === "SET") {
           <label class="flex items-center justify-between gap-3 text-xs font-medium">
@@ -150,12 +195,36 @@
           </button>
         </div>
       } @else if (!anuncio().meu) {
+        @if (interessada()) {
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="flex items-center gap-1.5 font-semibold text-lime-700">
+              <svg appIconeSolido="check-one" class="h-4 w-4"></svg>
+              interesse enviado
+            </span>
+            <button
+              type="button"
+              (click)="tirarInteresse()"
+              class="h-9 text-[11px] text-muted-foreground underline underline-offset-2 transition hover:text-foreground"
+            >
+              tirar interesse
+            </button>
+          </div>
+        } @else if (situacao() !== "VENDIDO" && !anuncio().oculto) {
+          <button
+            type="button"
+            (click)="interessando.set(true)"
+            class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+          >
+            <svg appIconeSolido="like" class="h-4 w-4"></svg>
+            tenho interesse
+          </button>
+        }
         @if (whatsapp(); as link) {
           <a
             [href]="link"
             target="_blank"
             rel="noopener noreferrer"
-            class="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+            class="flex h-11 items-center justify-center gap-1.5 rounded-2xl border border-border text-sm font-semibold transition hover:bg-muted"
           >
             <svg appIconeSolido="message" class="h-4 w-4"></svg>
             chamar no WhatsApp
@@ -184,3 +253,10 @@
   [initialIndex]="0"
   (closed)="ampliada.set(false)"
 />
+@if (interessando()) {
+  <app-interesse-modal
+    [anuncio]="anuncio()"
+    (enviado)="interessada.set(true)"
+    (closed)="interessando.set(false)"
+  />
+}

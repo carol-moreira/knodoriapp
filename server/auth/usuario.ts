@@ -25,6 +25,7 @@ export interface UserRow {
   faves: string | null;
   wishlist_url: string | null;
   perfil_privado: number;
+  telefone_visivel: number;
   onboarding_ok: number;
   password_hash: string | null;
   google_sub: string | null;
@@ -40,7 +41,7 @@ const aceitou = (doc: DocumentoAceite) =>
      AND a.versao = '${VERSOES[doc]}')`;
 
 export const COLUNAS_USER =
-  "id, email, username, username_trocado_em, exclusao_pedida_em, nome, role, status, avatar_url, telefone, nascimento, whatsapp_pagamentos_em, faves, wishlist_url, perfil_privado, " +
+  "id, email, username, username_trocado_em, exclusao_pedida_em, nome, role, status, avatar_url, telefone, nascimento, whatsapp_pagamentos_em, faves, wishlist_url, perfil_privado, telefone_visivel, " +
   `onboarding_ok, password_hash, google_sub, email_verificado, ${aceitou("TERMOS")} AS aceitou_termos, ` +
   `${aceitou("GOM")} AS aceitou_gom, ` +
   `(SELECT json_group_object(t.role, json_object('vistos', json(t.vistos), 'passo', t.passo))
@@ -220,6 +221,7 @@ export async function montarSessaoUsuaria(
     ...(row.faves ? { faves: row.faves } : {}),
     ...(row.wishlist_url ? { wishlistUrl: row.wishlist_url } : {}),
     ...(row.perfil_privado ? { perfilPrivado: true } : {}),
+    ...(row.telefone_visivel ? { telefoneVisivel: true } : {}),
     ...(liberadoEm ? { usernameLiberadoEm: liberadoEm } : {}),
     ...(row.exclusao_pedida_em ? { exclusaoEm: dataExclusao(row.exclusao_pedida_em) } : {}),
     ...(ativa ? { comunidadeId: ativa.comunidade_id, comunidadeNome: ativa.comunidade_nome } : {}),

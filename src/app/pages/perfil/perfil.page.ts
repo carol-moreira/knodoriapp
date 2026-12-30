@@ -16,6 +16,7 @@ import { linkHttp, rotaPerfil, type PerfilPublico } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
+import { TelefoneVisivelComponent } from "@/components/auth/telefone-visivel/telefone-visivel.component";
 import { PrivacidadePerfilComponent } from "@/components/auth/privacidade-perfil/privacidade-perfil.component";
 import { PerfilComunidadeComponent } from "./perfil-comunidade/perfil-comunidade.component";
 import { EditarPerfilComponent } from "./editar-perfil/editar-perfil.component";
@@ -31,6 +32,7 @@ type Estado = "carregando" | "pronto" | "nao-encontrado" | "erro";
     IconeSolidoDirective,
     PerfilComunidadeComponent,
     PrivacidadePerfilComponent,
+    TelefoneVisivelComponent,
   ],
   templateUrl: "./perfil.page.html",
   styleUrl: "./perfil.page.scss",

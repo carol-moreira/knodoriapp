@@ -106,7 +106,7 @@ export async function aceitar(request: Request, env: WorkerEnv, { user, row }: S
 
 /** Cada parte do arquivo: ?1 é sempre a própria conta. Nunca traz dados de outras pessoas. */
 const PARTES: Record<string, string> = {
-  conta: `SELECT nome, username, email, email_verificado, telefone, nascimento, faves, wishlist_url, perfil_privado, avatar_url,
+  conta: `SELECT nome, username, email, email_verificado, telefone, nascimento, faves, wishlist_url, perfil_privado, telefone_visivel, avatar_url,
             role AS papel, criado_em, ultima_atividade, whatsapp_pagamentos_em,
             exclusao_pedida_em, google_sub IS NOT NULL AS entra_com_google FROM users WHERE id = ?1`,
   capa_do_perfil: `SELECT imagem, atualizado_em FROM perfil_capas WHERE user_id = ?1`,
@@ -171,7 +171,7 @@ const PARTES: Record<string, string> = {
              FROM feedbacks f JOIN comunidades c ON c.id = f.comunidade_id
             WHERE f.por_id = ?1 ORDER BY f.em`,
   anuncios: `SELECT c.nome AS comunidade, a.tipo, a.titulo, a.descricao, a.valor_cents AS valor_centavos,
-             a.whatsapp AS mostra_o_telefone, a.contato, a.criado_em, a.editado_em, a.oculto_em,
+             a.contato, a.criado_em, a.editado_em, a.oculto_em,
              (SELECT json_group_array(json_object('nome', i.nome, 'valor_centavos', i.valor_cents,
                                                   'situacao', i.status))
                 FROM anuncio_itens i WHERE i.anuncio_id = a.id) AS itens,
@@ -179,6 +179,9 @@ const PARTES: Record<string, string> = {
                WHERE f.anuncio_id = a.id) AS imagens
              FROM anuncios a JOIN comunidades c ON c.id = a.comunidade_id
             WHERE a.autor_id = ?1 ORDER BY a.criado_em`,
+  interesses_em_anuncios: `SELECT c.nome AS comunidade, x.telefone AS mostra_o_telefone, x.contato, x.em
+             FROM anuncio_interesses x JOIN anuncios a ON a.id = x.anuncio_id
+             JOIN comunidades c ON c.id = a.comunidade_id WHERE x.interessado_id = ?1 ORDER BY x.em`,
   mensagens_diretas_enviadas: `SELECT m.texto, m.data,
              (SELECT json_group_array('/api/mensagens/imagens/' || i.id) FROM mensagem_imagens i
                WHERE i.mensagem_id = m.id) AS imagens
@@ -480,6 +483,7 @@ async function apagarConta(env: WorkerEnv, conta: ContaVencida, limite: string):
             (SELECT id FROM suporte_mensagens WHERE conta_id = ?1) RETURNING r2_key`),
       da(`DELETE FROM anuncio_fotos WHERE anuncio_id IN
             (SELECT id FROM anuncios WHERE autor_id = ?1) RETURNING r2_key`),
+      da(`DELETE FROM anuncio_interesses WHERE interessado_id = ?1`),
       da(`DELETE FROM anuncios WHERE autor_id = ?1`),
       da(`UPDATE anuncios SET oculto_por_id = NULL WHERE oculto_por_id = ?1`),
       da(`DELETE FROM suporte_mensagens WHERE conta_id = ?1`),
@@ -538,7 +542,7 @@ async function apagarConta(env: WorkerEnv, conta: ContaVencida, limite: string):
         .prepare(`DELETE FROM tentativas_login WHERE chave IN (SELECT value FROM json_each(?))`)
         .bind(
           JSON.stringify([
-            ...["login", "senha", "esqueci", "comunidade", "entrada", "dados"].map(
+            ...["login", "senha", "esqueci", "comunidade", "entrada", "dados", "interesse"].map(
               (c) => `${c}:${id}`,
             ),
           ]),
@@ -549,7 +553,7 @@ async function apagarConta(env: WorkerEnv, conta: ContaVencida, limite: string):
         .prepare(
           `UPDATE users SET nome = 'conta removida', username = '@removida_' || lower(hex(randomblob(5))),
              email = 'removida-' || lower(hex(randomblob(12))) || '@invalido', email_verificado = 0,
-             telefone = NULL, nascimento = NULL, avatar_url = NULL, faves = NULL, wishlist_url = NULL, perfil_privado = 1,
+             telefone = NULL, nascimento = NULL, avatar_url = NULL, faves = NULL, wishlist_url = NULL, perfil_privado = 1, telefone_visivel = 0,
              password_hash = NULL, google_sub = NULL, auth_uid = NULL, codigo_cadastro = NULL,
              whatsapp_pagamentos_em = NULL, username_trocado_em = NULL, ultima_atividade = NULL,
              role = 'JOINER', status = 'SUSPENSO', excluida_em = ?2, atualizado_em = ?2

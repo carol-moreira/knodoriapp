@@ -119,7 +119,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["novo-anuncio"],
           titulo: "joiner shopping",
           texto:
-            "quer passar algo da sua coleção adiante? anuncie aqui, em set ou por unidade, e combine a venda direto com quem se interessar.",
+            "quer passar algo da sua coleção adiante? anuncie aqui, em set ou por unidade, e combine a venda direto com quem tocar em “tenho interesse”.",
         },
       ],
     },
