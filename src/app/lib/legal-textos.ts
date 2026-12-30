@@ -194,7 +194,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
       {
         titulo: "9. Cookies e segurança",
         blocos: [
-          "Usamos um único cookie, necessário para manter a sua sessão aberta. Preferências como o tema ficam no seu aparelho. Não há cookies de publicidade.",
+          "Usamos apenas cookies necessários para manter a sua sessão aberta, inclusive a de outras contas que você conectar no mesmo aparelho. Preferências como o tema ficam no seu aparelho. Não há cookies de publicidade.",
           "O acesso é conferido a cada pedido, as conexões são criptografadas e os comprovantes não ficam em endereços públicos. Se houver um incidente que traga risco para você, vamos avisar.",
         ],
       },
