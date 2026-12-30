@@ -349,7 +349,24 @@ async function claims() {
     await c.gom.api("DELETE", `/api/novidades/${id}`);
     await c.gom.post(`/api/cegs/${f.ceg}/encerrar-claims`);
     await c.j1.post(`/api/cegs/${f.ceg}/mensagens`, { texto: "A2" }, 409);
-    await c.gom.api("PATCH", `/api/cegs/${f.ceg}`, { status: "CHEGOU_BR" });
+    const status = (s, esperado) =>
+      c.gom.api("PATCH", `/api/cegs/${f.ceg}`, { status: s }, esperado);
+    await status("EM_COMPRA", 400); // status antigo
+    await status("CHEGOU_GOM", 400); // só de CEG nacional
+    for (const s of ["FECHADA", "TRANSITO_WH", "CHEGOU_WH", "TRANSITO_BR", "CHEGOU_BR", "ENVIOS"]) {
+      await status(s);
+    }
+    // Trocar a origem leva o status para o equivalente
+    const nac = await c.gom.post("/api/cegs", {
+      nome: "nacional",
+      origem: "NACIONAL",
+      prazo: "2027-01-30",
+      status: "CHEGOU_GOM",
+    });
+    await c.gom.api("PATCH", `/api/cegs/${nac.id}`, { origem: "INTER", pais: "KR" });
+    const virou = (await c.gom.get("/api/cegs")).find((x) => x.id === nac.id);
+    igual(virou.status, "CHEGOU_BR", "status depois de trocar a origem");
+    await c.gom.api("PATCH", `/api/cegs/${nac.id}`, { status: "FINALIZADA" });
     const ceg = (await c.gom.get("/api/cegs")).find((x) => x.id === f.ceg);
     igual(ceg.moeda, "KRW", "moeda da origem depois de mudar só o status");
     await c.gom.api("PATCH", `/api/cegs/${f.ceg}`, {}, 400);
@@ -697,7 +714,25 @@ async function envios() {
     exigir((await c.gom.get(`/api/comunidade/joiners/${c.j1.id}/historico`)).length > 0, "vazio");
   });
   await passo("item avulso: do claim na vitrine ao feedback", async () => {
-    const { id } = await c.gom.post("/api/banco-itens", { nome: "Avulso", valor: 15 });
+    const avulso = { nome: "Avulso", valor: 15 };
+    const { id } = await c.gom.post("/api/banco-itens", avulso);
+    const etapa = (e, esperado) =>
+      c.gom.api("PATCH", `/api/banco-itens/${id}`, { ...avulso, etapa: e }, esperado);
+    const aVenda = async () =>
+      (await c.j2.get("/api/vitrine/avulsos")).find((i) => i.id === id)?.etapa;
+    igual(await aVenda(), "CHEGOU_GOM", "status inicial do avulso");
+    await etapa("EM_COMPRA", 400);
+    // O avulso aceita os status das duas origens; fechado ou finalizado, sai da vitrine
+    for (const e of ["ABERTA", "TRANSITO_WH", "CHEGOU_WH", "TRANSITO_BR", "CHEGOU_BR", "ENVIOS"]) {
+      await etapa(e);
+      igual(await aVenda(), e, "status do avulso na vitrine");
+    }
+    for (const e of ["FECHADA", "FINALIZADA"]) {
+      await etapa(e);
+      igual(await aVenda(), undefined, `avulso ${e} na vitrine`);
+      await c.j2.post(`/api/vitrine/avulsos/${id}/claims`, {}, 409);
+    }
+    await etapa("TRANSITO_GOM");
     await c.j2.post(`/api/vitrine/avulsos/${id}/claims`);
     const dados = await c.gom.get("/api/claims");
     const item = dados.itens.find((i) => i.bancoId === id).id;
@@ -705,6 +740,16 @@ async function envios() {
     await c.j2.post(`/api/comprovantes/CEG_ITEM/${item}`, formulario());
     await c.gom.post(`/api/itens/${item}/pagamento`, { pagamento: "PAGO" });
     const pedido = { itens: [{ origem: "CLAIM", refId: item }], endereco: ENDERECO };
+    const pronto = async () =>
+      (await c.j2.get("/api/envios")).prontos.some((i) => i.refId === item);
+    igual(await pronto(), false, "avulso a caminho pronto para envio");
+    await c.j2.post("/api/envios", pedido, 409);
+    await etapa("CHEGOU_GOM");
+    igual(await pronto(), true, "avulso com a GOM pronto para envio");
+    exigir(
+      (await c.j2.get("/api/notificacoes")).some((n) => /Avulso chegou/.test(n.title)),
+      "faltou o aviso do status do avulso",
+    );
     const envio = `/api/envios/${(await c.j2.post("/api/envios", pedido)).id}`;
     const feedback = () => formulario({ origem: "CLAIM", refId: item, nota: 4 }, 0);
     await c.gom.post(`${envio}/embalar`);

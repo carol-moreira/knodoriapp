@@ -12,6 +12,7 @@ import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
 import { CATEGORIAS, MAX_ITENS_POR_VEZ } from "@/lib/colar-lista";
 import type { ItemKey } from "@/lib/gom-types";
+import { STATUS_DA_ORIGEM, statusNaOrigem } from "@/lib/ceg-status";
 import type { Origem, Pais } from "@/lib/origem";
 import { AVISO_OPCOES } from "../ceg-detalhes/ceg-detalhes.component";
 import { CEG_STATUS_META, INPUT_CLS, MAX_IMAGENS_CEG, brl, type CegStatus } from "../cegs.model";
@@ -67,7 +68,6 @@ export class CriarCegModalComponent {
   protected readonly MAX_IMAGENS = MAX_IMAGENS_CEG;
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly STATUS_META = CEG_STATUS_META;
-  protected readonly statusList = Object.keys(CEG_STATUS_META) as CegStatus[];
   protected readonly avisoOpcoes = AVISO_OPCOES;
   protected readonly brl = brl;
   protected readonly val = inputValue;
@@ -79,6 +79,7 @@ export class CriarCegModalComponent {
   protected readonly pais = signal<Pais | "">("");
   protected readonly prazo = signal("");
   protected readonly status = signal<CegStatus>("ABERTA");
+  protected readonly statusList = computed(() => STATUS_DA_ORIGEM[this.origem()]);
 
   /** Vão depois que a CEG é criada. */
   protected readonly imagens = signal<ImagemEscolhida[]>([]);
@@ -118,6 +119,12 @@ export class CriarCegModalComponent {
     const itens = this.itensPreenchidos();
     return { qtd: itens.length, total: itens.reduce((s, i) => s + (i.valor || 0), 0) };
   });
+
+  /** Cada origem tem os seus status: o escolhido passa para o equivalente. */
+  protected trocarOrigem(origem: Origem): void {
+    this.origem.set(origem);
+    this.status.update((s) => statusNaOrigem(s, origem));
+  }
 
   constructor() {
     effect(() => {

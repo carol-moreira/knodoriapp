@@ -115,8 +115,13 @@
 
                 <!-- Barra de progresso das etapas -->
                 <div class="flex items-center gap-1 pt-1" aria-hidden="true">
-                  @for (s of steps; track s) {
-                    <div [class]="stepClass(ceg, s)"></div>
+                  @for (e of progresso(ceg); track e.status) {
+                    <div
+                      [class]="
+                        'h-1.5 flex-1 rounded-pill transition-all ' +
+                        (e.feita ? 'bg-primary' : 'bg-muted')
+                      "
+                    ></div>
                   }
                 </div>
               </div>
@@ -178,7 +183,7 @@
                 aria-label="status da CEG"
                 class="h-9 shrink-0 rounded-pill border border-border bg-muted/40 px-3 text-xs font-medium outline-none transition focus:border-primary sm:ml-auto"
               >
-                @for (s of steps; track s) {
+                @for (s of STATUS_DA_ORIGEM[ceg.origem]; track s) {
                   <option [value]="s" [selected]="s === ceg.status">
                     {{ STATUS_META[s].label }}
                   </option>

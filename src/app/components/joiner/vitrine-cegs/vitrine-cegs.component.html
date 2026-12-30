@@ -201,6 +201,13 @@
                 </p>
                 <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
                   <span class="font-semibold tabular-nums">{{ brl(item.valor) }}</span>
+                  <span
+                    [class]="
+                      'rounded-pill px-2 py-0.5 text-[10px] font-semibold ' +
+                      STATUS_META[item.etapa].badge
+                    "
+                    >{{ STATUS_META[item.etapa].label }}</span
+                  >
                   @if (item.minhaPosicao) {
                     <span
                       [class]="

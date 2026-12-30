@@ -10,6 +10,7 @@ import {
 } from "@angular/core";
 import { prepararImagem } from "@/lib/imagem";
 import { TIPOS_IMAGEM } from "@/lib/mensagens-types";
+import { CEG_STATUS_META, TODOS_STATUS, type CegStatus } from "@/lib/ceg-status";
 import { ITEM_META, type ItemKey } from "@/lib/gom-types";
 import { ITEM_STATUS_META } from "@/lib/claims-types";
 import { BancoItensService } from "@/services/banco-itens.service";
@@ -57,6 +58,9 @@ export class ItemBancoModalComponent {
   protected readonly categoria = signal<ItemKey | "">("");
   protected readonly notas = signal("");
   protected readonly naVitrine = signal(true);
+  protected readonly etapa = signal<CegStatus>("CHEGOU_GOM");
+  protected readonly TODOS_STATUS = TODOS_STATUS;
+  protected readonly STATUS_META = CEG_STATUS_META;
   protected readonly continuar = signal(false);
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
@@ -75,8 +79,8 @@ export class ItemBancoModalComponent {
   protected readonly imagem = computed(
     () => this.previa() ?? (this.fotoRemovida() ? null : (this.item()?.foto ?? null)),
   );
-  /** Item de CEG não tem foto própria. */
-  protected readonly aceitaFoto = computed(() => {
+  /** Livre ou avulso: tem foto e status próprios. Em uma CEG, valem os dela. */
+  protected readonly avulso = computed(() => {
     const v = this.vinculo();
     return !v || !!v.ceg?.avulsos;
   });
@@ -107,6 +111,7 @@ export class ItemBancoModalComponent {
       this.categoria.set(item?.categoria ?? "");
       this.notas.set(item?.notas ?? "");
       this.naVitrine.set(item?.naVitrine ?? true);
+      this.etapa.set(item?.etapa ?? "CHEGOU_GOM");
       this.erro.set("");
       this.cadastrado.set("");
       this.limparFoto();
@@ -156,6 +161,7 @@ export class ItemBancoModalComponent {
       categoria: this.categoria() || undefined,
       notas: this.notas(),
       naVitrine: this.naVitrine(),
+      ...(this.avulso() ? { etapa: this.etapa() } : {}),
     };
     const id = this.itemId();
     this.salvando.set(true);

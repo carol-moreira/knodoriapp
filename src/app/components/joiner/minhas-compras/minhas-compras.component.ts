@@ -120,7 +120,7 @@ export class MinhasComprasComponent {
           codigo: item.codigo,
           nome: item.nome,
           cegNome: ceg.nome,
-          cegStatus: ceg.status,
+          status: item.etapa ?? ceg.status,
           valor: item.valor,
           data: c.decididoEm ?? c.criadoEm,
           pago: item.pagamento === "PAGO",

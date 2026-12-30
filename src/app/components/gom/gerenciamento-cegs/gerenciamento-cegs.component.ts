@@ -1,3 +1,4 @@
+import { STATUS_DA_ORIGEM, progresso } from "@/lib/ceg-status";
 import { Component, ElementRef, computed, inject, signal, viewChild } from "@angular/core";
 import { rotuloOrigem } from "@/lib/origem";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
@@ -49,7 +50,8 @@ export class GerenciamentoCegsComponent {
   protected readonly claims = inject(ClaimsService);
   protected readonly filtros = FILTROS;
   protected readonly STATUS_META = CEG_STATUS_META;
-  protected readonly steps = Object.keys(CEG_STATUS_META) as CegStatus[];
+  protected readonly STATUS_DA_ORIGEM = STATUS_DA_ORIGEM;
+  protected readonly progresso = progresso;
   protected readonly fmtDate = fmtDate;
   /** Botão de ação do card (altura de toque confortável no celular). */
   protected readonly ACAO_CLS =
@@ -130,12 +132,6 @@ export class GerenciamentoCegsComponent {
       if (!next.delete(cegId)) next.add(cegId);
       return next;
     });
-  }
-
-  protected stepClass(ceg: CegGOM, s: CegStatus): string {
-    return `h-1.5 flex-1 rounded-pill transition-all ${
-      CEG_STATUS_META[s].step <= CEG_STATUS_META[ceg.status].step ? "bg-primary" : "bg-muted"
-    }`;
   }
 
   protected async onStatusChange(ceg: CegGOM, e: Event): Promise<void> {

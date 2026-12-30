@@ -10,8 +10,8 @@
 -- ── CEGs, itens, banco, agenda e novidades ────────────────────────────
 INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, origem, pais, moeda, prazo, status, atualizado_por_id, atualizado_em) VALUES
  ('ceg_e2', 'CEG-002', 'com_01', 'spring box ktown4u',  'INTER', 'KR', 'KRW', date('now','+20 days'), 'ABERTA', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
- ('ceg_e3', 'CEG-003', 'com_01', 'wts álbuns dopamine', 'INTER', 'JP', 'JPY', date('now','+5 days'), 'EM_COMPRA', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
- ('ceg_e4', 'CEG-004', 'com_01', 'haul golden hour',    'INTER', 'JP', 'JPY', date('now','-20 days'), 'CHEGOU_BR', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+ ('ceg_e3', 'CEG-003', 'com_01', 'wts álbuns dopamine', 'INTER', 'JP', 'JPY', date('now','+5 days'), 'FECHADA', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+ ('ceg_e4', 'CEG-004', 'com_01', 'haul golden hour',    'INTER', 'JP', 'JPY', date('now','-20 days'), 'ENVIOS', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
 
 INSERT OR IGNORE INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria, notas, atualizado_por_id, atualizado_em) VALUES
  ('bi_e1', 'ITM-0001', 'com_01', 'pc sunghoon',       2990, 'photocard', NULL, 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
@@ -114,7 +114,7 @@ INSERT OR IGNORE INTO feedbacks (id, comunidade_id, tipo, envio_id, origem, ref_
 
 -- ── Compras da Bia: item de CEG a pagar e avulso já pago ──────────────
 INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, origem, moeda, status, avulsos) VALUES
- ('ceg_avulsos_com_01', 'AVULSOS', 'com_01', 'itens avulsos', 'NACIONAL', 'BRL', 'CHEGOU_BR', 1);
+ ('ceg_avulsos_com_01', 'AVULSOS', 'com_01', 'itens avulsos', 'NACIONAL', 'BRL', 'ENVIOS', 1);
 INSERT OR IGNORE INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria, atualizado_por_id, atualizado_em) VALUES
  ('bi_it_e31', 'ITM-0091', 'com_01', 'álbum dopamine', 7800, 'album', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
  ('bi_av1',    'ITM-0092', 'com_01', 'photocard avulsa winter', 3500, 'photocard', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
