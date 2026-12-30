@@ -1,3 +1,4 @@
+import type { ComoAbrir } from "@/lib/comunidade-types";
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { firstValueFrom } from "rxjs";
@@ -145,8 +146,9 @@ export class AuthService {
     await recomecar(destino);
   }
 
-  async trocarComunidade(id: string, destino?: string): Promise<void> {
-    await this.enviar("/api/auth/comunidade", { id });
+  /** `como`: quem é da equipe abre a comunidade para gerir (EQUIPE) ou para comprar (JOINER). */
+  async trocarComunidade(id: string, destino?: string, como?: ComoAbrir): Promise<void> {
+    await this.enviar("/api/auth/comunidade", { id, como });
     await recomecar(destino);
   }
 

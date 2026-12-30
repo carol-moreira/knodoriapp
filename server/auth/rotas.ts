@@ -136,6 +136,7 @@ const CredenciaisSchema = z.object({
   password: z.string().min(1).max(200),
 });
 const IdSchema = z.object({ id: z.string().min(1).max(100) });
+const ComunidadeSchema = IdSchema.extend({ como: z.enum(["EQUIPE", "JOINER"]).optional() });
 const RegistroSchema = z.object({ email, password: senhaNova });
 const SenhaSchema = z.object({
   novaSenha: senhaNova,
@@ -471,27 +472,38 @@ async function salvarPerfil(request: Request, env: WorkerEnv, sessao: SessaoAtua
 
 /**
  * Comunidade ativa da sessão: uma de cuja equipe a conta faz parte ou uma em que ela é joiner (ou
- * que deixou com compras). O papel vem junto. A cada requisição isso é conferido de novo.
+ * que deixou com compras). Quem é da equipe escolhe também o jeito (`como`): JOINER abre as compras
+ * dela ali, e a primeira vez já registra a participação, sem código. Sem `como`, vale a equipe.
  */
 async function escolherComunidade(request: Request, env: WorkerEnv, sessao: SessaoAtual) {
-  const corpo = await lerCorpo(request, IdSchema);
+  const corpo = await lerCorpo(request, ComunidadeSchema);
   if (!corpo.ok) return corpo.resposta;
   if (sessao.user.role === "ADMIN") throw naoEncontrado();
-  const acesso = [corpo.data.id, sessao.user.id, agoraIso()];
-  const [{ meta }] = await env.DB.batch([
-    env.DB.prepare(
-      `UPDATE sessoes SET comunidade_id = ?1 WHERE id = ?3 AND user_id = ?2
-          AND (?1 IN (${equipesDaConta("?2")}) OR ?1 IN (${comunidadesDaJoiner("?2")}))`,
-    ).bind(corpo.data.id, sessao.user.id, sessao.sessaoId),
+  const { id, como } = corpo.data;
+  const conta = sessao.user.id;
+  const daEquipe = await env.DB.prepare(`SELECT ?1 IN (${equipesDaConta("?2")}) AS sim`)
+    .bind(id, conta)
+    .first<number>("sim");
+  if (como === "EQUIPE" && !daEquipe) throw naoEncontrado();
+  const joiner = como === "JOINER" || !daEquipe;
+  const participar = env.DB.prepare(
+    `INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id)
+     SELECT ?1, ?2 WHERE ?1 IN (${equipesDaConta("?2")})`,
+  ).bind(id, conta);
+  const resultados = await env.DB.batch([
+    ...(joiner ? [participar] : []),
     // A próxima vez que a pessoa entrar começa por aqui
     env.DB.prepare(
-      `UPDATE comunidade_joiners SET ultimo_acesso = ?3 WHERE comunidade_id = ?1 AND joiner_id = ?2`,
-    ).bind(...acesso),
+      joiner
+        ? `UPDATE comunidade_joiners SET ultimo_acesso = ?3 WHERE comunidade_id = ?1 AND joiner_id = ?2`
+        : `UPDATE comunidade_membros SET ultimo_acesso = ?3 WHERE comunidade_id = ?1 AND user_id = ?2`,
+    ).bind(id, conta, agoraIso()),
     env.DB.prepare(
-      `UPDATE comunidade_membros SET ultimo_acesso = ?3 WHERE comunidade_id = ?1 AND user_id = ?2`,
-    ).bind(...acesso),
+      `UPDATE sessoes SET comunidade_id = ?1, como_joiner = ?4 WHERE id = ?3 AND user_id = ?2
+          AND ?1 IN (${joiner ? comunidadesDaJoiner("?2") : equipesDaConta("?2")})`,
+    ).bind(id, conta, sessao.sessaoId, joiner ? 1 : 0),
   ]);
-  if (!meta.changes) throw naoEncontrado();
+  if (!resultados.at(-1)?.meta.changes) throw naoEncontrado();
   return respostaDaConta(env, desta(sessao));
 }
 

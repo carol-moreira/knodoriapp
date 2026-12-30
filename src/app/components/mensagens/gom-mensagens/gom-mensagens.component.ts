@@ -21,14 +21,18 @@ export class GomMensagensComponent {
   private readonly comunidade = inject(ComunidadeService);
   protected readonly pedidos = inject(PedidosMercariService).solicitacoes;
 
+  /** Quem é responsável também pode comprar, mas a conversa seria com a própria conta. */
   protected readonly contatos = computed(() =>
-    this.comunidade.joiners().map((j): Conversa => ({
-      id: j.id,
-      nome: j.nome,
-      username: j.username,
-      avatarUrl: j.avatarUrl,
-      ativa: true,
-      naoLidas: 0,
-    })),
+    this.comunidade
+      .joiners()
+      .filter((j) => j.id !== this.comunidade.comunidade().gomId)
+      .map((j): Conversa => ({
+        id: j.id,
+        nome: j.nome,
+        username: j.username,
+        avatarUrl: j.avatarUrl,
+        ativa: true,
+        naoLidas: 0,
+      })),
   );
 }

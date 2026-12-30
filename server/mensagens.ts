@@ -1,7 +1,9 @@
 /**
  * Mensagens diretas: uma conversa por joiner e comunidade. A equipe escreve com a conta de quem é
  * responsável (`autor_id`), e `enviado_por_id` guarda quem escreveu. `:lado` é sempre quem está do
- * outro lado: a joiner, para a equipe; a comunidade, para a joiner.
+ * outro lado: a joiner, para a equipe; a comunidade, para a joiner. Admin que compra na própria
+ * comunidade fala com a equipe como qualquer joiner; quem é responsável, não, porque a conversa seria
+ * com a própria conta.
  */
 
 import { z } from "zod";
@@ -39,7 +41,7 @@ async function conversas({ db, user }: Ctx) {
          JOIN users o ON o.id = ${joiner ? "m.gom_id" : "j.id"}
          LEFT JOIN mensagens u ON u.id = (SELECT id FROM mensagens WHERE conversa_id = c.id
               ORDER BY data DESC, rowid DESC LIMIT 1)
-        WHERE ${joiner ? `j.id = ? AND m.id = ? AND (c.id IS NOT NULL OR ${PARTICIPA})` : "m.id = ? AND c.id IS NOT NULL"}
+        WHERE ${joiner ? `j.id = ? AND m.id = ? AND m.gom_id <> j.id AND (c.id IS NOT NULL OR ${PARTICIPA})` : "m.id = ? AND c.id IS NOT NULL"}
         ORDER BY u.data DESC, nome`,
     )
     .bind(...(joiner ? [user.id, comunidadeAtiva(user)] : [comunidadeDaSessao(user)]))
@@ -116,7 +118,7 @@ const par = async (ctx: Ctx): Promise<Par> => lerPar(ctx, await consultaPar(ctx)
 
 function lerPar(ctx: Ctx, r: ParRow | null | undefined): Par {
   const { joinerId } = chaveDoPar(ctx);
-  if (!r || (!r.ativa && !r.conversa_id)) throw naoEncontrado();
+  if (!r || r.gom_id === joinerId || (!r.ativa && !r.conversa_id)) throw naoEncontrado();
   return {
     comunidadeId: r.id,
     gomId: r.gom_id,
@@ -245,14 +247,15 @@ async function enviar(ctx: Ctx) {
     return { id: imagemId, chave: `mensagens/${p.comunidadeId}/${imagemId}`, arquivo };
   });
   const link = `/mensagens?com=${encodeURIComponent(equipe ? p.comunidadeId : p.joinerId)}`;
-  // Quem recebe: a joiner ou cada pessoa da equipe
+  // Quem recebe: a joiner ou cada pessoa da equipe, menos quem escreveu
   const destino = equipe
-    ? { sql: `SELECT ? AS id`, bind: p.joinerId }
+    ? { sql: `SELECT ? AS id`, binds: [p.joinerId] }
     : {
         sql: `SELECT user_id AS id FROM comunidade_membros
                WHERE comunidade_id = ? AND status = 'ATIVO'
-                 AND user_id IN (SELECT id FROM users WHERE role = 'GOM')`,
-        bind: p.comunidadeId,
+                 AND user_id IN (SELECT id FROM users WHERE role = 'GOM')
+                 AND user_id <> ?`,
+        binds: [p.comunidadeId, p.joinerId],
       };
   const gravar = () =>
     transacao(
@@ -296,7 +299,7 @@ async function enviar(ctx: Ctx) {
             `DELETE FROM notifications WHERE type = 'MENSAGEM' AND read_at IS NULL
                 AND link_url = ? AND comunidade_id = ? AND user_id IN (${destino.sql})`,
           )
-          .bind(link, p.comunidadeId, destino.bind),
+          .bind(link, p.comunidadeId, ...destino.binds),
         db
           .prepare(
             `INSERT INTO notifications (id, user_id, role, type, title, message, link_url,
@@ -305,7 +308,7 @@ async function enviar(ctx: Ctx) {
                     'nova mensagem de ' || (SELECT username FROM users WHERE id = ?) || '', ?, ?, ?
                FROM (${destino.sql}) d`,
           )
-          .bind(equipe ? "JOINER" : "GOM", meuLado, resumo, link, p.comunidadeId, destino.bind),
+          .bind(equipe ? "JOINER" : "GOM", meuLado, resumo, link, p.comunidadeId, ...destino.binds),
         gravada,
       ],
     );

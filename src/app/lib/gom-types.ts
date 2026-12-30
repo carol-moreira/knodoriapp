@@ -126,6 +126,8 @@ export interface JoinerResumo {
   telefone?: string;
   /** Vazia em contas antigas, até o próximo aceite dos termos. */
   idade?: number;
+  /** Também é da equipe desta comunidade (responsável ou admin). */
+  daEquipe: boolean;
   pedidosTotais: number;
   pedidosAtivos: number;
   valorTotalComprado: number;
