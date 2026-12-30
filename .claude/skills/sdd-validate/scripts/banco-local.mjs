@@ -993,13 +993,19 @@ async function equipeEModeracao() {
     );
     igual(cliques.filter((r) => r.status === "fulfilled").length, 1, "decisões aceitas");
     const { status } = (await c.admin.get("/api/moderacao")).find((s) => s.id === alvo);
-    const naComunidade = (await c.j3.get("/api/minhas-comunidades")).length;
+    const naComunidade = (await c.j3.get("/api/minhas-comunidades")).filter(
+      (x) => x.participa,
+    ).length;
     igual(naComunidade, status === "APROVADA" ? 0 : 1, "comunidades da joiner x decisão");
     if (status === "RECUSADA") {
       await pedir("REMOCAO", c.j3.id);
       await c.admin.post(`/api/moderacao/${await pendente(c.j3.id)}/aprovar`);
     }
-    igual((await c.j3.get("/api/minhas-comunidades")).length, 0, "comunidades após a remoção");
+    igual(
+      (await c.j3.get("/api/minhas-comunidades")).filter((x) => x.participa).length,
+      0,
+      "comunidades após a remoção",
+    );
     await pedir("BANIMENTO", c.j4.id);
     await c.admin.post(`/api/moderacao/${await pendente(c.j4.id)}/aprovar`);
     await c.j4.get("/api/auth/me", 401);
@@ -1163,7 +1169,8 @@ async function variasContas() {
     const [pedido] = await c.gom.get("/api/comunidade/pedidos");
     igual((await c.gom.get("/api/equipes")).find((e) => e.ativa).pendencias, 1, "pendências");
     await c.gom.post(`/api/comunidade/pedidos/${pedido.id}/aprovar`);
-    igual((await c.j2.get("/api/conversas")).length, 2, "conversas da joiner");
+    igual((await c.j2.get("/api/minhas-comunidades")).length, 2, "comunidades da joiner");
+    igual((await c.j2.get("/api/conversas")).length, 1, "só a conversa da comunidade ativa");
     const conversa = (id) => `/api/conversas/${id}/mensagens`;
     await c.j2.post(conversa(segunda.id), formulario({ texto: "na segunda" }, 0));
     await c.j2.post(conversa(c.comunidade), formulario({ texto: "na primeira" }, 0));
@@ -1172,6 +1179,57 @@ async function variasContas() {
     await c.gom.post("/api/auth/comunidade", { id: c.comunidade });
     igual(await lidas(), "na primeira", "conversa na primeira");
     igual((await c.gom.get("/api/cegs")).length, cegs, "CEGs de volta");
+  });
+  await passo("joiner em duas comunidades: troca e nada misturado", async () => {
+    const minhas = () => c.j2.get("/api/minhas-comunidades");
+    const eu = async () => (await c.j2.get("/api/auth/me")).user;
+    const primeira = c.comunidade;
+    const segunda = (await minhas()).find((x) => x.id !== primeira);
+    igual((await eu()).comunidadeId, primeira, "a aprovação não troca a comunidade aberta");
+    const aviso = (await c.j2.get("/api/notificacoes")).find((n) => n.comunidade);
+    igual(aviso?.comunidade.id, segunda.id, "comunidade no aviso");
+    const LISTAS = ["cegs", "pedidos", "repasses", "vitrine/avulsos", "novidades"];
+    const ver = async () => ({
+      listas: await Promise.all(LISTAS.map((l) => c.j2.get(`/api/${l}`))),
+      claims: { ...(await c.j2.get("/api/claims")), agora: "" },
+      extrato: await c.j2.get("/api/extrato"),
+      envios: await c.j2.get("/api/envios"),
+      feedbacks: await c.j2.get("/api/feedbacks"),
+    });
+    const antes = await ver();
+    exigir(antes.listas[0].length > 0, "a primeira comunidade ficou sem CEGs");
+    exigir(antes.extrato.compras.length > 0, "a primeira comunidade ficou sem compras");
+    exigir(
+      antes.listas[0].every((x) => x.comunidadeId === primeira),
+      "CEG de outra comunidade na lista",
+    );
+
+    const velha = { "x-knodori-contexto": `${c.j2.id}.${primeira}` };
+    await c.j2.post("/api/auth/comunidade", { id: segunda.id });
+    igual((await eu()).comunidadeNome, "Segunda", "nome da comunidade ativa");
+    await c.j2.api("GET", "/api/cegs", undefined, 412, velha);
+    const depois = await ver();
+    LISTAS.forEach((l, i) => igual(depois.listas[i].length, 0, `${l} na segunda`));
+    const { compras, pendencias, fretes } = depois.extrato;
+    igual(compras.length + pendencias.length + fretes.length, 0, "extrato na segunda");
+    igual(depois.envios.envios.length + depois.envios.prontos.length, 0, "envios na segunda");
+    igual(depois.feedbacks.resumo.total, 0, "feedbacks na segunda");
+    igual((await c.j2.get("/api/conversas"))[0].id, segunda.id, "conversa na segunda");
+    await c.j2.get("/api/joiners/teste_j1", 404); // só da outra comunidade
+    await c.j2.post("/api/auth/comunidade", { id: "com_02" }, 404);
+    const outra = await entrar(c.j2.email, SENHA);
+    igual((await outra.get("/api/auth/me")).user.comunidadeId, segunda.id, "última usada");
+
+    await c.j2.post("/api/auth/comunidade", { id: primeira });
+    igual(JSON.stringify(await ver()), JSON.stringify(antes), "tudo de volta na primeira");
+  });
+  await passo("joiner que saiu: compras continuam, e não dá para comprar mais", async () => {
+    const [antiga] = await c.j3.get("/api/minhas-comunidades");
+    if (!antiga) return; // sem compras nem conversa, a comunidade some da lista
+    igual(antiga.participa, false, "ainda participa");
+    igual((await c.j3.get("/api/auth/me")).user.comunidadeId, antiga.id, "comunidade ativa");
+    igual((await c.j3.get("/api/vitrine/avulsos")).length, 0, "avulsos");
+    igual((await c.j3.get("/api/feedbacks")).resumo.total, 0, "feedbacks");
   });
   await passo("quem já compra como joiner não vira GOM", async () => {
     await c.j2.post("/api/cadastro-comunidade", { nome: "Não", aceite: versao("GOM") }, 409);

@@ -23,7 +23,7 @@ import { comunidadeDaJoiner, itensJson, resumoDosItens, taxasDaComunidade } from
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { calcularPreco } from "./pricing-engine";
 import { mensagensDaEquipe, type Montar } from "./mensagens-prontas";
-import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
+import { comunidadeAtiva, comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 const EQUIPE_E_JOINER = ["GOM", "JOINER"] as const;
 
@@ -34,7 +34,10 @@ const visiveis = ({ user }: Ctx): { sql: string; binds: unknown[] } =>
         sql: `SELECT id FROM pedidos_mercari WHERE comunidade_id = ?`,
         binds: [comunidadeDaSessao(user)],
       }
-    : { sql: `SELECT id FROM pedidos_mercari WHERE joiner_id = ?`, binds: [user.id] };
+    : {
+        sql: `SELECT id FROM pedidos_mercari WHERE joiner_id = ? AND comunidade_id = ?`,
+        binds: [user.id, comunidadeAtiva(user)],
+      };
 
 interface PedidoRow {
   id: string;
@@ -146,16 +149,20 @@ const PedidoSchema = z
       .refine((i) => Object.values(i).some((q) => q > 0), "informe os itens do anúncio."),
     formaPagamento: z.enum(["pix", "cartao"]),
     parcelas: z.number().int().min(1).max(7),
-    comunidadeId: z.string().max(100).optional(),
   })
   .refine((p) => p.formaPagamento === "cartao" || p.parcelas === 1, "pix é à vista.");
 
 /** O preço é calculado aqui, com as taxas da comunidade: o valor da tela não é aceito. */
 async function criar({ db, user, request }: Ctx) {
   const d = await corpo(request, PedidoSchema);
-  const comunidadeId = await comunidadeDaJoiner(db, user, d.comunidadeId);
+  const comunidadeId = await comunidadeDaJoiner(db, user);
   if (!comunidadeId) {
-    throw new ErroHttp(409, "você ainda não participa de nenhuma comunidade.");
+    throw new ErroHttp(
+      409,
+      user.comunidadeId
+        ? "você não participa mais desta comunidade."
+        : "você ainda não participa de nenhuma comunidade.",
+    );
   }
   const preco = calcularPreco(
     { valorJpy: d.valorJpy, itens: d.itens },
@@ -253,10 +260,11 @@ const condicaoPedido = (id: string, status: MercariStatus, exigeComprovante: boo
 const avisoPagamento = (
   db: D1Database,
   montar: Montar,
-  p: { joiner_id: string; valor_brl_cents: number; resumo: string },
+  p: { joiner_id: string; comunidade_id: string; valor_brl_cents: number; resumo: string },
   comunicado?: string,
 ) =>
   notificar(db, p.joiner_id, {
+    comunidadeId: p.comunidade_id,
     tipo: "PAGAMENTO_CONFIRMADO",
     titulo: "pagamento confirmado",
     mensagem:
@@ -311,6 +319,7 @@ async function mudarStatus(ctx: Ctx) {
       ...(avancou && status === "PEDIDO_FEITO"
         ? [
             notificar(db, p.joiner_id, {
+              comunidadeId: comunidadeDaSessao(user),
               tipo: "PEDIDO_STATUS",
               titulo: "pedido feito",
               mensagem: montar("pedido_feito", { itens: p.resumo }),
@@ -321,6 +330,7 @@ async function mudarStatus(ctx: Ctx) {
       ...(avancou && status === "NA_WAREHOUSE"
         ? [
             notificar(db, p.joiner_id, {
+              comunidadeId: comunidadeDaSessao(user),
               tipo: "PEDIDO_STATUS",
               titulo: "chegou na warehouse",
               mensagem: montar("na_warehouse", { itens: p.resumo, caixa: p.ceg_nome ?? "caixa" }),
@@ -421,6 +431,7 @@ async function confirmarCompra(ctx: Ctx) {
         ),
         ...(pagou ? [avisoPagamento(db, montar, p)] : []),
         notificar(db, p.joiner_id, {
+          comunidadeId: comunidadeDaSessao(user),
           tipo: "PEDIDO_STATUS",
           titulo: "compra confirmada",
           mensagem: montar("compra_confirmada", { itens: p.resumo, caixa: caixa.nome }),
@@ -546,6 +557,7 @@ async function cobrar(ctx: Ctx) {
             )
             .bind(c.id, joinerId, doFrete + taxa),
           notificar(db, joinerId, {
+            comunidadeId: comunidadeDaSessao(user),
             tipo: "COBRANCA",
             titulo: "frete e taxas da caixa",
             mensagem: montar("caixa_cobranca", {
@@ -659,6 +671,7 @@ async function confirmarFrete(ctx: Ctx) {
         c.id,
       ),
       notificar(db, joiner.id, {
+        comunidadeId: comunidadeDaSessao(user),
         tipo: "PAGAMENTO_CONFIRMADO",
         titulo: "frete + taxas confirmados",
         mensagem: montar("caixa_paga", { caixa: c.nome }),

@@ -53,21 +53,13 @@ export class GaleriaFeedbacksComponent {
   protected readonly val = inputValue;
 
   protected readonly equipe = computed(() => this.auth.user()?.role === "GOM");
-  /** Comunidades de que a joiner participa. */
-  protected readonly minhas = this.comunidades.minhas;
   protected readonly recursoMinhas = this.comunidades.recursoMinhas;
-  protected readonly semComunidade = computed(() => !this.equipe() && this.minhas().length === 0);
-
-  /** Continua na mesma comunidade enquanto a joiner participar dela. */
-  protected readonly comunidadeId = linkedSignal<string[], string | null>({
-    source: () => {
-      const user = this.auth.user();
-      if (user?.role === "GOM") return user.comunidadeId ? [user.comunidadeId] : [];
-      return this.minhas().map((c) => c.id);
-    },
-    computation: (ids, antes) =>
-      antes?.value && ids.includes(antes.value) ? antes.value : (ids[0] ?? null),
-  });
+  /** A comunidade em que a conta está; null se a joiner não participa dela. */
+  protected readonly comunidadeId = computed(
+    () =>
+      (this.equipe() ? this.auth.user()?.comunidadeId : this.comunidades.daJoiner()?.id) ?? null,
+  );
+  protected readonly semComunidade = computed(() => !this.equipe() && !this.comunidadeId());
 
   protected readonly filtro = signal<FiltroFeedbacks>(SEM_FILTRO);
   protected readonly filtrado = computed(() => {

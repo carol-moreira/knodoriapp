@@ -3,14 +3,14 @@
     <h1 class="sr-only text-2xl font-bold tracking-tight sm:not-sr-only">vitrine</h1>
     <p class="text-sm text-muted-foreground">
       CEGs abertas e itens avulsos
-      @if (comunidades().length > 0) {
-        da {{ comunidades()[0].nome }}{{ comunidades().length > 1 ? " e outras" : "" }}
+      @if (atual(); as c) {
+        da {{ c.nome }}
       }
       — escolha o item e dê claim direto daqui.
     </p>
   </div>
 
-  <app-entrar-comunidade data-tutorial="entrar-comunidade" />
+  <app-entrar-comunidade [abrir]="!!entrar()" data-tutorial="entrar-comunidade" />
 
   <div class="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0">
     @for (f of filtros; track f.value) {
@@ -20,12 +20,22 @@
     }
   </div>
 
-  @if (comunidades().length === 0) {
+  @if (!atual()) {
     <div class="cozy-card flex flex-col items-center gap-2 py-14 text-center">
       <svg appIconeSolido="shop" class="h-8 w-8 text-muted-foreground/40"></svg>
-      <p class="text-sm font-semibold">você ainda não participa de nenhuma comunidade</p>
+      <p class="text-sm font-semibold">
+        {{
+          saiu()
+            ? "você não participa mais desta comunidade"
+            : "você ainda não participa de nenhuma comunidade"
+        }}
+      </p>
       <p class="text-xs text-muted-foreground">
-        entre com o código da comunidade e as CEGs aparecem aqui.
+        {{
+          saiu()
+            ? "suas compras continuam no app. para trocar de comunidade, toque na sua foto."
+            : "entre com o código da comunidade e as CEGs aparecem aqui."
+        }}
       </p>
     </div>
   } @else {
@@ -36,7 +46,6 @@
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <h2 class="text-[15px] font-bold leading-snug sm:text-sm">{{ v.ceg.nome }}</h2>
-              <p class="mt-0.5 text-[11px] text-muted-foreground">{{ v.comunidade }}</p>
             </div>
             <a
               routerLink="/claims"
@@ -144,19 +153,19 @@
       </article>
     }
 
-    @for (g of avulsos(); track g.comunidade.id) {
+    @if (avulsos().length) {
       <section class="cozy-card overflow-hidden">
         <div class="flex items-start justify-between gap-2 p-4 sm:p-5">
           <div class="min-w-0">
             <h2 class="text-[15px] font-bold leading-snug sm:text-sm">itens avulsos</h2>
             <p class="mt-0.5 text-[11px] text-muted-foreground">
-              {{ g.comunidade.nome }} · à venda sem rodada, por ordem de chegada
+              à venda sem rodada, por ordem de chegada
             </p>
           </div>
-          @if (g.sala) {
+          @if (salaAvulsos(); as sala) {
             <a
               routerLink="/claims"
-              [queryParams]="{ ceg: g.sala }"
+              [queryParams]="{ ceg: sala }"
               class="flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-border bg-muted/50 px-3 text-xs font-medium transition hover:bg-muted"
             >
               <svg appIconeSolido="comments" class="h-3.5 w-3.5"></svg>
@@ -165,7 +174,7 @@
           }
         </div>
 
-        @if (feedback()["avulsos:" + g.comunidade.id]; as f) {
+        @if (feedback()["avulsos"]; as f) {
           <p
             role="status"
             [class]="
@@ -180,7 +189,7 @@
         }
 
         <ul class="divide-y divide-border/60 border-t border-border/60">
-          @for (item of g.itens; track item.id) {
+          @for (item of avulsos(); track item.id) {
             <li class="flex items-center gap-3 px-4 py-3 sm:px-5">
               @if (item.foto; as foto) {
                 <app-foto-item [src]="foto" [nome]="item.nome" />

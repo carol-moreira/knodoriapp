@@ -24,20 +24,6 @@
       </p>
     </app-estado-lista>
   } @else {
-    @if (!equipe() && minhas().length > 1) {
-      <label class="block space-y-1.5">
-        <span class="text-xs font-semibold">comunidade</span>
-        <select
-          (change)="comunidadeId.set(val($event))"
-          class="h-11 w-full rounded-2xl border border-border bg-card px-3 text-sm outline-none focus:border-primary sm:max-w-xs"
-        >
-          @for (c of minhas(); track c.id) {
-            <option [value]="c.id" [selected]="c.id === comunidadeId()">{{ c.nome }}</option>
-          }
-        </select>
-      </label>
-    }
-
     <!-- Esperando feedback -->
     @if (esperando().length) {
       <section class="cozy-card space-y-3 p-4 sm:p-5">

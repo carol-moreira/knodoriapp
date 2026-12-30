@@ -117,7 +117,7 @@ async function prazoDoFrete(db: D1Database): Promise<void> {
   const agora = agoraIso();
   const { results } = await db
     .prepare(
-      `SELECT e.id, e.joiner_id, e.prazo_pagamento, e.prazo_pagamento < ?1 AS vencido
+      `SELECT e.id, e.joiner_id, e.comunidade_id, e.prazo_pagamento, e.prazo_pagamento < ?1 AS vencido
          FROM envios e
         WHERE e.status = 'COTACAO_ENVIADA' AND e.prazo_pagamento <= ?2
           AND NOT EXISTS (SELECT 1 FROM comprovantes k WHERE k.contexto = 'ENVIO' AND k.ref_id = e.id)
@@ -129,6 +129,7 @@ async function prazoDoFrete(db: D1Database): Promise<void> {
     .all<{
       id: string;
       joiner_id: string;
+      comunidade_id: string;
       prazo_pagamento: string;
       vencido: number;
     }>();
@@ -137,6 +138,7 @@ async function prazoDoFrete(db: D1Database): Promise<void> {
       db,
       `frete:${e.id}:${e.prazo_pagamento}:${e.vencido ? "vencido" : "proximo"}`,
       notificar(db, e.joiner_id, {
+        comunidadeId: e.comunidade_id,
         tipo: "PRAZO_PAGAMENTO",
         titulo: e.vencido ? "prazo do frete vencido" : "o prazo do frete vence em breve",
         mensagem: `pague o frete que você escolheu e anexe o comprovante em envios${e.vencido ? " ou fale com a equipe" : ""}.`,

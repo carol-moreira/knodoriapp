@@ -20,6 +20,17 @@ export interface EquipeDaConta {
   ativa: boolean;
 }
 
+/** Comunidade que a joiner pode abrir, para o seletor. */
+export interface ComunidadeDaJoiner {
+  id: string;
+  nome: string;
+  /** false: ela saiu, mas tem compras ou conversa lá. */
+  participa: boolean;
+  /** Pagamentos sem comprovante e mensagens não lidas. */
+  pendencias: number;
+  ativa: boolean;
+}
+
 /** CONVIDADO até o primeiro login com o e-mail cadastrado. */
 export type StatusMembro = "CONVIDADO" | "ATIVO";
 

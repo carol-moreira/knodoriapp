@@ -177,9 +177,11 @@ export class LayoutComponent {
     }`;
   }
 
-  /** Com mais de uma comunidade, o header diz em qual a equipe está. */
+  /** Com mais de uma comunidade, o header diz em qual a conta está. */
   protected readonly comunidadeAtiva = computed(() =>
-    this.comunidade.equipes().length > 1 ? this.auth.user()?.comunidadeNome : undefined,
+    this.comunidade.equipes().length + this.comunidade.recursoMinhas.valor().length > 1
+      ? this.auth.user()?.comunidadeNome
+      : undefined,
   );
 
   /** Título da página no header do celular. */

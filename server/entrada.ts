@@ -175,12 +175,14 @@ const decidir = (aprovar: boolean) =>
           p.joiner_id,
           aprovar
             ? {
+                comunidadeId,
                 tipo: "MODERACAO",
                 titulo: `você entrou na ${p.comunidade}`,
                 mensagem: montar("entrada_aprovada", {}),
                 link: "/vitrine",
               }
             : {
+                comunidadeId: null,
                 tipo: "MODERACAO",
                 titulo: "pedido de entrada recusado",
                 mensagem: `a equipe da ${p.comunidade} não aprovou sua entrada. se achar que foi engano, fale com a equipe.`,

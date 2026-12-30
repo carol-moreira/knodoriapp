@@ -21,7 +21,9 @@ import {
 import { sha256Hex, tokenAleatorio } from "./cripto";
 import {
   COLUNAS_USER,
+  comunidadeJoinerSql,
   equipeSql,
+  type ComunidadeJoinerRow,
   montarSessaoUsuaria,
   type EquipeRow,
   type SessaoUsuaria,
@@ -256,10 +258,11 @@ export async function lerSessao(
   const id = await sha256Hex(token);
   // Toda requisição passa por aqui: sessão, conta e equipe em uma ida só ao banco
   const conta = `(SELECT user_id FROM sessoes WHERE id = ?1)`;
-  const [sessoes, contas, equipes] = await env.DB.batch([
+  const [sessoes, contas, equipes, daJoiner] = await env.DB.batch([
     env.DB.prepare(`SELECT user_id, expira_em, ultimo_uso FROM sessoes WHERE id = ?`).bind(id),
     env.DB.prepare(`SELECT ${COLUNAS_USER} FROM users WHERE id = ${conta}`).bind(id),
     env.DB.prepare(equipeSql(conta)).bind(id),
+    env.DB.prepare(comunidadeJoinerSql(conta)).bind(id),
   ]);
   const sessao = sessoes.results[0] as
     { user_id: string; expira_em: string; ultimo_uso: string | null } | undefined;
@@ -285,8 +288,11 @@ export async function lerSessao(
     renovada = montarCookie(nomeCookie(seguro), token, { maxAgeSeg: DURACAO_MS / 1000, seguro });
   }
 
-  const equipe = (equipes.results[0] as EquipeRow | undefined) ?? null;
-  return { ...(await montarSessaoUsuaria(env.DB, row, id, equipe)), sessaoId: id, row, renovada };
+  const lida = {
+    equipe: (equipes.results[0] as EquipeRow | undefined) ?? null,
+    joiner: (daJoiner.results[0] as ComunidadeJoinerRow | undefined) ?? null,
+  };
+  return { ...(await montarSessaoUsuaria(env.DB, row, id, lida)), sessaoId: id, row, renovada };
 }
 
 export async function encerrarSessao(env: WorkerEnv, sessaoId: string): Promise<void> {

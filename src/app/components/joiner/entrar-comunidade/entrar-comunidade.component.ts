@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from "@angular/core";
+import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { erroDe } from "@/services/api.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -23,7 +23,8 @@ export class EntrarComunidadeComponent {
   protected readonly enviando = signal(false);
   protected readonly erro = signal("");
   /** Quem já está em uma comunidade só abre o formulário se quiser entrar em outra. */
-  protected readonly aberto = signal(false);
+  readonly abrir = input(false);
+  protected readonly aberto = linkedSignal(() => this.abrir());
   protected readonly semComunidade = computed(
     () =>
       this.comunidade.recursoMinhas.estado() === "pronto" && this.comunidade.minhas().length === 0,

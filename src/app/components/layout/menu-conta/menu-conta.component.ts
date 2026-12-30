@@ -20,7 +20,7 @@ const POSICAO: ConnectedPosition[] = [
   { originX: "end", originY: "bottom", overlayX: "end", overlayY: "top", offsetY: 8 },
 ];
 
-/** Menu da foto: comunidades da equipe, perfil, cores, claro/escuro, contas conectadas e saída. */
+/** Menu da foto: comunidades (da equipe ou da joiner), perfil, cores, claro/escuro, contas conectadas e saída. */
 @Component({
   selector: "app-menu-conta",
   imports: [
@@ -40,18 +40,27 @@ export class MenuContaComponent {
   private readonly auth = inject(AuthService);
   private readonly avisos = inject(AvisosService);
   private readonly router = inject(Router);
-  protected readonly equipes = inject(ComunidadeService).equipes;
+  private readonly comunidade = inject(ComunidadeService);
   protected readonly tema = inject(ThemeService);
   protected readonly tutorial = inject(TutorialService);
 
   readonly user = input.required<AuthUser>();
+
+  /** Comunidades entre as quais a conta pode trocar. */
+  protected readonly comunidades = computed(() =>
+    this.user().role === "GOM"
+      ? this.comunidade.equipes().map((e) => ({ ...e, detalhe: PAPEL_META[e.papel].label }))
+      : this.comunidade.recursoMinhas.valor().map((c) => ({
+          ...c,
+          detalhe: c.participa ? "" : "você saiu · suas compras continuam aqui",
+        })),
+  );
 
   /** Contas conectadas neste aparelho. Lidas ao abrir o menu. */
   private readonly contas = signal<ContaConectada[]>([]);
   protected readonly outrasContas = computed(() => this.contas().filter((c) => !c.atual));
   protected readonly podeAdicionar = computed(() => this.contas().length < MAX_CONTAS);
 
-  protected readonly PAPEL_META = PAPEL_META;
   protected readonly posicao = POSICAO;
   protected readonly modos: { valor: AppMode; label: string; icone: IconeNome }[] = [
     { valor: "light", label: "claro", icone: "sun-one" },

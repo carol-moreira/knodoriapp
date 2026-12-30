@@ -70,12 +70,6 @@ export class CurrencyCalculatorComponent {
 
   /** Só a joiner envia pedido; os outros roles usam a página para simular. */
   protected readonly podePedir = computed(() => this.auth.user()?.role === "JOINER");
-  protected readonly comunidades = this.comunidade.minhas;
-  /** Escolha da joiner que participa de mais de uma comunidade. */
-  private readonly comunidadeEscolhida = signal("");
-  protected readonly comunidadeId = computed(
-    () => this.comunidadeEscolhida() || (this.comunidades()[0]?.id ?? ""),
-  );
 
   /** Valor final da forma de pagamento escolhida, calculado pelo servidor. */
   protected readonly opcao = computed<InstallmentOption | null>(
@@ -93,14 +87,9 @@ export class CurrencyCalculatorComponent {
     effect(() => {
       this.valorJpy();
       this.quantidades();
-      this.comunidadeId();
       this.resultado.set(null);
       this.erro.set("");
     });
-  }
-
-  protected onComunidade(e: Event): void {
-    this.comunidadeEscolhida.set(inputValue(e));
   }
 
   // Manipulador para adicionar/remover itens do pedido
@@ -161,7 +150,6 @@ export class CurrencyCalculatorComponent {
     return {
       valorJpy: parseInt(this.valorJpy().replace(/\D/g, ""), 10) || 0,
       itens: this.quantidades(),
-      comunidadeId: this.podePedir() ? this.comunidadeId() || undefined : undefined,
     };
   }
 

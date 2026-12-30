@@ -7,9 +7,9 @@ import { comArquivos, comprovantesPorRef, inserirComprovante, lerArquivos } from
 import { auditar, autoria, notificar, notificarEquipe, novoId, transacao } from "./comum";
 import { itensJson, resumoDosItens } from "./comunidade";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
-import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
+import { comunidadeAtiva, comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
-/** GOM: os da comunidade. Joiner: os que ela pediu. */
+/** GOM: os da comunidade. Joiner: os que ela pediu na comunidade ativa. */
 async function listar({ db, user }: Ctx) {
   const v =
     user.role === "GOM"
@@ -17,7 +17,11 @@ async function listar({ db, user }: Ctx) {
           sql: `SELECT r.id FROM repasses r JOIN cegs c ON c.id = r.ceg_id WHERE c.comunidade_id = ?`,
           binds: [comunidadeDaSessao(user)],
         }
-      : { sql: `SELECT id FROM repasses WHERE remetente_id = ?`, binds: [user.id] };
+      : {
+          sql: `SELECT r.id FROM repasses r JOIN cegs c ON c.id = r.ceg_id
+                 WHERE r.remetente_id = ? AND c.comunidade_id = ?`,
+          binds: [user.id, comunidadeAtiva(user)],
+        };
   const [{ results }, comprovantes] = await Promise.all([
     db
       .prepare(
@@ -75,7 +79,7 @@ async function listar({ db, user }: Ctx) {
   );
 }
 
-/** Joiner ativa, com o @ exato, que divide uma comunidade com quem procura. */
+/** Joiner ativa, com o @ exato, que divide a comunidade ativa com quem procura. */
 async function buscarJoiner({ db, user, params }: Ctx) {
   const username = `@${params["username"].trim().replace(/^@+/, "")}`;
   const row = await db
@@ -83,9 +87,10 @@ async function buscarJoiner({ db, user, params }: Ctx) {
       `SELECT u.id, u.nome, u.username FROM users u
         WHERE u.username = ?1 COLLATE NOCASE AND u.role = 'JOINER' AND u.status = 'ATIVO' AND u.id <> ?2
           AND EXISTS (SELECT 1 FROM comunidade_joiners a JOIN comunidade_joiners b
-                ON b.comunidade_id = a.comunidade_id WHERE a.joiner_id = u.id AND b.joiner_id = ?2)`,
+                ON b.comunidade_id = a.comunidade_id
+               WHERE a.joiner_id = u.id AND b.joiner_id = ?2 AND a.comunidade_id = ?3)`,
     )
-    .bind(username, user.id)
+    .bind(username, user.id, comunidadeAtiva(user))
     .first<JoinerCadastro>();
   if (!row) throw naoEncontrado();
   return json(row);
@@ -297,12 +302,14 @@ async function confirmar(ctx: Ctx) {
         r.id,
       ),
       notificar(db, r.destinatario_id, {
+        comunidadeId: comunidadeDaSessao(user),
         tipo: "REPASSE",
         titulo: "repasse confirmado",
         mensagem: `${r.item_descricao} (${r.ceg_nome}) agora é seu! repassado por ${r.de} e confirmado por ${user.username}.`,
         link: "/compras",
       }),
       notificar(db, r.remetente_id, {
+        comunidadeId: comunidadeDaSessao(user),
         tipo: "REPASSE",
         titulo: "repasse confirmado",
         mensagem: `o repasse de ${r.item_descricao} (${r.ceg_nome}) para ${r.para} foi confirmado por ${user.username}.`,
@@ -363,6 +370,7 @@ async function recusar(ctx: Ctx) {
     "RECUSADO",
     motivo,
     notificar(ctx.db, r.remetente_id, {
+      comunidadeId: r.comunidade_id,
       tipo: "REPASSE",
       titulo: "repasse recusado",
       mensagem: `o repasse de ${r.item_descricao} (${r.ceg_nome}) para ${r.para} foi recusado por ${ctx.user.username}: ${motivo}. o item continua com você.`,

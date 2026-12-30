@@ -244,6 +244,7 @@ const decidir = (aprovar: boolean) =>
                 titulo: "cadastro da comunidade recusado",
                 mensagem: `a ${s.nome} não foi aprovada.${resposta ? ` “${resposta}”` : ""}`,
                 link: s.role === "GOM" ? "/ajustes" : "/inicio",
+                comunidadeId: null,
               },
               s.role,
             ),

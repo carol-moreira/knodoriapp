@@ -42,8 +42,8 @@ export class FeedbacksService {
   private readonly api = inject(ApiService);
 
   /**
-   * Galeria de uma comunidade com o filtro escolhido; trocar um dos dois recomeça a lista.
-   * `comunidade` null = ainda não se sabe qual. Chame em contexto de injeção.
+   * Galeria da comunidade ativa com o filtro escolhido; trocar o filtro recomeça a lista.
+   * `comunidade` null = ainda não se sabe qual, ou nenhuma. Chame em contexto de injeção.
    */
   galeria(comunidade: Signal<string | null>, filtro: Signal<FiltroFeedbacks>): GaleriaFeedbacks {
     const feedbacks = signal<Feedback[]>([]);
@@ -58,7 +58,7 @@ export class FeedbacksService {
       const id = comunidade();
       const f = filtro();
       if (!id) return null;
-      const q = new URLSearchParams({ comunidade: id });
+      const q = new URLSearchParams();
       if (f.estrelas) q.set("estrelas", String(f.estrelas));
       if (f.comFoto) q.set("foto", "1");
       if (f.ocultos) q.set("ocultos", "1");

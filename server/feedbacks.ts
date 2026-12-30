@@ -94,16 +94,13 @@ function paraFeedback(r: FeedbackNaLista, user: AuthUser): Feedback {
 }
 
 /**
- * GET /api/feedbacks?comunidade=&estrelas=&foto=1&ocultos=1&antes=&limite=
- * `comunidade` só vale para a joiner (a equipe vê a própria). `antes` é o `proximo` da página
- * anterior.
+ * GET /api/feedbacks?estrelas=&foto=1&ocultos=1&antes=&limite= — os da comunidade ativa.
+ * `antes` é o `proximo` da página anterior.
  */
 async function listar({ db, user, url }: Ctx) {
   const q = url.searchParams;
   const equipe = user.role === "GOM";
-  const comunidadeId = equipe
-    ? comunidadeDaSessao(user)
-    : await comunidadeDaJoiner(db, user, q.get("comunidade") ?? undefined);
+  const comunidadeId = equipe ? comunidadeDaSessao(user) : await comunidadeDaJoiner(db, user);
   if (!comunidadeId) {
     return json({
       feedbacks: [],
