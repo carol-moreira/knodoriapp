@@ -103,6 +103,7 @@ export class CegDetalhesComponent {
   readonly joinerFechada = output<void>();
   readonly abrirPagamentos = output<void>();
   readonly abrirRepasses = output<void>();
+  readonly excluir = output<void>();
 
   protected readonly claims = inject(ClaimsService);
   private readonly cegs = inject(CegsService);
