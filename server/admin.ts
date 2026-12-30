@@ -7,8 +7,10 @@ import type {
   DbStatus,
   GlobalUser,
   PontoMetrica,
+  VinculoConta,
 } from "../src/app/lib/admin-types";
 import { idadeDe } from "../src/app/lib/auth";
+import { dataExclusao } from "../src/app/lib/legal";
 import { conferirSenha } from "./auth/cripto";
 import { LIMITES, tentar, zerar } from "./auth/limite";
 import { equipesDaConta } from "./auth/usuario";
@@ -17,12 +19,40 @@ import { auditar, avatarSql, novoId, urlDaLogo } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { rota, type Ctx } from "./rotas";
 
+/** Papel da conta em cada comunidade: responsável, admin e joiner, nessa ordem. */
+const VINCULOS = `(SELECT json_group_array(json_object('comunidade', nome, 'papel', papel)) FROM (
+    SELECT c.nome, m.papel, CASE m.papel WHEN 'DONA' THEN 0 ELSE 1 END AS ordem
+      FROM comunidade_membros m JOIN comunidades c ON c.id = m.comunidade_id
+     WHERE m.user_id = u.id AND m.status = 'ATIVO'
+    UNION ALL
+    SELECT c.nome, 'JOINER', 2 FROM comunidade_joiners j
+      JOIN comunidades c ON c.id = j.comunidade_id WHERE j.joiner_id = u.id
+    ORDER BY ordem, nome))`;
+
 const SELECT_USUARIO = `SELECT u.id, u.username, u.nome, u.email, u.role, u.status, u.nascimento,
+    u.exclusao_pedida_em, ${VINCULOS} AS vinculos,
     ${avatarSql("u")} AS avatarUrl, u.criado_em AS cadastro,
     COALESCE(u.ultima_atividade, u.criado_em) AS ultimaAtividade,
     (SELECT COUNT(*) FROM comunidade_membros m JOIN cegs c ON c.comunidade_id = m.comunidade_id
       WHERE m.user_id = u.id AND u.role = 'GOM' AND c.status <> 'FINALIZADA' AND c.avulsos = 0) AS totalCegs
   FROM users u`;
+
+type UsuarioRow = Omit<GlobalUser, "idade" | "vinculos" | "exclusaoEm"> & {
+  nascimento: string | null;
+  exclusao_pedida_em: string | null;
+  vinculos: string;
+};
+
+/** Da data de nascimento, só a idade sai do servidor. */
+function paraUsuario({ nascimento, exclusao_pedida_em, vinculos, ...u }: UsuarioRow): GlobalUser {
+  const lista = JSON.parse(vinculos) as Omit<VinculoConta, "pausado">[];
+  return {
+    ...u,
+    idade: idadeDe(nascimento),
+    exclusaoEm: exclusao_pedida_em && dataExclusao(exclusao_pedida_em),
+    vinculos: lista.map((v) => ({ ...v, pausado: v.papel !== "JOINER" && u.role !== "GOM" })),
+  };
+}
 
 async function listarUsuarios({ db }: Ctx) {
   // Quem ainda não escolheu o @ aparece sem o provisório
@@ -30,20 +60,17 @@ async function listarUsuarios({ db }: Ctx) {
     .prepare(
       `${SELECT_USUARIO} WHERE u.onboarding_ok = 1 AND u.excluida_em IS NULL ORDER BY u.criado_em DESC, u.id`,
     )
-    .all<Omit<GlobalUser, "idade"> & { nascimento: string | null }>();
-  // Só a idade sai do servidor
-  return json(
-    results.map(({ nascimento, ...u }): GlobalUser => ({ ...u, idade: idadeDe(nascimento) })),
-  );
+    .all<UsuarioRow>();
+  return json(results.map(paraUsuario));
 }
 
 const buscarUsuario = async (db: D1Database, id: string) => {
   const row = await db
     .prepare(`${SELECT_USUARIO} WHERE u.id = ? AND u.onboarding_ok = 1 AND u.excluida_em IS NULL`)
     .bind(id)
-    .first<GlobalUser>();
+    .first<UsuarioRow>();
   if (!row) throw naoEncontrado();
-  return row;
+  return paraUsuario(row);
 };
 
 /** Alvo de uma ação sensível: nunca a própria conta nem a de outro admin. */
@@ -125,7 +152,8 @@ const RoleSchema = z.object({
  * Troca de role, com a senha da própria admin.
  *   → GOM: sem nenhuma equipe, ganha uma comunidade nova, como dona. As comunidades em que é
  *     joiner continuam.
- *   GOM →: sai das equipes em que é admin; a dona mantém as comunidades (volta se for GOM).
+ *   GOM →: perde o acesso às equipes, mas nada é apagado: os vínculos ficam guardados e voltam
+ *     com o acesso de GOM.
  */
 async function alterarRole(ctx: Ctx) {
   const { db, user, sessao, request } = ctx;
@@ -157,12 +185,6 @@ async function alterarRole(ctx: Ctx) {
         user.id,
         `NOT EXISTS (SELECT 1 FROM comunidade_membros WHERE user_id = ?1)`,
       ),
-    );
-  } else {
-    comandos.push(
-      db
-        .prepare(`DELETE FROM comunidade_membros WHERE user_id = ? AND papel = 'ADMIN'`)
-        .bind(alvo.id),
     );
   }
   await db.batch(comandos);
@@ -198,7 +220,7 @@ async function comunidadesAtivas({ db }: Ctx) {
                 WHERE j.comunidade_id = c.id AND x.status = 'ATIVO' AND x.onboarding_ok = 1) AS joiners,
               (SELECT COUNT(*) FROM comunidade_membros m JOIN users x ON x.id = m.user_id
                 WHERE m.comunidade_id = c.id AND m.papel = 'ADMIN' AND m.status = 'ATIVO'
-                  AND x.status = 'ATIVO') AS admins,
+                  AND x.status = 'ATIVO' AND x.role = 'GOM') AS admins,
               (SELECT COUNT(*) FROM cegs g WHERE g.comunidade_id = c.id
                   AND g.status <> 'FINALIZADA' AND g.avulsos = 0) AS cegs,
               (SELECT MAX(ultimo_acesso) FROM comunidade_membros m

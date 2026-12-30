@@ -19,10 +19,10 @@ const DIA = 24 * HORA;
 /** Alertas por execução de cada tipo; o resto sai no minuto seguinte. */
 const LOTE = 20;
 
-const naoEnviado = (chave: string) =>
+export const naoEnviado = (chave: string) =>
   `NOT EXISTS (SELECT 1 FROM alertas_enviados a WHERE a.chave = ${chave})`;
 
-async function avisarUmaVez(
+export async function avisarUmaVez(
   db: D1Database,
   chave: string,
   aviso: D1PreparedStatement,

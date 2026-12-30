@@ -38,7 +38,21 @@
   }
 
   <div class="space-y-3 border-t border-border/60 pt-4">
-    @if (pendencias(); as lista) {
+    @if (exclusaoEm(); as data) {
+      <p class="text-sm font-semibold">exclusão da conta pedida</p>
+      <p class="text-xs text-muted-foreground">
+        seus dados serão apagados em <strong class="text-foreground">{{ data }}</strong
+        >. até lá, a conta continua funcionando.
+      </p>
+      <button
+        type="button"
+        (click)="cancelar()"
+        [disabled]="ocupado()"
+        class="h-11 w-full rounded-2xl border border-border text-sm font-semibold transition hover:bg-muted disabled:opacity-50"
+      >
+        {{ ocupado() ? "cancelando…" : "cancelar exclusão" }}
+      </button>
+    } @else if (pendencias(); as lista) {
       @if (lista.length) {
         <p class="text-sm font-semibold">ainda não dá para excluir a conta</p>
         <ul class="list-disc space-y-1 pl-5 text-xs">
@@ -50,7 +64,8 @@
         <form class="space-y-3" (submit)="excluir($event)" novalidate>
           <p class="text-sm font-semibold">excluir minha conta</p>
           <p class="text-xs text-muted-foreground">
-            apagamos seu perfil, seus endereços e suas mensagens. claims na fila e pedidos sem
+            daqui a {{ DIAS_EXCLUSAO }} dias, apagamos seu perfil, seus endereços e suas mensagens.
+            até lá, a conta continua funcionando e dá para cancelar. claims na fila e pedidos sem
             pagamento são cancelados. compras pagas e comprovantes continuam com a comunidade, sem o
             seu nome na conta.
           </p>
@@ -71,7 +86,7 @@
             [disabled]="ocupado() || (temSenha() && !senha())"
             class="h-11 w-full rounded-2xl bg-destructive text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
           >
-            {{ ocupado() ? "excluindo…" : "excluir conta para sempre" }}
+            {{ ocupado() ? "enviando…" : "pedir exclusão da conta" }}
           </button>
         </form>
       }

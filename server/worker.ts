@@ -36,6 +36,7 @@ import { rotasPedidos } from "./pedidos";
 import { rotasPerfis } from "./perfis";
 import { enviarPushes, rotasPush } from "./push";
 import { rotasRepasses } from "./repasses";
+import { excluirVencidas } from "./privacidade";
 import { rotasSuporte } from "./suporte";
 import { TODAS, despachar, rota, type Rota } from "./rotas";
 
@@ -107,6 +108,7 @@ export default {
       abrirRodadas(env.DB),
       enviarAlertas(env.DB),
       limparTentativas(env.DB),
+      excluirVencidas(env),
     ]).then((rs) => rs.forEach((r) => r.status === "rejected" && console.error("cron", r.reason)));
     await enviarPushes(env, 5);
   },

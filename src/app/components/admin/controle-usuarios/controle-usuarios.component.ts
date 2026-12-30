@@ -9,6 +9,7 @@ import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.compone
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
 import {
+  PAPEL_META,
   ROLE_META,
   ROLE_OPTIONS,
   STATUS_META,
@@ -22,6 +23,11 @@ import { RoleChangeDialogComponent } from "./role-change-dialog/role-change-dial
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 type RoleFilter = UserRole | "TODOS";
+
+/** Quem é da equipe em uma comunidade e joiner em outra conta nos dois filtros. */
+const temCargo = (u: GlobalUser, cargo: UserRole): boolean =>
+  u.role === cargo ||
+  (cargo === "JOINER" && u.role === "GOM" && u.vinculos.some((v) => v.papel === "JOINER"));
 
 @Component({
   selector: "app-controle-usuarios",
@@ -43,6 +49,7 @@ export class ControleUsuariosComponent {
   private readonly avisos = inject(AvisosService);
   protected readonly usuarios = inject(UsuariosService);
   protected readonly ROLE_META = ROLE_META;
+  protected readonly PAPEL_META = PAPEL_META;
   protected readonly STATUS_META = STATUS_META;
   protected readonly roleOptions = ROLE_OPTIONS;
   protected readonly roleFilters: RoleFilter[] = ["TODOS", "ADMIN", "GOM", "JOINER"];
@@ -63,8 +70,9 @@ export class ControleUsuariosComponent {
         !q ||
         u.nome.toLowerCase().includes(q) ||
         u.username.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q);
-      const matchRole = filtro === "TODOS" || u.role === filtro;
+        u.email.toLowerCase().includes(q) ||
+        u.vinculos.some((v) => v.comunidade.toLowerCase().includes(q));
+      const matchRole = filtro === "TODOS" || temCargo(u, filtro);
       return matchQ && matchRole;
     });
   });
@@ -73,9 +81,9 @@ export class ControleUsuariosComponent {
     const us = this.lista();
     return {
       TODOS: us.length,
-      ADMIN: us.filter((u) => u.role === "ADMIN").length,
-      GOM: us.filter((u) => u.role === "GOM").length,
-      JOINER: us.filter((u) => u.role === "JOINER").length,
+      ADMIN: us.filter((u) => temCargo(u, "ADMIN")).length,
+      GOM: us.filter((u) => temCargo(u, "GOM")).length,
+      JOINER: us.filter((u) => temCargo(u, "JOINER")).length,
     };
   });
 

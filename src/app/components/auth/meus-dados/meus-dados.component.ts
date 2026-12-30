@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import { DIAS_EXCLUSAO } from "@/lib/legal";
 import { AuthService } from "@/services/auth.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { inputValue } from "@/shared/dom";
@@ -18,6 +19,15 @@ export class MeusDadosComponent {
   private readonly confirm = inject(ConfirmService);
   protected readonly inputCls = inputCls;
   protected readonly val = inputValue;
+  protected readonly DIAS_EXCLUSAO = DIAS_EXCLUSAO;
+  /** "29 de janeiro de 2027": só com um pedido de exclusão em andamento. */
+  protected readonly exclusaoEm = computed(() => {
+    const em = this.auth.user()?.exclusaoEm;
+    return (
+      em &&
+      new Date(em).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" })
+    );
+  });
   protected readonly temSenha = computed(() => !!this.auth.user()?.temSenha);
 
   protected readonly baixando = signal(false);
@@ -65,15 +75,30 @@ export class MeusDadosComponent {
     e.preventDefault();
     if (this.ocupado() || (this.temSenha() && !this.senha())) return;
     const ok = await this.confirm.confirmar({
-      titulo: "excluir sua conta para sempre?",
-      mensagem: "seu perfil, seus endereços e suas mensagens são apagados. não dá para desfazer.",
-      confirmar: "excluir conta",
+      titulo: "pedir a exclusão da conta?",
+      mensagem: `seus dados são apagados daqui a ${DIAS_EXCLUSAO} dias. até lá, a conta continua funcionando e dá para cancelar.`,
+      confirmar: "pedir exclusão",
     });
     if (!ok) return;
     this.ocupado.set(true);
     this.erro.set("");
     try {
-      await this.auth.excluirConta(this.senha());
+      await this.auth.pedirExclusao(this.senha());
+      this.pendencias.set(null);
+      this.senha.set("");
+    } catch (err) {
+      this.erro.set((err as Error).message);
+    } finally {
+      this.ocupado.set(false);
+    }
+  }
+
+  protected async cancelar(): Promise<void> {
+    if (this.ocupado()) return;
+    this.ocupado.set(true);
+    this.erro.set("");
+    try {
+      await this.auth.cancelarExclusao();
     } catch (err) {
       this.erro.set((err as Error).message);
     } finally {

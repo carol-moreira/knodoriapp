@@ -30,6 +30,13 @@ export const PLATAFORMA: Record<"responsavel" | "contato" | "guarda", string | n
 
 export const RASCUNHO = Object.values(PLATAFORMA).some((v) => !v);
 
+/** Dias entre o pedido de exclusão da conta e a exclusão dos dados. Até lá dá para cancelar. */
+export const DIAS_EXCLUSAO = 30;
+
+/** Quando uma conta com o pedido feito em `pedidaEm` é apagada. */
+export const dataExclusao = (pedidaEm: string): string =>
+  new Date(Date.parse(pedidaEm) + DIAS_EXCLUSAO * 86_400_000).toISOString();
+
 /** Por que a conta ainda não pode ser excluída. */
 export interface SituacaoExclusao {
   pendencias: string[];

@@ -30,7 +30,7 @@ export const avatarSql = (u: string) =>
 /** Registro de auditoria: quem fez o quê, sempre com a conta da sessão. */
 export function auditar(
   db: D1Database,
-  user: AuthUser,
+  user: Pick<AuthUser, "id" | "comunidadeId">,
   area: AreaAuditoria,
   texto: string,
   entidadeId?: string,
@@ -68,7 +68,7 @@ export const notificar = (
     .prepare(`INSERT INTO notifications (${COLUNAS_NOTIF}) SELECT ${ID_NOTIF}, ?, ?, ?, ?, ?, ?, ?`)
     .bind(userId, role, a.tipo, a.titulo, a.mensagem, a.link ?? null, a.comunidadeId);
 
-/** Notifica cada pessoa da equipe (dona e admins ativas) de uma comunidade. */
+/** Notifica cada pessoa da equipe de uma comunidade, menos quem está sem o acesso de GOM. */
 export const notificarEquipe = (
   db: D1Database,
   comunidadeId: string,
@@ -78,7 +78,8 @@ export const notificarEquipe = (
     .prepare(
       `INSERT INTO notifications (${COLUNAS_NOTIF})
        SELECT ${ID_NOTIF}, user_id, 'GOM', ?, ?, ?, ?, comunidade_id FROM comunidade_membros
-        WHERE comunidade_id = ? AND status = 'ATIVO' AND user_id IS NOT NULL`,
+        WHERE comunidade_id = ? AND status = 'ATIVO'
+          AND user_id IN (SELECT id FROM users WHERE role = 'GOM')`,
     )
     .bind(a.tipo, a.titulo, a.mensagem, a.link ?? null, comunidadeId);
 
