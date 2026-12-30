@@ -57,4 +57,13 @@ export class CegsService {
   editar(id: string, patch: Partial<DadosCeg>): Promise<void> {
     return this.api.patch(`/api/cegs/${id}`, patch);
   }
+
+  /** Imagens da CEG inteira, vistas pela comunidade. */
+  incluirImagens(id: string, imagens: File[]): Promise<void> {
+    return this.api.enviarArquivo(`/api/cegs/${id}/imagens`, imagens);
+  }
+
+  excluirImagem(id: string): Promise<void> {
+    return this.api.delete(`/api/ceg-imagens/${id}`);
+  }
 }

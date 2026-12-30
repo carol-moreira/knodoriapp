@@ -53,6 +53,9 @@
                   {{ CEG_STATUS_META[c.ceg.status].label }}
                 </span>
               </div>
+              @if (c.ceg.imagens; as imagens) {
+                <app-galeria-imagens [imagens]="imagens" [nome]="c.ceg.nome" />
+              }
               <div class="space-y-1">
                 <div class="flex items-center gap-1">
                   @for (s of steps; track s) {

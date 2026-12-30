@@ -57,6 +57,9 @@
               até {{ fmtDate(v.ceg.prazo) }}
             </span>
           </div>
+          @if (v.ceg.imagens; as imagens) {
+            <app-galeria-imagens [imagens]="imagens" [nome]="v.ceg.nome" />
+          }
           <app-rodada-status [cegId]="v.ceg.id" />
         </div>
 

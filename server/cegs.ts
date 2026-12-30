@@ -3,6 +3,7 @@
 import { z } from "zod";
 import {
   CEG_STATUS_META,
+  MAX_IMAGENS_CEG,
   type CegGOM,
   type CegStatus,
   type CobrancaCaixa,
@@ -18,9 +19,10 @@ import {
   comandoAgenda,
   comandosItensNovos,
 } from "./itens";
-import { auditar, autoria, novoId, type Aviso } from "./comum";
-import { comprovantesPorRef } from "./comprovantes";
+import { auditar, autoria, novoId, transacao, type Aviso } from "./comum";
+import { comArquivos, comprovantesPorRef, servirArquivo } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
+import { apagarFotos, lerImagens } from "./imagem";
 import { TODAS, comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 /**
@@ -79,7 +81,7 @@ interface CobrancaRow {
 async function listar({ db, user }: Ctx) {
   const visiveis = cegsVisiveis(user);
   const joinerId = user.role === "JOINER" ? user.id : undefined;
-  const [cegs, cobrancas, comprovantes] = await Promise.all([
+  const [cegs, cobrancas, comprovantes, imagens] = await Promise.all([
     db
       .prepare(
         `SELECT v.*, a.nome AS a_nome, a.username AS a_username FROM vw_cegs v
@@ -98,6 +100,12 @@ async function listar({ db, user }: Ctx) {
       .bind(...visiveis.binds, ...(joinerId ? [joinerId] : []))
       .all<CobrancaRow>(),
     comprovantesPorRef(db, "COBRANCA_CAIXA", visiveis, joinerId),
+    db
+      .prepare(
+        `SELECT id, ceg_id FROM ceg_imagens WHERE ceg_id IN (${visiveis.sql}) ORDER BY em, rowid`,
+      )
+      .bind(...visiveis.binds)
+      .all<{ id: string; ceg_id: string }>(),
   ]);
 
   const porCeg = new Map<string, CobrancaCaixa>();
@@ -118,6 +126,13 @@ async function listar({ db, user }: Ctx) {
     porCeg.set(r.ceg_id, c);
   }
 
+  const imagensPorCeg = new Map<string, NonNullable<CegGOM["imagens"]>>();
+  for (const { id, ceg_id } of imagens.results) {
+    const lista = imagensPorCeg.get(ceg_id) ?? [];
+    lista.push({ id, url: `/api/ceg-imagens/${id}` });
+    imagensPorCeg.set(ceg_id, lista);
+  }
+
   return json(
     cegs.results.map((r): CegGOM => ({
       id: r.id,
@@ -133,6 +148,7 @@ async function listar({ db, user }: Ctx) {
       qtdJoiners: r.qtd_joiners,
       ...(r.avulsos ? { avulsos: true } : {}),
       ...(r.tipo === "CAIXA_MERCARI" ? { tipo: "CAIXA_MERCARI" as const } : {}),
+      imagens: imagensPorCeg.get(r.id),
       cobranca: porCeg.get(r.id),
       atualizadoPor: autoria(r.atualizado_por_id, r.a_nome, r.a_username, r.atualizado_em),
     })),
@@ -310,6 +326,75 @@ async function editar(ctx: Ctx) {
   return json({ ok: true });
 }
 
+// ── Imagens da CEG ──────────────────────────────────────────────────────────
+
+const assinarCeg = (db: D1Database, user: AuthUser, cegId: string) =>
+  db
+    .prepare(`UPDATE cegs SET atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`)
+    .bind(user.id, agoraIso(), cegId);
+
+/** Multipart com uma ou mais imagens em `arquivo`. */
+async function incluirImagens(ctx: Ctx) {
+  const { db, env, user, params, request } = ctx;
+  const ceg = await cegDaEquipe(ctx, params["id"]);
+  const { arquivos } = await lerImagens(request, MAX_IMAGENS_CEG);
+  if (arquivos.length === 0) throw new ErroHttp(400, "escolha pelo menos uma imagem.");
+  const novas = arquivos.map((arquivo) => {
+    const id = novoId("cgi");
+    return { id, chave: `cegs/${ceg.comunidade_id}/${id}`, arquivo };
+  });
+  const agora = agoraIso();
+  await comArquivos(env, novas, () =>
+    transacao(
+      db,
+      {
+        sql: `(SELECT COUNT(*) FROM ceg_imagens WHERE ceg_id = ?) + ? <= ${MAX_IMAGENS_CEG}`,
+        binds: [ceg.id, novas.length],
+      },
+      `cada CEG tem até ${MAX_IMAGENS_CEG} imagens.`,
+      [
+        ...novas.map((n) =>
+          db
+            .prepare(`INSERT INTO ceg_imagens (id, ceg_id, r2_key, por_id, em) VALUES (?,?,?,?,?)`)
+            .bind(n.id, ceg.id, n.chave, user.id, agora),
+        ),
+        assinarCeg(db, user, ceg.id),
+        auditar(db, user, "CEG", `incluiu ${novas.length} imagem(ns) na CEG ${ceg.nome}`, ceg.id),
+      ],
+    ),
+  );
+  return json({ ok: true }, 201);
+}
+
+async function excluirImagem({ db, env, user, params }: Ctx) {
+  const img = await db
+    .prepare(
+      `SELECT i.id, i.r2_key, c.id AS ceg_id, c.nome FROM ceg_imagens i JOIN cegs c ON c.id = i.ceg_id
+        WHERE i.id = ? AND c.comunidade_id = ?`,
+    )
+    .bind(params["id"], comunidadeDaSessao(user))
+    .first<{ id: string; r2_key: string; ceg_id: string; nome: string }>();
+  if (!img) throw naoEncontrado();
+  await db.batch([
+    db.prepare(`DELETE FROM ceg_imagens WHERE id = ?`).bind(img.id),
+    assinarCeg(db, user, img.ceg_id),
+    auditar(db, user, "CEG", `excluiu uma imagem da CEG ${img.nome}`, img.ceg_id),
+  ]);
+  await apagarFotos(env, [img.r2_key]);
+  return json({ ok: true });
+}
+
+/** Quem vê a CEG vê as imagens dela. */
+async function verImagem({ db, env, user, params }: Ctx) {
+  const v = cegsVisiveis(user);
+  const img = await db
+    .prepare(`SELECT r2_key FROM ceg_imagens WHERE id = ? AND ceg_id IN (${v.sql})`)
+    .bind(params["id"], ...v.binds)
+    .first<{ r2_key: string }>();
+  if (!img) throw naoEncontrado();
+  return servirArquivo(env, img.r2_key, { nome: "ceg" });
+}
+
 // ── Novidades ───────────────────────────────────────────────────────────────
 
 /** GOM: as da comunidade. Joiner: as das CEGs em que tem itens. */
@@ -440,6 +525,9 @@ export const rotasCegs = [
   rota("GET", "/api/cegs", TODAS, listar),
   rota("POST", "/api/cegs", ["GOM"], criar),
   rota("PATCH", "/api/cegs/:id", ["GOM"], editar),
+  rota("POST", "/api/cegs/:id/imagens", ["GOM"], incluirImagens),
+  rota("GET", "/api/ceg-imagens/:id", TODAS, verImagem),
+  rota("DELETE", "/api/ceg-imagens/:id", ["GOM"], excluirImagem),
   rota("GET", "/api/novidades", ["GOM", "JOINER"], novidades),
   rota("POST", "/api/cegs/:id/novidades", ["GOM"], publicar),
   rota("DELETE", "/api/novidades/:id", ["GOM"], excluirNovidade),

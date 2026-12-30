@@ -40,42 +40,7 @@
       </p>
     </div>
 
-    @if (imagens().length) {
-      <ul class="grid grid-cols-3 gap-2">
-        @for (i of imagens(); track i.url; let n = $index) {
-          <li
-            class="relative aspect-square overflow-hidden rounded-2xl border border-border bg-muted"
-          >
-            <img [src]="i.url" [alt]="'imagem ' + (n + 1)" class="h-full w-full object-cover" />
-            <button
-              type="button"
-              (click)="tirar(i.url)"
-              [disabled]="enviando()"
-              [attr.aria-label]="'excluir a imagem ' + (n + 1)"
-              class="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-circulo bg-black/60 text-white transition hover:bg-black/80"
-            >
-              <svg appIconeSolido="delete" class="h-3.5 w-3.5"></svg>
-            </button>
-          </li>
-        }
-      </ul>
-    }
-    @if (imagens().length < MAX) {
-      <label
-        class="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:bg-muted/50 has-focus-visible:ring-2 has-focus-visible:ring-primary"
-      >
-        <svg appIconeSolido="add-pic" class="h-4 w-4"></svg>
-        {{ imagens().length ? "adicionar mais" : "escolher imagens" }}
-        <input
-          type="file"
-          multiple
-          class="sr-only"
-          [accept]="ACEITA"
-          [disabled]="enviando()"
-          (change)="escolher($event)"
-        />
-      </label>
-    }
+    <app-escolher-imagens [(imagens)]="imagens" [max]="MAX" [desabilitado]="enviando()" />
   </div>
 
   <div

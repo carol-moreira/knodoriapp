@@ -2,6 +2,11 @@ import { Component, computed, effect, inject, input, output, signal } from "@ang
 import { CegsService } from "@/services/cegs.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { DialogComponent } from "@/shared/dialog.component";
+import {
+  EscolherImagensComponent,
+  type ImagemEscolhida,
+} from "@/shared/escolher-imagens/escolher-imagens.component";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { inputValue } from "@/shared/dom";
@@ -9,7 +14,7 @@ import { CATEGORIAS, MAX_ITENS_POR_VEZ } from "@/lib/colar-lista";
 import type { ItemKey } from "@/lib/gom-types";
 import type { Origem, Pais } from "@/lib/origem";
 import { AVISO_OPCOES } from "../ceg-detalhes/ceg-detalhes.component";
-import { CEG_STATUS_META, INPUT_CLS, brl, type CegStatus } from "../cegs.model";
+import { CEG_STATUS_META, INPUT_CLS, MAX_IMAGENS_CEG, brl, type CegStatus } from "../cegs.model";
 import {
   ColarListaModalComponent,
   type ItemColado,
@@ -41,6 +46,7 @@ const linhaVazia = (key: number): LinhaItem => ({
   selector: "app-criar-ceg-modal",
   imports: [
     DialogComponent,
+    EscolherImagensComponent,
     IconeSolidoDirective,
     NumberValueDirective,
     OrigemCamposComponent,
@@ -57,6 +63,8 @@ export class CriarCegModalComponent {
 
   private readonly cegs = inject(CegsService);
   private readonly confirm = inject(ConfirmService);
+  private readonly avisos = inject(AvisosService);
+  protected readonly MAX_IMAGENS = MAX_IMAGENS_CEG;
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly STATUS_META = CEG_STATUS_META;
   protected readonly statusList = Object.keys(CEG_STATUS_META) as CegStatus[];
@@ -71,6 +79,9 @@ export class CriarCegModalComponent {
   protected readonly pais = signal<Pais | "">("");
   protected readonly prazo = signal("");
   protected readonly status = signal<CegStatus>("ABERTA");
+
+  /** Vão depois que a CEG é criada. */
+  protected readonly imagens = signal<ImagemEscolhida[]>([]);
 
   // Itens
   private proximaKey = 1;
@@ -116,6 +127,7 @@ export class CriarCegModalComponent {
       this.pais.set("");
       this.prazo.set("");
       this.status.set("ABERTA");
+      this.imagens.set([]);
       this.proximaKey = 1;
       this.itens.set([linhaVazia(0)]);
       this.querAgendar.set(false);
@@ -227,6 +239,17 @@ export class CriarCegModalComponent {
             }
           : undefined,
       });
+      if (this.imagens().length) {
+        const arquivos = this.imagens().map((i) => i.arquivo);
+        // A CEG já existe: repetir o cadastro criaria outra
+        await this.cegs
+          .incluirImagens(id, arquivos)
+          .catch(() =>
+            this.avisos.mostrar(
+              "a CEG foi criada, mas as imagens não foram. inclua de novo no card dela.",
+            ),
+          );
+      }
       this.saved.emit(id);
       this.closed.emit();
     } catch (e) {

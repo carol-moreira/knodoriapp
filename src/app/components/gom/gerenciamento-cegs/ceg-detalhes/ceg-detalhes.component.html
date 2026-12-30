@@ -32,6 +32,43 @@
     </p>
   }
 
+  <!-- ── Imagens ───────────────────────────────────────────────────────── -->
+  <section class="space-y-2">
+    <div class="flex items-center justify-between gap-2">
+      <h4 class="flex items-center gap-1.5 text-xs font-semibold">
+        <svg appIconeSolido="add-pic" class="h-3.5 w-3.5 text-primary"></svg>
+        imagens da CEG ({{ ceg().imagens?.length ?? 0 }})
+      </h4>
+      @if ((ceg().imagens?.length ?? 0) < MAX_IMAGENS) {
+        <label
+          class="cursor-pointer text-[11px] font-medium text-primary hover:underline has-focus-visible:ring-2 has-focus-visible:ring-primary"
+        >
+          {{ enviandoImagens() ? "enviando…" : "incluir imagens" }}
+          <input
+            type="file"
+            multiple
+            class="sr-only"
+            [accept]="ACEITA_IMAGEM"
+            [disabled]="enviandoImagens()"
+            (change)="incluirImagens($event)"
+          />
+        </label>
+      }
+    </div>
+    @if (ceg().imagens; as imagens) {
+      <app-galeria-imagens
+        [imagens]="imagens"
+        [nome]="ceg().nome"
+        [editavel]="true"
+        (excluir)="excluirImagem($event)"
+      />
+    } @else {
+      <p class="text-[11px] text-muted-foreground">
+        opcionais. valem para a CEG inteira e toda a comunidade vê.
+      </p>
+    }
+  </section>
+
   <div class="grid gap-5 lg:grid-cols-2">
     <!-- ── Pagamentos ──────────────────────────────────────────────────── -->
     <section class="space-y-2">

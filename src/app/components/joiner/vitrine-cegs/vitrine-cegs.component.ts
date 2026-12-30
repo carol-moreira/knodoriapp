@@ -14,6 +14,7 @@ import { ClaimsService, type ResultadoEnvio } from "@/services/claims.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { rotuloOrigem } from "@/lib/origem";
+import { GaleriaImagensComponent } from "@/shared/galeria-imagens/galeria-imagens.component";
 import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { brl, fmtDate, type CegGOM } from "@/components/gom/gerenciamento-cegs/cegs.model";
@@ -36,6 +37,7 @@ const FILTROS: { value: Filtro; label: string }[] = [
   imports: [
     EntrarComunidadeComponent,
     FotoItemComponent,
+    GaleriaImagensComponent,
     IconeSolidoDirective,
     RouterLink,
     RodadaStatusComponent,

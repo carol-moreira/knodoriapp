@@ -24,6 +24,7 @@ import { erroDe } from "@/services/api.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { CegPostsService } from "@/services/ceg-posts.service";
 import { BancoItensService } from "@/services/banco-itens.service";
+import { CegsService } from "@/services/cegs.service";
 import { ClaimsService } from "@/services/claims.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { RepassesService } from "@/services/repasses.service";
@@ -36,6 +37,9 @@ import { inputValue } from "@/shared/dom";
 import { RodadaStatusComponent } from "@/components/claims/rodada-status/rodada-status.component";
 import { ClaimsJoinerModalComponent } from "./claims-joiner-modal/claims-joiner-modal.component";
 import { ItemModalComponent } from "./item-modal/item-modal.component";
+import { GaleriaImagensComponent } from "@/shared/galeria-imagens/galeria-imagens.component";
+import { prepararImagem } from "@/lib/imagem";
+import { TIPOS_IMAGEM } from "@/lib/mensagens-types";
 import { VerComprovantesComponent } from "@/shared/ver-comprovantes/ver-comprovantes.component";
 import {
   ColarListaModalComponent,
@@ -45,6 +49,7 @@ import { AtrelarItensModalComponent } from "@/components/gom/banco-itens/atrelar
 import {
   CEG_STATUS_META,
   INPUT_CLS,
+  MAX_IMAGENS_CEG,
   PAGAMENTO_META,
   brl,
   fmtDate,
@@ -73,6 +78,7 @@ export const AVISO_OPCOES = [0, 5, 15, 30, 60];
     AssinaturaComponent,
     ComprovanteChipComponent,
     VerComprovantesComponent,
+    GaleriaImagensComponent,
     ColarListaModalComponent,
   ],
   templateUrl: "./ceg-detalhes.component.html",
@@ -92,7 +98,11 @@ export class CegDetalhesComponent {
   readonly abrirRepasses = output<void>();
 
   protected readonly claims = inject(ClaimsService);
+  private readonly cegs = inject(CegsService);
   private readonly confirm = inject(ConfirmService);
+  protected readonly ACEITA_IMAGEM = TIPOS_IMAGEM.join(",");
+  protected readonly MAX_IMAGENS = MAX_IMAGENS_CEG;
+  protected readonly enviandoImagens = signal(false);
   private readonly avisos = inject(AvisosService);
   private readonly comprovantes = inject(ComprovanteService);
   private readonly posts = inject(CegPostsService);
@@ -330,6 +340,24 @@ export class CegDetalhesComponent {
   /** Depois de ver os comprovantes enviados. */
   protected async confirmarPago(item: CegItem): Promise<void> {
     await this.avisos.tentar(this.claims.marcarPagamento(item.id, "PAGO"));
+  }
+
+  protected async incluirImagens(e: Event): Promise<void> {
+    const campo = e.target as HTMLInputElement;
+    const escolhidas = [...(campo.files ?? [])];
+    campo.value = "";
+    if (escolhidas.length === 0 || this.enviandoImagens()) return;
+    this.enviandoImagens.set(true);
+    const enviar = async () =>
+      this.cegs.incluirImagens(this.ceg().id, await Promise.all(escolhidas.map(prepararImagem)));
+    await this.avisos.tentar(enviar(), { titulo: "imagens incluídas", icone: "like" });
+    this.enviandoImagens.set(false);
+  }
+
+  protected async excluirImagem(id: string): Promise<void> {
+    if (await this.confirm.confirmar({ titulo: "excluir esta imagem da CEG?" })) {
+      await this.avisos.tentar(this.cegs.excluirImagem(id));
+    }
   }
 
   protected fmtDataHora(iso: string): string {

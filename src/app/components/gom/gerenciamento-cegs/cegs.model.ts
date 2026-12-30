@@ -29,6 +29,8 @@ export interface CegGOM {
   tipo?: "CAIXA_MERCARI";
   /** CEG interna dos itens avulsos da comunidade: só aparece nas salas de claims. */
   avulsos?: true;
+  /** Imagens da CEG inteira. Item de CEG não tem foto própria. */
+  imagens?: { id: string; url: string }[];
   /** Frete internacional + taxas cobrados das joiners da caixa (após o fechamento). */
   cobranca?: CobrancaCaixa;
   /** Última alteração feita por alguém da equipe (criação, edição, status). */
@@ -100,6 +102,9 @@ export const FILTROS: { label: string; value: CegStatus | "TODAS" }[] = [
   { label: "chegou BR", value: "CHEGOU_BR" },
   { label: "finalizada", value: "FINALIZADA" },
 ];
+
+/** Imagens por CEG. */
+export const MAX_IMAGENS_CEG = 10;
 
 export const INPUT_CLS =
   "w-full rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground/60";

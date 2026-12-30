@@ -712,6 +712,32 @@ async function envios() {
       "item de CEG saiu com foto",
     );
   });
+  await passo("imagens da CEG: várias, sem metadados, e só a comunidade vê", async () => {
+    const url = `/api/cegs/${f.cegVazia}/imagens`;
+    const enviar = (conta, lista, esperado) => {
+      const form = formulario({}, 0);
+      for (const b of lista) form.append("arquivo", new Blob([b]), "ceg.jpg");
+      return conta.post(url, form, esperado);
+    };
+    const da = async (conta) =>
+      (await conta.get("/api/cegs")).find((x) => x.id === f.cegVazia).imagens;
+    igual(await da(c.gom), undefined, "imagens antes de incluir");
+    await enviar(c.gom, [], 400);
+    await enviar(c.j2, [PNG], 403);
+    await enviar(c.gom, [Buffer.from("<svg onload=alert(1)>")], 400);
+    await enviar(await entrar("sakura@exemplo.com", "knodori123"), [PNG], 404);
+    await enviar(c.gom, [JPEG_COM_GPS, PNG]);
+    await enviar(c.gom, Array(9).fill(PNG), 409);
+    const imagens = await da(c.j2);
+    igual(imagens.length, 2, "imagens na CEG");
+    const lida = Buffer.from(await c.j2.get(imagens[0].url));
+    exigir(lida.length > 200 && !lida.includes("SEGREDOPHONE"), "a imagem ainda tem os metadados");
+    await (await entrar("anak@exemplo.com", "knodori123")).get(imagens[0].url, 404);
+    await c.j2.api("DELETE", imagens[0].url, undefined, 403);
+    await c.gom.api("DELETE", imagens[0].url);
+    await c.gom.get(imagens[0].url, 404);
+    igual((await da(c.gom)).length, 1, "imagens depois de excluir");
+  });
   await passo("item de claim: pagar pelo financeiro e repassar", async () => {
     const { id: banco } = await c.gom.post("/api/banco-itens", { nome: "Repassado", valor: 22.5 });
     await c.j1.post(`/api/vitrine/avulsos/${banco}/claims`);
@@ -749,7 +775,28 @@ async function envios() {
     await c.j1.post("/api/envios", envio, 409);
     await c.gom.post(`/api/itens/${refId}/pagamento`, { pagamento: "PENDENTE" }, 409);
 
-    const { id } = (await c.gom.get("/api/repasses")).find((r) => r.refId === refId);
+    // Recusado ou cancelado, o item volta a ficar livre com quem pediu
+    const pendente = async () =>
+      (await c.gom.get("/api/repasses")).find((r) => r.refId === refId && r.status === "PENDENTE");
+    const { id: um } = await pendente();
+    await c.j2.post(`/api/repasses/${um}/cancelar`, {}, 404);
+    await c.j1.post(`/api/repasses/${um}/recusar`, { motivo: "não quero" }, 403);
+    await c.gom.post(`/api/repasses/${um}/recusar`, { motivo: "" }, 400);
+    await c.gom.post(`/api/repasses/${um}/recusar`, { motivo: "comprovante ilegível" });
+    await c.j1.post(`/api/repasses/${um}/cancelar`, {}, 409);
+    await c.gom.post(`/api/repasses/${um}/confirmar`, {}, 409);
+    exigir(await pronto(c.j1), "item com repasse recusado não ficou livre");
+    await repasse(c.j1, c.j2);
+    const { id: dois } = await pendente();
+    const disputa = await Promise.allSettled([
+      c.j1.post(`/api/repasses/${dois}/cancelar`),
+      c.gom.post(`/api/repasses/${dois}/recusar`, { motivo: "ao mesmo tempo" }),
+    ]);
+    igual(disputa.filter((x) => x.status === "fulfilled").length, 1, "decisões aceitas");
+    exigir(await pronto(c.j1), "item com repasse cancelado não ficou livre");
+    await repasse(c.j1, c.j2);
+
+    const { id } = await pendente();
     await c.j2.post(`/api/repasses/${id}/confirmar`, {}, 403);
     const cliques = await Promise.allSettled(
       [1, 2].map(() => c.gom.post(`/api/repasses/${id}/confirmar`)),

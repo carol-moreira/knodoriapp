@@ -2,6 +2,7 @@ import { Component, computed, inject } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { rotuloOrigem } from "@/lib/origem";
+import { GaleriaImagensComponent } from "@/shared/galeria-imagens/galeria-imagens.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { AuthService } from "@/services/auth.service";
 import { CegsService } from "@/services/cegs.service";
@@ -36,7 +37,7 @@ interface CegDaJoiner {
 /** CEGs em que a joiner logada tem itens: seus itens, status da CEG e novidades da GOM. */
 @Component({
   selector: "app-minhas-cegs",
-  imports: [EstadoListaComponent, IconeSolidoDirective, RouterLink],
+  imports: [EstadoListaComponent, GaleriaImagensComponent, IconeSolidoDirective, RouterLink],
   templateUrl: "./minhas-cegs.component.html",
   styleUrl: "./minhas-cegs.component.scss",
 })
