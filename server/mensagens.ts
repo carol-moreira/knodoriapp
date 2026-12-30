@@ -196,15 +196,8 @@ const EnvioSchema = z.object({
   pedidoId: z.string().max(100).optional(),
 });
 
-/**
- * POST /api/conversas/:lado/mensagens (multipart: envioId, texto, pedidoId, até 4 imagens).
- * Devolve a mensagem gravada. Repetir o `envioId` (a resposta se perdeu no caminho) não duplica.
- */
-async function enviar(ctx: Ctx) {
-  const { db, env, user, request } = ctx;
-  const p = await par(ctx);
-  const fora = "vocês não estão mais na mesma comunidade.";
-  if (!p.ativa) throw new ErroHttp(409, fora);
+/** Formulário de uma mensagem (diretas e suporte), com o resumo que vai no aviso. */
+export async function lerEnvio(request: Request) {
   const { arquivos, campos } = await lerArquivos(request, {
     max: MAX_IMAGENS_MENSAGEM,
     soImagens: true,
@@ -214,8 +207,27 @@ async function enviar(ctx: Ctx) {
   }
   const lido = EnvioSchema.safeParse(campos);
   if (!lido.success) throw new ErroHttp(400, lido.error.issues[0].message);
-  const { texto, pedidoId, envioId } = lido.data;
-  if (!texto && arquivos.length === 0) throw new ErroHttp(400, "escreva uma mensagem.");
+  const { texto } = lido.data;
+  const n = arquivos.length;
+  if (!texto && n === 0) throw new ErroHttp(400, "escreva uma mensagem.");
+  const resumo = texto
+    ? texto.length > 90
+      ? `${texto.slice(0, 90)}…`
+      : texto
+    : `${n} ${n > 1 ? "imagens" : "imagem"}`;
+  return { ...lido.data, arquivos, resumo };
+}
+
+/**
+ * POST /api/conversas/:lado/mensagens (multipart: envioId, texto, pedidoId, até 4 imagens).
+ * Devolve a mensagem gravada. Repetir o `envioId` (a resposta se perdeu no caminho) não duplica.
+ */
+async function enviar(ctx: Ctx) {
+  const { db, env, user, request } = ctx;
+  const p = await par(ctx);
+  const fora = "vocês não estão mais na mesma comunidade.";
+  if (!p.ativa) throw new ErroHttp(409, fora);
+  const { texto, pedidoId, envioId, arquivos, resumo } = await lerEnvio(request);
   if (pedidoId) {
     const pedido = await db
       .prepare(`SELECT 1 FROM pedidos_mercari WHERE id = ? AND joiner_id = ? AND comunidade_id = ?`)
@@ -232,12 +244,6 @@ async function enviar(ctx: Ctx) {
     const imagemId = novoId("img");
     return { id: imagemId, chave: `mensagens/${p.comunidadeId}/${imagemId}`, arquivo };
   });
-  const n = arquivos.length;
-  const resumo = texto
-    ? texto.length > 90
-      ? `${texto.slice(0, 90)}…`
-      : texto
-    : `${n} ${n > 1 ? "imagens" : "imagem"}`;
   const link = `/mensagens?com=${encodeURIComponent(equipe ? p.comunidadeId : p.joinerId)}`;
   // Quem recebe: a joiner ou cada pessoa da equipe
   const destino = equipe

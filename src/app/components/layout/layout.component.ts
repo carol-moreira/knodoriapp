@@ -14,6 +14,7 @@ import { EnviosService } from "@/services/envios.service";
 import { MensagensService } from "@/services/mensagens.service";
 import { ModeracaoService } from "@/services/moderacao.service";
 import { NotificacoesService } from "@/services/notificacoes.service";
+import { SuporteService } from "@/services/suporte.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { CentralNotificacoesComponent } from "./central-notificacoes/central-notificacoes.component";
@@ -40,15 +41,19 @@ type NavItem = {
   grupo?: string;
 };
 
-/** Mensagens ficam num ícone próprio no header (junto às notificações), fora da nav. */
+/**
+ * O chat fica num ícone próprio no header (junto às notificações), fora da nav: o da comunidade ou,
+ * para a administração, o suporte. GOM e joiner abrem o suporte pelo menu da foto.
+ */
 const ROTA_MENSAGENS = "/mensagens";
-const ROLES_COM_MENSAGENS: readonly UserRole[] = ["GOM", "JOINER"];
+const ROTA_SUPORTE = "/suporte";
 
 /** As configurações (preferências, ajustes, configurações) ficam no menu da foto, fora da nav. */
 export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   ADMIN: [
     { to: "/inicio", label: "dashboard", curto: "início", icon: "all-application", exact: true },
     { to: "/metricas", label: "métricas", icon: "chart-histogram-two" },
+    { to: "/comunidades", label: "comunidades", icon: "home" },
     { to: "/usuarios", label: "contas", icon: "peoples" },
   ],
   GOM: [
@@ -104,7 +109,8 @@ export class LayoutComponent {
   private readonly tema = inject(ThemeService);
 
   protected readonly notificacoes = inject(NotificacoesService);
-  protected readonly mensagens = inject(MensagensService);
+  private readonly mensagens = inject(MensagensService);
+  private readonly suporte = inject(SuporteService);
   private readonly claims = inject(ClaimsService);
   private readonly moderacao = inject(ModeracaoService);
   private readonly envios = inject(EnviosService);
@@ -198,15 +204,18 @@ export class LayoutComponent {
     const item = this.nav().find((i) => this.isActive(i));
     if (item) return item.label;
     const path = this.path();
-    if (path === this.mensagensRota()) return "mensagens";
+    if (path === ROTA_SUPORTE) return "suporte";
+    if (path === ROTA_MENSAGENS) return "mensagens";
     if (path.startsWith("/perfil/")) return "perfil";
     return CONFIGURACOES.find((c) => c.to === path)?.label ?? "KNODORI";
   });
 
-  protected readonly mensagensRota = computed(() => {
-    const user = this.auth.user();
-    return user && ROLES_COM_MENSAGENS.includes(user.role) ? ROTA_MENSAGENS : null;
-  });
+  /** Ícone de chat do header. */
+  protected readonly chat = computed(() =>
+    this.auth.user()?.role === "ADMIN"
+      ? { rota: ROTA_SUPORTE, label: "suporte", naoLidas: this.suporte.naoLidas() }
+      : { rota: ROTA_MENSAGENS, label: "mensagens", naoLidas: this.mensagens.naoLidas() },
+  );
 
   /** Contador no item da navegação. Os caminhos são comuns aos roles: decide pelo role também. */
   protected badge(item: NavItem): number {

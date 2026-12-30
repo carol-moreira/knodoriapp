@@ -1,0 +1,45 @@
+<app-estado-lista [de]="suporte.recurso">
+  @if (conversa(); as c) {
+    <div
+      class="cozy-card flex h-[calc(100dvh-var(--app-chrome))] min-h-104 flex-col overflow-hidden"
+    >
+      <header class="flex items-center gap-3 border-b border-border/60 px-5 py-4">
+        <img
+          src="/images/init/logo.svg"
+          alt=""
+          class="h-10 w-10 shrink-0 rounded-2xl bg-muted object-contain p-1 dark:bg-slate-200"
+        />
+        <div class="min-w-0">
+          <h1 class="text-sm font-semibold">suporte da KNODORI</h1>
+          <p class="text-[11px] text-muted-foreground">
+            conte problemas ou dúvidas sobre a plataforma. prints ajudam.
+          </p>
+        </div>
+      </header>
+
+      <!-- Compras são com a comunidade: evita esperar resposta no lugar errado -->
+      <p class="border-b border-border/60 bg-muted/40 px-5 py-2.5 text-xs text-muted-foreground">
+        @if (ehGom()) {
+          você e a sua equipe continuam responsáveis pela comunidade: CEGs, pagamentos e envios.
+        } @else {
+          pedidos, pagamentos e envios são com a equipe da comunidade.
+          <a routerLink="/mensagens" class="font-semibold text-primary hover:underline"
+            >falar com a equipe</a
+          >
+        }
+      </p>
+
+      <app-chat-thread
+        class="min-h-0 flex-1"
+        [conversaId]="c.id"
+        [mensagens]="aberta.mensagens()"
+        [falhou]="aberta.falhou()"
+        placeholder="escreva para a KNODORI…"
+        (enviar)="suporte.enviar(c.id, $event)"
+        (reenviar)="suporte.reenviar($event)"
+        (descartar)="suporte.descartar($event)"
+        (tentarDeNovo)="aberta.recarregar()"
+      />
+    </div>
+  }
+</app-estado-lista>

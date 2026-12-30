@@ -137,6 +137,15 @@ export const routes: Routes = [
             (m) => m.GaleriaFeedbacksComponent,
           ),
       },
+      {
+        path: "suporte",
+        title: "suporte · KNODORI",
+        data: { seo: seo("fale com a administração da KNODORI sobre a plataforma.") },
+        loadComponent: () =>
+          import("./components/suporte/meu-suporte/meu-suporte.component").then(
+            (m) => m.MeuSuporteComponent,
+          ),
+      },
     ],
   ),
 
@@ -185,6 +194,24 @@ export const routes: Routes = [
         loadComponent: () =>
           import("./components/admin/controle-usuarios/controle-usuarios.component").then(
             (m) => m.ControleUsuariosComponent,
+          ),
+      },
+      {
+        path: "comunidades",
+        title: "comunidades · KNODORI",
+        data: { seo: seo("comunidades da plataforma, com joiners, admins e responsável.") },
+        loadComponent: () =>
+          import("./components/admin/comunidades-ativas/comunidades-ativas.component").then(
+            (m) => m.ComunidadesAtivasComponent,
+          ),
+      },
+      {
+        path: "suporte",
+        title: "suporte · KNODORI",
+        data: { seo: seo("dúvidas e problemas relatados sobre a plataforma.") },
+        loadComponent: () =>
+          import("./components/suporte/admin-suporte/admin-suporte.component").then(
+            (m) => m.AdminSuporteComponent,
           ),
       },
       {

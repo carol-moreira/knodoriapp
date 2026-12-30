@@ -54,7 +54,7 @@ const CONTA: AssuntoTutorial = {
       alvo: ["topo:perfil"],
       titulo: "sua conta",
       texto:
-        "na sua foto ficam as suas comunidades, para trocar de uma para outra, o perfil, as configurações, as cores do app, as outras contas deste aparelho e a saída. em preferências ficam avisos, senha e este tutorial, para rever quando quiser.",
+        "na sua foto ficam as suas comunidades, para trocar de uma para outra, o perfil, as configurações, as cores do app, as outras contas deste aparelho, o suporte da KNODORI, para relatar problemas no app, e a saída. em preferências ficam avisos, senha e este tutorial, para rever quando quiser.",
     },
   ],
 };
@@ -318,6 +318,22 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
       titulo: "contas e plataforma",
       icone: "setting-two",
       passos: [
+        {
+          id: "comunidades",
+          rota: "/comunidades",
+          alvo: ["comunidades"],
+          titulo: "comunidades",
+          texto:
+            "todas as comunidades, com quantos joiners e admins cada uma tem. quem gere é a GOM; daqui você fala com quem é responsável.",
+        },
+        {
+          id: "suporte",
+          rota: "/inicio",
+          alvo: ["topo:mensagens"],
+          titulo: "suporte",
+          texto:
+            "as pessoas relatam problemas da plataforma por aqui, e você responde na conversa.",
+        },
         {
           id: "usuarios",
           rota: "/usuarios",
