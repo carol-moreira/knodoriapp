@@ -24,7 +24,10 @@ export const appConfig: ApplicationConfig = {
       // Inputs dos componentes de rota recebem os valores de `data` (mocks) e params
       withComponentInputBinding(),
       // scrollRestoration: true do TanStack Router
-      withInMemoryScrolling({ scrollPositionRestoration: "enabled" }),
+      withInMemoryScrolling({
+        scrollPositionRestoration: "enabled",
+        anchorScrolling: "enabled",
+      }),
     ),
     { provide: TitleStrategy, useClass: SeoTitleStrategy },
     { provide: ErrorHandler, useClass: AppErrorHandler },
