@@ -69,6 +69,17 @@ async function editarUsuario(ctx: Ctx) {
            WHERE id = ?4`,
         )
         .bind(nome, email, agoraIso(), alvo.id),
+      // A equipe guarda uma cópia do e-mail: a antiga não pode ficar presa a esta conta, porque o
+      // endereço pode ir para outra pessoa. Convite para o e-mail novo na mesma equipe já não vale
+      db
+        .prepare(
+          `DELETE FROM comunidade_membros WHERE user_id IS NULL AND email = ?1 AND comunidade_id IN
+             (SELECT comunidade_id FROM comunidade_membros WHERE user_id = ?2)`,
+        )
+        .bind(email, alvo.id),
+      db
+        .prepare(`UPDATE comunidade_membros SET email = ?1 WHERE user_id = ?2`)
+        .bind(email, alvo.id),
       auditar(db, user, "MODERACAO", `editou o cadastro de ${alvo.username}`, alvo.id),
     ]);
   } catch (e) {

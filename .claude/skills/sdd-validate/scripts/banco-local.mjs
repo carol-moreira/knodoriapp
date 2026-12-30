@@ -1011,6 +1011,26 @@ async function equipeEModeracao() {
     await c.j4.get("/api/auth/me", 401);
     await new Conta().post("/api/auth/login", { email: c.j4.email, password: SENHA }, 403);
   });
+  await passo("trocar o e-mail da conta troca também o da equipe", async () => {
+    const mudar = (email) =>
+      c.admin.api("PATCH", `/api/admin/usuarios/${c.gom.id}`, { nome: "Teste gom", email });
+    const daEquipe = async () =>
+      (await c.gom.get("/api/comunidade")).membros.find((m) => m.userId === c.gom.id).email;
+    const convidar = (email) =>
+      c.gom.post("/api/comunidade/membros", { nome: "Outra", email, username: "outra" });
+    const novo = `novo-${c.gom.email}`;
+    await convidar(novo); // convite que a troca torna inútil
+    await mudar(novo);
+    igual(await daEquipe(), novo, "e-mail na equipe");
+    // O endereço antigo ficou livre: pode ser de outra pessoa, sem ligação com esta conta
+    await convidar(c.gom.email);
+    const { membros } = await c.gom.get("/api/comunidade");
+    const convite = membros.find((m) => m.email === c.gom.email);
+    igual(convite.userId, undefined, "conta ligada ao convite");
+    await c.gom.api("DELETE", `/api/comunidade/membros/${convite.id}`);
+    await mudar(c.gom.email);
+    igual(await daEquipe(), c.gom.email, "e-mail de volta");
+  });
   await passo("admin: usuários, status, role, métricas e sistema", async () => {
     const alvo = `/api/admin/usuarios/${c.j4.id}`;
     await c.admin.api("PATCH", alvo, { nome: "Teste J4", email: c.j4.email });
