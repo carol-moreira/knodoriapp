@@ -18,7 +18,7 @@
       <div
         [class]="
           'rounded-3xl border p-5 shadow-sm ' +
-          (dados.totalPendente() > 0 ? 'border-amber-200 bg-amber-50' : 'border-border bg-card')
+          (temPendencia() ? 'border-amber-200 bg-amber-50' : 'border-border bg-card')
         "
       >
         <p class="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
@@ -27,21 +27,17 @@
         <p
           [class]="
             'mt-1.5 text-3xl font-bold tracking-tight ' +
-            (dados.totalPendente() > 0 ? 'text-amber-700' : 'text-lime-600')
+            (temPendencia() ? 'text-amber-700' : 'text-lime-600')
           "
         >
-          @if (dados.totalPendente() > 0) {
-            {{ brl(dados.totalPendente()) }}
+          @if (temPendencia()) {
+            {{ totalPendente() }}
           } @else {
             em dia <svg appIconeSolido="check-one" class="inline h-6 w-6 align-[-3px]"></svg>
           }
         </p>
         <p class="mt-1 text-xs text-muted-foreground">
-          {{
-            dados.totalPendente() > 0
-              ? "itens, fretes e taxas em aberto"
-              : "nenhuma pendência financeira"
-          }}
+          {{ temPendencia() ? "itens, fretes e taxas em aberto" : "nenhuma pendência financeira" }}
         </p>
       </div>
     </div>
@@ -50,7 +46,7 @@
     <app-extrato-section
       icon="bank-card"
       titulo="pagamentos pendentes"
-      [badge]="dados.totalPendente() > 0 ? brl(dados.totalPendente()) : 'em dia'"
+      [badge]="temPendencia() ? totalPendente() : 'em dia'"
       [defaultOpen]="true"
     >
       <div class="divide-y divide-border/50">
@@ -80,7 +76,11 @@
               }
             </div>
             <div class="flex shrink-0 flex-col items-end gap-2">
-              <span class="text-sm font-bold">{{ brl(p.valor) }}</span>
+              @if (p.valor === undefined) {
+                <span class="max-w-28 text-right text-xs font-semibold">{{ VALOR_COMBINADO }}</span>
+              } @else {
+                <span class="text-sm font-bold">{{ brl(p.valor) }}</span>
+              }
               <button
                 type="button"
                 (click)="pagar(p)"
@@ -165,7 +165,13 @@
               <p class="truncate text-sm font-medium">{{ f.descricao }}</p>
               <span class="text-xs text-muted-foreground">{{ fmtDate(f.data) }}</span>
             </div>
-            <span class="shrink-0 text-sm font-bold">{{ brl(f.valor) }}</span>
+            @if (f.valor === undefined) {
+              <span class="max-w-28 shrink-0 text-right text-xs font-semibold">
+                {{ VALOR_COMBINADO }}
+              </span>
+            } @else {
+              <span class="shrink-0 text-sm font-bold">{{ brl(f.valor) }}</span>
+            }
           </div>
         } @empty {
           <p class="py-2 text-xs text-muted-foreground">nenhum frete ou taxa pago ainda.</p>

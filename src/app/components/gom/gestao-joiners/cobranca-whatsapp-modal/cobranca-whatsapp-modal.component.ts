@@ -6,6 +6,7 @@ import {
   brl,
   mensagemCobranca,
   telefoneWhatsApp,
+  textoTotal,
   type Debito,
   type Devedor,
 } from "@/lib/financeiro-types";
@@ -47,9 +48,7 @@ export class CobrancaWhatsappModalComponent {
     return this.devedor()?.debitos.filter((d) => sel.has(d.id)) ?? [];
   });
 
-  protected readonly total = computed(() =>
-    this.debitosSelecionados().reduce((t, d) => t + d.valor, 0),
-  );
+  protected readonly total = computed(() => textoTotal(this.debitosSelecionados()));
 
   /** Gerada a partir da seleção; a GOM pode editar (mudar a seleção regenera o texto). */
   protected readonly mensagem = linkedSignal(() => {

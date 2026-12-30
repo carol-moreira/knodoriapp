@@ -1,3 +1,4 @@
+import { RouterLink } from "@angular/router";
 import { Component, computed, inject, signal } from "@angular/core";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import type { Sucesso } from "@/lib/sucesso";
@@ -14,7 +15,7 @@ import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
-import { NumberValueDirective } from "@/shared/number-value.directive";
+import { telefoneWhatsApp } from "@/lib/financeiro-types";
 import { inputValue } from "@/shared/dom";
 import { EnvioCardComponent } from "../envio-card/envio-card.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
@@ -22,12 +23,17 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 /** "a fazer" = o que espera a GOM (mesma regra do badge da nav). */
 type Filtro = "A_FAZER" | "TODOS" | StatusEnvio;
 
-/** Rota "/envios" — envios nacionais da comunidade: embalar, cotar, conferir, postar, entregar. */
+/** Rota "/envios" — envios nacionais da comunidade: embalar, combinar o frete, conferir, postar, entregar. */
 /** Cada passo avisa a joiner. */
 const AVISADA = "o aviso já foi enviado.";
 const SUCESSO = {
   embalado: { titulo: "pacote embalado", mensagem: AVISADA, icone: "gift" },
-  cotacao: { titulo: "cotação enviada", mensagem: AVISADA, icone: "bill" },
+  opcoes: {
+    titulo: "opções de frete enviadas",
+    mensagem: "agora é esperar o comprovante. " + AVISADA,
+    icone: "bill",
+  },
+  retirada: { titulo: "retirada em mãos", mensagem: AVISADA, icone: "like" },
   fretePago: { titulo: "frete pago", mensagem: AVISADA, icone: "success" },
   postado: { titulo: "pacote a caminho", mensagem: AVISADA, icone: "transporter" },
   entregue: { titulo: "pacote entregue", mensagem: AVISADA, icone: "like" },
@@ -38,7 +44,7 @@ const SUCESSO = {
   imports: [
     LinkPerfilComponent,
     IconeSolidoDirective,
-    NumberValueDirective,
+    RouterLink,
     EnvioCardComponent,
     EstadoListaComponent,
   ],
@@ -65,6 +71,8 @@ export class GomEnviosComponent {
     embalar: (id: string) => () => this.envios.embalar(id),
     marcarEntregue: (id: string) => () => this.envios.marcarEntregue(id),
     retomar: (id: string) => () => this.envios.retomar(id),
+    opcoes: (id: string) => () => this.envios.opcoesEnviadas(id),
+    retirada: (id: string, sim: boolean) => () => this.envios.marcarRetirada(id, sim),
   };
 
   protected readonly SUCESSO = SUCESSO;
@@ -72,8 +80,7 @@ export class GomEnviosComponent {
   protected readonly filtro = signal<Filtro>("A_FAZER");
   protected readonly busca = signal("");
 
-  /** Valores digitados por envio (frete, rastreio, motivo do "aguardando"). */
-  protected readonly fretes = signal<Partial<Record<string, number>>>({});
+  /** Valores digitados por envio (rastreio, motivo do "aguardando"). */
   protected readonly rastreios = signal<Partial<Record<string, string>>>({});
   protected readonly motivos = signal<Partial<Record<string, string>>>({});
   /** Envio com o formulário de "aguardando" aberto. */
@@ -133,11 +140,28 @@ export class GomEnviosComponent {
     return !erro;
   }
 
-  protected enviarCotacao(e: EnvioNacional): void {
-    void this.agir(
-      e.id,
-      () => this.envios.enviarCotacao(e.id, this.fretes()[e.id] ?? 0),
-      SUCESSO.cotacao,
+  /** Conversa da própria GOM com quem pediu; o print das opções vai por lá. */
+  protected whatsapp(e: EnvioNacional): string | null {
+    const tel = telefoneWhatsApp(e.joinerTelefone ?? "");
+    const texto = `oi, ${e.joinerNome.split(" ")[0]}! seu pacote está embalado. seguem as opções de frete:`;
+    return tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto)}` : null;
+  }
+
+  /** Marcada antes do pagamento do frete, enquanto não há comprovante. */
+  protected podeRetirar(e: EnvioNacional): boolean {
+    return (
+      e.modalidade !== "RETIRADA" &&
+      (e.status === "PENDENTE" ||
+        e.status === "EMBALADO" ||
+        (e.status === "COTACAO_ENVIADA" && !e.comprovantes?.length))
+    );
+  }
+
+  protected podeDesfazerRetirada(e: EnvioNacional): boolean {
+    return (
+      e.modalidade === "RETIRADA" &&
+      !!e.endereco &&
+      (e.status === "PENDENTE" || e.status === "EMBALADO")
     );
   }
 
@@ -186,10 +210,6 @@ export class GomEnviosComponent {
       cancelar: "voltar",
     });
     if (ok) await this.agir(e.id, () => this.envios.cancelar(e.id));
-  }
-
-  protected setFrete(id: string, e: Event): void {
-    this.fretes.update((f) => ({ ...f, [id]: +inputValue(e) }));
   }
 
   protected setRastreio(id: string, e: Event): void {

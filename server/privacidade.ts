@@ -109,7 +109,7 @@ const PARTES: Record<string, string> = {
              CASE WHEN remetente_id = ?1 THEN 'enviado' ELSE 'recebido' END AS sentido,
              CASE WHEN remetente_id = ?1 THEN observacao END AS observacao
              FROM repasses WHERE remetente_id = ?1 OR destinatario_id = ?1 ORDER BY data_solicitacao`,
-  envios: `SELECT e.modalidade, e.joiner_nome AS nome, e.joiner_telefone AS telefone, e.cep, e.rua,
+  envios: `SELECT COALESCE(e.modalidade, 'frete combinado com a equipe') AS modalidade, e.joiner_nome AS nome, e.joiner_telefone AS telefone, e.cep, e.rua,
              e.numero, e.complemento, e.bairro, e.cidade, e.estado, e.observacao,
              e.frete_cents AS frete_centavos, e.rastreio, e.status, e.criado_em,
              (SELECT json_group_array(i.descricao) FROM envio_itens i WHERE i.envio_id = e.id) AS itens
@@ -190,7 +190,7 @@ const IMPEDIMENTOS: { se: string; texto: string }[] = [
   },
   {
     se: `EXISTS (SELECT 1 FROM vw_debitos WHERE joiner_id = ?1)`,
-    texto: "há pagamentos em aberto. veja em extrato.",
+    texto: "há pagamentos em aberto. veja em financeiro.",
   },
   {
     se: `EXISTS (SELECT 1 FROM pedidos_mercari p WHERE p.joiner_id = ?1 AND p.status = 'PENDENTE'
@@ -338,7 +338,7 @@ export async function excluirConta(
         .bind(JSON.stringify(await avisosDeSala(db, id, termos))),
       // Pedido ainda na fila, sem pagamento: deixa de existir
       da(`DELETE FROM pedidos_mercari WHERE joiner_id = ?1 AND status = 'PENDENTE'`),
-      // O CEP não pode ser nulo em PAC e SEDEX
+      // O CEP só pode ser nulo na retirada
       da(`UPDATE envios SET joiner_nome = 'conta removida', joiner_username = '@removida',
                  joiner_telefone = NULL, cep = CASE WHEN cep IS NULL THEN NULL ELSE '' END,
                  rua = NULL, numero = NULL, complemento = NULL, bairro = NULL, cidade = NULL,

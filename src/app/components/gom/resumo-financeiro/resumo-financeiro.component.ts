@@ -102,7 +102,7 @@ export class ResumoFinanceiroComponent {
         icon: "transporter",
         label: "fretes e taxas em aberto",
         value: brl(t.aReceberFretes),
-        sub: `${brl(t.recebidoFretes)} já recebidos`,
+        sub: `${brl(t.recebidoFretes)} já recebidos · sem o frete nacional`,
         accent: "primary",
         alert: false,
       },

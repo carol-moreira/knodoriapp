@@ -156,7 +156,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["envios"],
           titulo: "envio para a sua casa",
           texto:
-            "o que já chegou na comunidade aparece aqui. escolha os itens, confirme o endereço e acompanhe até a entrega.",
+            "o que já chegou na comunidade aparece aqui. escolha os itens e confirme o endereço: a equipe manda as opções de frete no chat ou no WhatsApp.",
         },
         {
           id: "feedbacks",

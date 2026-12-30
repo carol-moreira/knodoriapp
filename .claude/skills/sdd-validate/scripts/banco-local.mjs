@@ -498,6 +498,16 @@ async function mercari() {
   });
 }
 
+const ENDERECO = {
+  cep: "01001000",
+  rua: "Rua Teste",
+  numero: "1",
+  complemento: "",
+  bairro: "Centro",
+  cidade: "São Paulo",
+  estado: "SP",
+};
+
 async function envios() {
   await passo("envio com itens de claim e mercari, do pedido ao feedback", async () => {
     const { prontos } = await c.j1.get("/api/envios");
@@ -511,27 +521,42 @@ async function envios() {
     );
     const novo = {
       itens: prontos.map(({ origem, refId }) => ({ origem, refId })),
-      modalidade: "PAC",
-      endereco: {
-        cep: "01001000",
-        rua: "Rua Teste",
-        numero: "1",
-        complemento: "",
-        bairro: "Centro",
-        cidade: "São Paulo",
-        estado: "SP",
-      },
+      endereco: ENDERECO,
     };
+    await c.j1.post("/api/envios", { itens: novo.itens }, 400);
+    await c.j1.post("/api/envios", { ...novo, endereco: { ...ENDERECO, cep: "" } }, 400);
     const { id } = await c.j1.post("/api/envios", novo);
     await c.j1.post("/api/envios", novo, 409);
     const e = `/api/envios/${id}`;
     await c.gom.post(`${e}/embalar`);
     await c.gom.post(`${e}/aguardando`, { motivo: "falta o CEP certo" });
     await c.gom.post(`${e}/retomar`);
-    await c.gom.post(`${e}/cotacao`, { valor: 25.9 });
+    const pendencia = async () =>
+      (await c.j1.get("/api/extrato")).pendencias.find((p) => p.pagar.refId === id);
+    igual(await pendencia(), undefined, "frete cobrado antes das opções");
+    await c.j1.post(`${e}/opcoes-de-frete`, {}, 403);
+    await c.gom.post(`${e}/opcoes-de-frete`);
+    await c.gom.post(`${e}/opcoes-de-frete`, {}, 409);
+    const p = await pendencia();
+    igual(`${p.pagar.contexto} ${p.valor}`, "ENVIO undefined", "frete sem valor nas pendências");
+
+    // Retirada em mãos: volta para embalado, sai das pendências e pode ser desfeita
+    await c.j1.post(`${e}/retirada`, { retirada: true }, 403);
+    const cliques = await Promise.allSettled(
+      [1, 2].map(() => c.gom.post(`${e}/retirada`, { retirada: true })),
+    );
+    igual(cliques.filter((x) => x.status === "fulfilled").length, 1, "retiradas marcadas");
+    igual(await pendencia(), undefined, "frete cobrado na retirada");
+    await c.gom.post(`${e}/opcoes-de-frete`, {}, 409);
+    await c.gom.post(`${e}/retirada`, { retirada: false });
+    await c.gom.post(`${e}/opcoes-de-frete`);
+
     await c.gom.post(`${e}/pagamento`, {}, 409);
     await c.j1.post(`/api/comprovantes/ENVIO/${id}`, formulario());
+    await c.gom.post(`${e}/retirada`, { retirada: true }, 409);
     await c.gom.post(`${e}/pagamento`);
+    const pago = (await c.j1.get("/api/extrato")).fretes.find((x) => x.id === `envio:${id}`);
+    igual(`${pago.pago} ${pago.valor}`, "true undefined", "frete nacional pago no extrato");
     await c.gom.post(`${e}/postar`, { rastreio: "AA123456785BR" });
     await c.j1.post(`${e}/entregue`);
     f.entregues = prontos;
@@ -620,7 +645,7 @@ async function envios() {
     const { prontos } = await c.j2.get("/api/envios");
     const { id } = await c.j2.post("/api/envios", {
       itens: prontos.map(({ origem, refId }) => ({ origem, refId })),
-      modalidade: "RETIRADA",
+      endereco: ENDERECO,
     });
     igual((await c.j2.get("/api/envios")).prontos.length, 0, "prontos durante o envio");
     await c.j2.api("DELETE", `/api/envios/${id}`);
@@ -634,11 +659,11 @@ async function envios() {
       const e = await j.get("/api/extrato");
       igual(e.pendencias.length, 0, "pendências no extrato");
       itens += e.compras.reduce((t, x) => t + cents(x.valor), 0);
-      fretes += e.fretes.filter((x) => x.pago).reduce((t, x) => t + cents(x.valor), 0);
+      fretes += e.fretes.filter((x) => x.pago).reduce((t, x) => t + cents(x.valor ?? 0), 0);
     }
     igual(cents(g.recebidoItens), itens, "itens recebidos (centavos)");
     igual(cents(g.recebidoFretes), fretes, "fretes recebidos (centavos)");
-    igual(fretes, 11001 + 2590, "fretes esperados (centavos)");
+    igual(fretes, 11001, "fretes esperados (centavos)");
     exigir((await c.gom.get(`/api/comunidade/joiners/${c.j1.id}/historico`)).length > 0, "vazio");
   });
   await passo("item avulso: do claim na vitrine ao feedback", async () => {
@@ -649,10 +674,26 @@ async function envios() {
     await c.gom.post(`/api/claims/${dados.claims.find((x) => x.itemId === item).id}/confirmar`);
     await c.j2.post(`/api/comprovantes/CEG_ITEM/${item}`, formulario());
     await c.gom.post(`/api/itens/${item}/pagamento`, { pagamento: "PAGO" });
-    const pedido = { itens: [{ origem: "CLAIM", refId: item }], modalidade: "RETIRADA" };
+    const pedido = { itens: [{ origem: "CLAIM", refId: item }], endereco: ENDERECO };
     const envio = `/api/envios/${(await c.j2.post("/api/envios", pedido)).id}`;
     const feedback = () => formulario({ origem: "CLAIM", refId: item, nota: 4 }, 0);
     await c.gom.post(`${envio}/embalar`);
+    await c.gom.post(`${envio}/opcoes-de-frete`);
+
+    // Sem valor, o frete é cobrado mas não entra em nenhuma soma
+    const devedor = (await c.gom.get("/api/devedores")).find((d) => d.joinerId === c.j2.id);
+    igual(devedor.total, 0, "total de quem só deve o frete nacional");
+    // A cobrança usa uma conta dos exemplos: há um limite por minuto para cada joiner
+    const gom = await entrar("gom@knodori.app", "knodori123");
+    const ana = await entrar("ana@exemplo.com", "knodori123");
+    const { joinerId } = (await gom.get("/api/devedores")).find((d) => d.username === "@bunbun");
+    await gom.post("/api/cobrancas", { joinerId, debitoIds: ["envio:env_e1"], mensagem: "oi" });
+    exigir(
+      (await ana.get("/api/notificacoes")).some((n) => /\(frete combinado\)/.test(n.message)),
+      "a cobrança do frete saiu com valor",
+    );
+
+    await c.gom.post(`${envio}/retirada`, { retirada: true });
     await c.gom.post(`${envio}/postar`);
     await c.j2.post("/api/feedbacks", feedback(), 409);
     await c.gom.post(`${envio}/entregue`);
@@ -764,7 +805,7 @@ async function envios() {
 
     const pronto = async (conta) =>
       (await conta.get("/api/envios")).prontos.some((i) => i.refId === refId);
-    const envio = { itens: [{ origem: "CLAIM", refId }], modalidade: "RETIRADA" };
+    const envio = { itens: [{ origem: "CLAIM", refId }], endereco: ENDERECO };
     exigir(await pronto(c.j1), "item pago não ficou pronto para envio");
     await repasse(c.j2, c.j1, 404);
     await repasse(c.j1, c.j1, 400);

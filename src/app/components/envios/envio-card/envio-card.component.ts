@@ -1,7 +1,8 @@
 import { Component, computed, input, signal } from "@angular/core";
 import {
-  MODALIDADE_META,
+  MODALIDADE_LABEL,
   STATUS_ENVIO_META,
+  descricaoEtapa,
   etapaAntesDeAguardar,
   fluxoEnvio,
   formatarEndereco,
@@ -36,9 +37,10 @@ export class EnvioCardComponent {
   readonly envio = input.required<EnvioNacional>();
   /** GOM vê a joiner e o endereço completo com botão de copiar. */
   readonly visao = input<"gom" | "joiner">("joiner");
-  protected readonly MODALIDADE = MODALIDADE_META;
+  protected readonly MODALIDADE = MODALIDADE_LABEL;
   protected readonly STATUS = STATUS_ENVIO_META;
   protected readonly rotulo = rotuloEtapa;
+  protected readonly descricao = descricaoEtapa;
   protected readonly linkRastreio = linkRastreio;
 
   protected readonly etapasAberto = signal(false);

@@ -5,14 +5,12 @@ import type {
   EnvioNacional,
   ItemEnvio,
   ItemPronto,
-  ModalidadeEnvio,
 } from "@/lib/envios-types";
 import { ApiService, erroDe } from "./api.service";
 
 export interface NovoEnvio {
   itens: ItemEnvio[];
-  modalidade: ModalidadeEnvio;
-  endereco?: Endereco;
+  endereco: Endereco;
   observacao?: string;
 }
 
@@ -90,12 +88,11 @@ export class EnviosService {
 
   // ── Joiner ───────────────────────────────────────────────────────────────
 
-  solicitar({ itens, modalidade, endereco, observacao }: NovoEnvio): Promise<string | null> {
+  solicitar({ itens, endereco, observacao }: NovoEnvio): Promise<string | null> {
     return erroDe(
       this.api.post("/api/envios", {
         itens: itens.map(({ origem, refId }) => ({ origem, refId })),
-        modalidade,
-        endereco: modalidade === "RETIRADA" ? undefined : endereco,
+        endereco,
         observacao,
       }),
     );
@@ -112,9 +109,14 @@ export class EnviosService {
     return this.etapa(id, "embalar");
   }
 
-  /** Manda a cotação do frete (abre o prazo de pagamento). */
-  enviarCotacao(id: string, valor: number): Promise<string | null> {
-    return this.etapa(id, "cotacao", { valor });
+  /** As opções foram mandadas por fora (chat ou WhatsApp): abre o prazo de pagamento. */
+  opcoesEnviadas(id: string): Promise<string | null> {
+    return this.etapa(id, "opcoes-de-frete");
+  }
+
+  /** Marca ou desfaz a retirada em mãos, que não passa pelo frete. */
+  marcarRetirada(id: string, retirada: boolean): Promise<string | null> {
+    return this.etapa(id, "retirada", { retirada });
   }
 
   /** Confere o frete com o comprovante da joiner ou com `comprovante`, anexado agora pela GOM. */

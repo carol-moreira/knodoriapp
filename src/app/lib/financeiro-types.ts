@@ -11,7 +11,8 @@ export interface Debito {
   id: string;
   tipo: TipoDebito;
   descricao: string;
-  valor: number;
+  /** Vazio no frete nacional, combinado com a equipe fora do app. Fica fora das somas. */
+  valor?: number;
   desde: string; // ISO
 }
 
@@ -83,7 +84,8 @@ export interface CompraExtrato {
 export interface FreteExtrato {
   id: string;
   descricao: string;
-  valor: number;
+  /** Vazio no frete nacional combinado fora do app. */
+  valor?: number;
   data: string; // ISO
   pago: boolean;
 }
@@ -108,6 +110,19 @@ export function brl(v: number): string {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+/** O que aparece no lugar do valor do frete nacional. */
+export const VALOR_COMBINADO = "valor combinado com a equipe";
+
+export const somaDebitos = (debitos: { valor?: number }[]) =>
+  debitos.reduce((t, d) => t + Math.round((d.valor ?? 0) * 100), 0) / 100;
+
+/** "R$ 30,00", "R$ 30,00 + frete combinado" ou, só com frete nacional, "frete combinado". */
+export function textoTotal(debitos: { valor?: number }[]): string {
+  const total = somaDebitos(debitos);
+  if (debitos.every((d) => d.valor !== undefined)) return brl(total);
+  return total > 0 ? `${brl(total)} + frete combinado` : "frete combinado";
+}
+
 /** "(11) 98765-4321" → "5511987654321" (formato do wa.me). */
 export function telefoneWhatsApp(telefone: string): string | null {
   const digitos = telefone.replace(/\D/g, "");
@@ -127,13 +142,14 @@ export function mensagemGrupo(comunidade: string, link: string): string {
 /** Texto padrão da cobrança com os débitos selecionados. */
 export function mensagemCobranca(devedor: Devedor, debitos: Debito[], gomUsername: string): string {
   const primeiroNome = devedor.nome.split(" ")[0];
-  const linhas = debitos.map((d) => `• ${d.descricao} — ${brl(d.valor)}`).join("\n");
-  const total = debitos.reduce((t, d) => t + d.valor, 0);
+  const linhas = debitos
+    .map((d) => `• ${d.descricao} — ${d.valor === undefined ? VALOR_COMBINADO : brl(d.valor)}`)
+    .join("\n");
   return (
     `oi, ${primeiroNome}! tudo bem?\n` +
     `passando pra lembrar ${debitos.length > 1 ? "dos pagamentos pendentes" : "do pagamento pendente"} na KNODORI:\n\n` +
     `${linhas}\n\n` +
-    `total: ${brl(total)}\n\n` +
+    `total: ${textoTotal(debitos)}\n\n` +
     `qualquer dúvida é só me chamar por aqui ou pelo app. valeu!\n` +
     `— ${gomUsername}`
   );

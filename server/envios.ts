@@ -4,7 +4,6 @@ import { z } from "zod";
 import {
   ANTES_DE_POSTAR,
   BR_ESTADOS,
-  MODALIDADE_META,
   PRAZO_PAGAMENTO_DIAS,
   enderecoValido,
   rotuloEtapa,
@@ -21,8 +20,6 @@ import { comprovantesPorRef } from "./comprovantes";
 import {
   auditar,
   autoria,
-  brl,
-  centavos,
   dataHora,
   notificar,
   notificarEquipe,
@@ -89,7 +86,7 @@ interface EnvioRow {
   joiner_nome: string;
   joiner_username: string;
   joiner_telefone: string | null;
-  modalidade: ModalidadeEnvio;
+  modalidade: ModalidadeEnvio | null;
   cep: string | null;
   rua: string | null;
   numero: string | null;
@@ -191,7 +188,7 @@ async function listar({ db, user }: Ctx) {
             estado: r.estado ?? "",
           }
         : undefined,
-      modalidade: r.modalidade,
+      modalidade: r.modalidade ?? undefined,
       observacao: r.observacao ?? undefined,
       frete: r.frete_cents === null ? undefined : r.frete_cents / 100,
       prazoPagamento: r.prazo_pagamento ?? undefined,
@@ -233,30 +230,24 @@ async function listar({ db, user }: Ctx) {
 // ── Pedido da joiner ────────────────────────────────────────────────────────
 
 const texto = (max: number) => z.string().trim().max(max);
-const NovoEnvioSchema = z
-  .object({
-    itens: z
-      .array(z.object({ origem: z.enum(["MERCARI", "CLAIM"]), refId: z.string().max(100) }))
-      .min(1, "escolha pelo menos um item.")
-      .max(100),
-    modalidade: z.enum(["PAC", "SEDEX", "RETIRADA"]),
-    endereco: z
-      .object({
-        cep: texto(12),
-        rua: texto(200),
-        numero: texto(20),
-        complemento: texto(100),
-        bairro: texto(100),
-        cidade: texto(100),
-        estado: z.string().refine((uf) => BR_ESTADOS.includes(uf), "escolha o estado."),
-      })
-      .optional(),
-    observacao: texto(500).optional(),
-  })
-  .refine(
-    (n) => n.modalidade === "RETIRADA" || (!!n.endereco && enderecoValido(n.endereco)),
-    "preencha o endereço (CEP, rua, número e cidade).",
-  );
+const NovoEnvioSchema = z.object({
+  itens: z
+    .array(z.object({ origem: z.enum(["MERCARI", "CLAIM"]), refId: z.string().max(100) }))
+    .min(1, "escolha pelo menos um item.")
+    .max(100),
+  endereco: z
+    .object({
+      cep: texto(12),
+      rua: texto(200),
+      numero: texto(20),
+      complemento: texto(100),
+      bairro: texto(100),
+      cidade: texto(100),
+      estado: z.string().refine((uf) => BR_ESTADOS.includes(uf), "escolha o estado."),
+    })
+    .refine(enderecoValido, "preencha o endereço (CEP, rua, número e cidade)."),
+  observacao: texto(500).optional(),
+});
 
 async function solicitar({ db, user, request }: Ctx) {
   const n = await corpo(request, NovoEnvioSchema);
@@ -276,7 +267,7 @@ async function solicitar({ db, user, request }: Ctx) {
     .bind(user.id)
     .first<{ telefone: string | null }>();
   const id = novoId("env");
-  const e = n.modalidade === "RETIRADA" ? undefined : n.endereco;
+  const e = n.endereco;
   const agora = agoraIso();
   try {
     await transacao(
@@ -291,8 +282,8 @@ async function solicitar({ db, user, request }: Ctx) {
         db
           .prepare(
             `INSERT INTO envios (id, comunidade_id, joiner_id, joiner_nome, joiner_username,
-               joiner_telefone, modalidade, cep, rua, numero, complemento, bairro, cidade, estado,
-               observacao, criado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+               joiner_telefone, cep, rua, numero, complemento, bairro, cidade, estado,
+               observacao, criado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           )
           .bind(
             id,
@@ -301,14 +292,13 @@ async function solicitar({ db, user, request }: Ctx) {
             user.nome,
             user.username,
             conta?.telefone ?? null,
-            n.modalidade,
-            e?.cep.replace(/\D/g, "") ?? null,
-            e?.rua ?? null,
-            e?.numero ?? null,
-            e?.complemento || null,
-            e?.bairro || null,
-            e?.cidade ?? null,
-            e?.estado ?? null,
+            e.cep.replace(/\D/g, ""),
+            e.rua,
+            e.numero,
+            e.complemento || null,
+            e.bairro || null,
+            e.cidade,
+            e.estado,
             n.observacao || null,
             agora,
           ),
@@ -325,14 +315,14 @@ async function solicitar({ db, user, request }: Ctx) {
           db,
           user,
           "ENVIO",
-          `pediu envio nacional (${MODALIDADE_META[n.modalidade].label}) de ${itens.length} item(ns)`,
+          `pediu envio nacional de ${itens.length} item(ns)`,
           id,
           comunidadeId,
         ),
         notificarEquipe(db, comunidadeId, {
           tipo: "PACOTE_NOVO",
           titulo: "novo pedido de envio nacional",
-          mensagem: `${user.username} pediu ${MODALIDADE_META[n.modalidade].label} de ${itens.length} item(ns).`,
+          mensagem: `${user.username} pediu o envio de ${itens.length} item(ns).`,
           link: "/envios",
         }),
       ],
@@ -393,7 +383,7 @@ interface Passo {
   /** Exigência extra, conferida na gravação. */
   condicao?: string;
   /** Colunas gravadas junto (nomes fixos no código). */
-  colunas?: Record<string, string | number | null>;
+  colunas?: Record<string, string | null>;
   aviso: [TipoNotificacao, titulo: string, mensagem: string];
   extras?: D1PreparedStatement[];
 }
@@ -406,8 +396,10 @@ async function avancar(ctx: Ctx, e: EnvioRow, p: Passo): Promise<Response> {
   await transacao(
     db,
     {
-      sql: `EXISTS (SELECT 1 FROM envios WHERE id = ?1 AND status = ?2) ${p.condicao ? `AND ${p.condicao}` : ""}`,
-      binds: [e.id, e.status],
+      sql: `EXISTS (SELECT 1 FROM envios WHERE id = ?1 AND status = ?2
+              AND modalidade IS ?3) ${p.condicao ? `AND ${p.condicao}` : ""}`,
+      // Marcar a retirada pode não mudar a etapa: a modalidade lida também precisa valer
+      binds: [e.id, e.status, e.modalidade],
     },
     p.erro,
     [
@@ -422,7 +414,7 @@ async function avancar(ctx: Ctx, e: EnvioRow, p: Passo): Promise<Response> {
         db,
         user,
         "ENVIO",
-        `envio de ${e.joiner_username}: ${rotuloEtapa(p.para, e.modalidade)}${p.nota ? ` (${p.nota})` : ""}`,
+        `envio de ${e.joiner_username}: ${rotuloEtapa(p.para, e.modalidade ?? undefined)}${p.nota ? ` (${p.nota})` : ""}`,
         e.id,
         e.comunidade_id,
       ),
@@ -449,32 +441,72 @@ async function embalar(ctx: Ctx) {
       "pacote embalado",
       e.modalidade === "RETIRADA"
         ? `${ctx.user.username} embalou seus itens. já já fica pronto para retirada.`
-        : `${ctx.user.username} embalou seus itens e vai mandar a cotação do frete.`,
+        : `${ctx.user.username} embalou seus itens e vai mandar as opções de frete.`,
     ],
   });
 }
 
-const CotacaoSchema = z.object({
-  valor: z.number().min(0.01, "informe o valor do frete.").max(100_000),
-});
-
-async function cotar(ctx: Ctx) {
-  const { valor } = await corpo(ctx.request, CotacaoSchema);
+/**
+ * A equipe mandou as opções de frete, com o print, pelo chat ou WhatsApp. O valor não passa pelo
+ * app: aqui só começa a espera do comprovante.
+ */
+async function opcoesDeFrete(ctx: Ctx) {
   const e = await envioDaSessao(ctx);
   if (e.modalidade === "RETIRADA") throw new ErroHttp(409, "retirada em mãos não tem frete.");
-  const erro = "embale o pacote antes de cotar o frete.";
+  const erro = "embale o pacote antes de mandar as opções de frete.";
   exigirEtapa(e, "EMBALADO", erro);
-  const frete = centavos(valor);
   const prazo = new Date(Date.now() + PRAZO_PAGAMENTO_DIAS * 86_400_000).toISOString();
   return avancar(ctx, e, {
     para: "COTACAO_ENVIADA",
-    nota: `frete ${brl(frete)}`,
     erro,
-    colunas: { frete_cents: frete, prazo_pagamento: prazo },
+    colunas: { prazo_pagamento: prazo },
     aviso: [
       "COTACAO_FRETE",
-      "cotação de frete disponível",
-      `${ctx.user.username} cotou o frete em ${brl(frete)}. pague até ${dataHora(prazo)} e anexe o comprovante em envios.`,
+      "opções de frete enviadas",
+      `${ctx.user.username} mandou as opções de frete no chat ou no WhatsApp. pague a escolhida até ${dataHora(prazo)} e anexe o comprovante.`,
+    ],
+  });
+}
+
+const RetiradaSchema = z.object({ retirada: z.boolean() });
+
+/** A equipe marca (ou desfaz) a retirada em mãos, que não passa pelo frete. */
+async function retirada(ctx: Ctx) {
+  const { retirada } = await corpo(ctx.request, RetiradaSchema);
+  const e = await envioDaSessao(ctx);
+  const { username } = ctx.user;
+  const erro = "este envio mudou de etapa. confira e tente de novo.";
+  if (retirada === (e.modalidade === "RETIRADA")) throw new ErroHttp(409, erro);
+  if (!retirada) {
+    if (e.status !== "PENDENTE" && e.status !== "EMBALADO") throw new ErroHttp(409, erro);
+    if (!e.cep) {
+      throw new ErroHttp(409, "este pedido não tem endereço. cancele e peça para fazer outro.");
+    }
+    return avancar(ctx, e, {
+      para: e.status,
+      nota: "volta a ir para o endereço",
+      erro,
+      colunas: { modalidade: null },
+      aviso: [
+        "PACOTE_STATUS",
+        "seu pacote vai pelo correio",
+        `${username} desfez a retirada em mãos: o pacote vai para o seu endereço.`,
+      ],
+    });
+  }
+  if (!["PENDENTE", "EMBALADO", "COTACAO_ENVIADA"].includes(e.status)) {
+    throw new ErroHttp(409, "a retirada só pode ser marcada antes do pagamento do frete.");
+  }
+  return avancar(ctx, e, {
+    para: e.status === "PENDENTE" ? "PENDENTE" : "EMBALADO",
+    nota: "retirada em mãos",
+    erro: "o frete já tem comprovante, ou o envio mudou de etapa.",
+    condicao: `NOT EXISTS (SELECT 1 FROM comprovantes WHERE contexto = 'ENVIO' AND ref_id = ?1)`,
+    colunas: { modalidade: "RETIRADA", frete_cents: null, prazo_pagamento: null },
+    aviso: [
+      "PACOTE_STATUS",
+      "retirada em mãos",
+      `${username} marcou seu envio como retirada em mãos, sem frete. combinem pelo chat.`,
     ],
   });
 }
@@ -559,7 +591,7 @@ async function entregue(ctx: Ctx) {
           ]
         : [
             "PACOTE_STATUS",
-            `pacote ${rotuloEtapa("ENTREGUE", e.modalidade)}`,
+            `pacote ${rotuloEtapa("ENTREGUE", e.modalidade ?? undefined)}`,
             `${ctx.user.username} marcou seu envio como entregue. conta pra gente como chegou!`,
           ],
   });
@@ -599,7 +631,7 @@ async function retomar(ctx: Ctx) {
     aviso: [
       "PACOTE_STATUS",
       "pendência resolvida",
-      `${ctx.user.username} resolveu a pendência — seu envio voltou para “${rotuloEtapa(etapa, e.modalidade)}”.`,
+      `${ctx.user.username} resolveu a pendência — seu envio voltou para “${rotuloEtapa(etapa, e.modalidade ?? undefined)}”.`,
     ],
   });
 }
@@ -647,7 +679,8 @@ export const rotasEnvios = [
   rota("POST", "/api/envios", ["JOINER"], solicitar),
   rota("DELETE", "/api/envios/:id", ["GOM", "JOINER"], cancelar),
   rota("POST", "/api/envios/:id/embalar", ["GOM"], embalar),
-  rota("POST", "/api/envios/:id/cotacao", ["GOM"], cotar),
+  rota("POST", "/api/envios/:id/opcoes-de-frete", ["GOM"], opcoesDeFrete),
+  rota("POST", "/api/envios/:id/retirada", ["GOM"], retirada),
   rota("POST", "/api/envios/:id/pagamento", ["GOM"], confirmarPagamento),
   rota("POST", "/api/envios/:id/postar", ["GOM"], postar),
   rota("POST", "/api/envios/:id/entregue", ["GOM", "JOINER"], entregue),

@@ -13,8 +13,13 @@ import type {
   ResumoGom,
   TipoDebito,
 } from "../src/app/lib/financeiro-types";
-import { MAX_POR_DISPARO, telefoneWhatsApp } from "../src/app/lib/financeiro-types";
-import { auditar, autoria, avatarSql, brl, notificar, novoId, transacao } from "./comum";
+import {
+  MAX_POR_DISPARO,
+  somaDebitos,
+  telefoneWhatsApp,
+  textoTotal,
+} from "../src/app/lib/financeiro-types";
+import { auditar, autoria, avatarSql, centavos, notificar, novoId, transacao } from "./comum";
 import { comprovantesPorRef } from "./comprovantes";
 import { exigirJoiner, itensJson, resumoDosItens } from "./comunidade";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
@@ -32,7 +37,8 @@ interface DebitoRow {
   caixa: string | null;
   descricao: string | null;
   itens: string | null;
-  valor_cents: number;
+  /** Nulo no frete nacional, combinado fora do app. */
+  valor_cents: number | null;
   desde: string;
 }
 
@@ -45,7 +51,7 @@ const paraDebito = (r: DebitoRow): Debito => ({
   id: r.id,
   tipo: r.tipo,
   descricao: r.descricao ?? `${resumoDosItens(r.itens)} (pedido mercari)`,
-  valor: r.valor_cents / 100,
+  valor: r.valor_cents === null ? undefined : r.valor_cents / 100,
   desde: r.desde,
 });
 
@@ -103,7 +109,7 @@ async function devedores({ db, user }: Ctx) {
           telefone: j.telefone ?? undefined,
           whatsapp: !!j.whatsapp_pagamentos_em && !!telefoneWhatsApp(j.telefone ?? ""),
           debitos: lista,
-          total: lista.reduce((t, d) => t + Math.round(d.valor * 100), 0) / 100,
+          total: somaDebitos(lista),
           ultimaCobranca: c && {
             id: c.id,
             valor: c.valor_cents / 100,
@@ -145,8 +151,10 @@ async function cobrar({ db, user, request }: Ctx) {
   if (results.length !== ids.length) {
     throw new ErroHttp(409, "algum desses pagamentos já foi confirmado. confira a lista de novo.");
   }
-  const total = results.reduce((t, r) => t + r.valor_cents, 0);
-  const lista = results.map((r) => paraDebito(r).descricao).join(", ");
+  const cobrados = results.map(paraDebito);
+  const total = somaDebitos(cobrados);
+  const quanto = textoTotal(cobrados);
+  const lista = cobrados.map((d) => d.descricao).join(", ");
   const joiner = await db
     .prepare(`SELECT username FROM users WHERE id = ?`)
     .bind(d.joinerId)
@@ -163,22 +171,22 @@ async function cobrar({ db, user, request }: Ctx) {
           `INSERT INTO cobrancas (id, comunidade_id, joiner_id, valor_cents, mensagem, data, por_id)
            VALUES (?,?,?,?,?,?,?)`,
         )
-        .bind(id, comunidadeId, d.joinerId, total, d.mensagem, agora, user.id),
+        .bind(id, comunidadeId, d.joinerId, centavos(total), d.mensagem, agora, user.id),
       db
         .prepare(
           `INSERT INTO cobranca_debitos (cobranca_id, debito_id) SELECT ?, value FROM json_each(?)`,
         )
         .bind(id, JSON.stringify(ids)),
-      auditar(db, user, "COBRANCA", `cobrou ${joiner?.username}: ${brl(total)} (${lista})`, id),
+      auditar(db, user, "COBRANCA", `cobrou ${joiner?.username}: ${quanto} (${lista})`, id),
       notificar(db, d.joinerId, {
         tipo: "COBRANCA",
         titulo: "pagamento pendente",
-        mensagem: `${user.username} enviou uma cobrança de ${brl(total)}: ${lista}.`,
+        mensagem: `${user.username} enviou uma cobrança (${quanto}): ${lista}.`,
         link: "/financeiro",
       }),
     ],
   );
-  return json({ id, valor: total / 100 }, 201);
+  return json({ id, valor: total }, 201);
 }
 
 const DisparoSchema = z.object({
@@ -226,7 +234,8 @@ async function disparar({ db, env, user, request }: Ctx) {
   const avisar = async (j: (typeof joiners.results)[number]): Promise<ResultadoDisparo> => {
     const dela = debitos.results.filter((d) => d.joiner_id === j.id);
     if (dela.length === 0) return { joinerId: j.id, canal: "PULADA", motivo: "já está em dia." };
-    const total = dela.reduce((t, d) => t + d.valor_cents, 0);
+    const devidos = dela.map(paraDebito);
+    const quanto = textoTotal(devidos);
     const telefone = j.aceite ? telefoneWhatsApp(j.telefone ?? "") : null;
     const id = novoId("cob");
     try {
@@ -244,7 +253,7 @@ async function disparar({ db, env, user, request }: Ctx) {
               id,
               comunidadeId,
               j.id,
-              total,
+              centavos(somaDebitos(devidos)),
               "pagamento liberado",
               agoraIso(),
               user.id,
@@ -256,11 +265,11 @@ async function disparar({ db, env, user, request }: Ctx) {
                SELECT ?, value FROM json_each(?)`,
             )
             .bind(id, JSON.stringify(dela.map((d) => d.id))),
-          auditar(db, user, "COBRANCA", `avisou ${j.username}: ${brl(total)} liberado`, id),
+          auditar(db, user, "COBRANCA", `avisou ${j.username}: ${quanto} liberado`, id),
           notificar(db, j.id, {
             tipo: "COBRANCA",
             titulo: "pagamento liberado",
-            mensagem: `${comunidade!.nome}: ${brl(total)} em aberto. confira os itens e anexe o comprovante.`,
+            mensagem: `${comunidade!.nome}: ${quanto} em aberto. confira os itens e anexe o comprovante.`,
             link: "/financeiro",
           }),
         ],
@@ -274,7 +283,7 @@ async function disparar({ db, env, user, request }: Ctx) {
     const mensagemId = await enviarPagamentoLiberado(env, telefone, {
       nome: j.nome.split(" ")[0],
       comunidade: comunidade!.nome,
-      valor: brl(total),
+      valor: quanto,
     });
     if (!mensagemId) return { joinerId: j.id, canal: "MANUAL" };
     await db
@@ -318,8 +327,11 @@ async function resumo({ db, user }: Ctx) {
   } satisfies ResumoGom);
 }
 
-/** Frete do envio (alias `e`) já conferido pela GOM, mesmo que ele esteja parado numa pendência. */
-const FRETE_NACIONAL_PAGO = `e.frete_cents > 0 AND
+/**
+ * Frete do envio (alias `e`) já conferido pela GOM, mesmo que ele esteja parado numa pendência.
+ * Só os envios antigos têm o valor (`frete_cents`).
+ */
+const FRETE_NACIONAL_PAGO = `COALESCE(e.modalidade, '') <> 'RETIRADA' AND
   CASE e.status WHEN 'AGUARDANDO' THEN e.etapa_antes_de_aguardar ELSE e.status END
   IN ('FRETE_PAGO','A_CAMINHO','ENTREGUE','FEEDBACK_FEITO')`;
 
@@ -348,7 +360,7 @@ async function paraPendencias(db: D1Database, joinerId: string, rows: DebitoRow[
     const chave = `${r.origem}|${r.ref_id}`;
     const outra = pendencias.get(chave);
     if (outra) {
-      outra.valor = (Math.round(outra.valor * 100) + r.valor_cents) / 100;
+      outra.valor = somaDebitos([outra, paraDebito(r)]);
       outra.tipo = "FRETE";
       outra.descricao = `frete internacional + taxas · ${r.caixa}`;
       continue;
@@ -399,13 +411,19 @@ async function extrato({ db, user }: Ctx) {
            FROM caixa_cobranca_joiners j JOIN caixa_cobrancas b ON b.ceg_id = j.ceg_id
            JOIN cegs c ON c.id = j.ceg_id WHERE j.joiner_id = ?1
          UNION ALL
-         SELECT 'envio:' || e.id, 'frete nacional · ' || e.modalidade, e.frete_cents, e.criado_em,
-                ${FRETE_NACIONAL_PAGO}
-           FROM envios e WHERE e.joiner_id = ?1 AND e.frete_cents > 0
+         SELECT 'envio:' || e.id, 'frete nacional' || COALESCE(' · ' || e.modalidade, ''),
+                e.frete_cents, e.criado_em, 1
+           FROM envios e WHERE e.joiner_id = ?1 AND ${FRETE_NACIONAL_PAGO}
          ORDER BY data DESC`,
       )
       .bind(user.id)
-      .all<{ id: string; descricao: string; valor_cents: number; data: string; pago: number }>(),
+      .all<{
+        id: string;
+        descricao: string;
+        valor_cents: number | null;
+        data: string;
+        pago: number;
+      }>(),
   ]);
   return json({
     compras: compras.results.map((r): CompraExtrato => ({
@@ -423,7 +441,7 @@ async function extrato({ db, user }: Ctx) {
     fretes: fretes.results.map((r): FreteExtrato => ({
       id: r.id,
       descricao: r.descricao,
-      valor: r.valor_cents / 100,
+      valor: r.valor_cents === null ? undefined : r.valor_cents / 100,
       data: r.data,
       pago: !!r.pago,
     })),

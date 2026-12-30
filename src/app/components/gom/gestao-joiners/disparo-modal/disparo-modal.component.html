@@ -45,7 +45,9 @@
               <div class="flex items-center gap-2 rounded-xl border border-border px-3 py-2">
                 <p class="min-w-0 flex-1 truncate text-sm font-medium">
                   {{ r.devedor.nome }}
-                  <span class="text-xs text-muted-foreground">{{ brl(r.devedor.total) }}</span>
+                  <span class="text-xs text-muted-foreground">{{
+                    textoTotal(r.devedor.debitos)
+                  }}</span>
                 </p>
                 @if (abertas().has(r.devedor.joinerId)) {
                   <svg appIconeSolido="correct" class="h-4 w-4 text-lime-600"></svg>
@@ -116,7 +118,9 @@
                       {{ d.nome }}
                       <span class="text-xs text-muted-foreground">{{ d.username }}</span>
                     </span>
-                    <span class="shrink-0 text-sm font-bold tabular-nums">{{ brl(d.total) }}</span>
+                    <span class="shrink-0 text-sm font-bold tabular-nums">{{
+                      textoTotal(d.debitos)
+                    }}</span>
                   </label>
                 }
               </div>
@@ -141,7 +145,7 @@
           {{
             enviando()
               ? "enviando… " + feitas() + " de " + selecionadas().size
-              : "avisar " + selecionadas().size + " · " + brl(total())
+              : "avisar " + selecionadas().size + " · " + total()
           }}
         </button>
       </footer>

@@ -51,14 +51,16 @@
                     "
                     [title]="debito.descricao"
                   >
-                    {{ TIPO_META[debito.tipo].label }} {{ brl(debito.valor) }}
+                    {{ TIPO_META[debito.tipo].label }}
+                    {{ debito.valor === undefined ? "combinado" : brl(debito.valor) }}
                   </span>
                 }
               </div>
               @if (d.ultimaCobranca; as c) {
                 <p class="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
                   <svg appIconeSolido="time" class="h-3 w-3"></svg>
-                  última cobrança em {{ fmtDataHora(c.data) }} ({{ brl(c.valor) }})
+                  última cobrança em {{ fmtDataHora(c.data)
+                  }}{{ c.valor ? " (" + brl(c.valor) + ")" : "" }}
                 </p>
                 @if (c.por; as por) {
                   <p class="text-[10px] text-muted-foreground">
@@ -69,7 +71,7 @@
             </div>
 
             <div class="flex shrink-0 items-center gap-3">
-              <span class="text-sm font-bold tabular-nums">{{ brl(d.total) }}</span>
+              <span class="text-sm font-bold tabular-nums">{{ textoTotal(d.debitos) }}</span>
               <button
                 type="button"
                 (click)="cobrandoId.set(d.joinerId)"

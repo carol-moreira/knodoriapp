@@ -1,6 +1,12 @@
 import { Component, computed, inject } from "@angular/core";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
-import { TIPO_DEBITO_META, brl, type Pendencia } from "@/lib/financeiro-types";
+import {
+  TIPO_DEBITO_META,
+  VALOR_COMBINADO,
+  brl,
+  textoTotal,
+  type Pendencia,
+} from "@/lib/financeiro-types";
 import { ExtratoService } from "@/services/extrato.service";
 import { COMPROVANTE_ENVIADO } from "@/lib/sucesso";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -25,6 +31,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 })
 export class ExtratoIndividualComponent {
   protected readonly brl = brl;
+  protected readonly VALOR_COMBINADO = VALOR_COMBINADO;
 
   private readonly comprovantes = inject(ComprovanteService);
   private readonly avisos = inject(AvisosService);
@@ -37,6 +44,9 @@ export class ExtratoIndividualComponent {
   );
   /** Os que faltam pagar estão nas pendências. */
   protected readonly fretesPagos = computed(() => this.extrato().fretes.filter((f) => f.pago));
+
+  protected readonly temPendencia = computed(() => this.extrato().pendencias.length > 0);
+  protected readonly totalPendente = computed(() => textoTotal(this.extrato().pendencias));
 
   protected async pagar(p: Pendencia): Promise<void> {
     const r = await this.comprovantes.pedir({

@@ -16,9 +16,12 @@
           </p>
         }
         <p class="mt-0.5 text-[11px] text-muted-foreground">
-          {{ MODALIDADE[envio().modalidade].label }} · pedido em
+          @if (envio().modalidade; as m) {
+            {{ MODALIDADE[m] }} ·
+          }
+          pedido em
           {{ fmtData(envio().eventos[0].por.em) }}
-          @if (envio().frete !== undefined && envio().modalidade !== "RETIRADA") {
+          @if (envio().frete) {
             · frete {{ brl(envio().frete!) }}
           }
         </p>
@@ -44,7 +47,7 @@
         }
       </div>
       <p class="text-[11px] text-muted-foreground">
-        {{ STATUS[envio().status].descricao }}
+        {{ descricao(envio().status, envio().modalidade) }}
       </p>
     </div>
 
@@ -82,7 +85,11 @@
     </ul>
 
     <!-- Endereço -->
-    @if (envio().endereco) {
+    @if (envio().modalidade === "RETIRADA") {
+      <p class="rounded-2xl bg-muted/50 p-3 text-xs text-muted-foreground">
+        retirada em mãos, sem frete — combinem pelo chat.
+      </p>
+    } @else if (envio().endereco) {
       <div class="flex items-start gap-2 rounded-2xl bg-muted/50 p-3 text-xs">
         <svg appIconeSolido="local-two" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"></svg>
         <p class="min-w-0 flex-1 leading-snug">{{ endereco() }}</p>
@@ -100,10 +107,6 @@
           </button>
         }
       </div>
-    } @else if (envio().modalidade === "RETIRADA") {
-      <p class="rounded-2xl bg-muted/50 p-3 text-xs text-muted-foreground">
-        retirada em mãos — combinem pelo chat.
-      </p>
     }
 
     @if (envio().observacao) {

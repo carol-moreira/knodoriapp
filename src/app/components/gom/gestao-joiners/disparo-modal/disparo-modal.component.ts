@@ -1,9 +1,9 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from "@angular/core";
 import {
-  brl,
   mensagemCobranca,
   mensagemGrupo,
   telefoneWhatsApp,
+  textoTotal,
   type Devedor,
   type ResultadoDisparo,
 } from "@/lib/financeiro-types";
@@ -35,7 +35,7 @@ export class DisparoModalComponent {
 
   private readonly cobrancas = inject(CobrancasService);
   private readonly auth = inject(AuthService);
-  protected readonly brl = brl;
+  protected readonly textoTotal = textoTotal;
 
   /** Fixa na abertura: a lista não muda enquanto a GOM escolhe ou lê o resultado. */
   protected readonly devedores = linkedSignal<boolean, Devedor[]>({
@@ -61,9 +61,11 @@ export class DisparoModalComponent {
     () => new Set(this.devedores().map((d) => d.joinerId)),
   );
   protected readonly total = computed(() =>
-    this.devedores()
-      .filter((d) => this.selecionadas().has(d.joinerId))
-      .reduce((t, d) => t + d.total, 0),
+    textoTotal(
+      this.devedores()
+        .filter((d) => this.selecionadas().has(d.joinerId))
+        .flatMap((d) => d.debitos),
+    ),
   );
 
   protected readonly enviando = signal(false);

@@ -1,3 +1,4 @@
+import { RouterLink } from "@angular/router";
 import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
 
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -21,6 +22,7 @@ type Aba = "ATIVOS" | "CONCLUIDOS";
   selector: "app-joiner-envios",
   imports: [
     IconeSolidoDirective,
+    RouterLink,
     EstadoListaComponent,
     EnvioCardComponent,
     FeedbackModalComponent,
@@ -77,7 +79,7 @@ export class JoinerEnviosComponent {
     this.aba.set("ATIVOS");
     this.avisos.sucesso({
       titulo: "envio solicitado",
-      mensagem: "a equipe te avisa o valor do frete.",
+      mensagem: "a equipe manda as opções de frete no chat ou no WhatsApp.",
       icone: "box",
     });
   }
@@ -87,7 +89,7 @@ export class JoinerEnviosComponent {
     const r = await this.comprovantes.pedir({
       titulo: "pagar frete do envio",
       mensagem:
-        "faça o pix para a comunidade e anexe o comprovante — a equipe confere e posta o pacote.",
+        "faça o pix do frete que você combinou com a equipe e anexe o comprovante. depois de conferir, a equipe posta o pacote.",
       valor: e.frete,
     });
     const arquivo = r?.arquivo;
