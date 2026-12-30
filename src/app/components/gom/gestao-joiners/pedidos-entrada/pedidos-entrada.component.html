@@ -14,6 +14,12 @@
           <div class="min-w-0 flex-1 basis-32">
             <p class="truncate text-sm font-semibold">{{ p.nome }}</p>
             <p class="text-xs text-muted-foreground"><app-link-perfil [username]="p.username" /></p>
+            @if (avisarIdade(p.idade)) {
+              <span
+                class="cozy-pill inline-flex items-center gap-1 bg-amber-50 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200"
+                ><svg appIconeSolido="caution" class="h-3 w-3"></svg>{{ p.idade }} anos</span
+              >
+            }
             @if (p.papel === "ADMIN") {
               <span [class]="'cozy-pill mt-1 text-[10px] font-semibold ' + PAPEL_META.ADMIN.badge">
                 quer ser admin

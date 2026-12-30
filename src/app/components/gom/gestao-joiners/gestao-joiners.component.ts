@@ -6,6 +6,7 @@ import {
   type JoinerResumo,
   type StatusConta,
 } from "@/lib/gom-types";
+import { avisarIdade } from "@/lib/auth";
 import { STATUS_MODERACAO_META, TIPO_MODERACAO_META } from "@/lib/moderacao-types";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
@@ -68,6 +69,7 @@ export class GestaoJoinersComponent {
   protected readonly comunidade = inject(ComunidadeService);
   protected readonly moderacao = inject(ModeracaoService);
 
+  protected readonly avisarIdade = avisarIdade;
   protected readonly MOD_TIPO = TIPO_MODERACAO_META;
   protected readonly MOD_STATUS = STATUS_MODERACAO_META;
 

@@ -12,7 +12,6 @@
     (input)="valor.set(val($event))"
     (blur)="tocado.set(true)"
     [attr.aria-invalid]="!!erro()"
-    aria-describedby="nascimento-dica"
     [class]="inputCls(!!erro()) + ' min-h-[3.125rem] appearance-none'"
   />
   @if (erro()) {
@@ -21,8 +20,4 @@
       {{ erro() }}
     </p>
   }
-  <p id="nascimento-dica" class="text-[10px] text-muted-foreground">
-    a KNODORI é para quem tem {{ minima }} anos ou mais. só a equipe da sua comunidade e a
-    administração veem a sua idade.
-  </p>
 </div>

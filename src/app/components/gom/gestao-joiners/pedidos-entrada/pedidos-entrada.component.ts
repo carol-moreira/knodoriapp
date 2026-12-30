@@ -1,4 +1,5 @@
 import { Component, inject, signal } from "@angular/core";
+import { avisarIdade } from "@/lib/auth";
 import { PAPEL_META, type PedidoEntrada } from "@/lib/comunidade-types";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
@@ -18,6 +19,7 @@ export class PedidosEntradaComponent {
   protected readonly comunidade = inject(ComunidadeService);
   private readonly avisos = inject(AvisosService);
   private readonly confirm = inject(ConfirmService);
+  protected readonly avisarIdade = avisarIdade;
   protected readonly PAPEL_META = PAPEL_META;
   protected readonly enviando = signal<string | null>(null);
 

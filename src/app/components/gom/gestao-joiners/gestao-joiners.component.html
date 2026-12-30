@@ -85,7 +85,15 @@
                   >
                 }
                 <span>{{ brl(joiner.valorTotalComprado) }} comprados</span>
-                <span>{{ joiner.idade ? joiner.idade + " anos" : "idade não informada" }}</span>
+                @if (avisarIdade(joiner.idade)) {
+                  <span
+                    class="cozy-pill inline-flex items-center gap-1 bg-amber-50 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200"
+                    ><svg appIconeSolido="caution" class="h-3 w-3"></svg
+                    >{{ joiner.idade }} anos</span
+                  >
+                } @else {
+                  <span>{{ joiner.idade ? joiner.idade + " anos" : "idade não informada" }}</span>
+                }
               </div>
             </div>
 
