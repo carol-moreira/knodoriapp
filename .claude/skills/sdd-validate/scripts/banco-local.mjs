@@ -2254,7 +2254,7 @@ async function acesso() {
 
 async function joinerShopping() {
   const url = "/api/anuncios";
-  const base = { titulo: "photocards", descricao: "", whatsapp: false, contato: "insta @a" };
+  const base = { titulo: "photocards", descricao: "", contato: "insta @a" };
   const unit = {
     ...base,
     tipo: "UNITARIO",
@@ -2277,20 +2277,31 @@ async function joinerShopping() {
       { ...unit, titulo: " " },
       { ...unit, itens: [] },
       { ...unit, itens: [{ nome: "sem valor" }] },
-      { ...unit, contato: "" },
       { ...set, valor: undefined },
       { ...set, itens: [{ nome: "um só" }] },
     ]) {
       await c.j1.post(url, ruim, 400);
     }
     f.anu = (await c.j1.post(url, unit, 201)).id;
-    f.set = (await c.j1.post(url, { ...set, whatsapp: true }, 201)).id;
+    f.set = (await c.j1.post(url, { ...set, contato: "" }, 201)).id;
     const visto = await ver(c.j2, f.anu);
     igual(visto.itens.map((i) => i.valor).join(), "20.5,15", "valores por item");
     igual(visto.meu, false, "de outra pessoa");
     exigir(!visto.whatsapp && !JSON.stringify(visto).includes("98888"), "telefone sem permissão");
-    exigir(/98888/.test((await ver(c.j2, f.set)).whatsapp), "telefone de quem escolheu mostrar");
     exigir(!!(await ver(c.gom, f.anu)), "a equipe vê");
+  });
+  await passo("telefone visível é escolha da conta, no perfil e nos anúncios", async () => {
+    const perfil = `/api/perfis/${c.j1.username.slice(1)}`;
+    const mostrar = (telefoneVisivel) => c.j1.api("PATCH", "/api/auth/perfil", { telefoneVisivel });
+    igual((await c.j2.get(perfil)).comunidade.telefone, undefined, "começa escondido");
+    igual((await mostrar(true)).user.telefoneVisivel, true, "visível na sessão");
+    for (const id of [f.anu, f.set]) {
+      exigir(/98888/.test((await ver(c.j2, id)).whatsapp), "telefone no anúncio");
+    }
+    exigir(/98888/.test((await c.j2.get(perfil)).comunidade.telefone), "telefone no perfil");
+    await mostrar(false);
+    igual((await ver(c.j2, f.anu)).whatsapp, undefined, "escondido de novo no anúncio");
+    igual((await c.j2.get(perfil)).comunidade.telefone, undefined, "e no perfil");
   });
   await passo("situação por item e do set inteiro; vendido sai da página", async () => {
     const { itens } = await ver(c.j1, f.anu);
@@ -2344,6 +2355,45 @@ async function joinerShopping() {
     await c.j2.api("DELETE", fotos[1].url, undefined, 404);
     await c.j1.api("DELETE", fotos[1].url);
     await c.j1.get(fotos[1].url, 404);
+  });
+  await passo("interesse no anúncio avisa quem vende, com o contato só para ela", async () => {
+    const { itens } = await ver(c.j2, f.anu);
+    const enviar = (conta, id, corpo, esperado) =>
+      conta.post(`${url}/${id}/interesse`, corpo, esperado);
+    const ok = { itens: [itens[1].id], telefone: false, contato: "insta @quer" };
+    await enviar(c.j1, f.anu, ok, 409);
+    await enviar(c.j2, f.anu, { ...ok, itens: [] }, 400);
+    await enviar(c.j2, f.anu, { ...ok, itens: [itens[0].id] }, 409);
+    await enviar(c.j2, f.anu, { ...ok, contato: "" }, 400);
+    const fora = await entrar("sakura@exemplo.com", "knodori123");
+    await enviar(fora, f.anu, ok, 404);
+    await enviar(c.j2, f.anu, ok, 201);
+    await enviar(c.j2, f.anu, ok, 409);
+    await enviar(c.gom, f.set, { itens: [], telefone: false, contato: "chat" }, 201);
+    const [x, ...resto] = (await ver(c.j1, f.anu)).interesses;
+    igual(resto.length, 0, "um interesse por pessoa");
+    igual(
+      [x.pessoa.username, x.itens.join(), x.contato].join(),
+      `${c.j2.username},novo,insta @quer`,
+      "o interesse",
+    );
+    igual(x.whatsapp, undefined, "telefone sem permissão");
+    const deQuemQuer = await ver(c.j2, f.anu);
+    igual(deQuemQuer.meuInteresse.itens.join(), itens[1].id, "o próprio interesse");
+    for (const conta of [c.j2, c.gom]) {
+      exigir(!JSON.stringify(await conta.get(url)).includes("@quer"), "contato para outra pessoa");
+    }
+    exigir(
+      (await c.j1.get("/api/notificacoes")).some(
+        (n) => n.linkUrl === "/shopping?ver=meus" && n.message.includes("novo"),
+      ),
+      "quem vende não foi avisado",
+    );
+    igual((await c.j2.get("/api/auth/dados")).interesses_em_anuncios.length, 1, "na cópia");
+    await c.j2.api("DELETE", `${url}/${f.anu}/interesse`);
+    await c.j2.api("DELETE", `${url}/${f.anu}/interesse`, undefined, 404);
+    igual((await ver(c.j1, f.anu)).interesses.length, 0, "interesse tirado");
+    await enviar(c.j2, f.anu, ok, 201);
   });
   await passo("a equipe oculta e devolve; o perfil mostra os anúncios", async () => {
     const noPerfil = async (conta) =>

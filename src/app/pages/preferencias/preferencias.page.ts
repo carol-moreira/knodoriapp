@@ -13,6 +13,7 @@ import { CadastrarComunidadeComponent } from "@/components/joiner/cadastrar-comu
 import { EntrarComunidadeComponent } from "@/components/joiner/entrar-comunidade/entrar-comunidade.component";
 import { AvisosSettingsComponent } from "@/components/auth/avisos-settings/avisos-settings.component";
 import { MeusDadosComponent } from "@/components/auth/meus-dados/meus-dados.component";
+import { TelefoneVisivelComponent } from "@/components/auth/telefone-visivel/telefone-visivel.component";
 import { PrivacidadePerfilComponent } from "@/components/auth/privacidade-perfil/privacidade-perfil.component";
 import { SenhaFormComponent } from "@/components/auth/senha-form/senha-form.component";
 import { TutorialSettingsComponent } from "@/components/tutorial/tutorial-settings/tutorial-settings.component";
@@ -30,6 +31,7 @@ import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directi
     IconeSolidoDirective,
     MeusDadosComponent,
     PrivacidadePerfilComponent,
+    TelefoneVisivelComponent,
     RouterLink,
     SenhaFormComponent,
     TutorialSettingsComponent,

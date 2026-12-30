@@ -170,6 +170,8 @@ const PerfilSchema = z
     /** Aceita receber avisos de pagamento no WhatsApp. */
     whatsappPagamentos: z.boolean(),
     perfilPrivado: z.boolean(),
+    /** Mostra o telefone para a comunidade, no perfil e nos anúncios. */
+    telefoneVisivel: z.boolean(),
     faves: textoOpcional(1000),
     wishlistUrl: linkOpcional,
     capaUrl: capaUrl.nullable(),
@@ -438,6 +440,19 @@ async function salvarPerfil(request: Request, env: WorkerEnv, sessao: SessaoAtua
     comandos.push(
       env.DB.prepare(`UPDATE users SET perfil_privado = ? WHERE id = ?`).bind(
         perfilPrivado ? 1 : 0,
+        id,
+      ),
+    );
+  }
+
+  const { telefoneVisivel } = corpo.data;
+  if (telefoneVisivel !== undefined) {
+    if (telefoneVisivel && !telefone) {
+      return erro(400, "cadastre seu telefone em editar perfil antes de mostrar.");
+    }
+    comandos.push(
+      env.DB.prepare(`UPDATE users SET telefone_visivel = ? WHERE id = ?`).bind(
+        telefoneVisivel ? 1 : 0,
         id,
       ),
     );

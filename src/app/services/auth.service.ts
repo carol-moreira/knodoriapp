@@ -29,6 +29,7 @@ export type PerfilEditavel = Partial<
     | "wishlistUrl"
     | "whatsappPagamentos"
     | "perfilPrivado"
+    | "telefoneVisivel"
   >
 > & { avatarUrl?: string | null; capaUrl?: string | null };
 

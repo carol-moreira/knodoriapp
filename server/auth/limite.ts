@@ -24,6 +24,8 @@ export const LIMITES = {
   comunidade: { max: 5, janelaMin: 24 * 60 },
   /** Cópias dos próprios dados baixadas pela mesma conta. */
   dados: { max: 10, janelaMin: 60 },
+  /** Interesses mostrados em anúncios: cada um avisa quem vende. */
+  interesse: { max: 30, janelaMin: 60 },
   /** Códigos de comunidade digitados pela mesma conta. */
   entrada: { max: 10, janelaMin: 60 },
 } satisfies Record<string, Regra>;

@@ -11,6 +11,9 @@
 
   <app-avisos-settings />
   <app-privacidade-perfil />
+  @if (auth.user()?.role !== "ADMIN") {
+    <app-telefone-visivel />
+  }
   <app-tutorial-settings />
   @if (auth.user()?.role !== "ADMIN") {
     <div #comunidades class="scroll-mt-20 space-y-6">
