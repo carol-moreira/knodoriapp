@@ -50,20 +50,18 @@
 
             <!-- Info principal -->
             <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                 <p class="font-semibold">{{ joiner.nome }}</p>
                 <p class="text-xs text-muted-foreground">
                   <app-link-perfil [username]="joiner.username" />
                 </p>
                 <span
                   [class]="
-                    'cozy-pill text-[10px] font-semibold ' + CONTA_META[joiner.statusConta].badge
+                    'cozy-pill inline-flex items-center gap-1 text-[10px] font-semibold ' +
+                    CONTA_META[joiner.statusConta].badge
                   "
                 >
-                  <svg
-                    [appIconeSolido]="CONTA_META[joiner.statusConta].icon"
-                    class="mr-0.5 inline h-3 w-3"
-                  ></svg
+                  <svg [appIconeSolido]="CONTA_META[joiner.statusConta].icon" class="h-3 w-3"></svg
                   >{{ CONTA_META[joiner.statusConta].label }}
                 </span>
                 @if (solicitacaoDe(joiner.id)?.status === "PENDENTE") {
@@ -74,7 +72,9 @@
                   </span>
                 }
               </div>
-              <div class="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground">
+              <div
+                class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground"
+              >
                 <span class="flex items-center gap-1">
                   <svg appIconeSolido="shopping-bag" class="h-3 w-3"></svg>
                   {{ joiner.pedidosTotais }} pedidos
