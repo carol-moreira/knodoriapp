@@ -90,7 +90,8 @@ const ULTIMA_USADA = `m.ultimo_acesso DESC, m.papel = 'DONA' DESC, m.adicionado_
 
 /**
  * O papel vem da comunidade em que a pessoa está, não da conta: o mesmo login pode ser joiner em
- * uma e equipe em outra (nunca as duas coisas na mesma). `users.role` só diz se a conta é ADMIN da
+ * uma e equipe em outra. Quem é da equipe também compra na própria comunidade: ela abre de dois
+ * jeitos, e `sessoes.como_joiner` diz em qual a pessoa está. `users.role` só diz se a conta é ADMIN da
  * plataforma e se pode ter equipes (GOM).
  *
  * Melhor candidata entre as equipes da conta: a escolhida na sessão (?1), se a pessoa ainda faz
@@ -98,7 +99,7 @@ const ULTIMA_USADA = `m.ultimo_acesso DESC, m.papel = 'DONA' DESC, m.adicionado_
  */
 export const equipeSql = (conta: string) =>
   `SELECT m.papel, c.id AS comunidade_id, c.nome AS comunidade_nome, c.logo_key, c.gom_id, m.ultimo_acesso,
-          c.id = (SELECT comunidade_id FROM sessoes WHERE id = ?1) AS escolhida
+          c.id = (SELECT comunidade_id FROM sessoes WHERE id = ?1 AND como_joiner = 0) AS escolhida
      FROM comunidade_membros m JOIN comunidades c ON c.id = m.comunidade_id
      JOIN users u ON u.id = m.user_id AND u.role = 'GOM'
     WHERE m.user_id = ${conta} AND m.status = 'ATIVO'
@@ -112,7 +113,7 @@ export const equipesDaConta = (conta: string) =>
 
 /**
  * Comunidades que a conta pode abrir como joiner: as de que participa e as que deixou com compras ou
- * conversa. As de cuja equipe ela faz parte ficam de fora. O D1 aceita no máximo 5 SELECTs por UNION.
+ * conversa. O D1 aceita no máximo 5 SELECTs por UNION.
  */
 export const comunidadesDaJoiner = (conta: string) =>
   `SELECT comunidade_id FROM (
@@ -121,8 +122,7 @@ export const comunidadesDaJoiner = (conta: string) =>
    UNION SELECT c.comunidade_id FROM claims k JOIN cegs c ON c.id = k.ceg_id
           WHERE k.joiner_id = ${conta} AND k.status = 'CONFIRMADO'
    UNION SELECT comunidade_id FROM envios WHERE joiner_id = ${conta}
-   UNION SELECT comunidade_id FROM conversas WHERE joiner_id = ${conta})
-   WHERE comunidade_id NOT IN (${equipesDaConta(conta)})`;
+   UNION SELECT comunidade_id FROM conversas WHERE joiner_id = ${conta})`;
 
 /**
  * O mesmo que `equipeSql`, para joiner: a escolhida na sessão (?1); senão, a última usada entre as
@@ -142,7 +142,6 @@ export const comunidadeJoinerSql = (conta: string) =>
                        WHERE k.joiner_id = ${conta} AND k.status = 'CONFIRMADO' LIMIT 1)
            OR c.id = (SELECT comunidade_id FROM envios WHERE joiner_id = ${conta} LIMIT 1)
            OR c.id = (SELECT comunidade_id FROM conversas WHERE joiner_id = ${conta} LIMIT 1))
-      AND c.id NOT IN (${equipesDaConta(conta)})
       AND (p.joiner_id IS NOT NULL OR c.id IN (${comunidadesDaJoiner(conta)}))
     ORDER BY escolhida DESC, participa DESC, p.ultimo_acesso DESC, p.desde, c.id
     LIMIT 1`;
@@ -153,7 +152,7 @@ export interface ComunidadeLida {
   joiner: ComunidadeJoinerRow | null;
 }
 
-/** Fica com uma só: a escolhida na sessão; senão, a usada por último. */
+/** Fica com uma só: a escolhida na sessão, no jeito escolhido; senão, a usada por último. */
 function ativaDe({ equipe, joiner }: ComunidadeLida): ComunidadeLida {
   const soEquipe = { equipe, joiner: null };
   const soJoiner = { equipe: null, joiner };

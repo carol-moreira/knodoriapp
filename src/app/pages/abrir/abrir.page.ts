@@ -1,12 +1,13 @@
 import { Component, inject, input, signal, type OnInit } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
 import { ROTA_INICIO } from "@/lib/auth";
+import type { ComoAbrir } from "@/lib/comunidade-types";
 import { AuthService } from "@/services/auth.service";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { SplashComponent } from "@/shared/splash/splash.component";
 
 /**
- * "/abrir?conta=&comunidade=&link=": destino do toque em um push. O aviso pode ser de outra conta
+ * "/abrir?conta=&comunidade=&como=&link=": destino do toque em um push. O aviso pode ser de outra conta
  * conectada neste aparelho ou de outra comunidade: troca antes de abrir a tela. Só troca
  * para onde a pessoa já tem acesso (o servidor confere).
  */
@@ -19,6 +20,8 @@ import { SplashComponent } from "@/shared/splash/splash.component";
 export class AbrirPage implements OnInit {
   readonly conta = input<string>();
   readonly comunidade = input<string>();
+  /** Avisos de equipe abrem a gestão; os de joiner, as compras. */
+  readonly como = input<ComoAbrir>();
   readonly link = input<string>();
 
   private readonly auth = inject(AuthService);
@@ -39,9 +42,11 @@ export class AbrirPage implements OnInit {
     }
     const link = destinoInterno(this.link());
     const comunidade = this.comunidade();
-    if (comunidade && comunidade !== user.comunidadeId) {
+    const como = this.como();
+    const outroJeito = !!como && (como === "JOINER") !== (user.role === "JOINER");
+    if (comunidade && (comunidade !== user.comunidadeId || outroJeito)) {
       // Quem saiu daquela comunidade não tem mais o que abrir
-      return this.auth.trocarComunidade(comunidade, link).catch(() => this.ir(ROTA_INICIO));
+      return this.auth.trocarComunidade(comunidade, link, como).catch(() => this.ir(ROTA_INICIO));
     }
     this.ir(link);
   }

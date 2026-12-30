@@ -88,12 +88,17 @@ async function pedir({ db, user, request }: Ctx) {
   const { tipo, joinerId, motivo } = await corpo(request, PedirSchema);
   const joiner = await db
     .prepare(
-      `SELECT u.username FROM users u JOIN comunidade_joiners p ON p.joiner_id = u.id
+      `SELECT u.username, EXISTS (SELECT 1 FROM comunidade_membros m
+                WHERE m.user_id = u.id AND m.comunidade_id = p.comunidade_id) AS da_equipe
+         FROM users u JOIN comunidade_joiners p ON p.joiner_id = u.id
         WHERE u.id = ? AND p.comunidade_id = ? AND u.role <> 'ADMIN'`,
     )
     .bind(joinerId, comunidadeId)
-    .first<{ username: string }>();
+    .first<{ username: string; da_equipe: number }>();
   if (!joiner) throw naoEncontrado();
+  if (joiner.da_equipe) {
+    throw new ErroHttp(409, "esta conta é da equipe. ela precisa sair da equipe primeiro.");
+  }
 
   const { label } = TIPO_MODERACAO_META[tipo];
   try {

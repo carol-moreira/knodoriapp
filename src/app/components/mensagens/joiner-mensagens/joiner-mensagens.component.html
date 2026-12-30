@@ -33,7 +33,11 @@
   } @else {
     <div class="cozy-card p-8 text-center text-sm text-muted-foreground">
       <svg appIconeSolido="message" class="mx-auto mb-2 h-6 w-6"></svg>
-      as mensagens com a equipe aparecem quando você participa de uma comunidade.
+      {{
+        responsavel()
+          ? "você é responsável por esta comunidade. as conversas com joiners ficam em mensagens, no lado da equipe."
+          : "as mensagens com a equipe aparecem quando você participa de uma comunidade."
+      }}
     </div>
   }
 </app-estado-lista>

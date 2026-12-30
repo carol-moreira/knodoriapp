@@ -3,7 +3,7 @@ import type { ConnectedPosition } from "@angular/cdk/overlay";
 import { Component, computed, inject, input, signal } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
 import { MAX_CONTAS, type AuthUser, type ContaConectada, type UserRole } from "@/lib/auth";
-import { PAPEL_LABEL } from "@/lib/comunidade-types";
+import { PAPEL_LABEL, type ComunidadeDaConta } from "@/lib/comunidade-types";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
@@ -62,13 +62,22 @@ export class MenuContaComponent {
     this.user().role === "ADMIN" ? 0 : this.suporte.naoLidas(),
   );
 
-  /** Comunidades entre as quais a conta pode trocar, com o papel dela em cada uma. */
-  protected readonly comunidades = computed(() =>
-    this.comunidade.recursoMinhas.valor().map((c) => ({
+  /**
+   * Comunidades entre as quais a conta pode trocar, com o papel dela em cada uma. A de cuja equipe
+   * ela faz parte aparece duas vezes: para gerir e para comprar.
+   */
+  protected readonly comunidades = computed(() => {
+    const lista = this.comunidade.recursoMinhas.valor();
+    const daEquipe = new Set(lista.filter((c) => c.papel !== "JOINER").map((c) => c.id));
+    return lista.map((c) => ({
       ...c,
-      detalhe: c.participa ? PAPEL_LABEL[c.papel] : "você saiu · suas compras continuam aqui",
-    })),
-  );
+      detalhe: !c.participa
+        ? "você saiu · suas compras continuam aqui"
+        : c.papel === "JOINER" && daEquipe.has(c.id)
+          ? "joiner · suas compras"
+          : PAPEL_LABEL[c.papel],
+    }));
+  });
 
   protected readonly configuracoes = computed(() =>
     CONFIGURACOES.filter((c) => !c.role || c.role === this.user().role),
@@ -109,8 +118,9 @@ export class MenuContaComponent {
     void this.avisos.tentar(this.auth.trocarConta(id));
   }
 
-  protected trocarComunidade(id: string): void {
-    if (id !== this.user().comunidadeId) void this.avisos.tentar(this.auth.trocarComunidade(id));
+  protected trocarComunidade(c: ComunidadeDaConta): void {
+    const como = c.papel === "JOINER" ? "JOINER" : "EQUIPE";
+    if (!c.ativa) void this.avisos.tentar(this.auth.trocarComunidade(c.id, undefined, como));
   }
 
   protected sairDeTodas(): void {

@@ -79,6 +79,11 @@ async function listar({ db, user }: Ctx) {
   );
 }
 
+/** Quem pode ter itens na comunidade: joiners e a equipe, mesmo quem dela ainda não comprou. */
+const PARTICIPANTES = `(SELECT comunidade_id, joiner_id FROM comunidade_joiners
+  UNION SELECT m.comunidade_id, m.user_id FROM comunidade_membros m JOIN users e ON e.id = m.user_id
+         WHERE m.status = 'ATIVO' AND e.role = 'GOM')`;
+
 /** Joiner ativa, com o @ exato, que divide a comunidade ativa com quem procura. */
 async function buscarJoiner({ db, user, params }: Ctx) {
   const username = `@${params["username"].trim().replace(/^@+/, "")}`;
@@ -86,7 +91,7 @@ async function buscarJoiner({ db, user, params }: Ctx) {
     .prepare(
       `SELECT u.id, u.nome, u.username FROM users u
         WHERE u.username = ?1 COLLATE NOCASE AND u.role <> 'ADMIN' AND u.status = 'ATIVO' AND u.id <> ?2
-          AND EXISTS (SELECT 1 FROM comunidade_joiners a JOIN comunidade_joiners b
+          AND EXISTS (SELECT 1 FROM ${PARTICIPANTES} a JOIN comunidade_joiners b
                 ON b.comunidade_id = a.comunidade_id
                WHERE a.joiner_id = u.id AND b.joiner_id = ?2 AND a.comunidade_id = ?3)`,
     )
@@ -110,7 +115,7 @@ interface ItemRepassavel {
 /** ?3 = quem vai receber: joiner ativa da comunidade do item. */
 const destinoOk = (
   comunidade: string,
-) => `EXISTS (SELECT 1 FROM comunidade_joiners j JOIN users u ON u.id = j.joiner_id
+) => `EXISTS (SELECT 1 FROM ${PARTICIPANTES} j JOIN users u ON u.id = j.joiner_id
   WHERE j.comunidade_id = ${comunidade} AND j.joiner_id = ?3 AND u.status = 'ATIVO' AND u.role <> 'ADMIN')`;
 const foraDeEnvio = (origem: OrigemItem, id: string) =>
   `NOT EXISTS (SELECT 1 FROM envio_itens e WHERE e.origem = '${origem}' AND e.ref_id = ${id})`;
@@ -174,7 +179,7 @@ async function solicitar(ctx: Ctx) {
   }
   const destinatario = await db
     .prepare(
-      `SELECT u.username FROM comunidade_joiners j JOIN users u ON u.id = j.joiner_id
+      `SELECT u.username FROM ${PARTICIPANTES} j JOIN users u ON u.id = j.joiner_id
         WHERE j.comunidade_id = ? AND u.id = ? AND u.role <> 'ADMIN' AND u.status = 'ATIVO'`,
     )
     .bind(item.comunidade_id, destinatarioId)
@@ -290,6 +295,12 @@ async function confirmar(ctx: Ctx) {
             WHERE id = ?`,
         )
         .bind(agora, user.id, r.id),
+      // Quem é da equipe pode receber antes da primeira compra
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES (?, ?)`,
+        )
+        .bind(r.comunidade_id, r.destinatario_id),
       ...alvo.trocarDono.map((sql) => {
         const binds = [refId, r.destinatario_id, user.id, agora];
         return db.prepare(sql).bind(...(sql.includes("?4") ? binds : binds.slice(0, 2)));

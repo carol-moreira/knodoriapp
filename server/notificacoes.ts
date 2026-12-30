@@ -7,6 +7,7 @@
  */
 
 import { z } from "zod";
+import type { UserRole } from "../src/app/lib/auth";
 import type { Notificacao } from "../src/app/lib/notificacoes-types";
 import { comunidadesDaJoiner } from "./auth/usuario";
 import { urlDaLogo } from "./comum";
@@ -33,7 +34,7 @@ const MINHAS = `FROM notifications n
 async function listar({ db, user }: Ctx) {
   const { results } = await db
     .prepare(
-      `SELECT n.id, n.type, n.title, n.message, n.link_url, n.created_at,
+      `SELECT n.id, n.type, n.title, n.message, n.link_url, n.created_at, n.role,
               COALESCE(n.read_at, r.read_at) AS read_at, n.comunidade_id,
               (SELECT nome FROM comunidades c WHERE c.id = n.comunidade_id
                   AND (n.role <> 'JOINER' OR c.id IN (${comunidadesDaJoiner("?1")}))) AS comunidade,
@@ -49,6 +50,7 @@ async function listar({ db, user }: Ctx) {
       link_url: string | null;
       created_at: string;
       read_at: string | null;
+      role: UserRole;
       comunidade_id: string | null;
       comunidade: string | null;
       logo_key: string | null;
@@ -61,8 +63,15 @@ async function listar({ db, user }: Ctx) {
       message: r.message,
       linkUrl: r.link_url ?? undefined,
       comunidade:
-        r.comunidade_id && r.comunidade && r.comunidade_id !== user.comunidadeId
-          ? { id: r.comunidade_id, nome: r.comunidade }
+        // De outra comunidade, ou desta no outro jeito de abrir (equipe ou compras)
+        r.comunidade_id &&
+        r.comunidade &&
+        (r.comunidade_id !== user.comunidadeId || r.role !== user.role)
+          ? {
+              id: r.comunidade_id,
+              nome: r.comunidade,
+              como: r.role === "JOINER" ? "JOINER" : "EQUIPE",
+            }
           : undefined,
       logoUrl: urlDaLogo(r.logo_key),
       readAt: r.read_at,

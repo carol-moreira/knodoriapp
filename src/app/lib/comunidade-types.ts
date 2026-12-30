@@ -11,6 +11,9 @@ import type { TipoChavePix } from "./pix";
 
 export type PapelComunidade = "DONA" | "ADMIN";
 
+/** Quem é da equipe abre a própria comunidade de dois jeitos: para gerir ou para comprar. */
+export type ComoAbrir = "EQUIPE" | "JOINER";
+
 /** Comunidade que a conta pode abrir, para o seletor. O papel é o dela ali. */
 export interface ComunidadeDaConta {
   id: string;

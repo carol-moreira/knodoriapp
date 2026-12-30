@@ -36,13 +36,13 @@
     @if (user().role !== "ADMIN") {
       <div cdkMenuGroup aria-label="comunidades" class="mb-1 border-b border-border/60 pb-1">
         <p class="px-3 pb-1 pt-1 text-[11px] font-semibold text-muted-foreground">comunidades</p>
-        @for (e of comunidades(); track e.id) {
+        @for (e of comunidades(); track e.id + e.papel) {
           <button
             type="button"
             cdkMenuItem
             role="menuitemradio"
             [attr.aria-checked]="e.ativa"
-            (cdkMenuItemTriggered)="trocarComunidade(e.id)"
+            (cdkMenuItemTriggered)="trocarComunidade(e)"
             class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium outline-none transition hover:bg-muted focus-visible:bg-muted"
           >
             @if (e.logoUrl) {
