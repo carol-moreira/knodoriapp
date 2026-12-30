@@ -8,10 +8,10 @@
 --   admin@knodori.app   → ADMIN
 --   gom@knodori.app     → GOM, dona da comunidade Knodori (com_01)
 --   lia@knodori.app     → GOM, admin da comunidade Knodori e da Sakura CEGs
---   sakura@exemplo.com  → GOM, dona da comunidade Sakura CEGs (com_02)
+--   sakura@exemplo.com  → GOM, dona da comunidade Sakura CEGs (com_02) e JOINER da Knodori
 --   bia@exemplo.com     → JOINER da Knodori
 --   ana@exemplo.com     → JOINER da Knodori
---   anak@exemplo.com    → JOINER da Sakura CEGs (@ com ponto)
+--   anak@exemplo.com    → JOINER da Sakura CEGs (@ com ponto), pediu para ser admin da Knodori
 -- =====================================================================
 
 INSERT OR IGNORE INTO users (id, email, username, nome, role)
@@ -53,7 +53,7 @@ INSERT OR IGNORE INTO comunidade_membros
  ('adm_lia_s',  'com_02', 'adm_lia',    'lia@knodori.app',    'Lia Park',    '@liapark',   'ADMIN', 'ATIVO', 'usr_gom_02');
 
 INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES
- ('com_01', 'j2'), ('com_02', 'j5');
+ ('com_01', 'j2'), ('com_02', 'j5'), ('com_01', 'usr_gom_02');
 
 INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, origem, pais, moeda)
 VALUES ('ceg_s1', 'CEG-001', 'com_02', 'twice with you-th', 'INTER', 'KR', 'KRW');
@@ -67,7 +67,7 @@ VALUES
   ('mod_teste_01', 'REMOCAO', 'j5', 'com_02',
    'não responde às cobranças de frete há dois meses, mesmo depois de vários avisos.', 'usr_gom_02');
 
--- Comunidade Knodori: mais duas joiners e uma admin convidada que ainda não entrou
+-- Mais duas joiners da Knodori, e a Ana Kim usou o código da equipe dela
 INSERT OR IGNORE INTO users (id, email, username, nome, role, telefone) VALUES
  ('j3', 'marina@exemplo.com', '@marimoon', 'Marina Souza', 'JOINER', '(31) 98888-1122'),
  ('j4', 'lara@exemplo.com',   '@larakim',  'Lara Kim',     'JOINER', NULL);
@@ -76,9 +76,8 @@ UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE id = 'us
 WHERE id IN ('j3', 'j4') AND password_hash IS NULL;
 INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES
  ('com_01', 'j3'), ('com_01', 'j4');
-INSERT OR IGNORE INTO comunidade_membros
- (id, comunidade_id, email, nome, username, papel, status, adicionado_por_id) VALUES
- ('adm_duda', 'com_01', 'duda@knodori.app', 'Duda Lima', '@dudalima', 'ADMIN', 'CONVIDADO', 'usr_gom_01');
+INSERT OR IGNORE INTO comunidade_pedidos (id, comunidade_id, joiner_id, papel) VALUES
+ ('ped_equipe_01', 'com_01', 'j5', 'ADMIN');
 
 -- Contas de teste entram sem o tutorial abrir sozinho (para ver a abertura, crie uma conta nova)
 INSERT OR IGNORE INTO tutoriais (user_id, role) SELECT id, role FROM users WHERE onboarding_ok = 1;

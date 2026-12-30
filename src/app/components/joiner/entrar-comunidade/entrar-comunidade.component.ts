@@ -6,7 +6,7 @@ import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { inputValue } from "@/shared/dom";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
-/** A joiner digita o código que pediu à GOM; ela entra quando a equipe aprova. */
+/** A pessoa digita um código e entra quando aprovam: como joiner ou, com o da equipe, como admin. */
 @Component({
   selector: "app-entrar-comunidade",
   imports: [IconeSolidoDirective],

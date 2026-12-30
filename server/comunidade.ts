@@ -4,8 +4,7 @@ import { z } from "zod";
 import { idadeDe, type AuthUser } from "../src/app/lib/auth";
 import type {
   Comunidade,
-  ComunidadeDaJoiner,
-  EquipeDaConta,
+  ComunidadeDaConta,
   MembroComunidade,
 } from "../src/app/lib/comunidade-types";
 import {
@@ -18,7 +17,7 @@ import {
 import { auditar, autoria, avatarSql, novoId } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { CONFIG_TAXAS_DEFAULT, MINIMO_PARA_SET } from "./pricing-engine";
-import { comunidadesDaJoiner } from "./auth/usuario";
+import { comunidadesDaJoiner, equipesDaConta } from "./auth/usuario";
 import { comunidadeAtiva, comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 /** Débito em aberto há mais que isso deixa a joiner "inadimplente". */
@@ -70,7 +69,7 @@ async function ver({ db, user }: Ctx) {
       .first<Record<string, string | null>>(),
     db
       .prepare(
-        `SELECT m.id, m.user_id, m.email, m.papel, m.status, m.adicionado_em, m.ultimo_acesso,
+        `SELECT m.id, m.user_id, m.email, m.papel, m.adicionado_em, m.ultimo_acesso,
                 COALESCE(u.nome, m.nome) AS nome, COALESCE(u.username, m.username) AS username,
                 ${avatarSql("u")} AS avatar, m.adicionado_por_id, a.nome AS a_nome,
                 a.username AS a_username
@@ -88,6 +87,8 @@ async function ver({ db, user }: Ctx) {
     instagram: com["instagram"] ?? undefined,
     gomId: com["gom_id"]!,
     codigoEntrada: com["codigo_entrada"] ?? undefined,
+    // Só quem é responsável chama gente para a equipe
+    codigoEquipe: user.papel === "DONA" ? (com["codigo_equipe"] ?? undefined) : undefined,
     criadaEm: com["criada_em"]!,
     atualizadoPor: autoria(
       com["atualizado_por_id"],
@@ -100,14 +101,13 @@ async function ver({ db, user }: Ctx) {
     comunidade,
     membros: membros.results.map((m): MembroComunidade => ({
       id: m["id"]!,
-      userId: m["user_id"] ?? undefined,
+      userId: m["user_id"]!,
       comunidadeId: id,
       nome: m["nome"]!,
       email: m["email"]!,
       username: m["username"]!,
       avatarUrl: m["avatar"] ?? undefined,
       papel: m["papel"] as MembroComunidade["papel"],
-      status: m["status"] as MembroComunidade["status"],
       adicionadoEm: m["adicionado_em"]!,
       ultimoAcesso: m["ultimo_acesso"] ?? undefined,
       adicionadoPor: autoria(
@@ -145,47 +145,11 @@ async function editar({ db, user, request }: Ctx) {
   return json({ ok: true });
 }
 
-const AdminSchema = z.object({
-  nome: z.string().trim().min(1, "informe o nome.").max(80),
-  email: z.string().trim().toLowerCase().max(254).email("e-mail inválido."),
-  username: z
-    .string()
-    .trim()
-    .max(40)
-    .transform(arroba)
-    .refine((s) => s.length > 1, "informe o @ de admin."),
-});
-
-/** O convite só vira acesso quando ela entra com esse e-mail comprovado (vincularConvites). */
-async function convidarAdmin({ db, user, request }: Ctx) {
-  const comunidadeId = comunidadeDaDona(user);
-  const { nome, email, username } = await corpo(request, AdminSchema);
-  const id = novoId("mem");
-  try {
-    await db.batch([
-      db
-        .prepare(
-          `INSERT INTO comunidade_membros
-             (id, comunidade_id, email, nome, username, papel, adicionado_por_id)
-           VALUES (?, ?, ?, ?, ?, 'ADMIN', ?)`,
-        )
-        .bind(id, comunidadeId, email, nome, username, user.id),
-      auditar(db, user, "COMUNIDADE", `cadastrou ${nome} (${email}) como admin`, id),
-    ]);
-  } catch (e) {
-    if (e instanceof Error && e.message.includes("UNIQUE")) {
-      throw new ErroHttp(409, "esse e-mail já faz parte desta equipe.");
-    }
-    throw e;
-  }
-  return json({ ok: true }, 201);
-}
-
 const SEM_EQUIPE = `NOT EXISTS (SELECT 1 FROM comunidade_membros WHERE user_id = ?1)`;
 
 /**
- * Tira a admin da equipe na hora. Se era a única equipe dela, perde também o role GOM e as sessões;
- * senão, continua GOM nas outras. A dona não pode ser removida.
+ * Tira a admin da equipe na hora; as outras comunidades dela, como equipe ou joiner, continuam. A
+ * dona não pode ser removida.
  */
 async function removerAdmin({ db, user, params }: Ctx) {
   const comunidadeId = comunidadeDaDona(user);
@@ -195,39 +159,16 @@ async function removerAdmin({ db, user, params }: Ctx) {
         WHERE id = ? AND comunidade_id = ? AND papel = 'ADMIN'`,
     )
     .bind(params["id"], comunidadeId)
-    .first<{ id: string; user_id: string | null; nome: string }>();
+    .first<{ id: string; user_id: string; nome: string }>();
   if (!m) throw naoEncontrado();
   await db.batch([
     db.prepare(`DELETE FROM comunidade_membros WHERE id = ?`).bind(m.id),
-    db.prepare(`DELETE FROM sessoes WHERE user_id = ?1 AND ${SEM_EQUIPE}`).bind(m.user_id),
     db
       .prepare(`UPDATE users SET role = 'JOINER' WHERE id = ?1 AND role = 'GOM' AND ${SEM_EQUIPE}`)
       .bind(m.user_id),
     auditar(db, user, "COMUNIDADE", `removeu ${m.nome} da equipe de admins`, m.id),
   ]);
   return json({ ok: true });
-}
-
-/** GET /api/equipes: as comunidades da conta GOM, com o que cada uma tem para fazer. */
-async function equipes({ db, user }: Ctx) {
-  const { results } = await db
-    .prepare(
-      `SELECT c.id, c.nome, m.papel,
-              (SELECT COUNT(*) FROM claims k JOIN cegs g ON g.id = k.ceg_id
-                WHERE g.comunidade_id = c.id AND k.status = 'PENDENTE')
-            + (SELECT COUNT(*) FROM envios e WHERE e.comunidade_id = c.id
-                  AND (e.status IN ('PENDENTE','AGUARDANDO') OR (e.status = 'COTACAO_ENVIADA'
-                    AND EXISTS (SELECT 1 FROM comprovantes x
-                                 WHERE x.contexto = 'ENVIO' AND x.ref_id = e.id))))
-            + (SELECT COUNT(*) FROM comunidade_pedidos p JOIN users u ON u.id = p.joiner_id
-                WHERE p.comunidade_id = c.id AND p.status = 'PENDENTE' AND u.status = 'ATIVO')
-              AS pendencias
-         FROM comunidade_membros m JOIN comunidades c ON c.id = m.comunidade_id
-        WHERE m.user_id = ? AND m.status = 'ATIVO' ORDER BY c.nome COLLATE NOCASE`,
-    )
-    .bind(user.id)
-    .all<Omit<EquipeDaConta, "ativa">>();
-  return json(results.map((r): EquipeDaConta => ({ ...r, ativa: r.id === user.comunidadeId })));
 }
 
 // ── Joiners ─────────────────────────────────────────────────────────────────
@@ -341,32 +282,53 @@ async function historico({ db, user, params }: Ctx) {
 }
 
 /**
- * GET /api/minhas-comunidades: as que a joiner pode abrir, com o que cada uma espera dela
- * (pagamentos sem comprovante e mensagens não lidas).
+ * GET /api/minhas-comunidades: as que a conta pode abrir, com o papel dela e o que cada uma espera.
+ * Na equipe: claims, envios e pedidos de entrada. Como joiner: pagamentos sem comprovante e
+ * mensagens não lidas.
  */
 async function minhas({ db, user }: Ctx) {
-  const { results } = await db
-    .prepare(
-      `SELECT c.id, c.nome, p.joiner_id IS NOT NULL AS participa,
-              (SELECT COUNT(DISTINCT d.origem || d.ref_id) FROM vw_debitos d
-                WHERE d.joiner_id = ?1 AND d.comunidade_id = c.id
-                  AND NOT EXISTS (SELECT 1 FROM comprovantes k
-                                   WHERE k.ref_id = d.ref_id AND k.joiner_id = ?1))
-            + (SELECT COUNT(*) FROM mensagens m JOIN conversas v ON v.id = m.conversa_id
-                WHERE v.comunidade_id = c.id AND v.joiner_id = ?1
-                  AND m.lida_em IS NULL AND m.autor_id <> ?1) AS pendencias
-         FROM comunidades c
-         LEFT JOIN comunidade_joiners p ON p.comunidade_id = c.id AND p.joiner_id = ?1
-        WHERE c.id IN (${comunidadesDaJoiner("?1")}) ORDER BY c.nome COLLATE NOCASE`,
-    )
-    .bind(user.id)
-    .all<{ id: string; nome: string; participa: number; pendencias: number }>();
+  const [equipes, joiner] = await db.batch<Omit<ComunidadeDaConta, "ativa">>([
+    db
+      .prepare(
+        `SELECT c.id, c.nome, m.papel, 1 AS participa,
+                (SELECT COUNT(*) FROM claims k JOIN cegs g ON g.id = k.ceg_id
+                  WHERE g.comunidade_id = c.id AND k.status = 'PENDENTE')
+              + (SELECT COUNT(*) FROM envios e WHERE e.comunidade_id = c.id
+                    AND (e.status IN ('PENDENTE','AGUARDANDO') OR (e.status = 'COTACAO_ENVIADA'
+                      AND EXISTS (SELECT 1 FROM comprovantes x
+                                   WHERE x.contexto = 'ENVIO' AND x.ref_id = e.id))))
+              + (SELECT COUNT(*) FROM comunidade_pedidos p JOIN users u ON u.id = p.joiner_id
+                  WHERE p.comunidade_id = c.id AND p.status = 'PENDENTE' AND u.status = 'ATIVO'
+                    AND (p.papel = 'JOINER' OR m.papel = 'DONA'))
+                AS pendencias
+           FROM comunidade_membros m JOIN comunidades c ON c.id = m.comunidade_id
+          WHERE m.user_id = ?1 AND c.id IN (${equipesDaConta("?1")})`,
+      )
+      .bind(user.id),
+    db
+      .prepare(
+        `SELECT c.id, c.nome, 'JOINER' AS papel, p.joiner_id IS NOT NULL AS participa,
+                (SELECT COUNT(DISTINCT d.origem || d.ref_id) FROM vw_debitos d
+                  WHERE d.joiner_id = ?1 AND d.comunidade_id = c.id
+                    AND NOT EXISTS (SELECT 1 FROM comprovantes k
+                                     WHERE k.ref_id = d.ref_id AND k.joiner_id = ?1))
+              + (SELECT COUNT(*) FROM mensagens m JOIN conversas v ON v.id = m.conversa_id
+                  WHERE v.comunidade_id = c.id AND v.joiner_id = ?1
+                    AND m.lida_em IS NULL AND m.autor_id <> ?1) AS pendencias
+           FROM comunidades c
+           LEFT JOIN comunidade_joiners p ON p.comunidade_id = c.id AND p.joiner_id = ?1
+          WHERE c.id IN (${comunidadesDaJoiner("?1")})`,
+      )
+      .bind(user.id),
+  ]);
   return json(
-    results.map((r): ComunidadeDaJoiner => ({
-      ...r,
-      participa: !!r.participa,
-      ativa: r.id === user.comunidadeId,
-    })),
+    [...equipes.results, ...joiner.results]
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+      .map((r): ComunidadeDaConta => ({
+        ...r,
+        participa: !!r.participa,
+        ativa: r.id === user.comunidadeId,
+      })),
   );
 }
 
@@ -454,14 +416,12 @@ async function salvarTaxas({ db, user, request }: Ctx) {
 }
 
 export const rotasComunidade = [
-  rota("GET", "/api/equipes", ["GOM"], equipes),
   rota("GET", "/api/comunidade", ["GOM"], ver),
   rota("PATCH", "/api/comunidade", ["GOM"], editar),
-  rota("POST", "/api/comunidade/membros", ["GOM"], convidarAdmin),
   rota("DELETE", "/api/comunidade/membros/:id", ["GOM"], removerAdmin),
   rota("GET", "/api/comunidade/joiners", ["GOM"], joiners),
   rota("GET", "/api/comunidade/joiners/:id/historico", ["GOM"], historico),
   rota("GET", "/api/comunidade/taxas", ["GOM"], verTaxas),
   rota("PUT", "/api/comunidade/taxas", ["GOM"], salvarTaxas),
-  rota("GET", "/api/minhas-comunidades", ["JOINER"], minhas),
+  rota("GET", "/api/minhas-comunidades", ["GOM", "JOINER"], minhas),
 ];

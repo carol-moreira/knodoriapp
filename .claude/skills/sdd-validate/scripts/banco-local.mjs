@@ -962,21 +962,18 @@ async function mensagens() {
 }
 
 async function equipeEModeracao() {
-  await passo("comunidade: dados, código novo e convite de admin", async () => {
+  await passo("comunidade: dados e códigos novos", async () => {
     await c.gom.api("PATCH", "/api/comunidade", { nome: "Comunidade T", instagram: "" });
-    const antes = (await c.gom.get("/api/comunidade")).comunidade.codigoEntrada;
+    const ler = async () => (await c.gom.get("/api/comunidade")).comunidade;
+    const antes = await ler();
     await c.gom.post("/api/comunidade/codigo");
-    await c.gom.post("/api/comunidade/membros", {
-      nome: "Ajuda",
-      email: "ajuda@teste.invalid",
-      username: "ajuda",
-    });
-    const { comunidade, membros } = await c.gom.get("/api/comunidade");
-    exigir(comunidade.codigoEntrada !== antes, "o código de entrada não mudou");
-    await c.gom.api(
-      "DELETE",
-      `/api/comunidade/membros/${membros.find((m) => m.papel === "ADMIN").id}`,
-    );
+    let depois = await ler();
+    exigir(depois.codigoEntrada !== antes.codigoEntrada, "o código de entrada não mudou");
+    igual(depois.codigoEquipe, antes.codigoEquipe, "código da equipe");
+    await c.gom.post("/api/comunidade/codigo", { equipe: true });
+    depois = await ler();
+    exigir(depois.codigoEquipe !== antes.codigoEquipe, "o código da equipe não mudou");
+    await c.j1.post("/api/entrada", { codigo: antes.codigoEquipe }, 404);
   });
   await passo("remoção e banimento passam pela admin", async () => {
     const motivo = "motivo de teste com mais de quinze letras";
@@ -1016,18 +1013,9 @@ async function equipeEModeracao() {
       c.admin.api("PATCH", `/api/admin/usuarios/${c.gom.id}`, { nome: "Teste gom", email });
     const daEquipe = async () =>
       (await c.gom.get("/api/comunidade")).membros.find((m) => m.userId === c.gom.id).email;
-    const convidar = (email) =>
-      c.gom.post("/api/comunidade/membros", { nome: "Outra", email, username: "outra" });
     const novo = `novo-${c.gom.email}`;
-    await convidar(novo); // convite que a troca torna inútil
     await mudar(novo);
     igual(await daEquipe(), novo, "e-mail na equipe");
-    // O endereço antigo ficou livre: pode ser de outra pessoa, sem ligação com esta conta
-    await convidar(c.gom.email);
-    const { membros } = await c.gom.get("/api/comunidade");
-    const convite = membros.find((m) => m.email === c.gom.email);
-    igual(convite.userId, undefined, "conta ligada ao convite");
-    await c.gom.api("DELETE", `/api/comunidade/membros/${convite.id}`);
     await mudar(c.gom.email);
     igual(await daEquipe(), c.gom.email, "e-mail de volta");
   });
@@ -1136,7 +1124,7 @@ async function variasContas() {
     await ap.post("/api/auth/contas/trocar", { id: bia });
     igual(await quem(), bia, "conta depois da troca");
     // Aba que ficou na conta anterior: nada é gravado na conta nova
-    const velha = { "x-knodori-contexto": `${lia}.com_01` };
+    const velha = { "x-knodori-contexto": `${lia}.com_01.GOM` };
     await ap.api("POST", "/api/entrada", { codigo: "X" }, 412, velha);
     await ap.api("PATCH", "/api/auth/perfil", { faves: "x" }, 412, velha);
     await ap.post("/api/auth/contas/trocar", { id: c.j1.id }, 404);
@@ -1159,7 +1147,7 @@ async function variasContas() {
     await c.gom.post("/api/cadastro-comunidade", { nome: "Segunda", aceite: versao("GOM") });
     const p = (await c.admin.get("/api/admin/comunidades")).find((x) => x.nome === "Segunda");
     await c.admin.post(`/api/admin/comunidades/${p.id}/aprovar`);
-    const equipes = await c.gom.get("/api/equipes");
+    const equipes = await c.gom.get("/api/minhas-comunidades");
     igual(equipes.map((e) => e.papel).join(), "DONA,DONA", "papéis");
     const segunda = equipes.find((e) => e.nome === "Segunda");
     igual(segunda.ativa, false, "a aprovação não troca a comunidade aberta");
@@ -1187,7 +1175,11 @@ async function variasContas() {
     const { comunidade } = await c.gom.get("/api/comunidade");
     await c.j2.post("/api/entrada", { codigo: comunidade.codigoEntrada });
     const [pedido] = await c.gom.get("/api/comunidade/pedidos");
-    igual((await c.gom.get("/api/equipes")).find((e) => e.ativa).pendencias, 1, "pendências");
+    igual(
+      (await c.gom.get("/api/minhas-comunidades")).find((e) => e.ativa).pendencias,
+      1,
+      "pendências",
+    );
     await c.gom.post(`/api/comunidade/pedidos/${pedido.id}/aprovar`);
     igual((await c.j2.get("/api/minhas-comunidades")).length, 2, "comunidades da joiner");
     igual((await c.j2.get("/api/conversas")).length, 1, "só a conversa da comunidade ativa");
@@ -1224,7 +1216,7 @@ async function variasContas() {
       "CEG de outra comunidade na lista",
     );
 
-    const velha = { "x-knodori-contexto": `${c.j2.id}.${primeira}` };
+    const velha = { "x-knodori-contexto": `${c.j2.id}.${primeira}.JOINER` };
     await c.j2.post("/api/auth/comunidade", { id: segunda.id });
     igual((await eu()).comunidadeNome, "Segunda", "nome da comunidade ativa");
     await c.j2.api("GET", "/api/cegs", undefined, 412, velha);
@@ -1251,27 +1243,109 @@ async function variasContas() {
     igual((await c.j3.get("/api/vitrine/avulsos")).length, 0, "avulsos");
     igual((await c.j3.get("/api/feedbacks")).resumo.total, 0, "feedbacks");
   });
-  await passo("quem já compra como joiner não vira GOM", async () => {
-    await c.j2.post("/api/cadastro-comunidade", { nome: "Não", aceite: versao("GOM") }, 409);
-  });
-  await passo("só a administração transforma quem compra em GOM", async () => {
+  await passo("um login, papéis diferentes: joiner, admin e responsável", async () => {
     const senha = "knodori123";
-    const ana = await entrar("ana@exemplo.com", senha);
-    const sakura = await entrar("sakura@exemplo.com", senha);
-    const convite = { nome: "Ana", email: "ana@exemplo.com", username: "bunbun" };
-    await sakura.post("/api/comunidade/membros", convite);
-    igual((await ana.get("/api/auth/me")).user.role, "JOINER", "papel só com o convite");
-    await c.admin.post("/api/admin/usuarios/j2/role", { role: "GOM", senha });
-    const { user } = await ana.get("/api/auth/me");
-    igual(`${user.role}/${user.papel}/${user.comunidadeId}`, "GOM/ADMIN/com_02", "depois");
-    igual((await ana.get("/api/equipes")).length, 1, "equipes");
-    await c.admin.post("/api/admin/usuarios/j2/role", { role: "JOINER", senha });
-    exigir((await ana.get("/api/pedidos")).length > 0, "as compras não voltaram");
+    const ana = await entrar("ana@exemplo.com", senha); // compra na com_01
+    const sakura = await entrar("sakura@exemplo.com", senha); // dona da com_02, joiner da com_01
+    const lia = await entrar("lia@knodori.app", senha); // admin das duas
+    const gom = await entrar("gom@knodori.app", senha);
+    for (const x of [sakura, lia]) await x.post("/api/auth/comunidade", { id: "com_02" });
+    const codigoDe = async (dona) => (await dona.get("/api/comunidade")).comunidade.codigoEquipe;
+    const eu = async (x) => {
+      const { user: u } = await x.get("/api/auth/me");
+      return `${u.role}/${u.papel ?? "-"}/${u.comunidadeId}`;
+    };
+
+    // Admin por código: só a dona vê e aprova; quem pediu continua joiner até lá
+    await ana.post("/api/entrada", { codigo: await codigoDe(gom) }, 409); // já compra lá
+    const { id } = await ana.post("/api/entrada", { codigo: await codigoDe(sakura) });
+    await ana.post("/api/entrada", { codigo: await codigoDe(sakura) }, 409);
+    igual((await ana.get("/api/entrada"))[0].papel, "ADMIN", "papel no pedido");
+    igual(await eu(ana), "JOINER/-/com_01", "papel só com o pedido");
+    const doPedido = (l) => l.filter((p) => p.id === id).length;
+    igual(doPedido(await lia.get("/api/comunidade/pedidos")), 0, "pedido visto por admin");
+    await lia.post(`/api/comunidade/pedidos/${id}/aprovar`, {}, 403);
+    igual(doPedido(await sakura.get("/api/comunidade/pedidos")), 1, "pedido visto pela dona");
+    await gom.post(`/api/comunidade/pedidos/${id}/aprovar`, {}, 404);
+    await sakura.post(`/api/comunidade/pedidos/${id}/aprovar`);
+    await sakura.post(`/api/comunidade/pedidos/${id}/aprovar`, {}, 409);
+    igual(await eu(ana), "JOINER/-/com_01", "a aprovação não troca a comunidade aberta");
+    const papeis = async (x) =>
+      (await x.get("/api/minhas-comunidades"))
+        .map((m) => `${m.id}:${m.papel}`)
+        .sort()
+        .join();
+    igual(await papeis(ana), "com_01:JOINER,com_02:ADMIN", "comunidades da Ana");
+    igual(await papeis(sakura), "com_01:JOINER,com_02:DONA", "comunidades da Sakura");
+    const aviso = (await ana.get("/api/notificacoes")).find((n) => n.comunidade?.id === "com_02");
+    igual(aviso?.title, "você entrou na equipe da Sakura CEGs", "aviso da outra comunidade");
+
+    // O papel muda com a comunidade, e nada de uma aparece na outra
+    const compras = (await ana.get("/api/pedidos")).length;
+    exigir(compras > 0, "as compras sumiram");
+    await ana.get("/api/devedores", 403);
+    const { user } = await ana.post("/api/auth/comunidade", { id: "com_02" });
+    igual(`${user.role}/${user.papel}`, "GOM/ADMIN", "papel depois da troca");
+    await ana.get("/api/devedores");
+    await ana.get("/api/extrato", 403);
+    exigir(
+      (await ana.get("/api/pedidos")).every((p) => p.joinerId !== "j2"),
+      "compra na equipe",
+    );
+    const daUma = { "x-knodori-contexto": "j2.com_01.JOINER" };
+    await ana.api("GET", "/api/cegs", undefined, 412, daUma);
+    igual(await eu(await entrar("ana@exemplo.com", senha)), "GOM/ADMIN/com_02", "última usada");
+    await ana.post("/api/auth/comunidade", { id: "com_01" });
+    igual((await ana.get("/api/pedidos")).length, compras, "compras de volta");
+    igual(await eu(await entrar("ana@exemplo.com", senha)), "JOINER/-/com_01", "última usada");
+
+    // A dona de uma compra na outra, sem nenhum acesso de equipe lá
+    await sakura.post("/api/auth/comunidade", { id: "com_01" });
+    igual(await eu(sakura), "JOINER/-/com_01", "Sakura na Knodori");
+    await sakura.get("/api/comunidade/joiners", 403);
+    await sakura.get("/api/extrato");
+    exigir(
+      (await gom.get("/api/comunidade/joiners")).some((j) => j.id === "usr_gom_02"),
+      "a Sakura não aparece entre joiners",
+    );
+    const entrada = (await gom.get("/api/comunidade")).comunidade.codigoEntrada;
+    await lia.post("/api/entrada", { codigo: entrada }, 409); // já é da equipe
+
+    await sakura.post("/api/auth/comunidade", { id: "com_02" });
+
+    // Quem compra também pode ter a própria comunidade
+    await c.j2.post("/api/cadastro-comunidade", { nome: "Da J2", aceite: versao("GOM") });
+    const p = (await c.admin.get("/api/admin/comunidades")).find((x) => x.nome === "Da J2");
+    await c.admin.post(`/api/admin/comunidades/${p.id}/aprovar`);
+    igual((await papeis(c.j2)).split(",").length, 3, "comunidades da j2");
+    igual((await c.j2.get("/api/auth/me")).user.role, "JOINER", "papel na comunidade aberta");
+
+    // Quem entra na equipe aceita o termo de GOM antes de ver os dados dela, e só ali
+    const daJ1 = await c.j1.post("/api/entrada", { codigo: await codigoDe(sakura) });
+    await sakura.post(`/api/comunidade/pedidos/${daJ1.id}/aprovar`);
+    const naEquipe = await c.j1.post("/api/auth/comunidade", { id: "com_02" });
+    igual(`${naEquipe.needsOnboarding}/${naEquipe.user.aceitesPendentes}`, "true/GOM", "termo");
+    await c.j1.get("/api/devedores", 403);
+    await c.j1.post("/api/auth/aceite", { versoes: { GOM: versao("GOM") } });
+    await c.j1.get("/api/devedores");
+    const deVolta = await c.j1.post("/api/auth/comunidade", { id: c.comunidade });
+    igual(deVolta.user.role, "JOINER", "j1 de volta");
+
+    // Sem compras, joiner passa para a equipe da mesma comunidade e deixa de ser joiner nela
+    const lara = await entrar("lara@exemplo.com", senha);
+    const dela = await lara.post("/api/entrada", { codigo: await codigoDe(gom) });
+    await gom.post(`/api/comunidade/pedidos/${dela.id}/aprovar`);
+    igual(await eu(lara), "GOM/ADMIN/com_01", "Lara na equipe");
+    igual(await papeis(lara), "com_01:ADMIN", "comunidades da Lara");
   });
   await passo("admin em duas equipes: sair de uma não tira a outra", async () => {
     const lia = await entrar("lia@knodori.app", "knodori123");
-    igual((await lia.get("/api/equipes")).length, 2, "equipes da Lia");
+    igual((await lia.get("/api/minhas-comunidades")).length, 2, "equipes da Lia");
     await lia.post("/api/auth/comunidade", { id: "com_02" });
+    // Admin não vê o código da equipe nem responde pedidos para ela
+    const daAdmin = (await lia.get("/api/comunidade")).comunidade;
+    igual(daAdmin.codigoEquipe, undefined, "código da equipe para admin");
+    await lia.post("/api/comunidade/codigo", { equipe: true }, 403);
     const tirar = async (dona, senha = "knodori123") => {
       const d = await entrar(dona, senha);
       const { membros } = await d.get("/api/comunidade");
@@ -1283,12 +1357,9 @@ async function variasContas() {
     igual(`${user.role}/${user.comunidadeId}`, "GOM/com_01", "depois da primeira remoção");
     await lia.post("/api/auth/comunidade", { id: "com_02" }, 404);
     await tirar("gom@knodori.app");
-    await lia.get("/api/auth/me", 401);
-    igual(
-      (await entrar("lia@knodori.app", "knodori123").then((l) => l.get("/api/auth/me"))).user.role,
-      "JOINER",
-      "sem equipe",
-    );
+    const sem = (await lia.get("/api/auth/me")).user;
+    igual(`${sem.role}/${sem.comunidadeId}`, "JOINER/undefined", "sem equipe");
+    await lia.get("/api/comunidade", 403);
   });
 }
 

@@ -1,38 +1,26 @@
 /**
  * Comunidade de uma GOM: a conta da GOM (dona) + as administradoras que ela cadastrou.
  *
- * Cada membro faz login com o próprio e-mail. Ao entrar, o membro assume o role GOM no escopo da
- * comunidade (`gomId` = conta da dona) e vê os mesmos dados: CEGs, fila, mensagens, claims.
- * Só a dona cadastra/remove administradoras e edita os dados da comunidade.
+ * Cada membro usa o próprio login. Com a comunidade aberta, tem o role GOM (`gomId` = conta da dona)
+ * e vê os mesmos dados: CEGs, fila, mensagens, claims. A admin entra com o código da equipe e a
+ * aprovação da dona. Só a dona remove administradoras e edita os dados da comunidade.
  */
 
 import type { Autoria } from "./autoria";
 
 export type PapelComunidade = "DONA" | "ADMIN";
 
-/** Comunidade de cuja equipe a conta faz parte, para o seletor. */
-export interface EquipeDaConta {
+/** Comunidade que a conta pode abrir, para o seletor. O papel é o dela ali. */
+export interface ComunidadeDaConta {
   id: string;
   nome: string;
-  papel: PapelComunidade;
-  /** O mesmo que os contadores do menu: claims, envios e pedidos de entrada. */
-  pendencias: number;
-  ativa: boolean;
-}
-
-/** Comunidade que a joiner pode abrir, para o seletor. */
-export interface ComunidadeDaJoiner {
-  id: string;
-  nome: string;
-  /** false: ela saiu, mas tem compras ou conversa lá. */
+  papel: PapelComunidade | "JOINER";
+  /** false: saiu, mas tem compras ou conversa lá como joiner. */
   participa: boolean;
-  /** Pagamentos sem comprovante e mensagens não lidas. */
+  /** O que a comunidade espera desta conta. */
   pendencias: number;
   ativa: boolean;
 }
-
-/** CONVIDADO até o primeiro login com o e-mail cadastrado. */
-export type StatusMembro = "CONVIDADO" | "ATIVO";
 
 export interface Comunidade {
   id: string;
@@ -43,21 +31,26 @@ export interface Comunidade {
   criadaEm: string; // ISO
   /** Código que a GOM passa para quem quer entrar (só a equipe recebe). */
   codigoEntrada?: string;
+  /** Código para entrar na equipe como admin (só a dona recebe). */
+  codigoEquipe?: string;
   atualizadoPor?: Autoria;
 }
 
 /** Pedido de entrada que a equipe precisa responder. */
 export interface PedidoEntrada {
   id: string;
+  /** ADMIN: usou o código da equipe. Só a dona vê e responde. */
+  papel: "JOINER" | "ADMIN";
   nome: string;
   username: string;
   avatarUrl?: string;
   criadoEm: string; // ISO
 }
 
-/** Pedido de entrada visto pela joiner que o fez. */
+/** Pedido de entrada visto por quem o fez. */
 export interface MeuPedidoEntrada {
   id: string;
+  papel: "JOINER" | "ADMIN";
   comunidade: string;
   status: "PENDENTE" | "RECUSADO";
   criadoEm: string; // ISO
@@ -99,30 +92,27 @@ export interface DadosCadastroComunidade {
 
 export interface MembroComunidade {
   id: string;
-  /** Conta vinculada; vazio enquanto o convite não foi aceito. */
-  userId?: string;
+  userId: string;
   comunidadeId: string;
   nome: string;
   email: string;
   username: string;
   avatarUrl?: string;
   papel: PapelComunidade;
-  status: StatusMembro;
   adicionadoEm: string; // ISO
   ultimoAcesso?: string; // ISO
-  /** Quem cadastrou a admin. */
+  /** Quem aprovou a entrada da admin. */
   adicionadoPor?: Autoria;
 }
+
+/** Papel na comunidade, para o seletor. */
+export const PAPEL_LABEL: Record<ComunidadeDaConta["papel"], string> = {
+  DONA: "responsável",
+  ADMIN: "admin",
+  JOINER: "joiner",
+};
 
 export const PAPEL_META: Record<PapelComunidade, { label: string; badge: string }> = {
   DONA: { label: "responsável", badge: "bg-primary/10 text-primary ring-1 ring-primary/30" },
   ADMIN: { label: "admin", badge: "bg-sky-50 text-sky-700 ring-1 ring-sky-200" },
-};
-
-export const STATUS_MEMBRO_META: Record<StatusMembro, { label: string; badge: string }> = {
-  ATIVO: { label: "com acesso", badge: "bg-lime-50 text-lime-700 ring-1 ring-lime-200" },
-  CONVIDADO: {
-    label: "aguardando 1º login",
-    badge: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
-  },
 };

@@ -2,9 +2,8 @@ import { Injectable, computed, inject } from "@angular/core";
 import type {
   CadastroComunidade,
   Comunidade,
-  ComunidadeDaJoiner,
+  ComunidadeDaConta,
   DadosCadastroComunidade,
-  EquipeDaConta,
   MembroComunidade,
   MeuCadastroComunidade,
   MeuPedidoEntrada,
@@ -13,15 +12,9 @@ import type {
 import type { HistoricoPedido, JoinerResumo } from "@/lib/gom-types";
 import { ApiService } from "./api.service";
 
-export interface NovoAdmin {
-  nome: string;
-  email: string;
-  username: string;
-}
-
 const VAZIA: Comunidade = { id: "", nome: "", gomId: "", criadaEm: "" };
 
-/** GOM: a própria comunidade, a equipe e as joiners. Joiner: as comunidades dela. */
+/** As comunidades da conta e, para a equipe, os dados, a equipe e joiners da que está aberta. */
 @Injectable({ providedIn: "root" })
 export class ComunidadeService {
   private readonly api = inject(ApiService);
@@ -34,32 +27,28 @@ export class ComunidadeService {
   readonly recursoJoiners = this.api.recurso<JoinerResumo[]>("/api/comunidade/joiners", [], {
     roles: ["GOM"],
   });
-  /** Comunidades de cuja equipe a conta faz parte, com o que cada uma tem para fazer. */
-  readonly equipes = this.api.recurso<EquipeDaConta[]>("/api/equipes", [], {
-    roles: ["GOM"],
-    intervaloMs: 60_000,
-  }).valor;
-  readonly recursoMinhas = this.api.recurso<ComunidadeDaJoiner[]>("/api/minhas-comunidades", [], {
-    roles: ["JOINER"],
+  /** Comunidades que a conta pode abrir, com o papel dela em cada uma. */
+  readonly recursoMinhas = this.api.recurso<ComunidadeDaConta[]>("/api/minhas-comunidades", [], {
+    roles: ["GOM", "JOINER"],
     intervaloMs: 60_000,
   });
-  /** Pedidos de entrada: os que a equipe precisa responder e os da joiner logada. */
+  /** Pedidos de entrada: os que a equipe precisa responder e os que a própria conta fez. */
   readonly pedidosEntrada = this.api.recurso<PedidoEntrada[]>("/api/comunidade/pedidos", [], {
     roles: ["GOM"],
     intervaloMs: 60_000,
   }).valor;
   readonly meusPedidos = this.api.recurso<MeuPedidoEntrada[]>("/api/entrada", [], {
-    roles: ["JOINER"],
+    roles: ["GOM", "JOINER"],
     intervaloMs: 60_000,
   }).valor;
 
   readonly comunidade = computed(() => this.recurso.valor().comunidade);
   /** Joiners da comunidade da GOM logada. */
   readonly joiners = this.recursoJoiners.valor;
-  /** Comunidades de que a joiner logada participa. */
+  /** Comunidades de que a conta participa, na equipe ou como joiner. */
   readonly minhas = computed(() => this.recursoMinhas.valor().filter((c) => c.participa));
   /** A comunidade em que a joiner está; undefined se ela não participa (nunca entrou ou já saiu). */
-  readonly daJoiner = computed(() => this.minhas().find((c) => c.ativa));
+  readonly daJoiner = computed(() => this.minhas().find((c) => c.ativa && c.papel === "JOINER"));
 
   /** Dona primeiro, depois as admins em ordem alfabética. */
   readonly membros = computed(() =>
@@ -120,13 +109,8 @@ export class ComunidadeService {
   }
 
   /** O código antigo para de funcionar. */
-  gerarCodigo(): Promise<void> {
-    return this.api.post("/api/comunidade/codigo");
-  }
-
-  /** O convite vale quando ela entrar com esse e-mail. */
-  adicionarAdmin(dados: NovoAdmin): Promise<void> {
-    return this.api.post("/api/comunidade/membros", dados);
+  gerarCodigo(equipe: boolean): Promise<void> {
+    return this.api.post("/api/comunidade/codigo", { equipe });
   }
 
   removerAdmin(id: string): Promise<void> {

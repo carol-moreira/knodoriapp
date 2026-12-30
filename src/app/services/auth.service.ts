@@ -106,7 +106,7 @@ export class AuthService {
         const r = await firstValueFrom(this.http.get<SessaoResposta>("/api/auth/me"));
         const mudou =
           antes?.id !== r.user.id ||
-          (!!antes.comunidadeId && antes.comunidadeId !== r.user.comunidadeId);
+          (!!antes.comunidadeId && contextoDe(antes) !== contextoDe(r.user));
         if (antes && mudou) await recomecar();
         this.aplicar(r);
       } catch (err) {

@@ -1,14 +1,14 @@
 /**
  * Cadastro de comunidade: a conta (Google ou e-mail) pede, a admin da plataforma decide. Só a
- * aprovação cria a comunidade e muda o role; ninguém vira GOM sozinha. Quem já é GOM pede outra
- * do mesmo jeito.
+ * aprovação cria a comunidade; ninguém vira GOM sozinha. Quem já tem uma pede outra do mesmo jeito,
+ * e quem é joiner em outras comunidades continua nelas.
  */
 
 import { z } from "zod";
 import type { CadastroComunidade, MeuCadastroComunidade } from "../src/app/lib/comunidade-types";
-import type { AuthUser, UserRole } from "../src/app/lib/auth";
+import type { AuthUser } from "../src/app/lib/auth";
 import { LIMITES, tentar } from "./auth/limite";
-import { JA_E_JOINER } from "./auth/usuario";
+import { continuarOndeEsta } from "./auth/usuario";
 import {
   auditar,
   avatarSql,
@@ -55,9 +55,9 @@ export function criarComunidade(
   ];
 }
 
-/** A conta (?1) pode ter uma comunidade nova: já é GOM ou é uma joiner que nunca comprou. */
-const PODE_TER_COMUNIDADE = `EXISTS (SELECT 1 FROM users WHERE id = ?1 AND status = 'ATIVO'
-  AND (role = 'GOM' OR (role = 'JOINER' AND NOT ${JA_E_JOINER})))`;
+/** A conta (?1) pode ter uma comunidade nova. */
+const PODE_TER_COMUNIDADE = `EXISTS (SELECT 1 FROM users
+  WHERE id = ?1 AND status = 'ATIVO' AND role <> 'ADMIN')`;
 
 // ── Quem pede ───────────────────────────────────────────────────────────────
 
@@ -75,7 +75,7 @@ export async function pedirComunidade(
     await transacao(
       db,
       { sql: PODE_TER_COMUNIDADE, binds: [user.id] },
-      "esta conta já participa de CEGs como joiner. só a administração da KNODORI pode transformar o perfil dela em GOM.",
+      "esta conta não pode cadastrar uma comunidade.",
       [
         db
           .prepare(
@@ -134,7 +134,6 @@ interface Row {
   mensagem: string | null;
   criado_em: string;
   gom_nome: string;
-  role: UserRole;
   username: string;
   email: string;
   email_verificado: number;
@@ -142,7 +141,7 @@ interface Row {
 }
 
 const SELECT = `SELECT s.id, s.user_id, s.nome, s.instagram, s.mensagem, s.criado_em,
-    u.nome AS gom_nome, u.role, u.username, u.email, u.email_verificado, ${avatarSql("u")} AS avatar
+    u.nome AS gom_nome, u.username, u.email, u.email_verificado, ${avatarSql("u")} AS avatar
   FROM comunidade_cadastros s JOIN users u ON u.id = s.user_id`;
 
 async function pendentes({ db }: Ctx) {
@@ -187,7 +186,7 @@ const decidir = (aprovar: boolean) =>
         binds: [s.user_id, s.id],
       },
       aprovar
-        ? "não dá para aprovar: o pedido já foi respondido ou a conta já compra como joiner."
+        ? "não dá para aprovar: o pedido já foi respondido ou a conta não está ativa."
         : "este pedido já foi respondido.",
       [
         db
@@ -207,12 +206,7 @@ const decidir = (aprovar: boolean) =>
                 { id: comunidadeId, nome: s.nome, instagram: s.instagram },
                 user.id,
               ),
-              // Pedidos para entrar em outras comunidades não valem para uma GOM
-              db
-                .prepare(
-                  `DELETE FROM comunidade_pedidos WHERE joiner_id = ? AND status = 'PENDENTE'`,
-                )
-                .bind(s.user_id),
+              continuarOndeEsta(db, s.user_id),
             ]
           : []),
         auditar(
@@ -236,18 +230,13 @@ const decidir = (aprovar: boolean) =>
               },
               "GOM",
             )
-          : notificar(
-              db,
-              s.user_id,
-              {
-                tipo: "MODERACAO",
-                titulo: "cadastro da comunidade recusado",
-                mensagem: `a ${s.nome} não foi aprovada.${resposta ? ` “${resposta}”` : ""}`,
-                link: s.role === "GOM" ? "/ajustes" : "/inicio",
-                comunidadeId: null,
-              },
-              s.role,
-            ),
+          : notificar(db, s.user_id, {
+              tipo: "MODERACAO",
+              titulo: "cadastro da comunidade recusado",
+              mensagem: `a ${s.nome} não foi aprovada.${resposta ? ` “${resposta}”` : ""}`,
+              link: "/preferencias",
+              comunidadeId: null,
+            }),
       ],
     );
     return json({ ok: true });
