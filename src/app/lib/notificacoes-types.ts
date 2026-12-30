@@ -3,6 +3,8 @@
  * (server/comum.ts) ou nos lembretes por tempo (server/alertas.ts).
  */
 
+import type { ComoAbrir } from "./comunidade-types";
+
 export type TipoNotificacao =
   // claims
   | "CLAIM_ABRE_EM_BREVE"
@@ -75,8 +77,8 @@ export interface Notificacao {
   message: string;
   /** Rota do app aberta ao tocar na notificação. */
   linkUrl?: string;
-  /** Só quando é de outra comunidade da equipe: abrir troca para ela. */
-  comunidade?: { id: string; nome: string };
+  /** Só quando não é do que está aberto agora: abrir troca para a comunidade, no jeito `como`. */
+  comunidade?: { id: string; nome: string; como: ComoAbrir };
   /** Logo da comunidade do aviso; ausente = sem logo ou aviso da plataforma. */
   logoUrl?: string;
   readAt: string | null; // ISO

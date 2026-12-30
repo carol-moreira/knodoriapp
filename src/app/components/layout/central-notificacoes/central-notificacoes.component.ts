@@ -138,7 +138,9 @@ export class CentralNotificacoesComponent {
     this.closed.emit();
     if (n.comunidade) {
       await lida;
-      await this.avisos.tentar(this.auth.trocarComunidade(n.comunidade.id, n.linkUrl));
+      await this.avisos.tentar(
+        this.auth.trocarComunidade(n.comunidade.id, n.linkUrl, n.comunidade.como),
+      );
       return;
     }
     if (n.linkUrl) void this.router.navigateByUrl(n.linkUrl);

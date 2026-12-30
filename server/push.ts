@@ -5,6 +5,7 @@
  */
 
 import { z } from "zod";
+import type { UserRole } from "../src/app/lib/auth";
 import { novoId, urlDaLogo } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, type WorkerEnv } from "./http";
 import { TODAS, rota, type Ctx } from "./rotas";
@@ -56,6 +57,7 @@ interface Pendente {
   title: string;
   message: string;
   link_url: string | null;
+  role: UserRole;
   comunidade_id: string | null;
   /** Chave da logo da comunidade, para o ícone do aviso. */
   logo_key?: string | null;
@@ -77,7 +79,7 @@ async function lote(db: D1Database, vapid: Vapid): Promise<boolean> {
     .prepare(
       `UPDATE notifications SET push_em = ?1 WHERE push_em IS NULL AND id IN
          (SELECT id FROM notifications WHERE push_em IS NULL ORDER BY created_at LIMIT ${LOTE})
-       RETURNING id, user_id, title, message, link_url, comunidade_id,
+       RETURNING id, user_id, role, title, message, link_url, comunidade_id,
          (SELECT logo_key FROM comunidades c WHERE c.id = notifications.comunidade_id) AS logo_key`,
     )
     .bind(agora)
@@ -152,7 +154,12 @@ export async function enviarUm(
         // O aviso pode ser de outra conta ou comunidade: /abrir troca antes de mostrar a tela
         link: `/abrir?${new URLSearchParams({
           conta: n.user_id,
-          ...(n.comunidade_id ? { comunidade: n.comunidade_id } : {}),
+          ...(n.comunidade_id
+            ? {
+                comunidade: n.comunidade_id,
+                como: n.role === "JOINER" ? "JOINER" : "EQUIPE",
+              }
+            : {}),
           link: n.link_url ?? "/inicio",
         })}`,
       }),

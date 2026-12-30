@@ -232,8 +232,8 @@ async function salvarRecebimento({ db, user, request }: Ctx) {
 const SEM_EQUIPE = `NOT EXISTS (SELECT 1 FROM comunidade_membros WHERE user_id = ?1)`;
 
 /**
- * Tira a admin da equipe na hora; as outras comunidades dela, como equipe ou joiner, continuam. A
- * dona não pode ser removida.
+ * Tira a admin da equipe na hora; as outras comunidades dela, como equipe ou joiner, continuam, e
+ * também a participação como joiner nesta. A dona não pode ser removida.
  */
 async function removerAdmin({ db, user, params }: Ctx) {
   const comunidadeId = comunidadeDaDona(user);
@@ -263,6 +263,8 @@ async function joiners({ db, user }: Ctx) {
   const { results } = await db
     .prepare(
       `SELECT u.id, u.nome, u.username, u.telefone, u.nascimento, ${avatarSql("u")} AS avatar,
+              p.joiner_id IN (SELECT m.user_id FROM comunidade_membros m
+                WHERE m.comunidade_id = ?1 AND m.status = 'ATIVO' AND u.role = 'GOM') AS da_equipe,
               COALESCE(c.total, 0) AS total, COALESCE(c.ativos, 0) AS ativos,
               COALESCE(c.pago, 0) AS pago, c.ultimo,
               COALESCE(d.fretes, 0) AS fretes, COALESCE(d.valor_fretes, 0) AS valor_fretes, d.desde
@@ -289,6 +291,7 @@ async function joiners({ db, user }: Ctx) {
       telefone: string | null;
       nascimento: string | null;
       avatar: string | null;
+      da_equipe: number;
       total: number;
       ativos: number;
       pago: number;
@@ -305,6 +308,7 @@ async function joiners({ db, user }: Ctx) {
       avatarUrl: r.avatar ?? undefined,
       telefone: r.telefone ?? undefined,
       idade: idadeDe(r.nascimento) ?? undefined,
+      daEquipe: !!r.da_equipe,
       pedidosTotais: r.total,
       pedidosAtivos: r.ativos,
       valorTotalComprado: r.pago / 100,
@@ -393,7 +397,9 @@ async function minhas({ db, user }: Ctx) {
       .bind(user.id),
     db
       .prepare(
-        `SELECT c.id, c.nome, c.logo_key, 'JOINER' AS papel, p.joiner_id IS NOT NULL AS participa,
+        // Quem é da equipe pode comprar na própria comunidade, mesmo que ainda não tenha comprado
+        `SELECT c.id, c.nome, c.logo_key, 'JOINER' AS papel,
+                p.joiner_id IS NOT NULL OR c.id IN (${equipesDaConta("?1")}) AS participa,
                 (SELECT COUNT(DISTINCT d.origem || d.ref_id) FROM vw_debitos d
                   WHERE d.joiner_id = ?1 AND d.comunidade_id = c.id
                     AND NOT EXISTS (SELECT 1 FROM comprovantes k
@@ -403,18 +409,24 @@ async function minhas({ db, user }: Ctx) {
                     AND m.lida_em IS NULL AND m.autor_id <> ?1) AS pendencias
            FROM comunidades c
            LEFT JOIN comunidade_joiners p ON p.comunidade_id = c.id AND p.joiner_id = ?1
-          WHERE c.id IN (${comunidadesDaJoiner("?1")})`,
+          WHERE c.id IN (${comunidadesDaJoiner("?1")}) OR c.id IN (${equipesDaConta("?1")})`,
       )
       .bind(user.id),
   ]);
   return json(
     [...equipes.results, ...joiner.results]
-      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+      // Na mesma comunidade, a equipe vem antes das compras
+      .sort(
+        (a, b) =>
+          a.nome.localeCompare(b.nome, "pt-BR") ||
+          a.id.localeCompare(b.id) ||
+          Number(a.papel === "JOINER") - Number(b.papel === "JOINER"),
+      )
       .map(({ logo_key, ...r }): ComunidadeDaConta => ({
         ...r,
         logoUrl: urlDaLogo(logo_key),
         participa: !!r.participa,
-        ativa: r.id === user.comunidadeId,
+        ativa: r.id === user.comunidadeId && (r.papel === "JOINER") === (user.role === "JOINER"),
       })),
   );
 }
