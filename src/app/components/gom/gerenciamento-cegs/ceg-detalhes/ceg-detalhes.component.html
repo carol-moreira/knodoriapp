@@ -39,21 +39,19 @@
         <svg appIconeSolido="add-pic" class="h-3.5 w-3.5 text-primary"></svg>
         imagens da CEG ({{ ceg().imagens?.length ?? 0 }})
       </h4>
-      @if ((ceg().imagens?.length ?? 0) < MAX_IMAGENS) {
-        <label
-          class="cursor-pointer text-[11px] font-medium text-primary hover:underline has-focus-visible:ring-2 has-focus-visible:ring-primary"
-        >
-          {{ enviandoImagens() ? "enviando…" : "incluir imagens" }}
-          <input
-            type="file"
-            multiple
-            class="sr-only"
-            [accept]="ACEITA_IMAGEM"
-            [disabled]="enviandoImagens()"
-            (change)="incluirImagens($event)"
-          />
-        </label>
-      }
+      <label
+        class="cursor-pointer text-[11px] font-medium text-primary hover:underline has-focus-visible:ring-2 has-focus-visible:ring-primary"
+      >
+        {{ enviandoImagens() ? "enviando…" : "incluir imagens" }}
+        <input
+          type="file"
+          multiple
+          class="sr-only"
+          [accept]="ACEITA_IMAGEM"
+          [disabled]="enviandoImagens()"
+          (change)="incluirImagens($event)"
+        />
+      </label>
     </div>
     @if (ceg().imagens; as imagens) {
       <app-galeria-imagens
@@ -529,9 +527,13 @@
                     [attr.aria-label]="'selecionar ' + l.item.codigo"
                   />
                 }
-                <span class="font-bold">#{{ l.item.codigo }}</span>
+                @if (l.item.fotos; as fotos) {
+                  <app-foto-item [fotos]="fotos" [nome]="l.item.nome" />
+                }
                 <div class="min-w-0 flex-1">
-                  <p class="font-medium leading-snug">{{ l.item.nome }}</p>
+                  <p class="font-medium leading-snug wrap-anywhere">
+                    <span class="font-bold">#{{ l.item.codigo }}</span> {{ l.item.nome }}
+                  </p>
                   @if (codigoBanco(l.item); as bc) {
                     <p class="text-[10px] text-muted-foreground">do banco · {{ bc }}</p>
                   }
@@ -554,7 +556,11 @@
                     </div>
                   }
                 </div>
-                <span class="shrink-0 font-semibold tabular-nums">{{ brl(l.item.valor) }}</span>
+                <app-preco
+                  class="max-w-20 shrink-0 justify-end"
+                  [valor]="l.item.valor"
+                  [cheio]="l.item.valorCheio"
+                />
               </div>
 
               <div class="mt-2 flex flex-wrap items-center gap-2">
@@ -694,31 +700,44 @@
                   }
                   <td class="px-3 py-2.5 font-bold">#{{ l.item.codigo }}</td>
                   <td class="px-3 py-2.5">
-                    <p>{{ l.item.nome }}</p>
-                    @if (codigoBanco(l.item); as bc) {
-                      <p class="text-[10px] text-muted-foreground">do banco · {{ bc }}</p>
-                    }
-                    @if (l.item.avaria || l.item.abandonado) {
-                      <div class="mt-1 flex flex-wrap gap-1">
-                        @if (l.item.avaria) {
-                          <span
-                            [title]="l.item.avariaNota ?? ''"
-                            class="flex items-center gap-0.5 rounded-pill bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700 ring-1 ring-amber-200"
-                          >
-                            <svg appIconeSolido="shield" class="h-3 w-3"></svg>avaria
-                          </span>
+                    <div class="flex items-start gap-2">
+                      @if (l.item.fotos; as fotos) {
+                        <app-foto-item [fotos]="fotos" [nome]="l.item.nome" class="shrink-0" />
+                      }
+                      <div class="min-w-0">
+                        <p>{{ l.item.nome }}</p>
+                        @if (codigoBanco(l.item); as bc) {
+                          <p class="text-[10px] text-muted-foreground">do banco · {{ bc }}</p>
                         }
-                        @if (l.item.abandonado) {
-                          <span
-                            class="flex items-center gap-0.5 rounded-pill bg-rose-50 px-1.5 py-0.5 text-[9px] font-semibold text-rose-700 ring-1 ring-rose-200"
-                          >
-                            <svg appIconeSolido="forbid" class="h-3 w-3"></svg>abandonado
-                          </span>
+                        @if (l.item.avaria || l.item.abandonado) {
+                          <div class="mt-1 flex flex-wrap gap-1">
+                            @if (l.item.avaria) {
+                              <span
+                                [title]="l.item.avariaNota ?? ''"
+                                class="flex items-center gap-0.5 rounded-pill bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700 ring-1 ring-amber-200"
+                              >
+                                <svg appIconeSolido="shield" class="h-3 w-3"></svg>avaria
+                              </span>
+                            }
+                            @if (l.item.abandonado) {
+                              <span
+                                class="flex items-center gap-0.5 rounded-pill bg-rose-50 px-1.5 py-0.5 text-[9px] font-semibold text-rose-700 ring-1 ring-rose-200"
+                              >
+                                <svg appIconeSolido="forbid" class="h-3 w-3"></svg>abandonado
+                              </span>
+                            }
+                          </div>
                         }
                       </div>
-                    }
+                    </div>
                   </td>
-                  <td class="px-3 py-2.5 text-right tabular-nums">{{ brl(l.item.valor) }}</td>
+                  <td class="px-3 py-2.5 text-right">
+                    <app-preco
+                      class="justify-end"
+                      [valor]="l.item.valor"
+                      [cheio]="l.item.valorCheio"
+                    />
+                  </td>
                   <td class="px-3 py-2.5">
                     <span
                       [class]="

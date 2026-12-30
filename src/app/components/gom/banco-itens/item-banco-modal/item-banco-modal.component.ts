@@ -9,8 +9,7 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { prepararImagem } from "@/lib/imagem";
-import { TIPOS_IMAGEM } from "@/lib/mensagens-types";
+import { MAX_DESCONTO, comDesconto, descontoDe } from "@/lib/desconto";
 import {
   AVULSO_EM_VENDA,
   CEG_STATUS_META,
@@ -22,13 +21,15 @@ import { ITEM_STATUS_META } from "@/lib/claims-types";
 import { BancoItensService } from "@/services/banco-itens.service";
 import { CegsService } from "@/services/cegs.service";
 import { ClaimsService } from "@/services/claims.service";
-import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { inputValue } from "@/shared/dom";
-import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
+import { FotosDoItemComponent } from "@/components/gom/fotos-do-item/fotos-do-item.component";
+import type { ImagemEscolhida } from "@/shared/escolher-imagens/escolher-imagens.component";
+import { INPUT_CLS, brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 
 /**
  * Edição de um item do banco. O cadastro é no NovosItensModalComponent.
@@ -38,6 +39,7 @@ import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
   imports: [
     CampoTagsComponent,
     DialogComponent,
+    FotosDoItemComponent,
     IconeSolidoDirective,
     NumberValueDirective,
     AssinaturaComponent,
@@ -53,8 +55,9 @@ export class ItemBancoModalComponent {
   private readonly banco = inject(BancoItensService);
   private readonly claims = inject(ClaimsService);
   private readonly cegs = inject(CegsService);
-  private readonly confirm = inject(ConfirmService);
-  protected readonly ACEITA = TIPOS_IMAGEM.join(",");
+  private readonly avisos = inject(AvisosService);
+  protected readonly MAX_DESCONTO = MAX_DESCONTO;
+  protected readonly brl = brl;
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly ITEM_STATUS = ITEM_STATUS_META;
   protected readonly categorias = Object.entries(ITEM_META) as [
@@ -64,7 +67,12 @@ export class ItemBancoModalComponent {
   protected readonly val = inputValue;
 
   protected readonly nome = signal("");
+  /** Sem o desconto. */
   protected readonly valor = signal(0);
+  protected readonly desconto = signal(0);
+  protected readonly valorFinal = computed(
+    () => comDesconto(Math.round(this.valor() * 100), this.desconto()) / 100,
+  );
   protected readonly categoria = signal<ItemKey | "">("");
   protected readonly notas = signal("");
   protected readonly tags = signal<string[]>([]);
@@ -78,17 +86,9 @@ export class ItemBancoModalComponent {
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
 
-  /** Foto escolhida agora, ainda não enviada. */
-  private readonly foto = signal<File | null>(null);
-  private readonly fotoRemovida = signal(false);
-  private readonly previa = computed(() => {
-    const foto = this.foto();
-    return foto ? URL.createObjectURL(foto) : null;
-  });
-  protected readonly imagem = computed(
-    () => this.previa() ?? (this.fotoRemovida() ? null : (this.item()?.foto ?? null)),
-  );
-  /** Livre ou avulso: tem foto e status próprios. Em uma CEG, valem os dela. */
+  /** Fotos escolhidas agora, enviadas ao salvar. */
+  protected readonly fotosNovas = signal<ImagemEscolhida[]>([]);
+  /** Livre ou avulso: tem status próprio. Em uma CEG, vale o dela. */
   protected readonly avulso = computed(() => {
     const v = this.vinculo();
     return !v || !!v.ceg?.avulsos;
@@ -107,23 +107,20 @@ export class ItemBancoModalComponent {
   protected readonly comClaim = computed(() => !!this.vinculo());
 
   constructor() {
-    effect((onCleanup) => {
-      const url = this.previa();
-      if (url) onCleanup(() => URL.revokeObjectURL(url));
-    });
     effect(() => {
       if (!this.open()) return;
       const id = this.itemId();
       const item = untracked(() => this.banco.porId(id));
       this.nome.set(item?.nome ?? "");
-      this.valor.set(item?.valor ?? 0);
+      this.valor.set(item?.valorCheio ?? item?.valor ?? 0);
+      this.desconto.set(item ? descontoDe(item.valor, item.valorCheio) : 0);
       this.categoria.set(item?.categoria ?? "");
       this.notas.set(item?.notas ?? "");
       this.tags.set(item?.tags ?? []);
       this.naVitrine.set(item?.naVitrine ?? true);
       this.etapa.set(item?.etapa ?? "DISPONIVEL");
       this.erro.set("");
-      this.limparFoto();
+      this.fotosNovas.set([]);
     });
   }
 
@@ -131,41 +128,12 @@ export class ItemBancoModalComponent {
     if (!open) this.closed.emit();
   }
 
-  private limparFoto(): void {
-    this.foto.set(null);
-    this.fotoRemovida.set(false);
-  }
-
-  protected async escolherFoto(e: Event): Promise<void> {
-    const campo = e.target as HTMLInputElement;
-    const arquivo = campo.files?.[0];
-    campo.value = "";
-    if (!arquivo) return;
-    this.erro.set("");
-    try {
-      this.foto.set(await prepararImagem(arquivo));
-    } catch (err) {
-      this.erro.set((err as Error).message);
-    }
-  }
-
-  protected async tirarFoto(): Promise<void> {
-    if (!(await this.confirm.confirmar({ titulo: "excluir a foto?" }))) return;
-    this.foto.set(null);
-    this.fotoRemovida.set(true);
-  }
-
-  private async salvarFoto(id: string): Promise<void> {
-    const foto = this.foto();
-    if (foto) await this.banco.enviarFoto(id, foto);
-    else if (this.fotoRemovida() && this.item()?.foto) await this.banco.removerFoto(id);
-  }
-
   protected async salvar(): Promise<void> {
     if (this.salvando()) return;
     const dados = {
       nome: this.nome(),
       valor: this.valor() || 0,
+      desconto: this.desconto() || 0,
       categoria: this.categoria() || undefined,
       notas: this.notas(),
       tags: this.tags(),
@@ -177,7 +145,13 @@ export class ItemBancoModalComponent {
     this.salvando.set(true);
     try {
       await this.banco.atualizar(id, dados);
-      await this.salvarFoto(id);
+      const fotos = this.fotosNovas().map((f) => f.arquivo);
+      if (fotos.length) {
+        // Fecha mesmo assim: salvar de novo repetiria as fotos que já subiram
+        await this.banco
+          .incluirFotos(id, fotos)
+          .catch((e: Error) => this.avisos.mostrar(`faltaram fotos do item: ${e.message}`));
+      }
       this.closed.emit();
     } catch (e) {
       this.erro.set((e as Error).message);

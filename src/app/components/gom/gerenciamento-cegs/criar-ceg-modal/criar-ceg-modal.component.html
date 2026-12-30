@@ -93,10 +93,10 @@
           imagens da CEG
         </h3>
         <p class="mt-0.5 text-[11px] text-muted-foreground">
-          opcionais, até {{ MAX_IMAGENS }}. valem para a CEG inteira e toda a comunidade vê.
+          opcionais e quantas você quiser. valem para a CEG inteira e toda a comunidade vê.
         </p>
       </div>
-      <app-escolher-imagens [(imagens)]="imagens" [max]="MAX_IMAGENS" [desabilitado]="salvando()" />
+      <app-escolher-imagens [(imagens)]="imagens" [desabilitado]="salvando()" />
     </section>
 
     <!-- ── Itens ─────────────────────────────────────────────────────── -->
@@ -173,6 +173,16 @@
                 [tags]="i.tags"
                 (tagsChange)="atualizarLinha(i.key, { tags: $event })"
                 [rotulo]="'tags do item ' + (n + 1)"
+              />
+            </div>
+            <div class="col-span-full space-y-1">
+              <span class="block px-1 text-[10px] text-muted-foreground">fotos (opcional)</span>
+              <app-escolher-imagens
+                [imagens]="i.fotos"
+                (imagensChange)="atualizarLinha(i.key, { fotos: $event })"
+                [compacto]="true"
+                [desabilitado]="salvando()"
+                [rotulo]="'fotos do item ' + (n + 1)"
               />
             </div>
           </li>

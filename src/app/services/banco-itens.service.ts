@@ -34,13 +34,13 @@ export class BancoItensService {
     return this.api.patch(`/api/banco-itens/${id}`, dados);
   }
 
-  /** Inclui ou troca a foto do item. */
-  enviarFoto(id: string, foto: File): Promise<void> {
-    return this.api.enviarArquivo(`/api/banco-itens/${id}/foto`, foto);
+  /** Inclui fotos no item, sem limite. */
+  incluirFotos(id: string, fotos: File[]): Promise<void> {
+    return this.api.enviarImagens(`/api/banco-itens/${id}/fotos`, fotos);
   }
 
-  removerFoto(id: string): Promise<void> {
-    return this.api.delete(`/api/banco-itens/${id}/foto`);
+  excluirFoto(fotoId: string): Promise<void> {
+    return this.api.delete(`/api/item-fotos/${fotoId}`);
   }
 
   /** Uma ação em vários itens (ids do banco). Os que não podem mudar voltam em `ignorados`. */

@@ -1,3 +1,5 @@
+import { PrecoComponent } from "@/shared/preco/preco.component";
+import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import {
   AcoesEmMassaComponent,
   type ItemMarcado,
@@ -55,7 +57,6 @@ import { AtrelarItensModalComponent } from "@/components/gom/banco-itens/atrelar
 import {
   CEG_STATUS_META,
   INPUT_CLS,
-  MAX_IMAGENS_CEG,
   PAGAMENTO_META,
   brl,
   fmtDate,
@@ -74,6 +75,8 @@ export const AVISO_OPCOES = [0, 5, 15, 30, 60];
 @Component({
   selector: "app-ceg-detalhes",
   imports: [
+    PrecoComponent,
+    FotoItemComponent,
     AcoesEmMassaComponent,
     LinkPerfilComponent,
     IconeSolidoDirective,
@@ -109,7 +112,6 @@ export class CegDetalhesComponent {
   private readonly cegs = inject(CegsService);
   private readonly confirm = inject(ConfirmService);
   protected readonly ACEITA_IMAGEM = TIPOS_IMAGEM.join(",");
-  protected readonly MAX_IMAGENS = MAX_IMAGENS_CEG;
   protected readonly enviandoImagens = signal(false);
   private readonly avisos = inject(AvisosService);
   private readonly comprovantes = inject(ComprovanteService);

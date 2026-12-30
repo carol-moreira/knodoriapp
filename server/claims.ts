@@ -10,7 +10,15 @@ import {
   type ClaimMensagem,
 } from "../src/app/lib/claims-types";
 import { MAX_MENSAGENS_LEITURA } from "../src/app/lib/mensagens-types";
-import { A_VENDA, ETAPA_AVULSO, abrirAvulso, cegDeAvulsos, urlDaFoto } from "./avulsos";
+import {
+  A_VENDA,
+  ETAPA_AVULSO,
+  abrirAvulso,
+  cegDeAvulsos,
+  fotosDe,
+  fotosSql,
+  valorCheio,
+} from "./avulsos";
 import { cegsVisiveis } from "./cegs";
 import { comprovantesPorRef } from "./comprovantes";
 import {
@@ -40,8 +48,8 @@ async function rodadas({ db, user }: Ctx) {
     db
       .prepare(
         `SELECT i.*, cl.joiner_id, u.nome AS u_nome, u.username AS u_username,
-                (SELECT b.foto_key FROM itens_banco b JOIN cegs c ON c.id = i.ceg_id
-                  WHERE b.id = i.banco_id AND c.avulsos = 1) AS foto_key,
+                (SELECT c.avulsos FROM cegs c WHERE c.id = i.ceg_id) AS avulso,
+                ${fotosSql("i.banco_id")} AS fotos,
                 (SELECT ${ETAPA_AVULSO} FROM itens_banco b JOIN cegs c ON c.id = i.ceg_id
                   WHERE b.id = i.banco_id AND c.avulsos = 1) AS etapa,
                 (SELECT b.tags FROM itens_banco b WHERE b.id = i.banco_id) AS tags
@@ -86,6 +94,9 @@ async function rodadas({ db, user }: Ctx) {
         codigo: String(r["codigo"]),
         nome: String(r["nome"]),
         valor: Number(r["valor_cents"]) / 100,
+        valorCheio: valorCheio(Number(r["valor_cents"]), r["valor_cheio_cents"] as number | null),
+        // Avulso de outra pessoa pode já ter saído da vitrine
+        fotos: meu || !r["avulso"] ? fotosDe(r["fotos"] as string) : undefined,
         status: r["status"] as CegItem["status"],
         claimId: txt(r["claim_id"]),
         // O status muda com o pagamento: de item alheio, joiner não recebe
@@ -109,7 +120,6 @@ async function rodadas({ db, user }: Ctx) {
               avariaNota: txt(r["avaria_nota"]),
               abandonado: !!r["abandonado"],
               comprovantes: comprovantes.get(id),
-              foto: urlDaFoto(String(r["banco_id"]), r["foto_key"] as string | null),
             }
           : {}),
       };

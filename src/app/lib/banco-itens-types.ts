@@ -22,6 +22,7 @@
 import type { Autoria } from "./autoria";
 import type { AvulsoStatus } from "./ceg-status";
 import type { ItemKey } from "./gom-types";
+import type { Imagem } from "./imagem-types";
 
 export interface ItemBanco {
   id: string;
@@ -31,10 +32,12 @@ export interface ItemBanco {
   nome: string;
   /** Valor base em BRL (sugestão ao atrelar; cada CEG pode cobrar outro). */
   valor: number;
+  /** Valor antes do desconto; só existe com desconto. */
+  valorCheio?: number;
   categoria?: ItemKey;
   notas?: string;
-  /** Foto (proof), opcional. Joiner só vê enquanto o item é avulso. */
-  foto?: string;
+  /** Fotos (proof), opcionais. Acompanham o item na CEG e na vitrine. */
+  fotos?: Imagem[];
   /** Livre, aparece na vitrine como item avulso e aceita claim. */
   naVitrine: boolean;
   /** Status como item avulso; em uma CEG, vale o dela. */
@@ -49,6 +52,8 @@ export interface ItemBanco {
 export interface NovoItemBanco {
   nome: string;
   valor: number;
+  /** % sobre o `valor`; 0 tira. */
+  desconto?: number;
   categoria?: ItemKey;
   notas?: string;
   naVitrine: boolean;
@@ -61,6 +66,7 @@ export type AcaoEmMassa =
   | { acao: "TIRAR" }
   | { acao: "EXCLUIR" }
   | { acao: "VALOR"; valor: number }
+  | { acao: "DESCONTO"; desconto: number }
   | { acao: "CATEGORIA"; categoria: ItemKey | null }
   | { acao: "TAGS"; tags: string[] };
 

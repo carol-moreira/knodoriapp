@@ -125,7 +125,7 @@ export class MinhasComprasComponent {
           data: c.decididoEm ?? c.criadoEm,
           pago: item.pagamento === "PAGO",
           comprovantes: item.comprovantes ?? [],
-          foto: item.foto,
+          fotos: item.fotos,
           avaria: item.avaria ? item.avariaNota || "fale com a equipe" : undefined,
         };
       }),

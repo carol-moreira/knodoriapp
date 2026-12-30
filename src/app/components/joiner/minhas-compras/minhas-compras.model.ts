@@ -1,3 +1,4 @@
+import type { Imagem } from "@/lib/imagem-types";
 import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 
 import type { AvulsoStatus, CegStatus } from "@/lib/ceg-status";
@@ -91,8 +92,8 @@ export interface ItemClaimJoiner {
   pago: boolean;
   comprovantes: Comprovante[];
   avaria?: string;
-  /** Foto (proof), só de avulso. */
-  foto?: string;
+  /** Fotos (proof) do item. */
+  fotos?: Imagem[];
 }
 
 /** NA_FILA: pedido mercari que a equipe ainda não liberou para pagamento. */

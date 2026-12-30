@@ -10,6 +10,8 @@ import {
 } from "../src/app/lib/ceg-status";
 import { MAX_ITENS_POR_VEZ } from "../src/app/lib/colar-lista";
 import { MAX_TAG, MAX_TAGS, juntarTags } from "../src/app/lib/tags";
+import { MAX_DESCONTO, comDesconto } from "../src/app/lib/desconto";
+import { IMAGENS_POR_ENVIO } from "../src/app/lib/imagem-types";
 import type { ItemBanco } from "../src/app/lib/banco-itens-types";
 import {
   auditar,
@@ -27,10 +29,12 @@ import {
   NA_VITRINE,
   avulsoComClaim,
   etapaAoSair,
+  fotosDe,
+  fotosSql,
   soltarAvulsos,
-  urlDaFoto,
+  valorCheio,
 } from "./avulsos";
-import { cegDaEquipe } from "./cegs";
+import { cegDaEquipe, cegsVisiveis } from "./cegs";
 import { comArquivos, servirArquivo } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { apagarFotos, lerImagens } from "./imagem";
@@ -41,6 +45,12 @@ export const dinheiro = z
   .number({ error: "informe um valor maior que zero." })
   .min(0.01, "informe um valor maior que zero.")
   .max(1_000_000, "valor alto demais.");
+/** % inteiro sobre o `valor` do corpo; 0 tira. Ausente e com o mesmo valor, fica como está. */
+export const desconto = z
+  .number()
+  .int("o desconto é um número inteiro.")
+  .min(0, "desconto inválido.")
+  .max(MAX_DESCONTO, `o desconto vai até ${MAX_DESCONTO}%.`);
 const codigo = z
   .string()
   .trim()
@@ -67,11 +77,27 @@ export const TagsSchema = z
   .refine((t) => t.length <= MAX_TAGS, `são até ${MAX_TAGS} tags.`)
   .refine((t) => t.every((x) => x.length <= MAX_TAG), `cada tag tem até ${MAX_TAG} letras.`);
 
+interface PrecoSalvo {
+  valor_cents: number;
+  valor_cheio_cents: number | null;
+}
+
+/** O que gravar: `valor_cents` é o cobrado, e o de antes do desconto vai em `valor_cheio_cents`. */
+function preco(d: { valor: number; desconto?: number }, atual?: PrecoSalvo): PrecoSalvo {
+  const cheio = centavos(d.valor);
+  if (d.desconto === undefined && atual?.valor_cents === cheio) {
+    return { valor_cents: cheio, valor_cheio_cents: atual.valor_cheio_cents };
+  }
+  const cents = comDesconto(cheio, d.desconto ?? 0);
+  return { valor_cents: cents, valor_cheio_cents: cents < cheio ? cheio : null };
+}
+
 // ── Banco de itens ──────────────────────────────────────────────────────────
 
 const BancoSchema = z.object({
   nome: z.string().trim().min(1, "dê um nome para o item.").max(200, "nome longo demais."),
   valor: dinheiro,
+  desconto: desconto.optional(),
   categoria: categoria.optional(),
   notas: z.string().trim().max(1000).optional(),
   naVitrine: z.boolean().default(true),
@@ -83,7 +109,7 @@ const BancoSchema = z.object({
 async function listarBanco({ db, user }: Ctx) {
   const { results } = await db
     .prepare(
-      `SELECT b.*, ${ETAPA_AVULSO} AS etapa_atual, u.nome AS u_nome, u.username AS u_username
+      `SELECT b.*, ${ETAPA_AVULSO} AS etapa_atual, ${fotosSql("b.id")} AS fotos, u.nome AS u_nome, u.username AS u_username
          FROM itens_banco b
          LEFT JOIN ceg_items i ON i.banco_id = b.id LEFT JOIN cegs c ON c.id = i.ceg_id
          LEFT JOIN users u ON u.id = b.atualizado_por_id
@@ -96,9 +122,10 @@ async function listarBanco({ db, user }: Ctx) {
       comunidade_id: string;
       nome: string;
       valor_cents: number;
+      valor_cheio_cents: number | null;
       categoria: ItemBanco["categoria"] | null;
       notas: string | null;
-      foto_key: string | null;
+      fotos: string;
       na_vitrine: number;
       etapa_atual: AvulsoStatus;
       tags: string;
@@ -115,9 +142,10 @@ async function listarBanco({ db, user }: Ctx) {
       comunidadeId: r.comunidade_id,
       nome: r.nome,
       valor: r.valor_cents / 100,
+      valorCheio: valorCheio(r.valor_cents, r.valor_cheio_cents),
       categoria: r.categoria ?? undefined,
       notas: r.notas ?? undefined,
-      foto: urlDaFoto(r.id, r.foto_key),
+      fotos: fotosDe(r.fotos),
       naVitrine: !!r.na_vitrine,
       etapa: r.etapa_atual,
       tags: JSON.parse(r.tags) as string[],
@@ -134,12 +162,13 @@ async function cadastrarNoBanco({ db, user }: Ctx, novos: z.infer<typeof BancoSc
   const [, r] = await db.batch<{ id: string; codigo: string; nome: string }>([
     db
       .prepare(
-        `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria, notas,
-                                  atualizado_por_id, atualizado_em, na_vitrine, etapa, tags)
+        `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, valor_cheio_cents,
+                                  categoria, notas, atualizado_por_id, atualizado_em, na_vitrine, etapa, tags)
          SELECT value ->> 'id',
                 'ITM-' || printf('%04d', key + 1 + (SELECT COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0)
                                                       FROM itens_banco WHERE comunidade_id = ?1)),
-                ?1, value ->> 'nome', value ->> 'cents', value ->> 'categoria', value ->> 'notas',
+                ?1, value ->> 'nome', value ->> 'valor_cents', value ->> 'valor_cheio_cents',
+                value ->> 'categoria', value ->> 'notas',
                 ?2, ?3, value ->> 'naVitrine', value ->> 'etapa', value ->> 'tags'
            FROM json_each(?4)`,
       )
@@ -151,7 +180,7 @@ async function cadastrarNoBanco({ db, user }: Ctx, novos: z.infer<typeof BancoSc
           itens.map((d) => ({
             id: d.id,
             nome: d.nome,
-            cents: centavos(d.valor),
+            ...preco(d),
             categoria: d.categoria ?? null,
             notas: d.notas || null,
             naVitrine: d.naVitrine ? 1 : 0,
@@ -190,7 +219,7 @@ async function criarBancoEmLote(ctx: Ctx) {
 async function itemDoBanco({ db, user, params }: Ctx) {
   const row = await db
     .prepare(
-      `SELECT b.id, b.codigo, b.nome, b.foto_key, ${ETAPA_AVULSO} AS etapa,
+      `SELECT b.id, b.codigo, b.nome, b.valor_cents, b.valor_cheio_cents, ${ETAPA_AVULSO} AS etapa,
               COALESCE(c.avulsos = 1 AND i.pagamento = 'PAGO', 0) AS pago
          FROM itens_banco b
          LEFT JOIN ceg_items i ON i.banco_id = b.id LEFT JOIN cegs c ON c.id = i.ceg_id
@@ -201,7 +230,8 @@ async function itemDoBanco({ db, user, params }: Ctx) {
       id: string;
       codigo: string;
       nome: string;
-      foto_key: string | null;
+      valor_cents: number;
+      valor_cheio_cents: number | null;
       etapa: AvulsoStatus;
       pago: number;
     }>();
@@ -247,7 +277,7 @@ async function editarBanco(ctx: Ctx) {
   const { db, user, request } = ctx;
   const d = await corpo(request, BancoSchema);
   const item = await itemDoBanco(ctx);
-  const cents = centavos(d.valor);
+  const { valor_cents: cents, valor_cheio_cents: cheio } = preco(d, item);
   // Igual ao atual não grava: o "reservado" de um claim não pode virar reserva da equipe
   const etapa = d.etapa === item.etapa ? undefined : d.etapa;
   if (etapa && item.pago && AVULSO_EM_VENDA.includes(etapa)) {
@@ -264,13 +294,14 @@ async function editarBanco(ctx: Ctx) {
     [
       db
         .prepare(
-          `UPDATE itens_banco SET nome = ?, valor_cents = ?, categoria = ?, notas = ?,
+          `UPDATE itens_banco SET nome = ?, valor_cents = ?, valor_cheio_cents = ?, categoria = ?, notas = ?,
                   na_vitrine = ?, etapa = COALESCE(?, etapa), tags = COALESCE(?, tags), atualizado_por_id = ?, atualizado_em = ?
             WHERE id = ?`,
         )
         .bind(
           d.nome,
           cents,
+          cheio,
           d.categoria ?? null,
           d.notas || null,
           d.naVitrine ? 1 : 0,
@@ -282,10 +313,10 @@ async function editarBanco(ctx: Ctx) {
         ),
       db
         .prepare(
-          `UPDATE ceg_items SET nome = ?, valor_cents = ?
+          `UPDATE ceg_items SET nome = ?, valor_cents = ?, valor_cheio_cents = ?
             WHERE banco_id = ? AND ceg_id IN (SELECT id FROM cegs WHERE avulsos = 1)`,
         )
-        .bind(d.nome, cents, item.id),
+        .bind(d.nome, cents, cheio, item.id),
       auditar(db, user, "ITEM", `editou o item ${item.codigo} do banco`, item.id),
       ...(etapa && AVISO_AVULSO[etapa]
         ? [avisarDonaDoAvulso(db, item.id, `${d.nome} ${AVISO_AVULSO[etapa]}`, etapa)]
@@ -298,6 +329,10 @@ async function editarBanco(ctx: Ctx) {
 async function excluirBanco(ctx: Ctx) {
   const { db, env, user } = ctx;
   const item = await itemDoBanco(ctx);
+  const { results: fotos } = await db
+    .prepare(`SELECT r2_key FROM item_fotos WHERE banco_id = ?`)
+    .bind(item.id)
+    .all<{ r2_key: string }>();
   await transacao(
     db,
     {
@@ -312,70 +347,89 @@ async function excluirBanco(ctx: Ctx) {
       auditar(db, user, "ITEM", `excluiu do banco o item ${item.codigo} (${item.nome})`, item.id),
     ],
   );
-  if (item.foto_key) await apagarFotos(env, [item.foto_key]);
-  return json({ ok: true });
-}
-
-/** Grava a foto (ou tira, com `chave` null) e apaga do R2 a que saiu. */
-async function trocarFoto(ctx: Ctx, chave: string | null) {
-  const { db, env, user } = ctx;
-  const item = await itemDoBanco(ctx);
-  await transacao(
-    db,
-    {
-      sql: `EXISTS (SELECT 1 FROM itens_banco WHERE id = ? AND foto_key IS ?)`,
-      binds: [item.id, item.foto_key],
-    },
-    "a foto mudou enquanto você editava. confira e salve de novo.",
-    [
-      db
-        .prepare(
-          `UPDATE itens_banco SET foto_key = ?, atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`,
-        )
-        .bind(chave, user.id, agoraIso(), item.id),
-      auditar(
-        db,
-        user,
-        "ITEM",
-        `${chave ? "incluiu" : "tirou"} a foto do item ${item.codigo}`,
-        item.id,
-      ),
-    ],
+  await apagarFotos(
+    env,
+    fotos.map((f) => f.r2_key),
   );
-  if (item.foto_key) await apagarFotos(env, [item.foto_key]);
   return json({ ok: true });
 }
 
-/** POST /api/banco-itens/:id/foto (multipart, uma imagem): inclui ou troca. */
-async function enviarFoto(ctx: Ctx) {
-  await itemDoBanco(ctx);
-  const { arquivos } = await lerImagens(ctx.request, 1);
-  if (!arquivos[0]) throw new ErroHttp(400, "escolha uma foto.");
-  const chave = `itens/${comunidadeDaSessao(ctx.user)}/${novoId("fti")}`;
-  return comArquivos(ctx.env, [{ chave, arquivo: arquivos[0] }], () => trocarFoto(ctx, chave));
+const assinarItem = (db: D1Database, user: AuthUser, id: string) =>
+  db
+    .prepare(`UPDATE itens_banco SET atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`)
+    .bind(user.id, agoraIso(), id);
+
+/**
+ * POST /api/banco-itens/:id/fotos (multipart, uma ou mais imagens em `arquivo`). O item não tem
+ * limite de fotos: a tela envia em partes.
+ */
+async function incluirFotos(ctx: Ctx) {
+  const { db, env, user, request } = ctx;
+  const item = await itemDoBanco(ctx);
+  const { arquivos } = await lerImagens(request, IMAGENS_POR_ENVIO);
+  if (arquivos.length === 0) throw new ErroHttp(400, "escolha pelo menos uma foto.");
+  const novas = arquivos.map((arquivo) => {
+    const id = novoId("fti");
+    return { id, chave: `itens/${comunidadeDaSessao(user)}/${id}`, arquivo };
+  });
+  const agora = agoraIso();
+  await comArquivos(env, novas, () =>
+    db.batch([
+      ...novas.map((n) =>
+        db
+          .prepare(`INSERT INTO item_fotos (id, banco_id, r2_key, por_id, em) VALUES (?,?,?,?,?)`)
+          .bind(n.id, item.id, n.chave, user.id, agora),
+      ),
+      assinarItem(db, user, item.id),
+      auditar(db, user, "ITEM", `incluiu ${novas.length} foto(s) no item ${item.codigo}`, item.id),
+    ]),
+  );
+  return json({ ok: true }, 201);
+}
+
+async function excluirFoto({ db, env, user, params }: Ctx) {
+  const foto = await db
+    .prepare(
+      `SELECT f.id, f.r2_key, b.id AS banco_id, b.codigo FROM item_fotos f
+         JOIN itens_banco b ON b.id = f.banco_id WHERE f.id = ? AND b.comunidade_id = ?`,
+    )
+    .bind(params["id"], comunidadeDaSessao(user))
+    .first<{ id: string; r2_key: string; banco_id: string; codigo: string }>();
+  if (!foto) throw naoEncontrado();
+  await db.batch([
+    db.prepare(`DELETE FROM item_fotos WHERE id = ?`).bind(foto.id),
+    assinarItem(db, user, foto.banco_id),
+    auditar(db, user, "ITEM", `excluiu uma foto do item ${foto.codigo}`, foto.banco_id),
+  ]);
+  await apagarFotos(env, [foto.r2_key]);
+  return json({ ok: true });
 }
 
 /**
- * GET /api/banco-itens/:id/foto — a equipe da comunidade; joiner, só de avulso: na vitrine da
- * comunidade de que participa, ou que já é da própria conta.
+ * GET /api/item-fotos/:id — a equipe da comunidade; joiner, de item em uma CEG que vê, de avulso na
+ * vitrine da comunidade de que participa, ou de item que já é da própria conta.
  */
 async function verFoto({ db, env, user, params }: Ctx) {
   const equipe = user.role === "GOM";
-  const row = await db
+  const v = cegsVisiveis(user);
+  const foto = await db
     .prepare(
-      equipe
-        ? `SELECT foto_key, codigo FROM itens_banco WHERE id = ? AND comunidade_id = ?`
-        : `SELECT b.foto_key, b.codigo ${NA_VITRINE} AND b.id = ?1 AND b.comunidade_id IN
-                  (SELECT comunidade_id FROM comunidade_joiners WHERE joiner_id = ?2)
-           UNION ALL
-           SELECT b.foto_key, b.codigo FROM itens_banco b JOIN ceg_items i ON i.banco_id = b.id
-             JOIN cegs c ON c.id = i.ceg_id JOIN claims k ON k.id = i.claim_id
-            WHERE b.id = ?1 AND c.avulsos = 1 AND k.joiner_id = ?2 LIMIT 1`,
+      `SELECT f.r2_key, x.codigo FROM item_fotos f JOIN itens_banco x ON x.id = f.banco_id
+        WHERE f.id = ?1 AND ${
+          equipe
+            ? `x.comunidade_id = ?2`
+            : `(x.id IN (SELECT b.id ${NA_VITRINE} AND b.comunidade_id IN
+                    (SELECT comunidade_id FROM comunidade_joiners WHERE joiner_id = ?2))
+                OR EXISTS (SELECT 1 FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id
+                     LEFT JOIN claims k ON k.id = i.claim_id
+                    WHERE i.banco_id = x.id AND (k.joiner_id = ?2
+                       OR (c.avulsos = 0 AND c.id IN (${v.sql})))))`
+        }`,
     )
-    .bind(params["id"], equipe ? comunidadeDaSessao(user) : user.id)
-    .first<{ foto_key: string | null; codigo: string }>();
-  if (!row?.foto_key) throw naoEncontrado();
-  return servirArquivo(env, row.foto_key, { nome: row.codigo });
+    .bind(params["id"], ...(equipe ? [comunidadeDaSessao(user)] : [user.id, ...v.binds]))
+    .first<{ r2_key: string; codigo: string }>();
+  if (!foto) throw naoEncontrado();
+  return servirArquivo(env, foto.r2_key, { nome: foto.codigo });
 }
 
 // ── Inventário da CEG ───────────────────────────────────────────────────────
@@ -384,6 +438,7 @@ export const NovoItemSchema = z.object({
   codigo,
   nome,
   valor: dinheiro,
+  desconto: desconto.optional(),
   /** Fica só no item do banco (`itens_banco.categoria`). */
   categoria: categoria.optional(),
   /** Também ficam no item do banco. */
@@ -398,14 +453,14 @@ const comandoAtrelar = (
   db: D1Database,
   user: AuthUser,
   cegId: string,
-  itens: (NovoItem & { bancoId: string })[],
+  itens: (Omit<NovoItem, "valor" | "desconto"> & PrecoSalvo & { bancoId: string })[],
 ) =>
   db
     .prepare(
-      `INSERT INTO ceg_items (id, ceg_id, codigo, banco_id, nome, valor_cents, avaria, avaria_nota,
-                              atualizado_por_id, atualizado_em)
+      `INSERT INTO ceg_items (id, ceg_id, codigo, banco_id, nome, valor_cents, valor_cheio_cents, avaria,
+                              avaria_nota, atualizado_por_id, atualizado_em)
        SELECT value ->> 'id', ?1, value ->> 'codigo', value ->> 'bancoId', value ->> 'nome',
-              value ->> 'cents', value ->> 'avaria', value ->> 'avariaNota', ?2, ?3
+              value ->> 'valor_cents', value ->> 'valor_cheio_cents', value ->> 'avaria', value ->> 'avariaNota', ?2, ?3
          FROM json_each(?4)`,
     )
     .bind(
@@ -418,31 +473,36 @@ const comandoAtrelar = (
           codigo: i.codigo,
           bancoId: i.bancoId,
           nome: i.nome,
-          cents: centavos(i.valor),
+          valor_cents: i.valor_cents,
+          valor_cheio_cents: i.valor_cheio_cents,
           avaria: i.avaria ? 1 : 0,
           avariaNota: (i.avaria && i.avariaNota) || null,
         })),
       ),
     );
 
+export const comIdDoBanco = (itens: NovoItem[]) =>
+  itens.map((i) => ({ ...i, bancoId: novoId("bi") }));
+
 /** Itens novos de uma CEG: entram no banco da comunidade (ITM-…) e na CEG, na mesma transação. */
 export function comandosItensNovos(
   db: D1Database,
   user: AuthUser,
   ceg: { id: string; comunidadeId: string },
-  novos: NovoItem[],
+  novos: ReturnType<typeof comIdDoBanco>,
 ): D1PreparedStatement[] {
   if (novos.length === 0) return [];
-  const itens = novos.map((i) => ({ ...i, bancoId: novoId("bi") }));
+  const itens = novos.map((i) => ({ ...i, ...preco(i) }));
   return [
     db
       .prepare(
-        `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria,
-                                  atualizado_por_id, atualizado_em, etapa, tags)
+        `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, valor_cheio_cents,
+                                  categoria, atualizado_por_id, atualizado_em, etapa, tags)
          SELECT value ->> 'id',
                 'ITM-' || printf('%04d', key + 1 + (SELECT COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0)
                                                       FROM itens_banco WHERE comunidade_id = ?1)),
-                ?1, value ->> 'nome', value ->> 'cents', value ->> 'categoria', ?2, ?3, 'DISPONIVEL', value ->> 'tags'
+                ?1, value ->> 'nome', value ->> 'valor_cents', value ->> 'valor_cheio_cents',
+                value ->> 'categoria', ?2, ?3, 'DISPONIVEL', value ->> 'tags'
            FROM json_each(?4)`,
       )
       .bind(
@@ -453,7 +513,8 @@ export function comandosItensNovos(
           itens.map((i) => ({
             id: i.bancoId,
             nome: i.nome,
-            cents: centavos(i.valor),
+            valor_cents: i.valor_cents,
+            valor_cheio_cents: i.valor_cheio_cents,
             categoria: i.categoria ?? null,
             tags: JSON.stringify(i.tags ?? []),
           })),
@@ -479,9 +540,10 @@ async function criarItem(ctx: Ctx) {
   const { db, user, request } = ctx;
   const item = await corpo(request, NovoItemSchema);
   const ceg = await cegComItens(ctx);
+  const novos = comIdDoBanco([item]);
   try {
     await db.batch([
-      ...comandosItensNovos(db, user, { id: ceg.id, comunidadeId: ceg.comunidade_id }, [item]),
+      ...comandosItensNovos(db, user, { id: ceg.id, comunidadeId: ceg.comunidade_id }, novos),
       auditar(
         db,
         user,
@@ -496,7 +558,7 @@ async function criarItem(ctx: Ctx) {
     }
     throw e;
   }
-  return json({ ok: true }, 201);
+  return json({ bancoId: novos[0].bancoId }, 201);
 }
 
 export const ItensNovosSchema = z
@@ -512,7 +574,12 @@ async function criarItens(ctx: Ctx) {
   if (repetido) throw new ErroHttp(400, `o código ${repetido} está repetido.`);
   try {
     await db.batch([
-      ...comandosItensNovos(db, user, { id: ceg.id, comunidadeId: ceg.comunidade_id }, itens),
+      ...comandosItensNovos(
+        db,
+        user,
+        { id: ceg.id, comunidadeId: ceg.comunidade_id },
+        comIdDoBanco(itens),
+      ),
       auditar(
         db,
         user,
@@ -542,11 +609,11 @@ async function atrelar(ctx: Ctx) {
   if (repetido) throw new ErroHttp(400, `o código ${repetido} está repetido.`);
   const { results } = await db
     .prepare(
-      `SELECT id, codigo, nome FROM itens_banco
+      `SELECT id, codigo, nome, valor_cents, valor_cheio_cents FROM itens_banco
         WHERE comunidade_id = ? AND id IN (SELECT value FROM json_each(?))`,
     )
     .bind(ceg.comunidade_id, JSON.stringify(vinculos.map((v) => v.bancoId)))
-    .all<{ id: string; codigo: string; nome: string }>();
+    .all<{ id: string; codigo: string; nome: string } & PrecoSalvo>();
   const banco = new Map(results.map((b) => [b.id, b]));
   if (vinculos.some((v) => !banco.has(v.bancoId))) throw naoEncontrado();
   const ids = vinculos.map((v) => v.bancoId);
@@ -566,7 +633,11 @@ async function atrelar(ctx: Ctx) {
           db,
           user,
           ceg.id,
-          vinculos.map((v) => ({ ...v, nome: banco.get(v.bancoId)!.nome })),
+          // Pelo mesmo valor do banco, o desconto de lá vai junto
+          vinculos.map(({ valor, ...v }) => {
+            const b = banco.get(v.bancoId)!;
+            return { ...v, nome: b.nome, ...preco({ valor }, b) };
+          }),
         ),
         auditar(
           db,
@@ -592,6 +663,7 @@ interface ItemRow {
   banco_id: string | null;
   nome: string;
   valor_cents: number;
+  valor_cheio_cents: number | null;
   status: string;
   pagamento: string | null;
   avaria: number;
@@ -627,7 +699,7 @@ async function editarItem(ctx: Ctx) {
   const { db, user, request } = ctx;
   const d = await corpo(request, EditarItemSchema);
   const item = await itemDaEquipe(ctx);
-  const valor = centavos(d.valor);
+  const { valor_cents: valor, valor_cheio_cents: cheio } = preco(d, item);
   if (item.pagamento === "PAGO" && (valor !== item.valor_cents || d.abandonado)) {
     throw new ErroHttp(409, "este item já está pago: o valor não muda mais.");
   }
@@ -647,13 +719,14 @@ async function editarItem(ctx: Ctx) {
       [
         db
           .prepare(
-            `UPDATE ceg_items SET codigo = ?, nome = ?, valor_cents = ?, avaria = ?, avaria_nota = ?,
-                    abandonado = ?, atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`,
+            `UPDATE ceg_items SET codigo = ?, nome = ?, valor_cents = ?, valor_cheio_cents = ?, avaria = ?,
+                    avaria_nota = ?, abandonado = ?, atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`,
           )
           .bind(
             d.codigo,
             d.nome,
             valor,
+            cheio,
             avaria ? 1 : 0,
             (avaria && d.avariaNota) || null,
             abandonado ? 1 : 0,
@@ -932,9 +1005,9 @@ export const rotasItens = [
   rota("POST", "/api/banco-itens/em-lote", ["GOM"], criarBancoEmLote),
   rota("PATCH", "/api/banco-itens/:id", ["GOM"], editarBanco),
   rota("DELETE", "/api/banco-itens/:id", ["GOM"], excluirBanco),
-  rota("GET", "/api/banco-itens/:id/foto", ["GOM", "JOINER"], verFoto),
-  rota("POST", "/api/banco-itens/:id/foto", ["GOM"], enviarFoto),
-  rota("DELETE", "/api/banco-itens/:id/foto", ["GOM"], (ctx) => trocarFoto(ctx, null)),
+  rota("POST", "/api/banco-itens/:id/fotos", ["GOM"], incluirFotos),
+  rota("GET", "/api/item-fotos/:id", ["GOM", "JOINER"], verFoto),
+  rota("DELETE", "/api/item-fotos/:id", ["GOM"], excluirFoto),
   rota("POST", "/api/cegs/:id/itens", ["GOM"], criarItem),
   rota("POST", "/api/cegs/:id/itens-em-lote", ["GOM"], criarItens),
   rota("POST", "/api/cegs/:id/itens-do-banco", ["GOM"], atrelar),

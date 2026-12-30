@@ -12,6 +12,7 @@ import {
   CLAIM_STATUS_META,
   ITEM_STATUS_META,
   type CegItem,
+  type Claim,
   type ItemAvulso,
 } from "@/lib/claims-types";
 import { AuthService } from "@/services/auth.service";
@@ -20,7 +21,8 @@ import { ComunidadeService } from "@/services/comunidade.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { rotuloOrigem } from "@/lib/origem";
 import { GaleriaImagensComponent } from "@/shared/galeria-imagens/galeria-imagens.component";
-import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
+import { descontoDe } from "@/lib/desconto";
+import { ItemVitrineComponent, type ItemNaVitrine } from "./item-vitrine/item-vitrine.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import {
   INPUT_CLS,
@@ -29,17 +31,18 @@ import {
   type CegGOM,
 } from "@/components/gom/gerenciamento-cegs/cegs.model";
 
-type Filtro = "TODAS" | "ABERTA" | "EM_BREVE";
+type Filtro = "TODAS" | "SALE" | "ABERTA" | "EM_BREVE";
 
 const FILTROS: { value: Filtro; label: string }[] = [
   { value: "TODAS", label: "todas" },
+  { value: "SALE", label: "SALE" },
   { value: "ABERTA", label: "claims abertos" },
   { value: "EM_BREVE", label: "em breve" },
 ];
 
 /**
  * Rota "/vitrine" — CEGs abertas da comunidade em que a joiner está e itens avulsos (livres no banco), com o
- * claim direto. Item com claim confirmado sai da vitrine.
+ * claim direto. Item de CEG com claim confirmado sai da vitrine. Os que têm desconto vêm antes, em SALE.
  * O claim feito aqui vira uma mensagem na sala da rodada (mesmo fluxo do chat de claims).
  */
 @Component({
@@ -48,7 +51,7 @@ const FILTROS: { value: Filtro; label: string }[] = [
     FiltroTagsComponent,
     ListaTagsComponent,
     EntrarComunidadeComponent,
-    FotoItemComponent,
+    ItemVitrineComponent,
     GaleriaImagensComponent,
     IconeSolidoDirective,
     RouterLink,
@@ -63,12 +66,6 @@ export class VitrineCegsComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly avisos = inject(AvisosService);
   protected readonly claims = inject(ClaimsService);
-  protected readonly ITEM_META = ITEM_STATUS_META;
-  protected readonly STATUS_META = CEG_STATUS_META;
-  protected readonly EM_VENDA = AVULSO_EM_VENDA;
-  protected readonly CLAIM_META = CLAIM_STATUS_META;
-  protected readonly filtros = FILTROS;
-  protected readonly brl = brl;
   protected readonly rotuloOrigem = rotuloOrigem;
   protected readonly fmtDate = fmtDate;
 
@@ -80,7 +77,7 @@ export class VitrineCegsComponent {
   private readonly procurando = computed(
     () => !!this.busca().trim() || this.tagsEscolhidas().length > 0,
   );
-  /** Retorno do último claim, por CEG (ou `avulsos`). */
+  /** Retorno do último claim, por CEG (ou `avulsos` / `sale`). */
   protected readonly feedback = signal<Partial<Record<string, { ok: boolean; texto: string }>>>({});
 
   /** A comunidade ativa; undefined se a joiner não participa dela. */
@@ -98,7 +95,8 @@ export class VitrineCegsComponent {
         estado: this.claims.estado(ceg.id),
         itens: this.claims
           .itensDa(ceg.id)
-          .filter((i) => i.status !== "CONFIRMADO" && this.combina(i, ceg)),
+          .filter((i) => i.status !== "CONFIRMADO" && this.combina(i, ceg))
+          .map((i) => this.daCeg(ceg, i)),
         temItens: this.claims.itensDa(ceg.id).length > 0,
       }))
       .filter((v) => {
@@ -114,8 +112,30 @@ export class VitrineCegsComponent {
 
   /** Itens avulsos; não têm rodada, então ficam fora do filtro "em breve". */
   protected readonly avulsos = computed(() =>
-    this.filtro() === "EM_BREVE" ? [] : this.claims.avulsos.valor().filter((i) => this.combina(i)),
+    this.filtro() === "EM_BREVE"
+      ? []
+      : this.claims.avulsos
+          .valor()
+          .filter((i) => this.combina(i))
+          .map((i) => this.doAvulso(i)),
   );
+
+  /** Com desconto e à venda, de qualquer CEG ou avulso, do maior desconto para o menor. */
+  protected readonly sale = computed(() =>
+    [...this.vitrine().flatMap((v) => v.itens), ...this.avulsos()]
+      .filter((i) => this.emSale(i))
+      .sort((a, b) => descontoDe(b.valor, b.valorCheio) - descontoDe(a.valor, a.valorCheio)),
+  );
+  protected readonly soSale = computed(() => this.filtro() === "SALE");
+  /** O avulso em SALE fica só lá; o de CEG também continua na lista da CEG dele. */
+  protected readonly avulsosFora = computed(() => this.avulsos().filter((i) => !this.emSale(i)));
+  protected readonly filtros = computed(() =>
+    FILTROS.filter((f) => f.value !== "SALE" || this.soSale() || this.sale().length > 0),
+  );
+
+  private emSale(i: ItemNaVitrine): boolean {
+    return i.acao !== "COMPRA" && !i.indisponivel && descontoDe(i.valor, i.valorCheio) > 0;
+  }
 
   /** Tags do que está na tela, para refinar o filtro. */
   protected readonly tags = computed(() =>
@@ -139,14 +159,71 @@ export class VitrineCegsComponent {
     () => this.claims.cegsDaJoiner().find((s) => s.avulsos)?.id,
   );
 
-  protected darClaim(ceg: CegGOM, item: CegItem): Promise<void> {
-    return this.pedir(ceg.id, item, this.claims.filaDoItem(item.id).length, () =>
-      this.claims.darClaim(ceg.id, item.id),
-    );
+  private daCeg(ceg: CegGOM, item: CegItem): ItemNaVitrine {
+    const meu = this.claims.meuClaimNoItem(item.id);
+    const fila = this.claims.filaDoItem(item.id).length;
+    return {
+      ...item,
+      origem: ceg.nome,
+      selos: [
+        meu
+          ? this.seloDoClaim(
+              meu.status,
+              meu.status === "PENDENTE" ? this.claims.posicaoNaFila(meu) : 0,
+            )
+          : this.seloDoItem(item.status, item.status === "RESERVADO" ? fila : 0),
+      ],
+      acao: meu ? null : "CLAIM",
+      comFila: item.status === "RESERVADO",
+      bloqueio:
+        this.claims.estado(ceg.id) === "ABERTA"
+          ? undefined
+          : (this.claims.bloqueioDeClaim(ceg.id) ?? "claims fechados"),
+      darClaim: (chave) => this.darClaim(ceg, item, chave),
+    };
   }
 
-  protected darClaimAvulso(item: ItemAvulso): Promise<void> {
-    return this.pedir("avulsos", item, item.naFila, () => this.claims.darClaimAvulso(item.id));
+  private doAvulso(item: ItemAvulso): ItemNaVitrine {
+    const { etapa, minhaPosicao, naFila, aceitaClaim, meu } = item;
+    return {
+      ...item,
+      origem: "item avulso",
+      selos: [
+        ...(AVULSO_EM_VENDA.includes(etapa)
+          ? []
+          : [{ texto: CEG_STATUS_META[etapa].label, cls: CEG_STATUS_META[etapa].badge }]),
+        minhaPosicao
+          ? this.seloDoClaim("PENDENTE", minhaPosicao)
+          : this.seloDoItem(naFila > 0 || !aceitaClaim ? "RESERVADO" : "DISPONIVEL", naFila, meu),
+      ],
+      acao: meu ? "COMPRA" : minhaPosicao || !aceitaClaim ? null : "CLAIM",
+      comFila: naFila > 0,
+      indisponivel: !aceitaClaim,
+      darClaim: (chave = "avulsos") =>
+        this.pedir(chave, item, naFila, () => this.claims.darClaimAvulso(item.id)),
+    };
+  }
+
+  private seloDoClaim(status: Claim["status"], posicao: number) {
+    const { label, badge } = CLAIM_STATUS_META[status];
+    return {
+      texto: `meu claim · ${label}${posicao > 1 ? ` (${posicao}º na fila)` : ""}`,
+      cls: badge,
+    };
+  }
+
+  private seloDoItem(status: CegItem["status"], fila: number, meu = false) {
+    const { label, badge } = ITEM_STATUS_META[status];
+    return {
+      texto: `${label}${meu ? " para você" : ""}${fila > 0 ? ` · ${fila} na fila` : ""}`,
+      cls: badge,
+    };
+  }
+
+  private darClaim(ceg: CegGOM, item: CegItem, chave = ceg.id): Promise<void> {
+    return this.pedir(chave, item, this.claims.filaDoItem(item.id).length, () =>
+      this.claims.darClaim(ceg.id, item.id),
+    );
   }
 
   /** Confirma, envia o claim e mostra o retorno no cartão `chave`. */

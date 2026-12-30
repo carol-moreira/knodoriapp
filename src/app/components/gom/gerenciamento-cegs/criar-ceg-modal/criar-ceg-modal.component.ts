@@ -1,5 +1,6 @@
 import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
+import { BancoItensService } from "@/services/banco-itens.service";
 import { CegsService } from "@/services/cegs.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { DialogComponent } from "@/shared/dialog.component";
@@ -16,7 +17,7 @@ import type { ItemKey } from "@/lib/gom-types";
 import { STATUS_DA_ORIGEM, statusNaOrigem } from "@/lib/ceg-status";
 import type { Origem, Pais } from "@/lib/origem";
 import { AVISO_OPCOES } from "../ceg-detalhes/ceg-detalhes.component";
-import { CEG_STATUS_META, INPUT_CLS, MAX_IMAGENS_CEG, brl, type CegStatus } from "../cegs.model";
+import { CEG_STATUS_META, INPUT_CLS, brl, type CegStatus } from "../cegs.model";
 import {
   ColarListaModalComponent,
   type ItemColado,
@@ -30,6 +31,7 @@ interface LinhaItem {
   valor: number;
   categoria: ItemKey | "";
   tags: string[];
+  fotos: ImagemEscolhida[];
 }
 
 const linhaVazia = (key: number): LinhaItem => ({
@@ -39,7 +41,11 @@ const linhaVazia = (key: number): LinhaItem => ({
   valor: 0,
   categoria: "",
   tags: [],
+  fotos: [],
 });
+
+const preenchida = (i: LinhaItem) =>
+  !!(i.codigo.trim() || i.nome.trim() || i.valor > 0 || i.fotos.length);
 
 /**
  * Nova CEG com os mesmos campos da visualização detalhada: dados (origem, prazo, status),
@@ -67,9 +73,9 @@ export class CriarCegModalComponent {
   readonly saved = output<string>();
 
   private readonly cegs = inject(CegsService);
+  private readonly banco = inject(BancoItensService);
   private readonly confirm = inject(ConfirmService);
   private readonly avisos = inject(AvisosService);
-  protected readonly MAX_IMAGENS = MAX_IMAGENS_CEG;
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly STATUS_META = CEG_STATUS_META;
   protected readonly avisoOpcoes = AVISO_OPCOES;
@@ -116,9 +122,7 @@ export class CriarCegModalComponent {
   protected readonly salvando = signal(false);
 
   /** Linhas preenchidas (as totalmente vazias são ignoradas). */
-  protected readonly itensPreenchidos = computed(() =>
-    this.itens().filter((i) => i.codigo.trim() || i.nome.trim() || i.valor > 0),
-  );
+  protected readonly itensPreenchidos = computed(() => this.itens().filter(preenchida));
 
   protected readonly resumo = computed(() => {
     const itens = this.itensPreenchidos();
@@ -176,6 +180,7 @@ export class CriarCegModalComponent {
         ...i,
         categoria: i.categoria ?? ("" as const),
         tags: i.tags ?? [],
+        fotos: [],
         key: this.proximaKey++,
       })),
     ]);
@@ -184,8 +189,7 @@ export class CriarCegModalComponent {
   };
 
   protected async removerLinha(linha: LinhaItem): Promise<void> {
-    const preenchida = linha.codigo.trim() || linha.nome.trim() || linha.valor > 0;
-    if (preenchida) {
+    if (preenchida(linha)) {
       const ok = await this.confirm.confirmar({
         titulo: `excluir o item ${linha.codigo.trim() ? `#${linha.codigo.trim()}` : "da lista"}?`,
       });
@@ -231,16 +235,17 @@ export class CriarCegModalComponent {
     this.erro.set(invalido ?? "");
     if (invalido) return;
 
+    const linhas = this.itensPreenchidos();
     this.salvando.set(true);
     try {
-      const id = await this.cegs.criar({
+      const { id, itens } = await this.cegs.criar({
         nome: this.nome().trim(),
         origem: this.origem(),
         pais: (this.origem() === "INTER" && this.pais()) || undefined,
         prazo: this.prazo(),
         status: this.status(),
         tags: this.tags(),
-        itens: this.itensPreenchidos().map(({ codigo, nome, valor, categoria, tags }) => ({
+        itens: linhas.map(({ codigo, nome, valor, categoria, tags }) => ({
           codigo,
           nome,
           valor,
@@ -255,16 +260,29 @@ export class CriarCegModalComponent {
             }
           : undefined,
       });
+      // A CEG já existe: repetir o cadastro criaria outra
+      const faltou: string[] = [];
       if (this.imagens().length) {
-        const arquivos = this.imagens().map((i) => i.arquivo);
-        // A CEG já existe: repetir o cadastro criaria outra
         await this.cegs
-          .incluirImagens(id, arquivos)
-          .catch(() =>
-            this.avisos.mostrar(
-              "a CEG foi criada, mas as imagens não foram. inclua de novo no card dela.",
-            ),
-          );
+          .incluirImagens(
+            id,
+            this.imagens().map((i) => i.arquivo),
+          )
+          .catch(() => faltou.push("imagens da CEG"));
+      }
+      for (const [n, { codigo, fotos }] of linhas.entries()) {
+        if (!fotos.length) continue;
+        await this.banco
+          .incluirFotos(
+            itens[n],
+            fotos.map((f) => f.arquivo),
+          )
+          .catch(() => faltou.push(`fotos do #${codigo.trim()}`));
+      }
+      if (faltou.length) {
+        this.avisos.mostrar(
+          `a CEG foi criada, mas faltaram: ${faltou.join(", ")}. inclua de novo no card dela.`,
+        );
       }
       this.saved.emit(id);
       this.closed.emit();
