@@ -1,3 +1,4 @@
+import { progresso } from "@/lib/ceg-status";
 import { Component, computed, inject } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
@@ -16,7 +17,6 @@ import {
   brl,
   fmtDate,
   type CegGOM,
-  type CegStatus,
 } from "../../gom/gerenciamento-cegs/cegs.model";
 
 interface ItemDaJoiner {
@@ -49,7 +49,7 @@ export class MinhasCegsComponent {
   protected readonly posts = inject(CegPostsService);
   protected readonly CEG_STATUS_META = CEG_STATUS_META;
   protected readonly POST_META = CEG_POST_META;
-  protected readonly steps = Object.keys(CEG_STATUS_META) as CegStatus[];
+  protected readonly progresso = progresso;
   protected readonly brl = brl;
   protected readonly rotuloOrigem = rotuloOrigem;
   protected readonly fmtDate = fmtDate;
@@ -112,11 +112,8 @@ export class MinhasCegsComponent {
       .join(", ");
   }
 
-  protected stepClass(ceg: CegGOM, s: CegStatus): string {
-    return `h-1.5 flex-1 rounded-pill transition-all ${
-      CEG_STATUS_META[s].step <= CEG_STATUS_META[ceg.status].step ? "bg-primary" : "bg-muted"
-    }`;
-  }
+  protected readonly contarFeitas = (etapas: ReturnType<typeof progresso>) =>
+    etapas.filter((e) => e.feita).length;
 
   protected fmtDataHora(iso: string): string {
     return new Date(iso).toLocaleString("pt-BR", {

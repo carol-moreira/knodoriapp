@@ -45,7 +45,11 @@
         />
       </label>
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <app-origem-campos [(origem)]="origem" [(pais)]="pais" />
+        <app-origem-campos
+          [origem]="origem()"
+          (origemChange)="trocarOrigem($event)"
+          [(pais)]="pais"
+        />
         <label class="block space-y-1.5">
           <span class="text-[11px] font-medium text-muted-foreground">prazo</span>
           <input
@@ -59,7 +63,7 @@
         <label class="block space-y-1.5">
           <span class="text-[11px] font-medium text-muted-foreground">status</span>
           <select (change)="status.set($any(val($event)))" [class]="INPUT_CLS">
-            @for (s of statusList; track s) {
+            @for (s of statusList(); track s) {
               <option [value]="s" [selected]="s === status()">{{ STATUS_META[s].label }}</option>
             }
           </select>

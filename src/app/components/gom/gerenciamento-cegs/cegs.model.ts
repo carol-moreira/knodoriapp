@@ -1,12 +1,13 @@
 import type { Autoria } from "@/lib/autoria";
 import type { Comprovante } from "@/lib/comprovante";
+import { CEG_STATUS_META, TODOS_STATUS, type CegStatus } from "@/lib/ceg-status";
 import type { Moeda, Origem, Pais } from "@/lib/origem";
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
-export type CegStatus = "ABERTA" | "EM_COMPRA" | "TRANSITO" | "CHEGOU_BR" | "FINALIZADA";
+export { CEG_STATUS_META, type CegStatus };
 
 export interface CegGOM {
   /** Chave interna (API) — não aparece na interface. */
@@ -68,26 +69,6 @@ export interface PagamentoJoiner {
 // Constants
 // ---------------------------------------------------------------------------
 
-export const CEG_STATUS_META: Record<CegStatus, { label: string; badge: string; step: number }> = {
-  ABERTA: {
-    label: "aberta",
-    badge: "bg-lime-50 text-lime-700 ring-1 ring-lime-200",
-    step: 1,
-  },
-  EM_COMPRA: {
-    label: "em compra",
-    badge: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
-    step: 2,
-  },
-  TRANSITO: { label: "em trânsito", badge: "bg-sky-50 text-sky-700 ring-1 ring-sky-200", step: 3 },
-  CHEGOU_BR: {
-    label: "chegou BR",
-    badge: "bg-violet-50 text-violet-700 ring-1 ring-violet-200",
-    step: 4,
-  },
-  FINALIZADA: { label: "finalizada", badge: "bg-muted text-muted-foreground", step: 5 },
-};
-
 export const PAGAMENTO_META = {
   PENDENTE: { label: "pendente", cls: "bg-amber-50 text-amber-700 ring-1 ring-amber-200" },
   PARCIAL: { label: "parcial", cls: "bg-blue-50 text-blue-700 ring-1 ring-blue-200" },
@@ -96,11 +77,7 @@ export const PAGAMENTO_META = {
 
 export const FILTROS: { label: string; value: CegStatus | "TODAS" }[] = [
   { label: "todas", value: "TODAS" },
-  { label: "aberta", value: "ABERTA" },
-  { label: "em compra", value: "EM_COMPRA" },
-  { label: "em trânsito", value: "TRANSITO" },
-  { label: "chegou BR", value: "CHEGOU_BR" },
-  { label: "finalizada", value: "FINALIZADA" },
+  ...TODOS_STATUS.map((value) => ({ label: CEG_STATUS_META[value].label, value })),
 ];
 
 /** Imagens por CEG. */

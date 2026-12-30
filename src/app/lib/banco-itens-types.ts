@@ -20,6 +20,7 @@
  */
 
 import type { Autoria } from "./autoria";
+import type { CegStatus } from "./ceg-status";
 import type { ItemKey } from "./gom-types";
 
 export interface ItemBanco {
@@ -36,6 +37,8 @@ export interface ItemBanco {
   foto?: string;
   /** Livre, aparece na vitrine como item avulso e aceita claim. */
   naVitrine: boolean;
+  /** Status como item avulso; em uma CEG, vale o dela. */
+  etapa: CegStatus;
   criadoEm: string; // ISO
   /** Cadastro ou última edição, e quem fez. */
   atualizadoPor?: Autoria;
@@ -47,6 +50,7 @@ export interface NovoItemBanco {
   categoria?: ItemKey;
   notas?: string;
   naVitrine: boolean;
+  etapa?: CegStatus;
 }
 
 // ---------------------------------------------------------------------------

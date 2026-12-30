@@ -70,7 +70,7 @@ export class CaixasMercariComponent {
     switch (c.status) {
       case "ABERTA":
         return 0;
-      case "TRANSITO":
+      case "TRANSITO_BR":
         return c.cobranca ? 2 : 1;
       case "CHEGOU_BR":
         return 3;

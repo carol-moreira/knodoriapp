@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import type { AuthUser } from "../src/app/lib/auth";
+import { CEG_STATUS_META, TODOS_STATUS, type CegStatus } from "../src/app/lib/ceg-status";
 import type { ItemBanco } from "../src/app/lib/banco-itens-types";
 import {
   auditar,
@@ -52,6 +53,8 @@ const BancoSchema = z.object({
   categoria: categoria.optional(),
   notas: z.string().trim().max(1000).optional(),
   naVitrine: z.boolean().default(true),
+  /** Status como avulso. Ausente: novo item já está com a GOM; na edição, fica como está. */
+  etapa: z.enum(TODOS_STATUS).optional(),
 });
 
 async function listarBanco({ db, user }: Ctx) {
@@ -72,6 +75,7 @@ async function listarBanco({ db, user }: Ctx) {
       notas: string | null;
       foto_key: string | null;
       na_vitrine: number;
+      etapa: CegStatus;
       criado_em: string;
       atualizado_por_id: string | null;
       atualizado_em: string | null;
@@ -89,6 +93,7 @@ async function listarBanco({ db, user }: Ctx) {
       notas: r.notas ?? undefined,
       foto: urlDaFoto(r.id, r.foto_key),
       naVitrine: !!r.na_vitrine,
+      etapa: r.etapa,
       criadoEm: r.criado_em,
       atualizadoPor: autoria(r.atualizado_por_id, r.u_nome, r.u_username, r.atualizado_em),
     })),
@@ -103,9 +108,9 @@ async function criarBanco({ db, user, request }: Ctx) {
     db
       .prepare(
         `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria, notas,
-                                  atualizado_por_id, atualizado_em, na_vitrine)
+                                  atualizado_por_id, atualizado_em, na_vitrine, etapa)
          SELECT ?1, 'ITM-' || printf('%04d', COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0) + 1),
-                ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9 FROM itens_banco WHERE comunidade_id = ?2`,
+                ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 FROM itens_banco WHERE comunidade_id = ?2`,
       )
       .bind(
         id,
@@ -117,6 +122,7 @@ async function criarBanco({ db, user, request }: Ctx) {
         user.id,
         agoraIso(),
         d.naVitrine ? 1 : 0,
+        d.etapa ?? "CHEGOU_GOM",
       ),
     db.prepare(`SELECT codigo FROM itens_banco WHERE id = ?`).bind(id),
     auditar(db, user, "ITEM", `cadastrou no banco ${d.nome} por ${brl(centavos(d.valor))}`, id),
@@ -127,13 +133,49 @@ async function criarBanco({ db, user, request }: Ctx) {
 async function itemDoBanco({ db, user, params }: Ctx) {
   const row = await db
     .prepare(
-      `SELECT id, codigo, nome, foto_key FROM itens_banco WHERE id = ? AND comunidade_id = ?`,
+      `SELECT id, codigo, nome, foto_key, etapa FROM itens_banco WHERE id = ? AND comunidade_id = ?`,
     )
     .bind(params["id"], comunidadeDaSessao(user))
-    .first<{ id: string; codigo: string; nome: string; foto_key: string | null }>();
+    .first<{
+      id: string;
+      codigo: string;
+      nome: string;
+      foto_key: string | null;
+      etapa: CegStatus;
+    }>();
   if (!row) throw naoEncontrado();
   return row;
 }
+
+/** Status do avulso que valem aviso para quem ficou com ele. */
+const AVISO_AVULSO: Partial<Record<CegStatus, string>> = {
+  TRANSITO_WH: "está a caminho da warehouse",
+  CHEGOU_WH: "chegou na warehouse",
+  TRANSITO_BR: "saiu para o Brasil",
+  CHEGOU_BR: "chegou no Brasil",
+  TRANSITO_GOM: "está a caminho da comunidade",
+  CHEGOU_GOM: "chegou na comunidade",
+  ENVIOS: "já pode ser enviado",
+};
+
+/** Quem é responsável não recebe avisos de joiner na própria comunidade. */
+const avisarDonaDoAvulso = (db: D1Database, bancoId: string, titulo: string, etapa: CegStatus) =>
+  db
+    .prepare(
+      `INSERT INTO notifications (id, user_id, role, type, title, message, link_url, comunidade_id)
+       SELECT 'ntf_' || lower(hex(randomblob(16))), k.joiner_id, 'JOINER', 'CEG_STATUS', ?, ?, ?,
+              c.comunidade_id
+         FROM ceg_items i JOIN claims k ON k.id = i.claim_id JOIN cegs c ON c.id = i.ceg_id
+         JOIN comunidades m ON m.id = c.comunidade_id
+        WHERE i.banco_id = ? AND c.avulsos = 1 AND i.status = 'CONFIRMADO' AND i.abandonado = 0
+          AND k.joiner_id <> m.gom_id`,
+    )
+    .bind(
+      titulo,
+      `status do item: ${CEG_STATUS_META[etapa].label}.`,
+      etapa === "ENVIOS" ? "/envios" : "/compras",
+      bancoId,
+    );
 
 /**
  * Não mexe nos itens já atrelados: cada CEG tem o seu valor. O avulso acompanha o banco, e o valor
@@ -156,7 +198,8 @@ async function editarBanco(ctx: Ctx) {
       db
         .prepare(
           `UPDATE itens_banco SET nome = ?, valor_cents = ?, categoria = ?, notas = ?,
-                  na_vitrine = ?, atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`,
+                  na_vitrine = ?, etapa = COALESCE(?, etapa), atualizado_por_id = ?, atualizado_em = ?
+            WHERE id = ?`,
         )
         .bind(
           d.nome,
@@ -164,6 +207,7 @@ async function editarBanco(ctx: Ctx) {
           d.categoria ?? null,
           d.notas || null,
           d.naVitrine ? 1 : 0,
+          d.etapa ?? null,
           user.id,
           agoraIso(),
           item.id,
@@ -175,6 +219,9 @@ async function editarBanco(ctx: Ctx) {
         )
         .bind(d.nome, cents, item.id),
       auditar(db, user, "ITEM", `editou o item ${item.codigo} do banco`, item.id),
+      ...(d.etapa && d.etapa !== item.etapa && AVISO_AVULSO[d.etapa]
+        ? [avisarDonaDoAvulso(db, item.id, `${d.nome} ${AVISO_AVULSO[d.etapa]}`, d.etapa)]
+        : []),
     ],
   );
   return json({ ok: true });
@@ -321,11 +368,11 @@ export function comandosItensNovos(
     db
       .prepare(
         `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria,
-                                  atualizado_por_id, atualizado_em)
+                                  atualizado_por_id, atualizado_em, etapa)
          SELECT value ->> 'id',
                 'ITM-' || printf('%04d', key + 1 + (SELECT COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0)
                                                       FROM itens_banco WHERE comunidade_id = ?1)),
-                ?1, value ->> 'nome', value ->> 'cents', value ->> 'categoria', ?2, ?3
+                ?1, value ->> 'nome', value ->> 'cents', value ->> 'categoria', ?2, ?3, 'ABERTA'
            FROM json_each(?4)`,
       )
       .bind(
@@ -596,6 +643,14 @@ async function excluirItem(ctx: Ctx) {
     },
     "este item tem claims e não pode ser removido.",
     [
+      // Fora da CEG, o item segue no ponto em que ela estava
+      db
+        .prepare(
+          `UPDATE itens_banco SET etapa = (SELECT status FROM cegs WHERE id = ?1)
+            WHERE id = ?2 AND EXISTS (SELECT 1 FROM cegs
+              WHERE id = ?1 AND avulsos = 0 AND status <> 'ABERTA')`,
+        )
+        .bind(item.ceg_id, item.banco_id),
       db.prepare(`DELETE FROM ceg_items WHERE id = ?`).bind(item.id),
       auditar(db, user, "ITEM", `tirou da CEG o item #${item.codigo} (${item.nome})`, item.id),
     ],

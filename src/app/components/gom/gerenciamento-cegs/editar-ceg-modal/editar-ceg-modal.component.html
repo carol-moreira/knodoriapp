@@ -26,7 +26,8 @@
 
     <div class="grid grid-cols-2 gap-3">
       <app-origem-campos
-        [(origem)]="origem"
+        [origem]="origem()"
+        (origemChange)="trocarOrigem($event)"
         [(pais)]="pais"
         [disabled]="ceg()?.tipo === 'CAIXA_MERCARI'"
         labelClass="text-xs font-semibold"
@@ -45,7 +46,7 @@
           (change)="status.set($any(val($event)))"
           [class]="INPUT_CLS"
         >
-          @for (s of statusList; track s) {
+          @for (s of statusList(); track s) {
             <option [value]="s" [selected]="s === status()">{{ STATUS_META[s].label }}</option>
           }
         </select>

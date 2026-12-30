@@ -1,3 +1,4 @@
+import { CEG_STATUS_META } from "@/lib/ceg-status";
 import { Component, computed, inject, input, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -52,6 +53,7 @@ export class VitrineCegsComponent {
   private readonly avisos = inject(AvisosService);
   protected readonly claims = inject(ClaimsService);
   protected readonly ITEM_META = ITEM_STATUS_META;
+  protected readonly STATUS_META = CEG_STATUS_META;
   protected readonly CLAIM_META = CLAIM_STATUS_META;
   protected readonly filtros = FILTROS;
   protected readonly brl = brl;
