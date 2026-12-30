@@ -1,4 +1,7 @@
-/** Lista de itens colada como texto: um item por linha (código, nome, valor e, se houver, categoria). */
+/**
+ * Lista de itens colada como texto: um item por linha (código, nome, valor e, se houver, categoria).
+ * No banco de itens é sem o código, que o servidor gera; se a lista tiver um, ele é ignorado.
+ */
 
 import { lerTags } from "./tags";
 import { ITEM_META, type ItemKey } from "./gom-types";
@@ -52,16 +55,18 @@ const VALOR = String.raw`(?:R\$\s*)?\d[\d.]*(?:,\d{1,2})?`;
 /** "01, pc Jimin, 25,90" ou "01 pc Jimin R$ 25,90": o valor é o que está no fim da linha. */
 const VALOR_NO_FIM = new RegExp(String.raw`^(.*?)(?:\s*,\s*|\s+[-–—]\s+|\s+)(${VALOR})$`, "i");
 
-function lerLinha(texto: string): LinhaColada {
+function lerLinha(texto: string, semCodigo: boolean): LinhaColada {
   // Tabulação (planilha), ponto e vírgula ou barra separam as colunas sem dúvida
   const separador = ["\t", ";", "|"].find((s) => texto.includes(s));
   if (separador) {
-    const [codigo = "", nome = "", valor = "", escrita = "", ...resto] = texto
-      .split(separador)
-      .map((c) => c.trim());
+    const colunas = texto.split(separador).map((c) => c.trim());
+    // Sem código, o valor é a segunda coluna; se for a terceira, a primeira é um código
+    const temCodigo = lerValor(colunas[1] ?? "") === null && lerValor(colunas[2] ?? "") !== null;
+    if (semCodigo && !temCodigo) colunas.unshift("");
+    const [codigo = "", nome = "", valor = "", escrita = "", ...resto] = colunas;
     const categoria = lerCategoria(escrita);
     return {
-      codigo: codigo.replace(/^#/, ""),
+      codigo: semCodigo ? "" : codigo.replace(/^#/, ""),
       nome,
       valor,
       categoria: categoria ?? "",
@@ -82,8 +87,9 @@ function lerLinha(texto: string): LinhaColada {
   }
   const comValor = VALOR_NO_FIM.exec(linha);
   const inicio = comValor ? comValor[1] : linha;
-  const [, codigo = "", nome = ""] =
-    /^#?([^\s,]*)(?:\s*,\s*|\s+[-–—]\s+|\s+)?(.*)$/.exec(inicio) ?? [];
+  const [, codigo = "", nome = ""] = semCodigo
+    ? ["", "", inicio.replace(/^#?\d+\s*,\s*(?=\S)/, "")]
+    : (/^#?([^\s,]*)(?:\s*,\s*|\s+[-–—]\s+|\s+)?(.*)$/.exec(inicio) ?? []);
   return {
     codigo,
     nome: nome.replace(/[\s,–—-]+$/, "").trim(),
@@ -95,20 +101,28 @@ function lerLinha(texto: string): LinhaColada {
 }
 
 /** Uma linha por item; pula as vazias e o cabeçalho de planilha. */
-export function lerLista(texto: string): LinhaColada[] {
+export function lerLista(texto: string, semCodigo = false): LinhaColada[] {
   const linhas = texto
     .split(/\r?\n/)
     .filter((l) => l.trim())
     // Coluna vazia no começo ou no meio importa; só o fim da linha é aparado
-    .map((l) => lerLinha(l.replace(/\s+$/, "").replace(/^ +/, "")));
+    .map((l) => lerLinha(l.replace(/\s+$/, "").replace(/^ +/, ""), semCodigo));
   const [primeira] = linhas;
   const cabecalho =
-    primeira && simples(primeira.codigo) === "codigo" && lerValor(primeira.valor) === null;
+    primeira &&
+    lerValor(primeira.valor) === null &&
+    (semCodigo
+      ? /^(codigo|item|nome|descricao|nome descricao)$/.test(simples(primeira.nome))
+      : simples(primeira.codigo) === "codigo");
   return cabecalho ? linhas.slice(1) : linhas;
 }
 
 /** O que falta corrigir em cada linha (null = pronta). `existentes`: códigos já usados na CEG. */
-export function errosDaLista(linhas: LinhaColada[], existentes: string[]): (string | null)[] {
+export function errosDaLista(
+  linhas: LinhaColada[],
+  existentes: string[],
+  semCodigo = false,
+): (string | null)[] {
   const usados = new Set(existentes.map((c) => c.trim().toLowerCase()));
   const vezes = new Map<string, number>();
   for (const l of linhas) {
@@ -118,11 +132,13 @@ export function errosDaLista(linhas: LinhaColada[], existentes: string[]): (stri
   return linhas.map((l) => {
     const codigo = l.codigo.trim();
     const valor = lerValor(l.valor);
-    if (!codigo) return "falta o código.";
-    if (/\s/.test(codigo)) return "o código não pode ter espaços.";
-    if (codigo.length > 20) return "código longo demais (até 20 caracteres).";
-    if (usados.has(codigo.toLowerCase())) return `o código ${codigo} já existe nesta CEG.`;
-    if (vezes.get(codigo.toLowerCase())! > 1) return `o código ${codigo} está repetido na lista.`;
+    if (!semCodigo) {
+      if (!codigo) return "falta o código.";
+      if (/\s/.test(codigo)) return "o código não pode ter espaços.";
+      if (codigo.length > 20) return "código longo demais (até 20 caracteres).";
+      if (usados.has(codigo.toLowerCase())) return `o código ${codigo} já existe nesta CEG.`;
+      if (vezes.get(codigo.toLowerCase())! > 1) return `o código ${codigo} está repetido na lista.`;
+    }
     if (!l.nome.trim()) return "falta o nome.";
     if (l.nome.trim().length > 200) return "nome longo demais (até 200 caracteres).";
     if (!l.valor.trim()) return "falta o valor.";

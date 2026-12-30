@@ -55,19 +55,30 @@
             "
           >
             <div
-              class="grid grid-cols-[4.5rem_1fr_auto] gap-2 sm:grid-cols-[5rem_1fr_6.5rem_10rem_auto]"
+              [class]="
+                'grid grid-cols-[4.5rem_1fr_auto] gap-2 ' +
+                (semCodigo()
+                  ? 'sm:grid-cols-[1fr_6.5rem_10rem_auto]'
+                  : 'sm:grid-cols-[5rem_1fr_6.5rem_10rem_auto]')
+              "
             >
-              <label class="block min-w-0 space-y-1">
-                <span class="block px-1 text-[10px] text-muted-foreground">código</span>
-                <input
-                  [value]="l.codigo"
-                  (input)="mudar(l.key, { codigo: val($event) })"
-                  placeholder="01"
-                  [attr.aria-label]="'código do item ' + (n + 1)"
-                  [class]="INPUT_CLS"
-                />
-              </label>
-              <label class="block min-w-0 space-y-1">
+              @if (!semCodigo()) {
+                <label class="block min-w-0 space-y-1">
+                  <span class="block px-1 text-[10px] text-muted-foreground">código</span>
+                  <input
+                    [value]="l.codigo"
+                    (input)="mudar(l.key, { codigo: val($event) })"
+                    placeholder="01"
+                    [attr.aria-label]="'código do item ' + (n + 1)"
+                    [class]="INPUT_CLS"
+                  />
+                </label>
+              }
+              <label
+                [class]="
+                  'block min-w-0 space-y-1 ' + (semCodigo() ? 'col-span-2 sm:col-span-1' : '')
+                "
+              >
                 <span class="block px-1 text-[10px] text-muted-foreground">nome / descrição</span>
                 <input
                   [value]="l.nome"
@@ -79,7 +90,7 @@
               </label>
               <button
                 type="button"
-                (click)="remover(l.key, l.codigo)"
+                (click)="remover(l)"
                 [attr.aria-label]="'tirar da lista o item ' + (n + 1)"
                 class="grid h-10 w-10 place-items-center self-end rounded-xl text-muted-foreground transition hover:bg-muted hover:text-destructive sm:order-last"
               >
@@ -130,18 +141,24 @@
       </ul>
     } @else {
       <label class="block space-y-1.5">
-        <span class="text-xs font-semibold">um item por linha: código, nome, valor</span>
+        <span class="text-xs font-semibold"
+          >um item por linha: {{ semCodigo() ? "" : "código, " }}nome, valor</span
+        >
         <textarea
           rows="9"
           [value]="texto()"
           (input)="texto.set(val($event))"
-          placeholder="01, photocard Jimin, 25&#10;02, photocard Wonwoo, 25,90&#10;03, álbum lacrado, R$ 120, álbum"
+          [placeholder]="semCodigo() ? EXEMPLO_SEM_CODIGO : EXEMPLO"
           [class]="INPUT_CLS + ' resize-none leading-relaxed'"
         ></textarea>
       </label>
       <p class="text-[11px] text-muted-foreground">
         a categoria pode ir no fim da linha, se quiser. também dá para copiar as colunas direto de
         uma planilha: depois da categoria, uma coluna com as tags separadas por vírgula.
+        @if (semCodigo()) {
+          se a lista tiver um código na frente, ele é ignorado: o do banco (ITM-…) é gerado ao
+          salvar.
+        }
       </p>
     }
   </div>

@@ -16,8 +16,9 @@ import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directi
 import { inputValue } from "@/shared/dom";
 import { INPUT_CLS, brl } from "../cegs.model";
 
-/** Item pronto para entrar na CEG. */
+/** Item pronto para entrar na CEG ou no banco. */
 export interface ItemColado {
+  /** Vazio com `semCodigo`. */
   codigo: string;
   nome: string;
   valor: number;
@@ -27,7 +28,8 @@ export interface ItemColado {
 
 /**
  * Vários itens de uma vez: a pessoa cola a lista (um item por linha), confere e corrige na prévia
- * e só então inclui. Usado na CEG nova e no inventário de uma CEG que já existe.
+ * e só então inclui. Usado na CEG nova, no inventário de uma CEG que já existe e no
+ * banco de itens.
  */
 @Component({
   selector: "app-colar-lista-modal",
@@ -37,6 +39,8 @@ export interface ItemColado {
 })
 export class ColarListaModalComponent {
   readonly open = input.required<boolean>();
+  /** Banco de itens: o código é gerado ao salvar. */
+  readonly semCodigo = input(false);
   /** Códigos que a CEG já tem. */
   readonly existentes = input<string[]>([]);
   /** Quantos itens ainda cabem. */
@@ -46,6 +50,10 @@ export class ColarListaModalComponent {
   readonly closed = output<void>();
 
   private readonly confirm = inject(ConfirmService);
+  protected readonly EXEMPLO =
+    "01, photocard Jimin, 25\n02, photocard Wonwoo, 25,90\n03, álbum lacrado, R$ 120, álbum";
+  protected readonly EXEMPLO_SEM_CODIGO =
+    "photocard Jimin, 25\nphotocard Wonwoo, 25,90\nálbum lacrado, R$ 120, álbum";
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly categorias = CATEGORIAS;
   protected readonly val = inputValue;
@@ -58,7 +66,9 @@ export class ColarListaModalComponent {
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
 
-  protected readonly erros = computed(() => errosDaLista(this.linhas() ?? [], this.existentes()));
+  protected readonly erros = computed(() =>
+    errosDaLista(this.linhas() ?? [], this.existentes(), this.semCodigo()),
+  );
   protected readonly comErro = computed(() => this.erros().filter(Boolean).length);
   protected readonly excesso = computed(() => (this.linhas()?.length ?? 0) - this.vagas());
   protected readonly total = computed(() =>
@@ -80,7 +90,7 @@ export class ColarListaModalComponent {
   }
 
   protected conferir(): void {
-    const linhas = lerLista(this.texto());
+    const linhas = lerLista(this.texto(), this.semCodigo());
     this.erro.set(linhas.length ? "" : "cole pelo menos um item, um por linha.");
     if (linhas.length) this.linhas.set(linhas.map((l, key) => ({ ...l, key })));
   }
@@ -105,9 +115,9 @@ export class ColarListaModalComponent {
     );
   }
 
-  protected async remover(key: number, codigo: string): Promise<void> {
+  protected async remover({ key, codigo, nome }: LinhaColada & { key: number }): Promise<void> {
     const ok = await this.confirm.confirmar({
-      titulo: `tirar ${codigo.trim() ? `o #${codigo.trim()}` : "o item"} da lista?`,
+      titulo: `tirar ${codigo.trim() ? `o #${codigo.trim()}` : nome.trim() || "o item"} da lista?`,
       confirmar: "tirar",
     });
     if (!ok) return;

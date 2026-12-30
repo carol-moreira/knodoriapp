@@ -135,14 +135,24 @@
           </li>
         }
       </ul>
-      <button
-        type="button"
-        (click)="adicionarLinha()"
-        class="flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary"
-      >
-        <svg appIconeSolido="add-one" class="h-3.5 w-3.5"></svg>
-        adicionar item
-      </button>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          (click)="adicionarLinha()"
+          class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+        >
+          <svg appIconeSolido="add-one" class="h-3.5 w-3.5"></svg>
+          adicionar item
+        </button>
+        <button
+          type="button"
+          (click)="colarOpen.set(true)"
+          class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+        >
+          <svg appIconeSolido="file-text" class="h-3.5 w-3.5"></svg>
+          colar lista
+        </button>
+      </div>
       <p class="text-[11px] text-muted-foreground">
         a foto é o proof para joiners, na vitrine. vale só para item avulso: em uma CEG, não
         aparece.
@@ -213,3 +223,11 @@
     </div>
   </div>
 </app-dialog>
+
+<app-colar-lista-modal
+  [open]="colarOpen()"
+  [semCodigo]="true"
+  [vagas]="vagas()"
+  [incluir]="incluirColados"
+  (closed)="colarOpen.set(false)"
+/>
