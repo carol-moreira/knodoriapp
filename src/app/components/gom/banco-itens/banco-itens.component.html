@@ -168,7 +168,7 @@
                   {{ l.item.naVitrine ? "livre · na vitrine" : "livre no banco" }}
                 </span>
               }
-              @if (!l.cegItem || l.ceg?.avulsos) {
+              @if (!l.cegItem || (l.ceg?.avulsos && l.item.etapa !== l.cegItem.status)) {
                 <span
                   [class]="'cozy-pill text-[10px] font-semibold ' + STATUS_META[l.item.etapa].badge"
                   >{{ STATUS_META[l.item.etapa].label }}</span
@@ -344,7 +344,7 @@
                     </span>
                   }
                   <div class="mt-1.5 flex">
-                    @if (!l.cegItem || l.ceg?.avulsos) {
+                    @if (!l.cegItem || (l.ceg?.avulsos && l.item.etapa !== l.cegItem.status)) {
                       <span
                         [class]="
                           'cozy-pill text-[10px] font-semibold ' + STATUS_META[l.item.etapa].badge

@@ -1,6 +1,6 @@
 import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 
-import type { CegStatus } from "@/lib/ceg-status";
+import type { AvulsoStatus, CegStatus } from "@/lib/ceg-status";
 import type { Comprovante } from "@/lib/comprovante";
 import type { OrigemItem } from "@/lib/envios-types";
 import {
@@ -84,7 +84,7 @@ export interface ItemClaimJoiner {
   nome: string;
   cegNome: string;
   /** O da CEG ou, no avulso, o do próprio item. */
-  status: CegStatus;
+  status: CegStatus | AvulsoStatus;
   valor: number;
   /** Quando o claim foi confirmado (ISO). */
   data: string;

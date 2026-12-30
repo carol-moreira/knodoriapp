@@ -13,6 +13,7 @@ import type { AuthUser } from "../src/app/lib/auth";
 import { STATUS_DA_ORIGEM, TODOS_STATUS, statusNaOrigem } from "../src/app/lib/ceg-status";
 import { moedaDaOrigem, type Origem, type Pais } from "../src/app/lib/origem";
 import type { CegPostTipo } from "../src/app/lib/ceg-posts-types";
+import { etapaAoSair } from "./avulsos";
 import {
   AgendaSchema,
   ItensNovosSchema,
@@ -406,8 +407,11 @@ async function excluir(ctx: Ctx) {
         ? []
         : [
             db
-              .prepare(`UPDATE itens_banco SET etapa = ? WHERE ${doBanco}`)
-              .bind(ceg.status, JSON.stringify(ids)),
+              .prepare(
+                `UPDATE itens_banco SET etapa = ${etapaAoSair("c.status")} FROM cegs c
+                  WHERE c.id = ? AND itens_banco.${doBanco}`,
+              )
+              .bind(ceg.id, JSON.stringify(ids)),
           ]),
       db.prepare(`DELETE FROM cegs WHERE id = ?`).bind(ceg.id),
       ...(comItens

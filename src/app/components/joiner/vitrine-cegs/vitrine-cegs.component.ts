@@ -2,7 +2,7 @@ import { ListaTagsComponent } from "@/shared/lista-tags/lista-tags.component";
 import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
 import { achou, tagsEmUso, temTags } from "@/lib/tags";
 import { inputValue } from "@/shared/dom";
-import { CEG_STATUS_META } from "@/lib/ceg-status";
+import { AVULSO_EM_VENDA, CEG_STATUS_META } from "@/lib/ceg-status";
 import { Component, computed, inject, input, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -65,6 +65,7 @@ export class VitrineCegsComponent {
   protected readonly claims = inject(ClaimsService);
   protected readonly ITEM_META = ITEM_STATUS_META;
   protected readonly STATUS_META = CEG_STATUS_META;
+  protected readonly EM_VENDA = AVULSO_EM_VENDA;
   protected readonly CLAIM_META = CLAIM_STATUS_META;
   protected readonly filtros = FILTROS;
   protected readonly brl = brl;

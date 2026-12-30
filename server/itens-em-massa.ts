@@ -8,6 +8,7 @@
 import { z } from "zod";
 import type { ResultadoEmMassa } from "../src/app/lib/banco-itens-types";
 import { MAX_TAGS, juntarTags } from "../src/app/lib/tags";
+import { etapaAoSair } from "./avulsos";
 import { cegDaEquipe } from "./cegs";
 import { auditar, brl, centavos, transacao } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
@@ -70,7 +71,7 @@ function comandos({ db, user }: Ctx, d: Dados, linhas: Linha[]): D1PreparedState
         // Fora da CEG, o item segue no ponto em que ela estava
         db
           .prepare(
-            `UPDATE itens_banco SET etapa = c.status FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id
+            `UPDATE itens_banco SET etapa = ${etapaAoSair("c.status")} FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id
               WHERE i.banco_id = itens_banco.id AND c.status <> 'ABERTA' AND itens_banco.id IN ${DOS_IDS}`,
           )
           .bind(ids),

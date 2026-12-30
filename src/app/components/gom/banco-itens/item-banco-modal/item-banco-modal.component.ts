@@ -11,7 +11,12 @@ import {
 } from "@angular/core";
 import { prepararImagem } from "@/lib/imagem";
 import { TIPOS_IMAGEM } from "@/lib/mensagens-types";
-import { CEG_STATUS_META, TODOS_STATUS, type CegStatus } from "@/lib/ceg-status";
+import {
+  AVULSO_EM_VENDA,
+  CEG_STATUS_META,
+  STATUS_AVULSO,
+  type AvulsoStatus,
+} from "@/lib/ceg-status";
 import { ITEM_META, type ItemKey } from "@/lib/gom-types";
 import { ITEM_STATUS_META } from "@/lib/claims-types";
 import { BancoItensService } from "@/services/banco-itens.service";
@@ -66,8 +71,11 @@ export class ItemBancoModalComponent {
   protected readonly notas = signal("");
   protected readonly tags = signal<string[]>([]);
   protected readonly naVitrine = signal(true);
-  protected readonly etapa = signal<CegStatus>("CHEGOU_GOM");
-  protected readonly TODOS_STATUS = TODOS_STATUS;
+  protected readonly etapa = signal<AvulsoStatus>("DISPONIVEL");
+  /** Avulso pago não volta para a venda. */
+  protected readonly etapas = computed(() =>
+    this.pago() ? STATUS_AVULSO.filter((s) => !AVULSO_EM_VENDA.includes(s)) : STATUS_AVULSO,
+  );
   protected readonly STATUS_META = CEG_STATUS_META;
   protected readonly continuar = signal(false);
   protected readonly erro = signal("");
@@ -105,6 +113,10 @@ export class ItemBancoModalComponent {
     return cegItem ? { cegItem, ceg: this.cegs.porId(cegItem.cegId) } : undefined;
   });
 
+  protected readonly pago = computed(() => this.vinculo()?.cegItem.pagamento === "PAGO");
+  /** Com claim, "reservado" é automático e só acaba com o claim. */
+  protected readonly comClaim = computed(() => !!this.vinculo());
+
   constructor() {
     effect((onCleanup) => {
       const url = this.previa();
@@ -120,7 +132,7 @@ export class ItemBancoModalComponent {
       this.notas.set(item?.notas ?? "");
       this.tags.set(item?.tags ?? []);
       this.naVitrine.set(item?.naVitrine ?? true);
-      this.etapa.set(item?.etapa ?? "CHEGOU_GOM");
+      this.etapa.set(item?.etapa ?? "DISPONIVEL");
       this.erro.set("");
       this.cadastrado.set("");
       this.limparFoto();
@@ -171,7 +183,8 @@ export class ItemBancoModalComponent {
       notas: this.notas(),
       tags: this.tags(),
       naVitrine: this.naVitrine(),
-      ...(this.avulso() ? { etapa: this.etapa() } : {}),
+      // Só quando mudou aqui: o status também muda sozinho, com o claim e o pagamento
+      ...(this.avulso() && this.etapa() !== this.item()?.etapa ? { etapa: this.etapa() } : {}),
     };
     const id = this.itemId();
     this.salvando.set(true);
