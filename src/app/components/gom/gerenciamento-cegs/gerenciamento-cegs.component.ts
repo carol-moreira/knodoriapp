@@ -1,3 +1,4 @@
+import { CobrarCegModalComponent } from "./cobrar-ceg-modal/cobrar-ceg-modal.component";
 import { ExcluirCegModalComponent } from "./excluir-ceg-modal/excluir-ceg-modal.component";
 import { ListaTagsComponent } from "@/shared/lista-tags/lista-tags.component";
 import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
@@ -35,6 +36,7 @@ import { PagamentosModalComponent } from "./pagamentos-modal/pagamentos-modal.co
 @Component({
   selector: "app-gerenciamento-cegs",
   imports: [
+    CobrarCegModalComponent,
     FiltroTagsComponent,
     ListaTagsComponent,
     EstadoListaComponent,
@@ -80,6 +82,7 @@ export class GerenciamentoCegsComponent {
   protected readonly joinerAberta = signal<{ cegId: string; joinerId: string } | null>(null);
   protected readonly novidadesCeg = signal<CegGOM | null>(null);
   protected readonly editarCeg = signal<CegGOM | null>(null);
+  protected readonly cobrarCeg = signal<CegGOM | null>(null);
   protected readonly excluirCeg = signal<CegGOM | null>(null);
   protected readonly filaCeg = signal<FiltroRepasseCeg>("TODAS");
   /** CEGs com o painel de detalhes (itens + claims) aberto. */
@@ -130,13 +133,12 @@ export class GerenciamentoCegsComponent {
     return (this.pagamentos()[cegId] ?? []).filter((r) => r.status !== "PAGO").length;
   }
 
-  /** Comprovantes esperando conferência: itens da CEG ou, na caixa mercari, frete + taxas. */
+  /** Comprovantes esperando conferência: itens da CEG e cobranças de frete e taxas. */
   protected porConferir(ceg: CegGOM): number {
-    const { comprovantes = {}, pagoPor = [] } = ceg.cobranca ?? {};
+    const cobrancas = ceg.cobrancas.flatMap((c) => c.joiners);
     return (
       this.claims.comprovantesPorConferir(ceg.id) +
-      Object.entries(comprovantes).filter(([id, cs]) => cs.length > 0 && !pagoPor.includes(id))
-        .length
+      cobrancas.filter((j) => j.comprovantes.length > 0 && !j.pago).length
     );
   }
 

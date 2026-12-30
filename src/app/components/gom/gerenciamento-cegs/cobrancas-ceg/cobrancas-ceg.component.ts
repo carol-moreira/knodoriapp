@@ -1,0 +1,72 @@
+import { Component, inject, input } from "@angular/core";
+import { diaMes } from "@/lib/atraso";
+import {
+  resumoPorTipo,
+  totalDaCobranca,
+  type CobrancaCeg,
+  type CobrancaDaJoiner,
+} from "@/lib/cobranca-ceg";
+import { CegsService } from "@/services/cegs.service";
+import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
+import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
+import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
+import { brl, type CegGOM } from "../cegs.model";
+
+/** Cobranças de frete e taxas da CEG, pessoa a pessoa, para a equipe conferir os pagamentos. */
+@Component({
+  selector: "app-cobrancas-ceg",
+  imports: [
+    AssinaturaComponent,
+    ComprovanteChipComponent,
+    IconeSolidoDirective,
+    LinkPerfilComponent,
+  ],
+  templateUrl: "./cobrancas-ceg.component.html",
+  styleUrl: "./cobrancas-ceg.component.scss",
+})
+export class CobrancasCegComponent {
+  readonly ceg = input.required<CegGOM>();
+
+  private readonly cegs = inject(CegsService);
+  private readonly avisos = inject(AvisosService);
+  private readonly comprovantes = inject(ComprovanteService);
+  private readonly confirm = inject(ConfirmService);
+  protected readonly brl = brl;
+  protected readonly diaMes = diaMes;
+  protected readonly resumo = resumoPorTipo;
+  protected readonly total = totalDaCobranca;
+
+  protected pagos(c: CobrancaCeg): number {
+    return c.joiners.filter((j) => j.pago).length;
+  }
+
+  protected podeCancelar(c: CobrancaCeg): boolean {
+    return c.joiners.every((j) => !j.pago && j.comprovantes.length === 0);
+  }
+
+  protected async confirmar(c: CobrancaCeg, j: CobrancaDaJoiner): Promise<void> {
+    const r = await this.comprovantes.pedir({
+      titulo: `frete e taxas de ${j.username}`,
+      mensagem: j.comprovantes.length
+        ? "confira o comprovante recebido."
+        : "anexe o comprovante do pagamento que você recebeu.",
+      valor: totalDaCobranca(j),
+      existentes: j.comprovantes,
+      confirmar: "confirmar pagamento",
+    });
+    if (r) await this.avisos.tentar(this.cegs.confirmarCobranca(c.id, j.joinerId, r.arquivo));
+  }
+
+  protected async cancelar(c: CobrancaCeg): Promise<void> {
+    const ok = await this.confirm.confirmar({
+      titulo: "cancelar esta cobrança?",
+      mensagem: "ninguém precisa mais pagar, e quem foi cobrado recebe um aviso.",
+      confirmar: "cancelar cobrança",
+    });
+    if (ok) await this.avisos.tentar(this.cegs.cancelarCobranca(c.id));
+  }
+}

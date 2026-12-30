@@ -99,71 +99,21 @@
               }
             }
             @case (1) {
-              @if (cobrandoId() === c.id) {
-                <div class="space-y-2 rounded-xl border border-border bg-muted/30 p-3">
-                  <div class="grid grid-cols-2 gap-2">
-                    <label class="space-y-1 text-[11px] font-semibold">
-                      frete internacional total (R$)
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        [appNumberValue]="freteTotal()"
-                        (input)="freteTotal.set(+$any($event.target).value || 0)"
-                        class="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm font-normal outline-none focus:border-primary"
-                      />
-                    </label>
-                    <label class="space-y-1 text-[11px] font-semibold">
-                      taxas por joiner (R$)
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        [appNumberValue]="taxaPorJoiner()"
-                        (input)="taxaPorJoiner.set(+$any($event.target).value || 0)"
-                        class="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm font-normal outline-none focus:border-primary"
-                      />
-                    </label>
-                  </div>
-                  <p class="text-[11px] text-muted-foreground">
-                    frete rateado igualmente entre {{ c.qtdJoiners }} joiners →
-                    <strong class="text-foreground">{{ brl(previaPorJoiner(c.id)) }}</strong> cada
-                  </p>
-                  <div class="flex gap-2">
-                    <button
-                      type="button"
-                      (click)="cobrar(c.id)"
-                      [disabled]="(freteTotal() <= 0 && taxaPorJoiner() <= 0) || enviando()"
-                      class="rounded-pill bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
-                    >
-                      enviar cobrança
-                    </button>
-                    <button
-                      type="button"
-                      (click)="cobrandoId.set(null)"
-                      class="rounded-pill border border-border px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
-                    >
-                      cancelar
-                    </button>
-                  </div>
-                </div>
-              } @else {
-                <button
-                  type="button"
-                  (click)="abrirCobranca(c.id)"
-                  class="flex items-center gap-1.5 rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
-                >
-                  <svg appIconeSolido="wallet" class="h-3.5 w-3.5"></svg>
-                  cobrar fretes e taxas
-                </button>
-              }
+              <button
+                type="button"
+                (click)="cobrando.set(c)"
+                class="flex items-center gap-1.5 rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+              >
+                <svg appIconeSolido="wallet" class="h-3.5 w-3.5"></svg>
+                cobrar fretes e taxas
+              </button>
             }
             @case (2) {
               <p class="text-[11px] text-muted-foreground">
-                cobrado: frete {{ brl(c.cobranca?.freteTotal ?? 0) }} + taxas
-                {{ brl(c.cobranca?.taxaPorJoiner ?? 0) }}/joiner
+                frete e taxas cobrados: {{ brl(totalCobrado(c)) }}. os pagamentos ficam em CEGs, nos
+                detalhes da caixa.
               </p>
-              @if (c.cobranca?.por; as por) {
+              @if (c.cobrancas[0].por; as por) {
                 <p class="text-[10px] text-muted-foreground">
                   <app-assinatura [por]="por" acao="cobrado por" />
                 </p>
@@ -241,3 +191,7 @@
     </div>
   }
 </section>
+
+@if (cobrando(); as c) {
+  <app-cobrar-ceg-modal [ceg]="c" (closed)="cobrando.set(null)" />
+}

@@ -45,7 +45,7 @@ const txt = (v: Linha[string]) => (v === null ? undefined : String(v));
 async function rodadas({ db, user }: Ctx) {
   const v = cegsVisiveis(user);
   const minha = user.role === "JOINER" ? user.id : null;
-  const [itens, agendas, claims, comprovantes, devida] = await Promise.all([
+  const [itens, agendas, claims, comprovantes, atrasos, devida] = await Promise.all([
     db
       .prepare(
         `SELECT i.*, cl.joiner_id, u.nome AS u_nome, u.username AS u_username,
@@ -81,8 +81,16 @@ async function rodadas({ db, user }: Ctx) {
       { sql: `SELECT id FROM ceg_items WHERE ceg_id IN (${v.sql})`, binds: v.binds },
       minha ?? undefined,
     ),
+    db
+      .prepare(
+        `SELECT ref_id, valor_cents FROM vw_debitos WHERE tipo = 'ATRASO' AND origem = 'CLAIM'
+            AND comunidade_id = ? ${minha ? "AND joiner_id = ?" : ""}`,
+      )
+      .bind(user.comunidadeId ?? null, ...(minha ? [minha] : []))
+      .all<{ ref_id: string; valor_cents: number }>(),
     haRodadaDevida(db).first(),
   ]);
+  const atraso = new Map(atrasos.results.map((a) => [a.ref_id, a.valor_cents / 100]));
   if (devida) await abrirRodadas(db);
   return json({
     agora: agoraIso(),
@@ -119,6 +127,7 @@ async function rodadas({ db, user }: Ctx) {
         ...(meu
           ? {
               pagamento: txt(r["pagamento"]) as CegItem["pagamento"],
+              atraso: atraso.get(id),
               avaria: !!r["avaria"],
               avariaNota: txt(r["avaria_nota"]),
               abandonado: !!r["abandonado"],

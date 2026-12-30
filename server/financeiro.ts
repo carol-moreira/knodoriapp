@@ -19,6 +19,8 @@ import {
   telefoneWhatsApp,
   textoTotal,
 } from "../src/app/lib/financeiro-types";
+import { regraAtraso } from "../src/app/lib/atraso";
+import { taxaDeAtraso } from "./atraso";
 import { auditar, autoria, avatarSql, centavos, notificar, novoId, transacao } from "./comum";
 import { comprovantesPorRef } from "./comprovantes";
 import { exigirJoiner, itensJson, resumoDosItens } from "./comunidade";
@@ -45,7 +47,8 @@ interface DebitoRow {
 
 const DEBITOS = `SELECT d.id, d.joiner_id, d.tipo, d.origem, d.ref_id, d.descricao, d.valor_cents, d.desde,
   CASE WHEN d.origem = 'MERCARI' THEN ${itensJson("d.ref_id")} END AS itens,
-  CASE WHEN d.origem = 'CAIXA' THEN (SELECT nome FROM cegs WHERE id = d.ref_id) END AS caixa
+  CASE WHEN d.origem = 'CAIXA' THEN (SELECT c.nome FROM ceg_cobrancas b JOIN cegs c ON c.id = b.ceg_id
+                                         WHERE b.id = d.ref_id) END AS caixa
   FROM vw_debitos d`;
 
 const paraDebito = (r: DebitoRow): Debito => ({
@@ -307,8 +310,11 @@ async function resumo({ db, user }: Ctx) {
         (SELECT COALESCE(SUM(valor_cents), 0) FROM vw_compras WHERE comunidade_id = ?1 AND pago
             -- Item que quem é responsável atrelou a si não é dinheiro recebido
             AND joiner_id <> (SELECT gom_id FROM comunidades WHERE id = ?1)) AS itens,
-        (SELECT COALESCE(SUM(j.valor_cents), 0) FROM caixa_cobranca_joiners j
-           JOIN cegs c ON c.id = j.ceg_id WHERE c.comunidade_id = ?1 AND j.pago_em IS NOT NULL)
+        (SELECT COALESCE(SUM(j.frete_cents + j.taxa_cents), 0) FROM ceg_cobranca_joiners j
+           JOIN ceg_cobrancas b ON b.id = j.cobranca_id JOIN cegs c ON c.id = b.ceg_id
+          WHERE c.comunidade_id = ?1 AND j.pago_em IS NOT NULL)
+        + (SELECT COALESCE(SUM(m.valor_cents), 0) FROM multas_atraso m
+            WHERE m.comunidade_id = ?1 AND ${MULTA_PAGA})
         + (SELECT COALESCE(SUM(frete_cents), 0) FROM envios e
             WHERE e.comunidade_id = ?1 AND ${FRETE_NACIONAL_PAGO}) AS fretes,
         (SELECT COALESCE(SUM(valor_cents), 0) FROM vw_debitos
@@ -342,6 +348,13 @@ const FRETE_NACIONAL_PAGO = `COALESCE(e.modalidade, '') <> 'RETIRADA' AND
   CASE e.status WHEN 'AGUARDANDO' THEN e.etapa_antes_de_aguardar ELSE e.status END
   IN ('FRETE_PAGO','A_CAMINHO','ENTREGUE','FEEDBACK_FEITO')`;
 
+/** Taxa de atraso (alias `m`) de um pagamento que a equipe já conferiu. */
+const MULTA_PAGA = `CASE m.contexto
+  WHEN 'CEG_ITEM' THEN EXISTS (SELECT 1 FROM ceg_items i JOIN claims k ON k.id = i.claim_id
+    WHERE i.id = m.ref_id AND k.joiner_id = m.joiner_id AND i.pagamento = 'PAGO')
+  ELSE EXISTS (SELECT 1 FROM ceg_cobranca_joiners j WHERE j.cobranca_id = m.ref_id
+    AND j.joiner_id = m.joiner_id AND j.pago_em IS NOT NULL) END`;
+
 const CONTEXTO: Record<OrigemDebito, ContextoPagamento> = {
   MERCARI: "PEDIDO_MERCARI",
   CLAIM: "CEG_ITEM",
@@ -349,8 +362,13 @@ const CONTEXTO: Record<OrigemDebito, ContextoPagamento> = {
   ENVIO: "ENVIO",
 };
 
-/** Débitos da joiner como pagamentos: frete e taxas da mesma caixa viram um só. */
-async function paraPendencias(db: D1Database, joinerId: string, rows: DebitoRow[]) {
+/** Débitos da joiner como pagamentos: frete, taxas e atraso do mesmo registro viram um só. */
+async function paraPendencias(
+  db: D1Database,
+  joinerId: string,
+  rows: DebitoRow[],
+  vencimentos: Map<string, string>,
+) {
   const comprovantes = new Map(
     await Promise.all(
       [...new Set(rows.map((r) => r.origem))].map(async (origem) => {
@@ -368,13 +386,18 @@ async function paraPendencias(db: D1Database, joinerId: string, rows: DebitoRow[
     const outra = pendencias.get(chave);
     if (outra) {
       outra.valor = somaDebitos([outra, paraDebito(r)]);
-      outra.tipo = "FRETE";
-      outra.descricao = `frete internacional + taxas · ${r.caixa}`;
+      if (r.tipo === "ATRASO") {
+        outra.atraso = (r.valor_cents ?? 0) / 100;
+      } else {
+        outra.tipo = "FRETE";
+        outra.descricao = `frete e taxas · ${r.caixa}`;
+      }
       continue;
     }
     const enviados = comprovantes.get(r.origem);
     pendencias.set(chave, {
       ...paraDebito(r),
+      vence: vencimentos.get(chave),
       pagar: { contexto: CONTEXTO[r.origem], refId: r.ref_id },
       comprovantes:
         enviados?.get(r.origem === "CAIXA" ? `${r.ref_id}|${joinerId}` : r.ref_id) ?? [],
@@ -386,7 +409,7 @@ async function paraPendencias(db: D1Database, joinerId: string, rows: DebitoRow[
 /** Só o que é da comunidade ativa. */
 async function extrato({ db, user }: Ctx) {
   const comunidade = comunidadeAtiva(user);
-  const [compras, pendencias, fretes] = await Promise.all([
+  const [compras, pendencias, fretes, vencimentos, taxaAtraso] = await Promise.all([
     db
       .prepare(
         `SELECT v.id, v.descricao, v.valor_cents, v.data, v.forma_pagamento, v.parcelas,
@@ -414,15 +437,25 @@ async function extrato({ db, user }: Ctx) {
         entregue: number;
       }>(),
     db
-      .prepare(`${DEBITOS} WHERE d.joiner_id = ? AND d.comunidade_id = ? ORDER BY d.desde`)
+      .prepare(
+        `${DEBITOS} WHERE d.joiner_id = ? AND d.comunidade_id = ?
+          ORDER BY d.desde, d.tipo = 'ATRASO'`,
+      )
       .bind(user.id, comunidade)
       .all<DebitoRow>(),
     db
       .prepare(
-        `SELECT 'caixa:' || c.id AS id, 'frete internacional + taxas · ' || c.nome AS descricao,
-                j.valor_cents, b.data, j.pago_em IS NOT NULL AS pago
-           FROM caixa_cobranca_joiners j JOIN caixa_cobrancas b ON b.ceg_id = j.ceg_id
-           JOIN cegs c ON c.id = j.ceg_id WHERE j.joiner_id = ?1 AND c.comunidade_id = ?2
+        `SELECT 'caixa:' || b.id AS id, 'frete e taxas · ' || c.nome AS descricao,
+                j.frete_cents + j.taxa_cents AS valor_cents, b.data, j.pago_em IS NOT NULL AS pago
+           FROM ceg_cobranca_joiners j JOIN ceg_cobrancas b ON b.id = j.cobranca_id
+           JOIN cegs c ON c.id = b.ceg_id WHERE j.joiner_id = ?1 AND c.comunidade_id = ?2
+         UNION ALL
+         SELECT 'atraso:' || m.id, 'taxa de atraso · ' || CASE m.contexto
+                  WHEN 'CEG_ITEM' THEN (SELECT '#' || i.codigo || ' ' || i.nome FROM ceg_items i WHERE i.id = m.ref_id)
+                  ELSE (SELECT c.nome FROM ceg_cobrancas b JOIN cegs c ON c.id = b.ceg_id WHERE b.id = m.ref_id) END,
+                m.valor_cents, m.em, 1
+           FROM multas_atraso m
+          WHERE m.joiner_id = ?1 AND m.comunidade_id = ?2 AND m.valor_cents > 0 AND ${MULTA_PAGA}
          UNION ALL
          SELECT 'envio:' || e.id, 'frete nacional' || COALESCE(' · ' || e.modalidade, ''),
                 e.frete_cents, e.criado_em, 1
@@ -437,6 +470,14 @@ async function extrato({ db, user }: Ctx) {
         data: string;
         pago: number;
       }>(),
+    db
+      .prepare(
+        `SELECT origem || '|' || ref_id AS chave, vence FROM vw_vencimentos
+          WHERE joiner_id = ? AND comunidade_id = ? AND vence IS NOT NULL`,
+      )
+      .bind(user.id, comunidade)
+      .all<{ chave: string; vence: string }>(),
+    taxaDeAtraso(db, comunidade),
   ]);
   return json({
     compras: compras.results.map((r): CompraExtrato => ({
@@ -450,7 +491,13 @@ async function extrato({ db, user }: Ctx) {
       rastreio: r.rastreio ?? undefined,
       entregue: !!r.entregue,
     })),
-    pendencias: await paraPendencias(db, user.id, pendencias.results),
+    pendencias: await paraPendencias(
+      db,
+      user.id,
+      pendencias.results,
+      new Map(vencimentos.results.map((v) => [v.chave, v.vence])),
+    ),
+    regraAtraso: taxaAtraso ? regraAtraso(taxaAtraso) : undefined,
     fretes: fretes.results.map((r): FreteExtrato => ({
       id: r.id,
       descricao: r.descricao,

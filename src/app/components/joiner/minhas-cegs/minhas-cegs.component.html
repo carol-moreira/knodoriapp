@@ -116,13 +116,43 @@
                     <span class="text-muted-foreground">total dos itens</span>
                     <span class="font-bold">{{ brl(c.total) }}</span>
                   </div>
-                  @if (c.cobranca) {
-                    <div class="flex justify-between text-sky-700">
-                      <span class="flex items-center gap-1">
-                        <svg appIconeSolido="transporter" class="h-3 w-3"></svg>
-                        frete + taxas
-                      </span>
-                      <span class="font-bold">{{ brl(c.cobranca) }}</span>
+                  @for (b of c.cobrancas; track b.id) {
+                    <div class="space-y-1.5 border-t border-border/60 pt-2">
+                      <div class="flex justify-between gap-2 text-sky-700">
+                        <span class="flex items-center gap-1">
+                          <svg appIconeSolido="transporter" class="h-3 w-3"></svg>
+                          frete e taxas
+                        </span>
+                        <span class="font-bold">{{ brl(totalCobrado(b)) }}</span>
+                      </div>
+                      <p class="text-[11px] text-muted-foreground">
+                        frete {{ brl(b.frete) }} + taxas {{ brl(b.taxa) }}
+                        @if (b.atraso) {
+                          <span class="font-semibold text-destructive"
+                            >+ atraso {{ brl(b.atraso) }}</span
+                          >
+                        }
+                        ·
+                        {{
+                          b.pago
+                            ? "pago"
+                            : b.comprovantes.length
+                              ? "comprovante em conferência"
+                              : b.vence
+                                ? "pagar até " + diaMes(b.vence)
+                                : "a pagar"
+                        }}
+                      </p>
+                      @if (!b.pago && !b.comprovantes.length) {
+                        <button
+                          type="button"
+                          (click)="pagar(c.ceg, b)"
+                          class="flex h-9 items-center gap-1.5 rounded-pill bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+                        >
+                          <svg appIconeSolido="bill" class="h-3.5 w-3.5"></svg>
+                          pagar frete e taxas
+                        </button>
+                      }
                     </div>
                   }
                 </div>

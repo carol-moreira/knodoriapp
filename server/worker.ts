@@ -12,9 +12,11 @@
 import { rotasAdmin } from "./admin";
 import { enviarAlertas } from "./alertas";
 import { rotasAuth } from "./auth/rotas";
+import { rotasAtraso } from "./atraso";
 import { rotasAvulsos } from "./avulsos";
 import { rotasCegs } from "./cegs";
 import { abrirRodadas, rotasClaims } from "./claims";
+import { rotasCobrancasCeg } from "./cobrancas-ceg";
 import { rotasComprovantes } from "./comprovantes";
 import { comunidadeDaJoiner, rotasComunidade, taxasDaComunidade } from "./comunidade";
 import { ErroHttp, corpo, erro, json, origemPermitida, type WorkerEnv } from "./http";
@@ -64,6 +66,8 @@ const ROTAS: Rota[] = [
   ...rotasItensEmMassa,
   ...rotasClaims,
   ...rotasAvulsos,
+  ...rotasCobrancasCeg,
+  ...rotasAtraso,
   ...rotasComprovantes,
   ...rotasPagamentos,
   ...rotasPedidos,

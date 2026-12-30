@@ -44,6 +44,8 @@ export interface CegItem {
   claimId?: string;
   /** Só existe depois do claim confirmado. */
   pagamento?: PagamentoItem;
+  /** Taxa de atraso em aberto. */
+  atraso?: number;
   /** Comprovantes do pagamento (enviados pela joiner ou anexados pela GOM ao marcar pago). */
   comprovantes?: Comprovante[];
   /** Fotos (proof) do item no banco. */

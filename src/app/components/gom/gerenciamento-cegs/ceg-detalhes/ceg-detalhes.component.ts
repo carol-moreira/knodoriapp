@@ -1,3 +1,4 @@
+import { CobrancasCegComponent } from "../cobrancas-ceg/cobrancas-ceg.component";
 import { SeloGrupoComponent } from "@/shared/selo-grupo/selo-grupo.component";
 import { PrecoComponent } from "@/shared/preco/preco.component";
 import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
@@ -25,7 +26,6 @@ import {
   type CegItem,
   type PagamentoItem,
 } from "@/lib/claims-types";
-import type { Comprovante } from "@/lib/comprovante";
 import { MERCARI_STATUS_META } from "@/lib/gom-types";
 import { resumoItens } from "@/lib/mensagens-types";
 import { CEG_POST_META } from "@/lib/ceg-posts-types";
@@ -39,7 +39,6 @@ import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { RepassesService } from "@/services/repasses.service";
 import { rotuloOrigem } from "@/lib/origem";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
-import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { inputValue } from "@/shared/dom";
@@ -88,7 +87,7 @@ export const AVISO_OPCOES = [0, 5, 15, 30, 60];
     AtrelarItensModalComponent,
     ClaimsJoinerModalComponent,
     AssinaturaComponent,
-    ComprovanteChipComponent,
+    CobrancasCegComponent,
     VerComprovantesComponent,
     GaleriaImagensComponent,
     ColarListaModalComponent,
@@ -185,46 +184,6 @@ export class CegDetalhesComponent {
   protected readonly pedidosDaCaixa = computed(() =>
     this.ehCaixa() ? this.pedidos.pedidosDaCaixa(this.ceg().id) : [],
   );
-
-  /** Frete internacional + taxas da caixa, joiner a joiner. */
-  protected readonly cobrancaJoiners = computed(() => {
-    const cob = this.ceg().cobranca;
-    if (!cob) return [];
-    const pedidos = this.pedidosDaCaixa();
-    return Object.entries(cob.porJoiner).map(([joinerId, valor]) => {
-      const pedido = pedidos.find((p) => p.joinerId === joinerId);
-      return {
-        joinerId,
-        nome: pedido?.joinerNome ?? joinerId,
-        username: pedido?.joinerUsername ?? "",
-        valor,
-        pago: cob.pagoPor?.includes(joinerId) ?? false,
-        comprovantes: cob.comprovantes?.[joinerId] ?? [],
-      };
-    });
-  });
-
-  protected async confirmarCaixa(l: {
-    joinerId: string;
-    username: string;
-    valor: number;
-    comprovantes: Comprovante[];
-  }): Promise<void> {
-    const r = await this.comprovantes.pedir({
-      titulo: `frete + taxas de ${l.username}`,
-      mensagem: l.comprovantes.length
-        ? "confira o comprovante recebido."
-        : "anexe o comprovante do pagamento que você recebeu.",
-      valor: l.valor,
-      existentes: l.comprovantes,
-      confirmar: "confirmar pagamento",
-    });
-    if (r) {
-      await this.avisos.tentar(
-        this.pedidos.confirmarPagamentoCaixa(this.ceg().id, l.joinerId, r.arquivo),
-      );
-    }
-  }
 
   protected readonly agenda = computed(() => this.claims.agendaDa(this.ceg().id));
   protected readonly estado = computed(() => this.claims.estado(this.ceg().id));
@@ -390,7 +349,7 @@ export class CegDetalhesComponent {
       mensagem: item.comprovantes?.length
         ? "confira o comprovante recebido antes de marcar como pago."
         : "anexe o comprovante do pagamento que você recebeu.",
-      valor: item.valor,
+      valor: item.valor + (item.atraso ?? 0),
       existentes: item.comprovantes,
       confirmar: "marcar como pago",
     });
@@ -402,7 +361,9 @@ export class CegDetalhesComponent {
   }
 
   protected tituloPagamento(item: CegItem): string {
-    return `#${item.codigo} ${item.nome} · ${brl(item.valor)}`;
+    return `#${item.codigo} ${item.nome} · ${brl(item.valor)}${
+      item.atraso ? ` + ${brl(item.atraso)} de atraso` : ""
+    }`;
   }
 
   /** Depois de ver os comprovantes enviados. */
@@ -435,11 +396,6 @@ export class CegDetalhesComponent {
       hour: "2-digit",
       minute: "2-digit",
     });
-  }
-
-  /** Quantas joiners receberam a cobrança da caixa. */
-  protected qtdCobrados(porJoiner: Record<string, number>): number {
-    return Object.keys(porJoiner).length;
   }
 
   /** Link do WhatsApp (só dígitos, com DDI 55). */

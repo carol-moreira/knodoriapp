@@ -175,6 +175,10 @@
     </section>
   </div>
 
+  @if (ceg().cobrancas.length) {
+    <app-cobrancas-ceg [ceg]="ceg()" />
+  }
+
   @if (ehCaixa()) {
     <!-- ── Pedidos da caixa ──────────────────────────────────────────────── -->
     <section class="space-y-2">
@@ -183,52 +187,7 @@
           <svg appIconeSolido="box" class="h-3.5 w-3.5 text-primary"></svg>
           pedidos da caixa ({{ pedidosDaCaixa().length }})
         </h4>
-        @if (ceg().cobranca; as cob) {
-          <p class="text-[11px] text-muted-foreground">
-            frete {{ brl(cob.freteTotal) }} + taxa {{ brl(cob.taxaPorJoiner) }}/joiner ·
-            {{ cob.pagoPor?.length ?? 0 }} de {{ qtdCobrados(cob.porJoiner) }} pagos
-          </p>
-        }
       </div>
-      @if (cobrancaJoiners().length > 0) {
-        <ul class="space-y-1.5">
-          @for (l of cobrancaJoiners(); track l.joinerId) {
-            <li class="space-y-1.5 rounded-2xl border border-border/60 bg-card p-3 text-xs">
-              <div class="flex items-center gap-2">
-                <div class="min-w-0 flex-1">
-                  <p class="truncate font-semibold">{{ l.nome }}</p>
-                  <p class="text-[11px] text-muted-foreground">
-                    <app-link-perfil [username]="l.username" /> · frete + taxas {{ brl(l.valor) }}
-                  </p>
-                </div>
-                @if (l.pago) {
-                  <span
-                    class="cozy-pill shrink-0 bg-lime-50 text-[10px] font-semibold text-lime-700 ring-1 ring-lime-200"
-                  >
-                    pago
-                  </span>
-                } @else {
-                  <button
-                    type="button"
-                    (click)="confirmarCaixa(l)"
-                    [class]="
-                      'h-8 shrink-0 rounded-lg px-3 text-[11px] font-semibold transition ' +
-                      (l.comprovantes.length
-                        ? 'bg-lime-600 text-white hover:opacity-90'
-                        : 'border border-border text-muted-foreground hover:text-foreground')
-                    "
-                  >
-                    {{ l.comprovantes.length ? "conferir comprovante" : "registrar pagamento" }}
-                  </button>
-                }
-              </div>
-              @for (c of l.comprovantes; track c.id) {
-                <app-comprovante-chip [comprovante]="c" />
-              }
-            </li>
-          }
-        </ul>
-      }
       @if (pedidosDaCaixa().length === 0) {
         <p
           class="rounded-xl border border-dashed border-border py-4 text-center text-xs text-muted-foreground"

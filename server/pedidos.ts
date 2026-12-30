@@ -509,82 +509,6 @@ async function fechar(ctx: Ctx) {
   return json({ ok: true });
 }
 
-const CobrancaSchema = z
-  .object({
-    freteTotal: z.number().min(0).max(1_000_000),
-    taxaPorJoiner: z.number().min(0).max(1_000_000),
-  })
-  .refine((c) => c.freteTotal > 0 || c.taxaPorJoiner > 0, "informe o frete ou a taxa.");
-
-/** Rateia o frete igualmente (os centavos que sobram vão para as primeiras) e soma a taxa. */
-async function cobrar(ctx: Ctx) {
-  const { db, user, request } = ctx;
-  const d = await corpo(request, CobrancaSchema);
-  const c = await caixaDaEquipe(ctx);
-  const JOINERS = `SELECT DISTINCT joiner_id FROM pedidos_mercari WHERE ceg_id = ?1 ORDER BY joiner_id`;
-  const joiners = (await db.prepare(JOINERS).bind(c.id).all<{ joiner_id: string }>()).results.map(
-    (r) => r.joiner_id,
-  );
-  if (joiners.length === 0) throw new ErroHttp(409, "a caixa não tem pedidos.");
-  const frete = centavos(d.freteTotal);
-  const taxa = centavos(d.taxaPorJoiner);
-  const parte = Math.floor(frete / joiners.length);
-  const sobra = frete % joiners.length;
-  const montar = await mensagensDaEquipe(db, user);
-  const agora = agoraIso();
-  await transacao(
-    db,
-    {
-      sql: `EXISTS (SELECT 1 FROM cegs WHERE id = ?1 AND status = 'TRANSITO_BR')
-            AND NOT EXISTS (SELECT 1 FROM caixa_cobrancas WHERE ceg_id = ?1)
-            AND (SELECT json_group_array(joiner_id) FROM (${JOINERS})) = ?2`,
-      binds: [c.id, JSON.stringify(joiners)],
-    },
-    "a cobrança sai uma vez, com a caixa fechada e ainda em trânsito.",
-    [
-      db
-        .prepare(
-          `INSERT INTO caixa_cobrancas (ceg_id, frete_total_cents, taxa_por_joiner_cents, data, por_id)
-           VALUES (?,?,?,?,?)`,
-        )
-        .bind(c.id, frete, taxa, agora, user.id),
-      ...joiners.flatMap((joinerId, i) => {
-        const doFrete = parte + (i < sobra ? 1 : 0);
-        return [
-          db
-            .prepare(
-              `INSERT INTO caixa_cobranca_joiners (ceg_id, joiner_id, valor_cents) VALUES (?,?,?)`,
-            )
-            .bind(c.id, joinerId, doFrete + taxa),
-          notificar(db, joinerId, {
-            comunidadeId: comunidadeDaSessao(user),
-            tipo: "COBRANCA",
-            titulo: "frete e taxas da caixa",
-            mensagem: montar("caixa_cobranca", {
-              caixa: c.nome,
-              total: brl(doFrete + taxa),
-              frete: brl(doFrete),
-              taxas: brl(taxa),
-            }),
-            link: "/compras",
-          }),
-        ];
-      }),
-      db
-        .prepare(`UPDATE cegs SET atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`)
-        .bind(user.id, agora, c.id),
-      auditar(
-        db,
-        user,
-        "CAIXA",
-        `cobrou frete + taxas da ${c.nome} (${brl(frete)} + ${brl(taxa)}/joiner)`,
-        c.id,
-      ),
-    ],
-  );
-  return json({ ok: true });
-}
-
 async function chegou(ctx: Ctx) {
   const { db, user } = ctx;
   const c = await caixaDaEquipe(ctx);
@@ -593,7 +517,7 @@ async function chegou(ctx: Ctx) {
     db,
     {
       sql: `EXISTS (SELECT 1 FROM cegs WHERE id = ?1 AND status = 'TRANSITO_BR')
-            AND EXISTS (SELECT 1 FROM caixa_cobrancas WHERE ceg_id = ?1)`,
+            AND EXISTS (SELECT 1 FROM ceg_cobrancas WHERE ceg_id = ?1)`,
       binds: [c.id],
     },
     "cobre o frete e as taxas antes de marcar a chegada.",
@@ -633,55 +557,6 @@ async function liberarEnvio(ctx: Ctx) {
   return json({ ok: true });
 }
 
-/** GOM confere o frete + taxas de uma joiner. Exige um comprovante já anexado. */
-async function confirmarFrete(ctx: Ctx) {
-  const { db, user, params } = ctx;
-  const c = await caixaDaEquipe(ctx);
-  const joiner = await db
-    .prepare(
-      `SELECT u.id, u.username FROM caixa_cobranca_joiners j JOIN users u ON u.id = j.joiner_id
-        WHERE j.ceg_id = ? AND j.joiner_id = ?`,
-    )
-    .bind(c.id, params["joiner"])
-    .first<{ id: string; username: string }>();
-  if (!joiner) throw naoEncontrado();
-  const montar = await mensagensDaEquipe(db, user);
-  await transacao(
-    db,
-    {
-      sql: `EXISTS (SELECT 1 FROM caixa_cobranca_joiners
-              WHERE ceg_id = ?1 AND joiner_id = ?2 AND pago_em IS NULL)
-            AND EXISTS (SELECT 1 FROM comprovantes
-              WHERE contexto = 'COBRANCA_CAIXA' AND ref_id = ?1 AND joiner_id = ?2)`,
-      binds: [c.id, joiner.id],
-    },
-    "falta o comprovante, ou este pagamento já foi confirmado.",
-    [
-      db
-        .prepare(
-          `UPDATE caixa_cobranca_joiners SET pago_em = ?, confirmado_por_id = ?
-            WHERE ceg_id = ? AND joiner_id = ?`,
-        )
-        .bind(agoraIso(), user.id, c.id, joiner.id),
-      auditar(
-        db,
-        user,
-        "PAGAMENTO",
-        `confirmou o frete + taxas da ${c.nome} de ${joiner.username}`,
-        c.id,
-      ),
-      notificar(db, joiner.id, {
-        comunidadeId: comunidadeDaSessao(user),
-        tipo: "PAGAMENTO_CONFIRMADO",
-        titulo: "frete + taxas confirmados",
-        mensagem: montar("caixa_paga", { caixa: c.nome }),
-        link: "/compras",
-      }),
-    ],
-  );
-  return json({ ok: true });
-}
-
 export const rotasPedidos = [
   rota("GET", "/api/pedidos", EQUIPE_E_JOINER, listar),
   rota("POST", "/api/pedidos", ["JOINER"], criar),
@@ -689,8 +564,6 @@ export const rotasPedidos = [
   rota("POST", "/api/pedidos/:id/confirmar-compra", ["GOM"], confirmarCompra),
   rota("GET", "/api/proofs/:id", EQUIPE_E_JOINER, verProof),
   rota("POST", "/api/caixas/:id/fechar", ["GOM"], fechar),
-  rota("POST", "/api/caixas/:id/cobranca", ["GOM"], cobrar),
-  rota("POST", "/api/caixas/:id/cobranca/:joiner/pago", ["GOM"], confirmarFrete),
   rota("POST", "/api/caixas/:id/chegou", ["GOM"], chegou),
   rota("POST", "/api/caixas/:id/liberar-envio", ["GOM"], liberarEnvio),
 ];

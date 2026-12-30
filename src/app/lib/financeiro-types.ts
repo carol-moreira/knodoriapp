@@ -3,11 +3,11 @@
 import type { Autoria } from "./autoria";
 import type { Comprovante } from "./comprovante";
 
-/** O que falta pagar: item (pedido ou claim), frete (caixa ou envio) ou taxas da caixa. */
-export type TipoDebito = "ITEM" | "FRETE" | "TAXA";
+/** O que falta pagar: item (pedido ou claim), frete (CEG ou envio), taxas da CEG ou taxa de atraso. */
+export type TipoDebito = "ITEM" | "FRETE" | "TAXA" | "ATRASO";
 
 export interface Debito {
-  /** `item:<pedido>`, `claim:<item>`, `frete:<ceg>`, `taxa:<ceg>` ou `envio:<envio>`. */
+  /** `item:<pedido>`, `claim:<item>`, `frete:<cobrança>`, `taxa:<cobrança>`, `envio:<envio>` ou `atraso:<contexto>:<registro>`. */
   id: string;
   tipo: TipoDebito;
   descricao: string;
@@ -19,8 +19,12 @@ export interface Debito {
 /** Contexto do comprovante (server/comprovantes.ts) que paga uma pendência. */
 export type ContextoPagamento = "PEDIDO_MERCARI" | "CEG_ITEM" | "COBRANCA_CAIXA" | "ENVIO";
 
-/** O que a joiner tem a pagar. Frete e taxas da mesma caixa são um pagamento só. */
+/** O que a joiner tem a pagar. Frete, taxas e atraso do mesmo registro são um pagamento só. */
 export interface Pendencia extends Debito {
+  /** Quanto do valor é taxa de atraso. */
+  atraso?: number;
+  /** Último dia para pagar, AAAA-MM-DD. */
+  vence?: string;
   pagar: { contexto: ContextoPagamento; refId: string };
   /** Já enviados, esperando a equipe conferir. */
   comprovantes: Comprovante[];
@@ -137,12 +141,15 @@ export interface Extrato {
   pendencias: Pendencia[];
   /** Fretes internacionais (com taxas) e nacionais. */
   fretes: FreteExtrato[];
+  /** Taxa de atraso da comunidade, por extenso; vazio se ela não cobra. */
+  regraAtraso?: string;
 }
 
 export const TIPO_DEBITO_META: Record<TipoDebito, { label: string; badge: string }> = {
   ITEM: { label: "item", badge: "bg-blue-50 text-blue-700 ring-1 ring-blue-200" },
   FRETE: { label: "frete", badge: "bg-sky-50 text-sky-700 ring-1 ring-sky-200" },
   TAXA: { label: "taxa", badge: "bg-violet-50 text-violet-700 ring-1 ring-violet-200" },
+  ATRASO: { label: "atraso", badge: "bg-red-50 text-red-700 ring-1 ring-red-200" },
 };
 
 export function brl(v: number): string {

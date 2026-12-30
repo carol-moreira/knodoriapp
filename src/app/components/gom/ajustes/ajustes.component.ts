@@ -1,3 +1,4 @@
+import { AtrasoAjustesComponent } from "./atraso-ajustes/atraso-ajustes.component";
 import { Component, inject, input, linkedSignal } from "@angular/core";
 import { Router } from "@angular/router";
 import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
@@ -23,6 +24,7 @@ const ABAS: { value: Aba; label: string; icon: IconeNome }[] = [
 @Component({
   selector: "app-ajustes",
   imports: [
+    AtrasoAjustesComponent,
     IconeSolidoDirective,
     PainelTaxasComponent,
     ComunidadeAjustesComponent,

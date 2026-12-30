@@ -1,9 +1,9 @@
+import { CobrarCegModalComponent } from "../../gerenciamento-cegs/cobrar-ceg-modal/cobrar-ceg-modal.component";
 import { Component, computed, inject, signal } from "@angular/core";
 
 import type { Sucesso } from "@/lib/sucesso";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
-import { NumberValueDirective } from "@/shared/number-value.directive";
 import { CegsService } from "@/services/cegs.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
 import { CEG_STATUS_META, brl, type CegGOM } from "../../gerenciamento-cegs/cegs.model";
@@ -41,7 +41,7 @@ const SUCESSO_CAIXA: Record<Acao, Sucesso> = {
 
 @Component({
   selector: "app-caixas-mercari",
-  imports: [IconeSolidoDirective, NumberValueDirective, AssinaturaComponent],
+  imports: [IconeSolidoDirective, CobrarCegModalComponent, AssinaturaComponent],
   templateUrl: "./caixas-mercari.component.html",
   styleUrl: "./caixas-mercari.component.scss",
 })
@@ -62,16 +62,14 @@ export class CaixasMercariComponent {
 
   protected readonly confirmando = signal<{ cegId: string; acao: Acao } | null>(null);
   protected readonly enviando = signal(false);
-  protected readonly cobrandoId = signal<string | null>(null);
-  protected readonly freteTotal = signal(0);
-  protected readonly taxaPorJoiner = signal(0);
+  protected readonly cobrando = signal<CegGOM | null>(null);
 
   protected etapaAtual(c: CegGOM): number {
     switch (c.status) {
       case "ABERTA":
         return 0;
       case "TRANSITO_BR":
-        return c.cobranca ? 2 : 1;
+        return c.cobrancas.length ? 2 : 1;
       case "CHEGOU_BR":
         return 3;
       case "FINALIZADA":
@@ -107,29 +105,7 @@ export class CaixasMercariComponent {
     this.confirmando.set(null);
   }
 
-  protected abrirCobranca(cegId: string): void {
-    this.cobrandoId.set(cegId);
-    this.freteTotal.set(0);
-    this.taxaPorJoiner.set(0);
-  }
-
-  /** Prévia do valor por joiner: frete rateado igualmente + taxa. */
-  protected previaPorJoiner(cegId: string): number {
-    const n = this.pedidos.joinersDaCaixa(cegId).length || 1;
-    return this.freteTotal() / n + this.taxaPorJoiner();
-  }
-
-  protected async cobrar(cegId: string): Promise<void> {
-    const frete = this.freteTotal();
-    const taxa = this.taxaPorJoiner();
-    if ((frete <= 0 && taxa <= 0) || this.enviando()) return;
-    this.enviando.set(true);
-    const ok = await this.avisos.tentar(this.pedidos.cobrarFreteTaxas(cegId, frete, taxa), {
-      titulo: "cobrança enviada",
-      mensagem: "os avisos já foram enviados para joiners da caixa.",
-      icone: "bill",
-    });
-    this.enviando.set(false);
-    if (ok) this.cobrandoId.set(null);
+  protected totalCobrado(c: CegGOM): number {
+    return c.cobrancas.flatMap((b) => b.joiners).reduce((t, j) => t + j.frete + j.taxa, 0);
   }
 }

@@ -329,6 +329,60 @@ async function claims() {
     await c.gom.post(`/api/itens/${f.item}/pagamento`, { pagamento: "PAGO" });
     igual(await resumo(), `${c.j1.id}/50.1/50.1/PAGO`, "pagamentos da CEG depois de pagar");
   });
+  await passo("CEG: frete e taxas por tipo de item, cobrados, cancelados e pagos", async () => {
+    const url = `/api/cegs/${f.ceg}/cobrancas`;
+    const { bancoId } = (await itens()).find((i) => i.id === f.item);
+    const massa = { ids: [bancoId], acao: "CATEGORIA", categoria: "photocard" };
+    await c.gom.post("/api/banco-itens/em-massa", massa);
+    igual(
+      JSON.stringify((await c.gom.get(`${url}/previa`)).map((j) => [j.id, j.itens])),
+      JSON.stringify([[c.j1.id, { photocard: 1 }]]),
+      "quem tem itens comprados",
+    );
+    await c.j1.get(`${url}/previa`, 403);
+    const pc = (frete, taxa) => ({ valores: { photocard: { frete, taxa } }, vence: "2099-01-10" });
+    await c.gom.post(url, { ...pc(5, 1), vence: "2020-01-01" }, 400);
+    await c.gom.post(url, { ...pc(5, 1), valores: { album: { frete: 9, taxa: 0 } } }, 400);
+    await c.gom.post(url, pc(-1, 0), 400);
+    const [x, y] = await Promise.all(
+      [1, 2].map(() =>
+        c.gom.post(url, pc(5.5, 1.25), 201).then(
+          (r) => r.id,
+          () => null,
+        ),
+      ),
+    );
+    exigir(!!x !== !!y, "dois cliques geraram duas cobranças");
+    const id = x ?? y;
+    const daCeg = async (conta) =>
+      (await conta.get("/api/cegs")).find((z) => z.id === f.ceg)?.cobrancas ?? [];
+    igual((await daCeg(c.j1))[0].joiners[0].frete, 5.5, "a joiner vê a parte dela");
+    igual((await daCeg(c.j2)).flatMap((z) => z.joiners).length, 0, "a outra não vê nada");
+    await c.gom.api("DELETE", `/api/ceg-cobrancas/${id}`);
+    igual((await daCeg(c.gom)).length, 0, "cobrança cancelada");
+    await new Promise((ok) => setTimeout(ok, 1));
+    const { id: nova } = await c.gom.post(url, pc(5.5, 1.25), 201);
+    await c.j2.post(`/api/comprovantes/COBRANCA_CAIXA/${nova}`, formulario(), 404);
+    await c.j1.post(`/api/comprovantes/COBRANCA_CAIXA/${nova}`, formulario());
+    await c.gom.api("DELETE", `/api/ceg-cobrancas/${nova}`, undefined, 409);
+    await c.gom.post(`/api/ceg-cobrancas/${nova}/${c.j1.id}/pago`);
+    const paga = (await c.j1.get("/api/extrato")).fretes.find((z) => z.id === `caixa:${nova}`);
+    igual(paga.valor, 6.75, "frete e taxas pagos, no extrato");
+  });
+  await passo("taxa de atraso: a equipe liga, muda e desliga", async () => {
+    const url = "/api/comunidade/atraso";
+    igual(await c.gom.get(url), null, "começa desligada");
+    await c.gom.api("PUT", url, { valor: 0, base: "DIA", prazoDias: 7 }, 400);
+    await c.gom.api("PUT", url, { valor: 2, base: "MES", prazoDias: 7 }, 400);
+    await c.j1.api("PUT", url, { valor: 2, base: "DIA", prazoDias: 7 }, 403);
+    await c.gom.api("PUT", url, { valor: 2.5, base: "ITEM", prazoDias: 7 });
+    igual((await c.gom.get(url)).valor, 2.5, "valor salvo");
+    exigir(/2,50 por item/.test((await c.j1.get("/api/extrato")).regraAtraso), "regra no extrato");
+    const falso = { joinerId: c.j1.id, debitoId: `atraso:CEG_ITEM:${f.item}` };
+    await c.gom.post("/api/atrasos/dispensar", falso, 404);
+    await c.gom.api("DELETE", url);
+    igual(await c.gom.get(url), null, "desligada");
+  });
   await passo("item editado, abandonado e devolvido; item removido", async () => {
     const a3 = (await itens()).find((i) => i.codigo === "A3").id;
     await c.j2.post(`/api/cegs/${f.ceg}/claims`, { itemId: a3 });
@@ -530,14 +584,31 @@ async function mercari() {
       await c.gom.post(`/api/pedidos/${p}/status`, { status: "NA_WAREHOUSE" });
     }
     await c.gom.post(`/api/caixas/${f.caixa}/fechar`);
-    await c.gom.post(`/api/caixas/${f.caixa}/cobranca`, { freteTotal: 100.01, taxaPorJoiner: 5 });
-    const { cobranca } = (await c.gom.get("/api/cegs")).find((x) => x.id === f.caixa);
-    const total = Object.values(cobranca.porJoiner).reduce((t, v) => t + Math.round(v * 100), 0);
-    igual(total, 11001, "rateio do frete + taxas (centavos)");
+    await c.gom.post(`/api/caixas/${f.caixa}/chegou`, {}, 409);
+    const previa = await c.gom.get(`/api/cegs/${f.caixa}/cobrancas/previa`);
+    const valores = Object.fromEntries(
+      previa.flatMap((j) => Object.keys(j.itens)).map((t) => [t, { frete: 10.01, taxa: 5 }]),
+    );
+    await c.gom.post(`/api/cegs/${f.caixa}/cobrancas`, { valores, vence: "2099-01-10" }, 201);
+    const [cobranca] = (await c.gom.get("/api/cegs")).find((x) => x.id === f.caixa).cobrancas;
+    for (const j of cobranca.joiners) {
+      const qtd = Object.values(previa.find((x) => x.id === j.joinerId).itens).reduce(
+        (a, b) => a + b,
+      );
+      igual(Math.round(j.frete * 100), 1001 * qtd, "frete por unidade (centavos)");
+      igual(j.taxa, 5 * qtd, "taxas por unidade");
+    }
     const { pendencias } = await c.j1.get("/api/extrato");
     igual(pendencias.length, 1, "frete e taxas da caixa como um pagamento só");
     igual(pendencias[0].pagar.contexto, "COBRANCA_CAIXA", "contexto do pagamento da caixa");
-    igual(pendencias[0].valor, cobranca.porJoiner[c.j1.id], "valor do pagamento da caixa");
+    const minha = cobranca.joiners.find((j) => j.joinerId === c.j1.id);
+    igual(
+      Math.round(pendencias[0].valor * 100),
+      Math.round((minha.frete + minha.taxa) * 100),
+      "valor do pagamento da caixa",
+    );
+    igual(pendencias[0].vence, "2099-01-10", "prazo da cobrança");
+    f.freteDaCaixa = cobranca.joiners.reduce((t, j) => t + Math.round((j.frete + j.taxa) * 100), 0);
     f.debitoAntes = (await c.gom.get("/api/devedores")).length;
     igual(f.debitoAntes, 2, "devedoras depois da cobrança");
     const dev = (await c.gom.get("/api/devedores")).find((d) => d.joinerId === c.j1.id);
@@ -548,8 +619,9 @@ async function mercari() {
     });
     await c.gom.post("/api/cobrancas/disparo", { joinerIds: [c.j2.id] });
     for (const j of [c.j1, c.j2]) {
-      await j.post(`/api/comprovantes/COBRANCA_CAIXA/${f.caixa}`, formulario());
-      await c.gom.post(`/api/caixas/${f.caixa}/cobranca/${j.id}/pago`);
+      await c.gom.post(`/api/ceg-cobrancas/${cobranca.id}/${j.id}/pago`, {}, 409);
+      await j.post(`/api/comprovantes/COBRANCA_CAIXA/${cobranca.id}`, formulario());
+      await c.gom.post(`/api/ceg-cobrancas/${cobranca.id}/${j.id}/pago`);
     }
     igual((await c.gom.get("/api/devedores")).length, 0, "devedoras depois de tudo pago");
     await c.gom.post(`/api/caixas/${f.caixa}/chegou`);
@@ -710,8 +782,67 @@ async function envios() {
     }
     igual(cents(g.recebidoItens), itens, "itens recebidos (centavos)");
     igual(cents(g.recebidoFretes), fretes, "fretes recebidos (centavos)");
-    igual(fretes, 11001, "fretes esperados (centavos)");
+    igual(fretes, f.freteDaCaixa + 675, "fretes esperados (centavos)");
     exigir((await c.gom.get(`/api/comunidade/joiners/${c.j1.id}/historico`)).length > 0, "vazio");
+  });
+  await passo("taxa de atraso: cobrada, dispensada, fixada no comprovante e paga", async () => {
+    const { id } = await c.gom.post("/api/cegs", {
+      nome: "CEG atrasada",
+      prazo: "2099-12-31",
+      origem: "NACIONAL",
+      status: "ABERTA",
+      itens: ["T1", "T2"].map((codigo) => ({ codigo, nome: codigo, valor: 10 })),
+      agenda: { abreEm: new Date(Date.now() - 60_000).toISOString(), avisoMinutos: 0 },
+    });
+    await c.j1.post(`/api/cegs/${id}/mensagens`, { texto: "T1 e T2" });
+    for (const x of (await c.gom.get("/api/claims")).claims.filter((y) => y.cegId === id)) {
+      await c.gom.post(`/api/claims/${x.id}/confirmar`);
+    }
+    const url = "/api/comunidade/atraso";
+    const regra = (base) => c.gom.api("PUT", url, { valor: 2, base, prazoDias: 7 });
+    const abertas = async () => (await c.j1.get("/api/extrato")).pendencias.filter((p) => p.atraso);
+    const ids = (await c.gom.get("/api/claims")).itens.filter((i) => i.cegId === id);
+    const total = async () =>
+      (await c.j1.post("/api/pagamentos", { itens: ids.map((i) => i.id) })).totalCents / 100;
+    await regra("ITEM");
+    igual((await abertas()).length, 0, "dentro do prazo");
+    noBanco("UPDATE claims SET decidido_em = ? WHERE ceg_id = ?", haDias(10), id);
+    igual((await abertas()).length, 0, "ligada hoje: o prazo conta de hoje");
+    noBanco("UPDATE config_atraso SET desde = '2020-01-01'");
+    igual((await abertas()).map((p) => `${p.valor}/${p.atraso}`).join(), "12/2,12/2", "por item");
+    igual(await total(), 24, "pagar tudo, por item");
+    await regra("CEG");
+    igual(await total(), 22, "por CEG");
+    await regra("DIA");
+    igual(await total(), 26, "por dia: 3 dias");
+    const doJoiner = async () =>
+      (await c.gom.get("/api/devedores"))
+        .find((d) => d.joinerId === c.j1.id)
+        .debitos.filter((d) => d.tipo === "ATRASO");
+    const [multa] = await doJoiner();
+    igual(multa.valor, 6, "taxa em quem deve");
+    const pedido = { joinerId: c.j1.id, debitoId: multa.id };
+    await c.j1.post("/api/atrasos/dispensar", pedido, 403);
+    await c.gom.post("/api/atrasos/dispensar", { ...pedido, joinerId: c.j2.id }, 404);
+    await c.gom.post("/api/atrasos/dispensar", pedido);
+    igual((await doJoiner()).length, 0, "dispensada");
+    igual(await total(), 20, "sem a taxa");
+    noBanco("UPDATE multas_atraso SET ate = date(ate, '-2 days')");
+    igual(await total(), 24, "2 dias depois de dispensar");
+    const f2 = formulario({ itens: JSON.stringify(ids.map((i) => i.id)), valor: "24" });
+    await c.j1.post("/api/pagamentos/comprovante", f2);
+    noBanco("UPDATE multas_atraso SET ate = date(ate, '-5 days')");
+    igual(
+      (await doJoiner()).reduce((t, d) => t + d.valor, 0),
+      4,
+      "parou no comprovante",
+    );
+    await c.gom.api("DELETE", url);
+    for (const i of ids) await c.gom.post(`/api/itens/${i.id}/pagamento`, { pagamento: "PAGO" });
+    const e = await c.j1.get("/api/extrato");
+    igual(e.pendencias.length, 0, "nada em aberto depois de pagar");
+    igual(e.fretes.filter((x) => /atraso/.test(x.descricao)).length, 1, "taxa paga no extrato");
+    noBanco("UPDATE ceg_items SET abandonado = 1 WHERE ceg_id = ?", id); // não prende a conta
   });
   await passo(
     "tags da CEG e do item: limpas, mantidas na edição e vistas pela joiner",
@@ -2160,19 +2291,21 @@ function arquivoDoBanco() {
   return join(pasta, arquivo);
 }
 
-/** O prazo da exclusão é de 30 dias: põe a data do pedido no passado. */
-function vencerPrazo(id, dias) {
+/** Para o que depende de dias passados: muda a data direto no banco. */
+function noBanco(sql, ...valores) {
   const db = new DatabaseSync(arquivoDoBanco());
   try {
     db.exec("PRAGMA busy_timeout = 5000");
-    db.prepare("UPDATE users SET exclusao_pedida_em = ? WHERE id = ?").run(
-      new Date(Date.now() - dias * 86_400_000).toISOString(),
-      id,
-    );
+    db.prepare(sql).run(...valores);
   } finally {
     db.close();
   }
 }
+
+const haDias = (dias) => new Date(Date.now() - dias * 86_400_000).toISOString();
+/** O prazo da exclusão é de 30 dias: põe a data do pedido no passado. */
+const vencerPrazo = (id, dias) =>
+  noBanco("UPDATE users SET exclusao_pedida_em = ? WHERE id = ?", haDias(dias), id);
 
 async function rodarCron() {
   igual((await fetch(`${base}/cdn-cgi/handler/scheduled`)).status, 200, "execução do cron");

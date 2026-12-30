@@ -158,23 +158,33 @@ export const MODELOS = {
   },
   caixa_cobranca: {
     grupo: "CAIXAS",
-    titulo: "frete e taxas da caixa",
-    quando: "quando a equipe cobra o frete internacional e as taxas.",
+    titulo: "frete e taxas da CEG",
+    quando: "quando a equipe cobra o frete e as taxas de uma CEG ou caixa.",
     variaveis: {
       caixa: "caixa mercari 3",
       total: "R$ 38,00",
       frete: "R$ 30,00",
       taxas: "R$ 8,00",
+      itens: "2× photocard, 1× álbum",
+      prazo: "15/01",
     },
-    importantes: ["total"],
-    padrao: "cobrança da {caixa}: {total} (frete internacional {frete} + taxas {taxas}).",
+    importantes: ["total", "prazo"],
+    padrao:
+      "cobrança da {caixa}: {total} (frete {frete} + taxas {taxas}), por {itens}. pague até {prazo}.",
+  },
+  caixa_cobranca_cancelada: {
+    grupo: "CAIXAS",
+    titulo: "cobrança cancelada",
+    quando: "quando a equipe cancela uma cobrança de frete e taxas.",
+    variaveis: { caixa: "caixa mercari 3" },
+    padrao: "{equipe} cancelou a cobrança de frete e taxas da {caixa}. não precisa pagar.",
   },
   caixa_paga: {
     grupo: "CAIXAS",
     titulo: "frete e taxas confirmados",
-    quando: "quando a equipe confere o pagamento da caixa.",
+    quando: "quando a equipe confere o pagamento do frete e das taxas.",
     variaveis: { caixa: "caixa mercari 3" },
-    padrao: "{equipe} conferiu o pagamento do frete internacional + taxas da {caixa}.",
+    padrao: "{equipe} conferiu o pagamento do frete e das taxas da {caixa}.",
   },
   caixa_chegou: {
     grupo: "CAIXAS",
@@ -272,8 +282,8 @@ export const GRUPOS_MENSAGEM: { value: GrupoMensagem; titulo: string; texto: str
   },
   {
     value: "CAIXAS",
-    titulo: "avisos das caixas mercari",
-    texto: "vão para todo mundo que tem pedido na caixa.",
+    titulo: "avisos de fretes, taxas e caixas mercari",
+    texto: "vão para quem tem itens na CEG ou na caixa.",
   },
   {
     value: "ENVIOS",

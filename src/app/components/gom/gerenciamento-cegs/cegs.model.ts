@@ -1,5 +1,5 @@
 import type { Autoria } from "@/lib/autoria";
-import type { Comprovante } from "@/lib/comprovante";
+import type { CobrancaCeg } from "@/lib/cobranca-ceg";
 import { CEG_STATUS_META, TODOS_STATUS, type CegStatus } from "@/lib/ceg-status";
 import type { Moeda, Origem, Pais } from "@/lib/origem";
 
@@ -34,24 +34,10 @@ export interface CegGOM {
   avulsos?: true;
   /** Imagens da CEG inteira. Item de CEG não tem foto própria. */
   imagens?: { id: string; url: string }[];
-  /** Frete internacional + taxas cobrados das joiners da caixa (após o fechamento). */
-  cobranca?: CobrancaCaixa;
+  /** Frete e taxas já cobrados, da mais nova para a mais antiga. */
+  cobrancas: CobrancaCeg[];
   /** Última alteração feita por alguém da equipe (criação, edição, status). */
   atualizadoPor?: Autoria;
-}
-
-export interface CobrancaCaixa {
-  freteTotal: number;
-  taxaPorJoiner: number;
-  /** joinerId → valor cobrado (frete rateado + taxa). */
-  porJoiner: Record<string, number>;
-  data: string; // ISO
-  /** Joiners que já pagaram o frete + taxas desta caixa. */
-  pagoPor?: string[];
-  /** joinerId → comprovantes do pagamento do frete + taxas. */
-  comprovantes?: Record<string, Comprovante[]>;
-  /** Quem lançou a cobrança. */
-  por?: Autoria;
 }
 
 /** O que uma joiner deve e já pagou em uma CEG (soma dos itens dela). */

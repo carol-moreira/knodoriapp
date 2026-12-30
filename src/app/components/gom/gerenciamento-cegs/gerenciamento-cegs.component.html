@@ -165,6 +165,10 @@
                 <svg appIconeSolido="write" class="h-3.5 w-3.5"></svg>
                 editar
               </button>
+              <button type="button" (click)="cobrarCeg.set(ceg)" [class]="ACAO_CLS">
+                <svg appIconeSolido="transporter" class="h-3.5 w-3.5"></svg>
+                cobrar frete e taxas
+              </button>
               <button type="button" (click)="novidadesCeg.set(ceg)" [class]="ACAO_CLS">
                 <svg appIconeSolido="announcement" class="h-3.5 w-3.5"></svg>
                 novidades
@@ -242,6 +246,9 @@
 />
 @if (editarCeg(); as ceg) {
   <app-editar-ceg-modal [open]="true" [ceg]="ceg" (closed)="editarCeg.set(null)" />
+}
+@if (cobrarCeg(); as ceg) {
+  <app-cobrar-ceg-modal [ceg]="ceg" (closed)="cobrarCeg.set(null)" />
 }
 @if (excluirCeg(); as ceg) {
   <app-excluir-ceg-modal [ceg]="ceg" (closed)="excluirCeg.set(null)" />
