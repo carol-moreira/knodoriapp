@@ -12,18 +12,18 @@
       </p>
     </div>
     <div class="flex gap-1 rounded-pill bg-muted p-1">
-      @for (s of ["PENDENTE", "CONFIRMADO", "TODOS"]; track s) {
+      @for (s of filtros; track s[0]) {
         <button
           type="button"
-          (click)="statusFiltro.set($any(s))"
+          (click)="statusFiltro.set(s[0])"
           [class]="
             'rounded-pill px-3 py-1 text-xs font-medium transition ' +
-            (statusFiltro() === s
+            (statusFiltro() === s[0]
               ? 'bg-card text-foreground shadow-sm'
               : 'text-muted-foreground hover:text-foreground')
           "
         >
-          {{ s === "PENDENTE" ? "pendentes" : s === "CONFIRMADO" ? "confirmados" : "todos" }}
+          {{ s[1] }}
         </button>
       }
     </div>
@@ -92,6 +92,9 @@
             @if (s.comprovante; as c) {
               <app-comprovante-chip [comprovante]="c" />
             }
+            @if (s.motivo) {
+              <p class="text-[11px] text-muted-foreground">motivo da recusa: {{ s.motivo }}</p>
+            }
             <div class="flex items-center justify-between gap-2 pt-1">
               <span [class]="'cozy-pill text-[10px] font-semibold ' + STATUS_META[s.status].cls">
                 {{ STATUS_META[s.status].label }}
@@ -117,19 +120,34 @@
                     </button>
                   </div>
                 } @else {
-                  <button
-                    type="button"
-                    (click)="confirmandoId.set(s.id)"
-                    class="h-9 rounded-pill bg-primary px-4 text-xs font-semibold text-primary-foreground active:scale-[0.98]"
-                  >
-                    confirmar repasse
-                  </button>
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      (click)="abrirRecusa(s)"
+                      [attr.aria-label]="'recusar o repasse de ' + s.itemDescricao"
+                      class="h-9 rounded-pill border border-border px-3 text-xs font-medium text-muted-foreground"
+                    >
+                      recusar
+                    </button>
+                    <button
+                      type="button"
+                      (click)="confirmandoId.set(s.id)"
+                      class="h-9 rounded-pill bg-primary px-4 text-xs font-semibold text-primary-foreground active:scale-[0.98]"
+                    >
+                      confirmar repasse
+                    </button>
+                  </div>
                 }
-              } @else if (s.dataConfirmacao) {
-                <span class="text-[11px] text-muted-foreground">
-                  em {{ fmtDate(s.dataConfirmacao) }}
-                  @if (s.confirmadoPor; as por) {
-                    · <app-assinatura [por]="por" acao="confirmado por" [semData]="true" />
+              } @else if (s.decididoEm) {
+                <span class="text-right text-[11px] text-muted-foreground">
+                  em {{ fmtDate(s.decididoEm) }}
+                  @if (s.decididoPor; as por) {
+                    ·
+                    <app-assinatura
+                      [por]="por"
+                      [acao]="STATUS_META[s.status].label + ' por'"
+                      [semData]="true"
+                    />
                   }
                 </span>
               }
@@ -171,6 +189,11 @@
                       “{{ s.observacao }}”
                     </p>
                   }
+                  @if (s.motivo) {
+                    <p class="mt-0.5 max-w-56 text-[11px] text-muted-foreground">
+                      motivo da recusa: {{ s.motivo }}
+                    </p>
+                  }
                   @if (s.comprovante; as c) {
                     <app-comprovante-chip class="mt-1" [comprovante]="c" [compacto]="true" />
                   }
@@ -204,11 +227,16 @@
                       <svg appIconeSolido="check-one" class="inline h-3 w-3 align-[-1px]"></svg>
                       remetente
                     </p>
-                  } @else if (s.dataConfirmacao) {
+                  } @else if (s.decididoEm) {
                     <p class="mt-1 text-[10px] text-muted-foreground">
-                      em {{ fmtDate(s.dataConfirmacao) }}
-                      @if (s.confirmadoPor; as por) {
-                        · <app-assinatura [por]="por" acao="confirmado por" [semData]="true" />
+                      em {{ fmtDate(s.decididoEm) }}
+                      @if (s.decididoPor; as por) {
+                        ·
+                        <app-assinatura
+                          [por]="por"
+                          [acao]="STATUS_META[s.status].label + ' por'"
+                          [semData]="true"
+                        />
                       }
                     </p>
                   }
@@ -235,13 +263,23 @@
                         </button>
                       </div>
                     } @else {
-                      <button
-                        type="button"
-                        (click)="confirmandoId.set(s.id)"
-                        class="whitespace-nowrap rounded-pill bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground transition hover:opacity-90"
-                      >
-                        confirmar repasse
-                      </button>
+                      <div class="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          (click)="abrirRecusa(s)"
+                          [attr.aria-label]="'recusar o repasse de ' + s.itemDescricao"
+                          class="rounded-pill border border-border px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:text-destructive"
+                        >
+                          recusar
+                        </button>
+                        <button
+                          type="button"
+                          (click)="confirmandoId.set(s.id)"
+                          class="whitespace-nowrap rounded-pill bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground transition hover:opacity-90"
+                        >
+                          confirmar repasse
+                        </button>
+                      </div>
                     }
                   } @else {
                     <span class="text-[11px] text-muted-foreground">—</span>
@@ -263,3 +301,52 @@
     </div>
   }
 </section>
+
+<app-dialog
+  [open]="!!recusando()"
+  (openChange)="fecharRecusa()"
+  contentClass="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl border-t border-border bg-card shadow-2xl animate-in slide-in-from-bottom duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border"
+>
+  @if (recusando(); as s) {
+    <form
+      class="space-y-4 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+      (submit)="$event.preventDefault(); recusar()"
+    >
+      <div>
+        <h2 class="text-sm font-bold">recusar este repasse?</h2>
+        <p class="mt-1 text-xs text-muted-foreground">
+          {{ s.itemDescricao }}, de {{ s.remetente.username }} para {{ s.destinatario.username }}. o
+          item continua com {{ s.remetente.username }}.
+        </p>
+      </div>
+      <label class="block space-y-1.5">
+        <span class="text-xs font-semibold">motivo</span>
+        <textarea
+          rows="3"
+          maxlength="500"
+          [value]="motivo()"
+          (input)="motivo.set(val($event))"
+          placeholder="ex: o comprovante não abre, envie de novo"
+          [class]="INPUT_CLS + ' h-auto resize-none'"
+        ></textarea>
+        <span class="block text-[11px] text-muted-foreground">quem pediu recebe este texto.</span>
+      </label>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          (click)="fecharRecusa()"
+          class="h-11 flex-1 rounded-2xl border border-border text-sm font-medium text-muted-foreground"
+        >
+          voltar
+        </button>
+        <button
+          type="submit"
+          [disabled]="enviando() || motivo().trim().length < 5"
+          class="h-11 flex-1 rounded-2xl bg-destructive text-sm font-semibold text-destructive-foreground transition hover:opacity-90 disabled:opacity-40"
+        >
+          recusar repasse
+        </button>
+      </div>
+    </form>
+  }
+</app-dialog>

@@ -4,6 +4,7 @@ import { rotuloEtapa } from "@/lib/envios-types";
 import { COMPROVANTE_ENVIADO } from "@/lib/sucesso";
 import { ClaimsService } from "@/services/claims.service";
 import { EnviosService } from "@/services/envios.service";
+import type { SolicitacaoRepasse } from "@/lib/repasse-types";
 import { RepassesService } from "@/services/repasses.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
@@ -62,6 +63,10 @@ export class ItemClaimCardComponent {
     this.envios.prontos().some((i) => i.refId === this.item().id),
   );
   protected readonly repasse = computed(() => this.repasses.pendentePorItem().get(this.item().id));
+
+  protected cancelarRepasse(r: SolicitacaoRepasse): void {
+    void this.repasses.cancelar(r);
+  }
 
   protected async pagar(): Promise<void> {
     const i = this.item();

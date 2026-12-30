@@ -4,6 +4,7 @@ import type { ItemEnvio } from "@/lib/envios-types";
 import { COMPROVANTE_ENVIADO } from "@/lib/sucesso";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
+import type { SolicitacaoRepasse } from "@/lib/repasse-types";
 import { RepassesService } from "@/services/repasses.service";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
@@ -99,6 +100,10 @@ export class PedidoCardComponent {
       !this.envioEtapa() &&
       !this.repassePendente(),
   );
+
+  protected cancelarRepasse(r: SolicitacaoRepasse): void {
+    void this.repasses.cancelar(r);
+  }
 
   protected readonly detalhesOpen = signal(false);
   protected readonly lightboxIndex = signal<number | null>(null);

@@ -105,7 +105,8 @@ const PARTES: Record<string, string> = {
   cobrancas_recebidas: `SELECT valor_cents AS valor_centavos, mensagem, canal, data
              FROM cobrancas WHERE joiner_id = ?1 ORDER BY data`,
   repasses: `SELECT item_descricao AS item, valor_cents AS valor_centavos, status, data_solicitacao,
-             data_confirmacao, CASE WHEN remetente_id = ?1 THEN 'enviado' ELSE 'recebido' END AS sentido,
+             decidido_em, CASE WHEN remetente_id = ?1 THEN motivo END AS motivo_da_recusa,
+             CASE WHEN remetente_id = ?1 THEN 'enviado' ELSE 'recebido' END AS sentido,
              CASE WHEN remetente_id = ?1 THEN observacao END AS observacao
              FROM repasses WHERE remetente_id = ?1 OR destinatario_id = ?1 ORDER BY data_solicitacao`,
   envios: `SELECT e.modalidade, e.joiner_nome AS nome, e.joiner_telefone AS telefone, e.cep, e.rua,
@@ -342,7 +343,8 @@ export async function excluirConta(
                  joiner_telefone = NULL, cep = CASE WHEN cep IS NULL THEN NULL ELSE '' END,
                  rua = NULL, numero = NULL, complemento = NULL, bairro = NULL, cidade = NULL,
                  estado = NULL, observacao = NULL WHERE joiner_id = ?1`),
-      da(`UPDATE repasses SET observacao = NULL WHERE remetente_id = ?1`),
+      da(`UPDATE repasses SET observacao = NULL,
+                 motivo = CASE WHEN motivo IS NOT NULL THEN '' END WHERE remetente_id = ?1`),
       da(`UPDATE cobrancas SET mensagem = '' WHERE joiner_id = ?1`),
       da(`UPDATE comprovantes SET nome = 'comprovante.' ||
             CASE tipo WHEN 'application/pdf' THEN 'pdf' ELSE substr(tipo, 7) END

@@ -235,6 +235,13 @@
           repasse para <app-link-perfil [username]="rep.destinatario.username" /> em análise pela
           equipe
         </div>
+        <button
+          type="button"
+          (click)="cancelarRepasse(rep)"
+          class="flex h-8 items-center rounded-pill border border-border px-3 text-xs font-medium text-muted-foreground transition hover:text-destructive"
+        >
+          cancelar repasse
+        </button>
       } @else if (podeRepassar()) {
         <button
           type="button"

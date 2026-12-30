@@ -1,11 +1,12 @@
 /** Repasse de um item pago (pedido mercari, item de CEG ou avulso) entre joiners da mesma comunidade. */
 
+import { z } from "zod";
 import type { OrigemItem } from "../src/app/lib/envios-types";
 import type { JoinerCadastro, SolicitacaoRepasse } from "../src/app/lib/repasse-types";
 import { comArquivos, comprovantesPorRef, inserirComprovante, lerArquivos } from "./comprovantes";
 import { auditar, autoria, notificar, notificarEquipe, novoId, transacao } from "./comum";
 import { itensJson, resumoDosItens } from "./comunidade";
-import { ErroHttp, agoraIso, json, naoEncontrado } from "./http";
+import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 /** GOM: os da comunidade. Joiner: os que ela pediu. */
@@ -23,7 +24,7 @@ async function listar({ db, user }: Ctx) {
         `SELECT r.*, c.nome AS ceg_nome, a.nome AS a_nome, a.username AS a_username,
                 b.nome AS b_nome, b.username AS b_username, g.nome AS g_nome, g.username AS g_username
            FROM repasses r JOIN cegs c ON c.id = r.ceg_id JOIN users a ON a.id = r.remetente_id
-           JOIN users b ON b.id = r.destinatario_id LEFT JOIN users g ON g.id = r.confirmado_por_id
+           JOIN users b ON b.id = r.destinatario_id LEFT JOIN users g ON g.id = r.decidido_por_id
           WHERE r.id IN (${v.sql}) ORDER BY r.data_solicitacao DESC LIMIT 500`,
       )
       .bind(...v.binds)
@@ -44,8 +45,9 @@ async function listar({ db, user }: Ctx) {
         observacao: string | null;
         status: SolicitacaoRepasse["status"];
         data_solicitacao: string;
-        data_confirmacao: string | null;
-        confirmado_por_id: string | null;
+        motivo: string | null;
+        decidido_em: string | null;
+        decidido_por_id: string | null;
         g_nome: string | null;
         g_username: string | null;
       }>(),
@@ -66,8 +68,9 @@ async function listar({ db, user }: Ctx) {
       observacao: r.observacao ?? undefined,
       status: r.status,
       dataSolicitacao: r.data_solicitacao,
-      dataConfirmacao: r.data_confirmacao ?? undefined,
-      confirmadoPor: autoria(r.confirmado_por_id, r.g_nome, r.g_username, r.data_confirmacao),
+      motivo: r.motivo ?? undefined,
+      decididoEm: r.decidido_em ?? undefined,
+      decididoPor: autoria(r.decidido_por_id, r.g_nome, r.g_username, r.decidido_em),
     })),
   );
 }
@@ -233,20 +236,21 @@ async function solicitar(ctx: Ctx) {
   return json({ id }, 201);
 }
 
-/** O item muda de dono na mesma transação da confirmação. */
-async function confirmar(ctx: Ctx) {
-  const { db, user, params } = ctx;
+/** Repasse da comunidade (equipe) ou pedido pela própria conta (joiner), ou 404. */
+async function repasseDaSessao({ db, user, params }: Ctx) {
+  const equipe = user.role === "GOM";
   const r = await db
     .prepare(
       `SELECT r.id, r.pedido_id, r.ceg_item_id, r.item_descricao, r.remetente_id, r.destinatario_id,
-              c.nome AS ceg_nome, a.username AS de, b.username AS para
+              c.comunidade_id, c.nome AS ceg_nome, a.username AS de, b.username AS para
          FROM repasses r JOIN cegs c ON c.id = r.ceg_id JOIN users a ON a.id = r.remetente_id
          JOIN users b ON b.id = r.destinatario_id
-        WHERE r.id = ? AND c.comunidade_id = ?`,
+        WHERE r.id = ? AND ${equipe ? "c.comunidade_id" : "r.remetente_id"} = ?`,
     )
-    .bind(params["id"], comunidadeDaSessao(user))
+    .bind(params["id"], equipe ? comunidadeDaSessao(user) : user.id)
     .first<{
       id: string;
+      comunidade_id: string;
       pedido_id: string | null;
       ceg_item_id: string | null;
       item_descricao: string;
@@ -257,6 +261,13 @@ async function confirmar(ctx: Ctx) {
       para: string;
     }>();
   if (!r) throw naoEncontrado();
+  return r;
+}
+
+/** O item muda de dono na mesma transação da confirmação. */
+async function confirmar(ctx: Ctx) {
+  const { db, user } = ctx;
+  const r = await repasseDaSessao(ctx);
   const agora = agoraIso();
   const alvo = r.ceg_item_id ? ALVOS.CLAIM : ALVOS.MERCARI;
   const refId = r.ceg_item_id ?? r.pedido_id;
@@ -266,11 +277,11 @@ async function confirmar(ctx: Ctx) {
       sql: `EXISTS (SELECT 1 FROM repasses WHERE id = ?4 AND status = 'PENDENTE') AND ${alvo.livre}`,
       binds: [refId, r.remetente_id, r.destinatario_id, r.id],
     },
-    "este repasse já foi confirmado, ou o item ou a conta de destino mudou de situação.",
+    "este repasse já foi resolvido, ou o item ou a conta de destino mudou de situação.",
     [
       db
         .prepare(
-          `UPDATE repasses SET status = 'CONFIRMADO', data_confirmacao = ?, confirmado_por_id = ?
+          `UPDATE repasses SET status = 'CONFIRMADO', decidido_em = ?, decidido_por_id = ?
             WHERE id = ?`,
         )
         .bind(agora, user.id, r.id),
@@ -302,9 +313,86 @@ async function confirmar(ctx: Ctx) {
   return json({ ok: true });
 }
 
+/** Encerra um repasse pendente sem trocar o dono: o item fica livre de novo. */
+async function encerrar(
+  ctx: Ctx,
+  r: Awaited<ReturnType<typeof repasseDaSessao>>,
+  status: "RECUSADO" | "CANCELADO",
+  motivo: string | null,
+  aviso: D1PreparedStatement,
+) {
+  const { db, user } = ctx;
+  await transacao(
+    db,
+    {
+      sql: `EXISTS (SELECT 1 FROM repasses WHERE id = ? AND status = 'PENDENTE')`,
+      binds: [r.id],
+    },
+    "este repasse já foi resolvido.",
+    [
+      db
+        .prepare(
+          `UPDATE repasses SET status = ?, motivo = ?, decidido_em = ?, decidido_por_id = ?
+            WHERE id = ?`,
+        )
+        .bind(status, motivo, agoraIso(), user.id, r.id),
+      auditar(
+        db,
+        user,
+        "REPASSE",
+        `${status === "RECUSADO" ? "recusou" : "cancelou"} o repasse de ${r.item_descricao} de ${r.de} para ${r.para}`,
+        r.id,
+        r.comunidade_id,
+      ),
+      aviso,
+    ],
+  );
+  return json({ ok: true });
+}
+
+const RecusaSchema = z.object({
+  motivo: z.string().trim().min(5, "explique o motivo da recusa.").max(500),
+});
+
+async function recusar(ctx: Ctx) {
+  const { motivo } = await corpo(ctx.request, RecusaSchema);
+  const r = await repasseDaSessao(ctx);
+  return encerrar(
+    ctx,
+    r,
+    "RECUSADO",
+    motivo,
+    notificar(ctx.db, r.remetente_id, {
+      tipo: "REPASSE",
+      titulo: "repasse recusado",
+      mensagem: `o repasse de ${r.item_descricao} (${r.ceg_nome}) para ${r.para} foi recusado por ${ctx.user.username}: ${motivo}. o item continua com você.`,
+      link: "/compras",
+    }),
+  );
+}
+
+/** Quem pediu desiste enquanto a equipe não decide. */
+async function cancelar(ctx: Ctx) {
+  const r = await repasseDaSessao(ctx);
+  return encerrar(
+    ctx,
+    r,
+    "CANCELADO",
+    null,
+    notificarEquipe(ctx.db, r.comunidade_id, {
+      tipo: "REPASSE",
+      titulo: "repasse cancelado",
+      mensagem: `${r.de} cancelou o repasse de ${r.item_descricao} (${r.ceg_nome}) para ${r.para}.`,
+      link: "/cegs",
+    }),
+  );
+}
+
 export const rotasRepasses = [
   rota("GET", "/api/repasses", ["GOM", "JOINER"], listar),
   rota("POST", "/api/repasses", ["JOINER"], solicitar),
   rota("POST", "/api/repasses/:id/confirmar", ["GOM"], confirmar),
+  rota("POST", "/api/repasses/:id/recusar", ["GOM"], recusar),
+  rota("POST", "/api/repasses/:id/cancelar", ["JOINER"], cancelar),
   rota("GET", "/api/joiners/:username", ["JOINER"], buscarJoiner),
 ];
