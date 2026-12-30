@@ -1057,6 +1057,58 @@ async function envios() {
     });
     await c.gom.get(daCeg[0].url, 404);
   });
+  await passo("grupo: a cor e o par do item, no banco, na CEG, em massa e na vitrine", async () => {
+    const azul = { cor: "AZUL", saiCom: ["VERDE"] };
+    const noBanco = async (id) =>
+      JSON.stringify((await c.gom.get("/api/banco-itens")).find((i) => i.id === id)?.grupo ?? null);
+    await c.gom.post(
+      "/api/banco-itens/em-lote",
+      [
+        {
+          nome: "Grupo A",
+          valor: 10,
+          naVitrine: true,
+          grupo: { cor: "AZUL", saiCom: ["VERDE", "AZUL", "VERDE"] },
+        },
+        { nome: "Grupo B", valor: 10, naVitrine: true },
+      ],
+      201,
+    );
+    const achar = async (nome) =>
+      (await c.gom.get("/api/banco-itens")).find((i) => i.nome === nome).id;
+    const [a, b] = [await achar("Grupo A"), await achar("Grupo B")];
+    igual(await noBanco(a), JSON.stringify(azul), "sem repetir nem a própria cor");
+    igual(await noBanco(b), "null", "sem grupo");
+    const avulsos = await c.j1.get("/api/vitrine/avulsos");
+    igual(
+      JSON.stringify(avulsos.find((i) => i.id === a)?.grupo),
+      JSON.stringify(azul),
+      "na vitrine",
+    );
+
+    const editar = (corpo, esperado) =>
+      c.gom.api(
+        "PATCH",
+        `/api/banco-itens/${a}`,
+        { nome: "Grupo A", valor: 10, naVitrine: true, ...corpo },
+        esperado,
+      );
+    await editar({});
+    igual(await noBanco(a), JSON.stringify(azul), "ausente, fica");
+    await editar({ grupo: { cor: "BRANCO", saiCom: [] } }, 400);
+    await editar({ grupo: null });
+    igual(await noBanco(a), "null", "null tira");
+
+    const massa = (grupo, esperado) =>
+      c.gom.post("/api/banco-itens/em-massa", { ids: [a, b], acao: "GRUPO", grupo }, esperado);
+    await massa({ cor: "ROSA", saiCom: ["LILAS"] }, 400);
+    await massa(azul);
+    igual(await noBanco(b), JSON.stringify(azul), "em massa");
+    await massa(null);
+    igual(await noBanco(a), "null", "em massa, sem grupo");
+    await c.gom.post("/api/banco-itens/em-massa", { ids: [a, b], acao: "EXCLUIR" });
+  });
+
   await passo("desconto: o valor cobrado cai, e o de antes aparece na vitrine", async () => {
     const criar = async (nome, valor, extra = {}) =>
       (await c.gom.post("/api/banco-itens", { nome, valor, ...extra })).id;

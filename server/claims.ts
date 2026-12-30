@@ -17,6 +17,7 @@ import {
   cegDeAvulsos,
   fotosDe,
   fotosSql,
+  grupoDe,
   valorCheio,
 } from "./avulsos";
 import { cegsVisiveis } from "./cegs";
@@ -52,7 +53,8 @@ async function rodadas({ db, user }: Ctx) {
                 ${fotosSql("i.banco_id")} AS fotos,
                 (SELECT ${ETAPA_AVULSO} FROM itens_banco b JOIN cegs c ON c.id = i.ceg_id
                   WHERE b.id = i.banco_id AND c.avulsos = 1) AS etapa,
-                (SELECT b.tags FROM itens_banco b WHERE b.id = i.banco_id) AS tags
+                (SELECT b.tags FROM itens_banco b WHERE b.id = i.banco_id) AS tags,
+                (SELECT b.grupo FROM itens_banco b WHERE b.id = i.banco_id) AS grupo
            FROM ceg_items i
            LEFT JOIN claims cl ON cl.id = i.claim_id LEFT JOIN users u ON u.id = i.atualizado_por_id
           WHERE i.ceg_id IN (${v.sql})`,
@@ -102,6 +104,7 @@ async function rodadas({ db, user }: Ctx) {
         // O status muda com o pagamento: de item alheio, joiner não recebe
         etapa: meu ? (txt(r["etapa"]) as CegItem["etapa"]) : undefined,
         tags: JSON.parse(txt(r["tags"]) ?? "[]") as string[],
+        grupo: grupoDe(r["grupo"] as string | null),
         ...(minha
           ? {}
           : {

@@ -1,0 +1,51 @@
+<div class="relative">
+  @if (grupo(); as g) {
+    <span
+      class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full ring-1 ring-foreground/25"
+      [style.background-color]="META[g.cor].hex"
+    ></span>
+  }
+  <select
+    (change)="escolher(val($event))"
+    [attr.aria-label]="rotulo()"
+    [class]="INPUT_CLS + (grupo() ? ' pl-9' : '')"
+  >
+    <option value="" [selected]="!grupo()">sem grupo</option>
+    @for (c of CORES; track c) {
+      <option [value]="c" [selected]="grupo()?.cor === c">grupo {{ META[c].nome }}</option>
+    }
+  </select>
+</div>
+@if (grupo(); as g) {
+  <div role="group" [attr.aria-label]="'só sai com, ' + rotulo()" class="space-y-1.5 pt-2">
+    <p class="px-1 text-[11px] text-muted-foreground">só sai com (opcional)</p>
+    <div class="flex flex-wrap gap-1.5">
+      @for (c of outras(); track c) {
+        <button
+          type="button"
+          (click)="alternar(c)"
+          [attr.aria-pressed]="g.saiCom.includes(c)"
+          [class]="
+            'flex h-8 items-center gap-1.5 rounded-pill border px-2.5 text-[11px] transition ' +
+            (g.saiCom.includes(c)
+              ? 'border-primary bg-primary/10 font-semibold text-primary'
+              : 'border-border bg-card text-muted-foreground hover:border-primary/50')
+          "
+        >
+          <span
+            class="h-3 w-3 rounded-full ring-1 ring-foreground/25"
+            [style.background-color]="META[c].hex"
+          ></span>
+          {{ META[c].nome }}
+        </button>
+      }
+    </div>
+    <p class="px-1 text-[11px] text-muted-foreground">
+      @if (g.saiCom.length) {
+        {{ regra(g) }} quem der claim recebe esse aviso.
+      } @else {
+        sem marcar nada, este grupo sai sem precisar de outro.
+      }
+    </p>
+  </div>
+}

@@ -1,3 +1,5 @@
+import { CampoGrupoComponent } from "@/components/gom/campo-grupo/campo-grupo.component";
+import type { Grupo } from "@/lib/grupos";
 import { Component, computed, inject, input, output, signal } from "@angular/core";
 import type { AcaoEmMassa } from "@/lib/banco-itens-types";
 import { CATEGORIAS } from "@/lib/colar-lista";
@@ -23,12 +25,13 @@ export interface ItemMarcado {
   valorTravado: boolean;
 }
 
-type Edicao = "VALOR" | "DESCONTO" | "CATEGORIA" | "TAGS";
+type Edicao = "VALOR" | "DESCONTO" | "CATEGORIA" | "GRUPO" | "TAGS";
 
 const TITULO: Record<Edicao, string> = {
   VALOR: "mudar o valor",
   DESCONTO: "dar desconto",
   CATEGORIA: "mudar a categoria",
+  GRUPO: "mudar o grupo",
   TAGS: "incluir tags",
 };
 
@@ -37,7 +40,13 @@ const qtd = (n: number) => `${n} ${n === 1 ? "item" : "itens"}`;
 /** Barra fixa com as ações para os itens marcados; fica no fim da lista e reserva o próprio espaço. */
 @Component({
   selector: "app-acoes-em-massa",
-  imports: [CampoTagsComponent, DialogComponent, IconeSolidoDirective, NumberValueDirective],
+  imports: [
+    CampoGrupoComponent,
+    CampoTagsComponent,
+    DialogComponent,
+    IconeSolidoDirective,
+    NumberValueDirective,
+  ],
   templateUrl: "./acoes-em-massa.component.html",
   styleUrl: "./acoes-em-massa.component.scss",
 })
@@ -71,6 +80,7 @@ export class AcoesEmMassaComponent {
   protected readonly MAX_DESCONTO = MAX_DESCONTO;
   protected readonly categoria = signal<ItemKey | "" | null>(null);
   protected readonly tags = signal<string[]>([]);
+  protected readonly grupo = signal<Grupo | null>(null);
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
   protected readonly travados = computed(() => this.itens().filter((i) => i.valorTravado).length);
@@ -80,6 +90,7 @@ export class AcoesEmMassaComponent {
     this.desconto.set(0);
     this.categoria.set(null);
     this.tags.set([]);
+    this.grupo.set(null);
     this.erro.set("");
     this.edicao.set(edicao);
   }
@@ -144,6 +155,8 @@ export class AcoesEmMassaComponent {
           ? "escolha a categoria."
           : { acao: "CATEGORIA", categoria: categoria || null };
       }
+      case "GRUPO":
+        return { acao: "GRUPO", grupo: this.grupo() };
       default:
         return this.tags().length
           ? { acao: "TAGS", tags: this.tags() }

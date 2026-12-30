@@ -11,6 +11,7 @@
  * Contrato da API e arquitetura de tempo real: docs/claims.md
  */
 
+import type { Grupo } from "./grupos";
 import type { Imagem } from "./imagem-types";
 import type { AvulsoStatus } from "./ceg-status";
 import type { Autoria } from "./autoria";
@@ -51,6 +52,8 @@ export interface CegItem {
   etapa?: AvulsoStatus;
   /** Do item no banco; as da CEG inteira ficam nela. */
   tags?: string[];
+  /** Grupo que só sai com outros, se tiver. */
+  grupo?: Grupo;
   /** Item chegou avariado (amassado, riscado, faltando parte…). */
   avaria?: boolean;
   /** O que aconteceu com o item — visível para a dona do claim. */
@@ -84,6 +87,8 @@ export interface ItemAvulso {
   /** O claim confirmado é da própria conta, e falta pagar. */
   meu: boolean;
   tags?: string[];
+  /** Grupo que só sai com outros, se tiver. */
+  grupo?: Grupo;
   /** Quantos claims estão na fila. */
   naFila: number;
   /** Lugar da própria conta na fila, se já deu claim. */

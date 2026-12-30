@@ -1,3 +1,4 @@
+import { gruposSemPar, type Grupo } from "@/lib/grupos";
 import {
   DestroyRef,
   Injectable,
@@ -45,6 +46,8 @@ export interface NovoItem {
   categoria?: ItemKey | null;
   /** Ausentes, ficam como estão. */
   tags?: string[];
+  /** null tira. */
+  grupo?: Grupo | null;
   avaria?: boolean;
   avariaNota?: string;
   abandonado?: boolean;
@@ -501,6 +504,25 @@ export class ClaimsService {
     return this.claims().find(
       (c) => c.itemId === itemId && c.joinerId === id && c.status !== "REJEITADO",
     );
+  }
+
+  /** Itens da CEG com claim ativo da pessoa, na fila ou confirmado. */
+  itensPedidos(cegId: string, joinerId = this.auth.user()?.id): CegItem[] {
+    const ids = new Set(
+      this.claims()
+        .filter((c) => c.cegId === cegId && c.joinerId === joinerId && c.status !== "REJEITADO")
+        .map((c) => c.itemId),
+    );
+    return this.itensDa(cegId).filter((i) => ids.has(i.id));
+  }
+
+  /** O grupo do item pedido que ficou sem o par: a pessoa não tem claim em nenhum dos outros. */
+  grupoSemPar(claim: Claim): Grupo | undefined {
+    const pedidos = this.itensPedidos(claim.cegId, claim.joinerId);
+    return gruposSemPar(
+      pedidos.filter((i) => i.id === claim.itemId),
+      pedidos,
+    )[0];
   }
 
   /** GOM aceita o claim: o item fica com a joiner e os outros pedidos do item são recusados. */

@@ -537,6 +537,7 @@
                   @if (codigoBanco(l.item); as bc) {
                     <p class="text-[10px] text-muted-foreground">do banco · {{ bc }}</p>
                   }
+                  <app-selo-grupo [grupo]="l.item.grupo" />
                   @if (l.item.avaria || l.item.abandonado) {
                     <div class="mt-1 flex flex-wrap gap-1">
                       @if (l.item.avaria) {
@@ -709,6 +710,7 @@
                         @if (codigoBanco(l.item); as bc) {
                           <p class="text-[10px] text-muted-foreground">do banco · {{ bc }}</p>
                         }
+                        <app-selo-grupo [grupo]="l.item.grupo" />
                         @if (l.item.avaria || l.item.abandonado) {
                           <div class="mt-1 flex flex-wrap gap-1">
                             @if (l.item.avaria) {

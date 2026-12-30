@@ -1,3 +1,5 @@
+import { SeloGrupoComponent } from "@/shared/selo-grupo/selo-grupo.component";
+import type { Grupo } from "@/lib/grupos";
 import { Component, input, output } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import type { Imagem } from "@/lib/imagem-types";
@@ -14,6 +16,7 @@ export interface ItemNaVitrine {
   valor: number;
   valorCheio?: number;
   tags?: string[];
+  grupo?: Grupo;
   fotos?: Imagem[];
   /** De onde é (nome da CEG): só na parte de SALE, que mistura tudo. */
   origem: string;
@@ -31,6 +34,7 @@ export interface ItemNaVitrine {
 @Component({
   selector: "app-item-vitrine",
   imports: [
+    SeloGrupoComponent,
     FotoItemComponent,
     IconeSolidoDirective,
     ListaTagsComponent,

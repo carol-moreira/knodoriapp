@@ -1,3 +1,4 @@
+import { SeloGrupoComponent } from "@/shared/selo-grupo/selo-grupo.component";
 import { PrecoComponent } from "@/shared/preco/preco.component";
 import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import {
@@ -75,6 +76,7 @@ export const AVISO_OPCOES = [0, 5, 15, 30, 60];
 @Component({
   selector: "app-ceg-detalhes",
   imports: [
+    SeloGrupoComponent,
     PrecoComponent,
     FotoItemComponent,
     AcoesEmMassaComponent,

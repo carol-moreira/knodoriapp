@@ -104,6 +104,7 @@
                 {{ brl(f.valor) }}
               </span>
             </div>
+            <app-selo-grupo [grupo]="f.grupo" />
             <ol class="space-y-1.5">
               @for (c of f.fila; track c.id; let i = $index) {
                 <li
@@ -134,6 +135,14 @@
                           </span>
                         }
                       </p>
+                      @if (claims.grupoSemPar(c); as g) {
+                        <p
+                          class="mt-0.5 flex items-start gap-1 text-[10px] font-medium text-amber-700"
+                        >
+                          <svg appIconeSolido="caution" class="h-3 w-3 shrink-0"></svg>
+                          sem claim em item do {{ pares(g) }}
+                        </p>
+                      }
                     </div>
                     <div class="flex shrink-0 gap-1">
                       <button
