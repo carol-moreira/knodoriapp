@@ -1,0 +1,109 @@
+<article class="cozy-card space-y-3 p-5">
+  <div class="flex items-start justify-between gap-3">
+    <div class="min-w-0 space-y-0.5">
+      <p class="text-sm font-semibold leading-snug">
+        <span class="text-muted-foreground">#{{ item().codigo }}</span> {{ item().nome }}
+      </p>
+      <p class="text-xs text-muted-foreground">
+        {{ ORIGEM[item().origem] }}{{ item().origem === "CEG" ? " · " + item().cegNome : "" }} ·
+        {{ fmtDate(item().data) }}
+      </p>
+    </div>
+    <span [class]="'cozy-pill shrink-0 text-[11px] font-semibold ' + meta().badge">
+      {{ meta().label }}
+    </span>
+  </div>
+
+  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <span class="text-xl font-bold tracking-tight">{{ brl(item().valor) }}</span>
+    <span class="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
+      <svg appIconeSolido="box" class="h-3 w-3"></svg>
+      {{ envio() ? "envio: " + envio() : ETAPA[item().cegStatus] }}
+    </span>
+  </div>
+
+  @if (item().avaria; as nota) {
+    <p class="flex items-start gap-1.5 text-[11px] text-amber-700">
+      <svg appIconeSolido="caution" class="mt-px h-3.5 w-3.5 shrink-0"></svg>
+      chegou com avaria: {{ nota }}
+    </p>
+  }
+
+  @if (item().comprovantes.length) {
+    <div class="grid gap-1.5 sm:grid-cols-2">
+      @for (c of item().comprovantes; track c.id) {
+        <app-comprovante-chip [comprovante]="c" />
+      }
+    </div>
+  }
+
+  <div class="flex flex-wrap gap-2 pt-0.5">
+    @if (situacao() !== "PAGO") {
+      <button
+        type="button"
+        (click)="pagar()"
+        [attr.aria-label]="'pagar ' + item().nome"
+        [class]="
+          'flex items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-semibold transition ' +
+          (situacao() === 'A_PAGAR'
+            ? 'bg-primary text-primary-foreground hover:opacity-90'
+            : 'border border-border text-foreground/80 hover:border-primary/40')
+        "
+      >
+        <svg appIconeSolido="bill" class="h-3.5 w-3.5"></svg>
+        {{ situacao() === "A_PAGAR" ? "pagar" : "enviar outro comprovante" }}
+      </button>
+    }
+
+    @if (repasse(); as rep) {
+      <div
+        class="flex flex-wrap items-center gap-1.5 rounded-pill bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200"
+      >
+        <svg appIconeSolido="inbox-success-r" class="h-3.5 w-3.5"></svg>
+        repasse para <app-link-perfil [username]="rep.destinatario.username" /> em análise pela
+        equipe
+      </div>
+    } @else if (item().pago && !envio()) {
+      <button
+        type="button"
+        (click)="repassar.emit()"
+        [attr.aria-label]="'repassar ' + item().nome"
+        class="flex items-center gap-1.5 rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+      >
+        <svg appIconeSolido="inbox-success-r" class="h-3.5 w-3.5"></svg>
+        repassar
+      </button>
+    }
+
+    @if (envio() || pronto()) {
+      <a
+        routerLink="/envios"
+        [queryParams]="{ pedido: item().id }"
+        class="flex items-center gap-1.5 rounded-pill bg-lime-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-lime-700"
+      >
+        <svg appIconeSolido="home" class="h-3.5 w-3.5"></svg>
+        {{ envio() ? "ver envio" : "solicitar envio nacional" }}
+      </a>
+    }
+
+    @if (enviado()?.esperaFeedback) {
+      <button
+        type="button"
+        (click)="darFeedback.emit()"
+        [attr.aria-label]="'dar feedback de ' + item().nome"
+        class="flex items-center gap-1.5 rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+      >
+        <svg appIconeSolido="star" class="h-3.5 w-3.5"></svg>
+        dar feedback
+      </button>
+    } @else if (enviado()?.nota; as nota) {
+      <a
+        routerLink="/feedbacks"
+        class="flex items-center gap-1.5 rounded-pill border border-border px-3 py-1.5 text-xs font-semibold text-foreground/80 transition hover:border-primary/40"
+      >
+        seu feedback
+        <app-estrelas [nota]="nota" class="text-primary" />
+      </a>
+    }
+  </div>
+</article>

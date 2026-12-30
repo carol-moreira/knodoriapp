@@ -6,21 +6,55 @@ import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directi
 
 import { AuthService } from "@/services/auth.service";
 import { CegsService } from "@/services/cegs.service";
+import { ClaimsService } from "@/services/claims.service";
 import { EnviosService } from "@/services/envios.service";
 import { rotuloEtapa } from "@/lib/envios-types";
 import type { ItemParaAvaliar } from "@/lib/feedbacks-types";
 import { FeedbackModalComponent } from "../../feedbacks/feedback-modal/feedback-modal.component";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
-import { toPedidoJoiner, type PedidoJoiner } from "./minhas-compras.model";
+import { ItemClaimCardComponent } from "./item-claim-card/item-claim-card.component";
+import {
+  SITUACAO_META,
+  resumoItens,
+  situacaoDoClaim,
+  situacaoDoPedido,
+  toPedidoJoiner,
+  type ItemClaimJoiner,
+  type ItemRepasse,
+  type OrigemCompra,
+  type PedidoJoiner,
+  type SituacaoCompra,
+} from "./minhas-compras.model";
 import { PedidoCardComponent } from "./pedido-card/pedido-card.component";
 import { SolicitarRepasseModalComponent } from "./solicitar-repasse-modal/solicitar-repasse-modal.component";
 
+interface Compra {
+  id: string;
+  origem: OrigemCompra;
+  situacao: SituacaoCompra;
+  data: string;
+  pedido?: PedidoJoiner;
+  item?: ItemClaimJoiner;
+}
+
+const ORIGENS: { value: OrigemCompra | null; label: string }[] = [
+  { value: null, label: "tudo" },
+  { value: "MERCARI", label: "mercari" },
+  { value: "CEG", label: "CEGs" },
+  { value: "AVULSO", label: "avulsos" },
+];
+
+/**
+ * Rota "/compras": pedidos mercari, itens de CEG e avulsos da conta, pagos ou não. Claim ainda na
+ * fila fica só em /claims.
+ */
 @Component({
   selector: "app-minhas-compras",
   imports: [
     EstadoListaComponent,
     FeedbackModalComponent,
     IconeSolidoDirective,
+    ItemClaimCardComponent,
     PedidoCardComponent,
     SolicitarRepasseModalComponent,
   ],
@@ -30,12 +64,19 @@ import { SolicitarRepasseModalComponent } from "./solicitar-repasse-modal/solici
 export class MinhasComprasComponent {
   private readonly auth = inject(AuthService);
   private readonly cegs = inject(CegsService);
-  protected readonly fila = inject(PedidosMercariService);
+  private readonly claims = inject(ClaimsService);
+  private readonly fila = inject(PedidosMercariService);
   private readonly router = inject(Router);
   protected readonly envios = inject(EnviosService);
+  protected readonly recursos = [this.fila.recurso, this.claims.recurso, this.cegs.recurso];
+  protected readonly origens = ORIGENS;
+  protected readonly situacoes = (Object.keys(SITUACAO_META) as SituacaoCompra[]).map((value) => ({
+    value,
+    label: SITUACAO_META[value].label,
+  }));
 
-  /** Pedidos da joiner logada na fila Mercari da GOM (um repasse confirmado muda a dona). */
-  protected readonly pedidos = computed<PedidoJoiner[]>(() => {
+  /** Pedidos da conta na fila Mercari (um repasse confirmado muda o dono). */
+  private readonly pedidos = computed<PedidoJoiner[]>(() => {
     const userId = this.auth.user()?.id;
     if (!userId) return [];
     return this.fila
@@ -56,16 +97,77 @@ export class MinhasComprasComponent {
         );
       });
   });
-  protected readonly repasseOpen = signal(false);
-  protected readonly repassePedido = signal<PedidoJoiner | null>(null);
 
-  protected readonly ativos = this.pedidos;
-
-  /** Itens de CEG e avulsos já entregues, sem feedback (os do mercari têm o botão no card). */
-  protected readonly outrosEntregues = computed(() =>
-    this.envios.esperandoFeedback().filter((i) => i.origem === "CLAIM"),
+  /** Claims confirmados, de CEG e avulsos. */
+  private readonly itens = computed<ItemClaimJoiner[]>(() =>
+    this.claims
+      .meusClaims()
+      .filter((c) => c.status === "CONFIRMADO")
+      .flatMap((c) => {
+        const item = this.claims.itensDa(c.cegId).find((i) => i.id === c.itemId);
+        const ceg = this.cegs.porId(c.cegId);
+        if (!item || !ceg || item.abandonado) return [];
+        return {
+          id: item.id,
+          origem: ceg.avulsos ? "AVULSO" : "CEG",
+          codigo: item.codigo,
+          nome: item.nome,
+          cegNome: ceg.nome,
+          cegStatus: ceg.status,
+          valor: item.valor,
+          data: c.decididoEm ?? c.criadoEm,
+          pago: item.pagamento === "PAGO",
+          comprovantes: item.comprovantes ?? [],
+          avaria: item.avaria ? item.avariaNota || "fale com a equipe" : undefined,
+        };
+      }),
   );
+
+  protected readonly compras = computed<Compra[]>(() =>
+    [
+      ...this.pedidos().map((pedido): Compra => ({
+        id: pedido.id,
+        origem: "MERCARI",
+        situacao: situacaoDoPedido(pedido),
+        data: pedido.dataSolicitacao,
+        pedido,
+      })),
+      ...this.itens().map((item): Compra => ({
+        id: item.id,
+        origem: item.origem,
+        situacao: situacaoDoClaim(item),
+        data: item.data,
+        item,
+      })),
+    ].sort((a, b) => b.data.localeCompare(a.data)),
+  );
+
+  protected readonly origem = signal<OrigemCompra | null>(null);
+  protected readonly situacao = signal<SituacaoCompra | null>(null);
+
+  private readonly daOrigem = computed(() => {
+    const origem = this.origem();
+    return this.compras().filter((c) => !origem || c.origem === origem);
+  });
+  protected readonly visiveis = computed(() => {
+    const situacao = this.situacao();
+    return this.daOrigem().filter((c) => !situacao || c.situacao === situacao);
+  });
+
+  protected contar(situacao: SituacaoCompra): number {
+    return this.daOrigem().filter((c) => c.situacao === situacao).length;
+  }
+
+  protected chipClass(ativo: boolean): string {
+    return `flex h-9 shrink-0 items-center gap-1.5 rounded-pill px-3.5 text-xs font-medium transition ${
+      ativo
+        ? "bg-primary text-primary-foreground shadow-sm"
+        : "bg-muted text-muted-foreground hover:text-foreground"
+    }`;
+  }
+
   protected readonly avaliando = signal<ItemParaAvaliar[] | null>(null);
+  protected readonly repasse = signal<ItemRepasse | null>(null);
 
   protected avaliar(refId: string): void {
     const item = this.envios.itemEnviado(refId);
@@ -83,13 +185,23 @@ export class MinhasComprasComponent {
     void this.router.navigate(["/envios"], { queryParams: { pedido: pedido.id } });
   }
 
-  protected abrirRepasse(pedido: PedidoJoiner | null): void {
-    this.repassePedido.set(pedido);
-    this.repasseOpen.set(true);
+  protected repassarPedido(p: PedidoJoiner): void {
+    this.repasse.set({
+      origem: "MERCARI",
+      refId: p.id,
+      descricao: resumoItens(p.itens),
+      cegNome: p.cegNome,
+      valor: p.valorBrl,
+    });
   }
 
-  protected fecharRepasse(): void {
-    this.repasseOpen.set(false);
-    this.repassePedido.set(null);
+  protected repassarItem(i: ItemClaimJoiner): void {
+    this.repasse.set({
+      origem: "CLAIM",
+      refId: i.id,
+      descricao: `#${i.codigo} ${i.nome}`,
+      cegNome: i.cegNome,
+      valor: i.valor,
+    });
   }
 }

@@ -41,8 +41,11 @@ export interface Endereco {
   estado: string;
 }
 
+/** Pedido mercari, ou item ganho por claim (de CEG ou avulso). */
+export type OrigemItem = "MERCARI" | "CLAIM";
+
 export interface ItemEnvio {
-  origem: "MERCARI" | "CLAIM";
+  origem: OrigemItem;
   /** SolicitacaoGOM.id (Mercari) ou CegItem.id (claim). */
   refId: string;
   descricao: string;

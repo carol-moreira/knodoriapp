@@ -88,7 +88,7 @@ export class DisparoModalComponent {
   protected readonly textoGrupo = computed(() =>
     mensagemGrupo(
       this.auth.user()?.comunidadeNome ?? "nossa comunidade",
-      `${location.origin}/extrato`,
+      `${location.origin}/financeiro`,
     ),
   );
   protected readonly linkGrupo = computed(

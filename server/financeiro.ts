@@ -3,34 +3,43 @@
 import { z } from "zod";
 import type {
   CompraExtrato,
+  ContextoPagamento,
   Debito,
   Devedor,
   Extrato,
   FreteExtrato,
+  Pendencia,
   ResultadoDisparo,
   ResumoGom,
   TipoDebito,
 } from "../src/app/lib/financeiro-types";
 import { MAX_POR_DISPARO, telefoneWhatsApp } from "../src/app/lib/financeiro-types";
 import { auditar, autoria, avatarSql, brl, notificar, novoId, transacao } from "./comum";
+import { comprovantesPorRef } from "./comprovantes";
 import { exigirJoiner, itensJson, resumoDosItens } from "./comunidade";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 import { enviarPagamentoLiberado, whatsappLigado } from "./whatsapp";
 
+type OrigemDebito = "MERCARI" | "CLAIM" | "CAIXA" | "ENVIO";
+
 interface DebitoRow {
   id: string;
   joiner_id: string;
   tipo: TipoDebito;
-  origem: string;
+  origem: OrigemDebito;
+  ref_id: string;
+  caixa: string | null;
   descricao: string | null;
   itens: string | null;
   valor_cents: number;
   desde: string;
 }
 
-const DEBITOS = `SELECT d.id, d.joiner_id, d.tipo, d.origem, d.descricao, d.valor_cents, d.desde,
-  CASE WHEN d.origem = 'MERCARI' THEN ${itensJson("d.ref_id")} END AS itens FROM vw_debitos d`;
+const DEBITOS = `SELECT d.id, d.joiner_id, d.tipo, d.origem, d.ref_id, d.descricao, d.valor_cents, d.desde,
+  CASE WHEN d.origem = 'MERCARI' THEN ${itensJson("d.ref_id")} END AS itens,
+  CASE WHEN d.origem = 'CAIXA' THEN (SELECT nome FROM cegs WHERE id = d.ref_id) END AS caixa
+  FROM vw_debitos d`;
 
 const paraDebito = (r: DebitoRow): Debito => ({
   id: r.id,
@@ -165,7 +174,7 @@ async function cobrar({ db, user, request }: Ctx) {
         tipo: "COBRANCA",
         titulo: "pagamento pendente",
         mensagem: `${user.username} enviou uma cobrança de ${brl(total)}: ${lista}.`,
-        link: "/extrato",
+        link: "/financeiro",
       }),
     ],
   );
@@ -252,7 +261,7 @@ async function disparar({ db, env, user, request }: Ctx) {
             tipo: "COBRANCA",
             titulo: "pagamento liberado",
             mensagem: `${comunidade!.nome}: ${brl(total)} em aberto. confira os itens e anexe o comprovante.`,
-            link: "/extrato",
+            link: "/financeiro",
           }),
         ],
       );
@@ -314,6 +323,47 @@ const FRETE_NACIONAL_PAGO = `e.frete_cents > 0 AND
   CASE e.status WHEN 'AGUARDANDO' THEN e.etapa_antes_de_aguardar ELSE e.status END
   IN ('FRETE_PAGO','A_CAMINHO','ENTREGUE','FEEDBACK_FEITO')`;
 
+const CONTEXTO: Record<OrigemDebito, ContextoPagamento> = {
+  MERCARI: "PEDIDO_MERCARI",
+  CLAIM: "CEG_ITEM",
+  CAIXA: "COBRANCA_CAIXA",
+  ENVIO: "ENVIO",
+};
+
+/** Débitos da joiner como pagamentos: frete e taxas da mesma caixa viram um só. */
+async function paraPendencias(db: D1Database, joinerId: string, rows: DebitoRow[]) {
+  const comprovantes = new Map(
+    await Promise.all(
+      [...new Set(rows.map((r) => r.origem))].map(async (origem) => {
+        const refs = {
+          sql: `SELECT value FROM json_each(?)`,
+          binds: [JSON.stringify(rows.filter((r) => r.origem === origem).map((r) => r.ref_id))],
+        };
+        return [origem, await comprovantesPorRef(db, CONTEXTO[origem], refs, joinerId)] as const;
+      }),
+    ),
+  );
+  const pendencias = new Map<string, Pendencia>();
+  for (const r of rows) {
+    const chave = `${r.origem}|${r.ref_id}`;
+    const outra = pendencias.get(chave);
+    if (outra) {
+      outra.valor = (Math.round(outra.valor * 100) + r.valor_cents) / 100;
+      outra.tipo = "FRETE";
+      outra.descricao = `frete internacional + taxas · ${r.caixa}`;
+      continue;
+    }
+    const enviados = comprovantes.get(r.origem);
+    pendencias.set(chave, {
+      ...paraDebito(r),
+      pagar: { contexto: CONTEXTO[r.origem], refId: r.ref_id },
+      comprovantes:
+        enviados?.get(r.origem === "CAIXA" ? `${r.ref_id}|${joinerId}` : r.ref_id) ?? [],
+    });
+  }
+  return [...pendencias.values()];
+}
+
 async function extrato({ db, user }: Ctx) {
   const [compras, pendencias, fretes] = await Promise.all([
     db
@@ -369,7 +419,7 @@ async function extrato({ db, user }: Ctx) {
       rastreio: r.rastreio ?? undefined,
       entregue: !!r.entregue,
     })),
-    pendencias: pendencias.results.map(paraDebito),
+    pendencias: await paraPendencias(db, user.id, pendencias.results),
     fretes: fretes.results.map((r): FreteExtrato => ({
       id: r.id,
       descricao: r.descricao,

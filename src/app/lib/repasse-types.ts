@@ -5,7 +5,8 @@ import type { Comprovante } from "./comprovante";
 // O estado vive em RepassesService (src/app/services/repasses.service.ts).
 //
 // Regras:
-//  - só a joiner dona da claim pode repassar, e só itens já pagos por ela;
+//  - vale para pedido mercari, item de CEG e avulso;
+//  - só a joiner dona do item pode repassar, e só o que já está pago e fora de um envio;
 //  - a remetente informa o @ da destinatária (da mesma comunidade), confirma que
 //    já pagou o item e anexa o comprovante do pix que recebeu da destinatária;
 //  - a GOM confirma o repasse → a dona do item passa a ser a destinatária.
@@ -24,8 +25,8 @@ export interface SolicitacaoRepasse {
   id: string;
   cegId: string;
   cegNome: string;
-  /** Pedido repassado. */
-  pedidoId?: string;
+  /** Pedido mercari ou item de CEG repassado. */
+  refId?: string;
   itemDescricao: string;
   valorBrl: number;
   remetente: { id: string; nome: string; username: string };

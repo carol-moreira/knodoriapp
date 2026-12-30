@@ -77,7 +77,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { to: "/cegs", label: "minhas CEGs", curto: "CEGs", icon: "layers" },
     { to: "/feedbacks", label: "feedbacks", icon: "star" },
     { to: "/calculadora", label: "calculadora", icon: "calculator" },
-    { to: "/extrato", label: "extrato", icon: "file-text" },
+    { to: "/financeiro", label: "financeiro", icon: "wallet" },
   ],
 };
 

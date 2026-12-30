@@ -1,6 +1,7 @@
 /** Débitos, cobranças, extrato da joiner e resumo financeiro da GOM (tipos + textos puros). */
 
 import type { Autoria } from "./autoria";
+import type { Comprovante } from "./comprovante";
 
 /** O que falta pagar: item (pedido ou claim), frete (caixa ou envio) ou taxas da caixa. */
 export type TipoDebito = "ITEM" | "FRETE" | "TAXA";
@@ -12,6 +13,16 @@ export interface Debito {
   descricao: string;
   valor: number;
   desde: string; // ISO
+}
+
+/** Contexto do comprovante (server/comprovantes.ts) que paga uma pendência. */
+export type ContextoPagamento = "PEDIDO_MERCARI" | "CEG_ITEM" | "COBRANCA_CAIXA" | "ENVIO";
+
+/** O que a joiner tem a pagar. Frete e taxas da mesma caixa são um pagamento só. */
+export interface Pendencia extends Debito {
+  pagar: { contexto: ContextoPagamento; refId: string };
+  /** Já enviados, esperando a equipe conferir. */
+  comprovantes: Comprovante[];
 }
 
 export interface Cobranca {
@@ -82,7 +93,7 @@ export interface Extrato {
   /** Compras pagas (pedidos mercari e claims). */
   compras: CompraExtrato[];
   /** Tudo o que falta pagar. */
-  pendencias: Debito[];
+  pendencias: Pendencia[];
   /** Fretes internacionais (com taxas) e nacionais. */
   fretes: FreteExtrato[];
 }
@@ -108,7 +119,7 @@ export function telefoneWhatsApp(telefone: string): string | null {
 export function mensagemGrupo(comunidade: string, link: string): string {
   return (
     `*pagamento liberado* · ${comunidade}\n\n` +
-    `oi, pessoal! os pagamentos em aberto já estão no app. confira o seu extrato, faça o pix e ` +
+    `oi, pessoal! os pagamentos em aberto já estão no app. entre em financeiro, faça o pix e ` +
     `anexe o comprovante por lá:\n${link}\n\nqualquer dúvida é só chamar. valeu!`
   );
 }

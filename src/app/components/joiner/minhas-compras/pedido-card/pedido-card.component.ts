@@ -20,6 +20,7 @@ import {
   brl,
   fmtDate,
   itensComQuantidade,
+  resumoItens,
   type PedidoJoiner,
 } from "../minhas-compras.model";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
@@ -87,7 +88,16 @@ export class PedidoCardComponent {
   }
   /** Repasse aguardando confirmação da GOM para este pedido. */
   protected readonly repassePendente = computed(
-    () => this.repasses.pendentePorPedido().get(this.pedido().id) ?? null,
+    () => this.repasses.pendentePorItem().get(this.pedido().id) ?? null,
+  );
+
+  /** Pago, com a compra confirmada, fora de um envio e sem outro repasse em análise. */
+  protected readonly podeRepassar = computed(
+    () =>
+      this.pedido().pagamentoConfirmado &&
+      !!this.pedido().cegId &&
+      !this.envioEtapa() &&
+      !this.repassePendente(),
   );
 
   protected readonly detalhesOpen = signal(false);
@@ -99,11 +109,7 @@ export class PedidoCardComponent {
   protected readonly imagens = computed(() => this.pedido().imagens ?? []);
   protected readonly hasImages = computed(() => this.imagens().length > 0);
   protected readonly itens = computed(() => itensComQuantidade(this.pedido().itens));
-  protected readonly resumoItens = computed(() =>
-    this.itens()
-      .map(([key, q]) => `${q}× ${ITEM_LABELS[key] ?? key}`)
-      .join(" · "),
-  );
+  protected readonly resumoItens = computed(() => resumoItens(this.pedido().itens));
 
   protected cardClass(): string {
     return `cozy-card overflow-hidden ${this.pedido().status === "AGUARDANDO_PAGAMENTO" ? "border-blue-200/60" : ""}`;

@@ -206,7 +206,7 @@
 
   <!-- Fila de repasses (seção própria) -->
   <div #filaSection class="scroll-mt-20 border-t border-border/60 pt-6 lg:scroll-mt-24">
-    <app-fila-repasses [cegs]="cegs()" [(cegFiltro)]="filaCeg" />
+    <app-fila-repasses [cegs]="cegsService.todas()" [(cegFiltro)]="filaCeg" />
   </div>
 </div>
 

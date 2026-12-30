@@ -358,9 +358,9 @@ export const routes: Routes = [
           ),
       },
       {
-        path: "extrato",
-        title: "extrato · KNODORI",
-        data: { seo: seo("seu histórico financeiro de compras.") },
+        path: "financeiro",
+        title: "financeiro · KNODORI",
+        data: { seo: seo("pague o que está em aberto e veja o que já foi pago.") },
         loadComponent: () =>
           import("./components/joiner/extrato-individual/extrato-individual.component").then(
             (m) => m.ExtratoIndividualComponent,
@@ -393,7 +393,8 @@ export const routes: Routes = [
   antiga("joiner/claims", "/claims"),
   antiga("joiner/envios", "/envios"),
   antiga("joiner/mensagens", "/mensagens"),
-  antiga("joiner/extrato", "/extrato"),
+  antiga("joiner/extrato", "/financeiro"),
+  antiga("extrato", "/financeiro"),
 
   // ── 404 ──────────────────────────────────────────────────────────────────
   {

@@ -5,17 +5,11 @@ import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
-import { EnviosService } from "@/services/envios.service";
 import { RepassesService } from "@/services/repasses.service";
-import {
-  INPUT_CLS,
-  ITEM_LABELS,
-  brl,
-  itensComQuantidade,
-  type PedidoJoiner,
-} from "../minhas-compras.model";
+import { INPUT_CLS, brl, type ItemRepasse } from "../minhas-compras.model";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
+/** Repasse de um item já pago para outra joiner da comunidade. Vive só enquanto está aberto. */
 @Component({
   selector: "app-solicitar-repasse-modal",
   imports: [LinkPerfilComponent, DialogComponent, IconeSolidoDirective],
@@ -23,23 +17,16 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
   styleUrl: "./solicitar-repasse-modal.component.scss",
 })
 export class SolicitarRepasseModalComponent {
-  readonly open = input.required<boolean>();
-  /** Pedidos (claims) da joiner logada. */
-  readonly pedidos = input.required<PedidoJoiner[]>();
-  /** Pedido pré-selecionado ao abrir pelo card. */
-  readonly pedidoInicial = input<PedidoJoiner | null>(null);
+  readonly item = input.required<ItemRepasse>();
   readonly closed = output<void>();
 
   private readonly repasses = inject(RepassesService);
   private readonly comprovantes = inject(ComprovanteService);
   private readonly avisos = inject(AvisosService);
-  private readonly envios = inject(EnviosService);
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly brl = brl;
   protected readonly val = inputValue;
 
-  protected readonly cegId = signal("");
-  protected readonly pedidoId = signal("");
   protected readonly username = signal("");
   protected readonly destinatario = signal<JoinerCadastro | null>(null);
   protected readonly naoEncontrada = signal(false);
@@ -49,28 +36,8 @@ export class SolicitarRepasseModalComponent {
   protected readonly sending = signal(false);
   protected readonly erro = signal("");
 
-  /** CEGs em que a joiner tem claim. */
-  protected readonly cegs = computed(() => {
-    const map = new Map<string, string>();
-    for (const p of this.pedidos()) if (p.cegId) map.set(p.cegId, p.cegNome);
-    return [...map].map(([id, nome]) => ({ id, nome }));
-  });
-
-  protected readonly itensDaCeg = computed(() =>
-    this.pedidos().filter((p) => p.cegId === this.cegId()),
-  );
-
-  protected readonly pedidoSelecionado = computed(
-    () => this.pedidos().find((p) => p.id === this.pedidoId()) ?? null,
-  );
-
   protected readonly podeEnviar = computed(
-    () =>
-      !!this.pedidoSelecionado() &&
-      !!this.destinatario() &&
-      this.pagamentoOk() &&
-      !!this.comprovante() &&
-      !this.sending(),
+    () => !!this.destinatario() && this.pagamentoOk() && !!this.comprovante() && !this.sending(),
   );
 
   constructor() {
@@ -96,31 +63,6 @@ export class SolicitarRepasseModalComponent {
         clearTimeout(timer);
       });
     });
-    effect(() => {
-      if (!this.open()) return;
-      const inicial = this.pedidoInicial();
-      this.cegId.set(inicial?.cegId ?? "");
-      this.pedidoId.set(inicial && this.motivoBloqueio(inicial) === null ? inicial.id : "");
-      this.username.set("");
-      this.pagamentoOk.set(false);
-      this.obs.set("");
-      this.comprovante.set(null);
-      this.erro.set("");
-    });
-  }
-
-  protected resumoItens(p: PedidoJoiner): string {
-    return itensComQuantidade(p.itens)
-      .map(([k, q]) => `${q}× ${ITEM_LABELS[k] ?? k}`)
-      .join(" · ");
-  }
-
-  /** null = pode repassar; caso contrário, o motivo exibido na opção. */
-  protected motivoBloqueio(p: PedidoJoiner): string | null {
-    if (!p.pagamentoConfirmado) return "aguardando pagamento";
-    if (this.repasses.pendentePorPedido().has(p.id)) return "repasse em análise";
-    if (this.envios.envioDoItem(p.id)) return "já está em um envio";
-    return null;
   }
 
   /** Comprovante do pix que a destinatária fez para a remetente. */
@@ -128,15 +70,10 @@ export class SolicitarRepasseModalComponent {
     const r = await this.comprovantes.pedir({
       titulo: "comprovante do repasse",
       mensagem: "anexe o pix que você recebeu de quem vai ficar com o item.",
-      valor: this.pedidoSelecionado()?.valorBrl,
+      valor: this.item().valor,
       confirmar: "anexar",
     });
     if (r?.arquivo) this.comprovante.set(r.arquivo);
-  }
-
-  protected onCegChange(e: Event): void {
-    this.cegId.set(inputValue(e));
-    this.pedidoId.set("");
   }
 
   protected onOpenChange(open: boolean): void {
@@ -144,15 +81,15 @@ export class SolicitarRepasseModalComponent {
   }
 
   protected async handleConfirm(): Promise<void> {
-    const pedido = this.pedidoSelecionado();
     const destinatario = this.destinatario();
     const comprovante = this.comprovante();
-    if (!pedido || !destinatario || !this.pagamentoOk() || !comprovante) return;
+    if (!destinatario || !this.pagamentoOk() || !comprovante) return;
     this.sending.set(true);
     this.erro.set("");
     try {
       await this.repasses.solicitar({
-        pedidoId: pedido.id,
+        origem: this.item().origem,
+        refId: this.item().refId,
         destinatarioId: destinatario.id,
         observacao: this.obs().trim() || undefined,
         comprovante,

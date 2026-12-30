@@ -126,14 +126,15 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["compras"],
           titulo: "minhas compras",
           texto:
-            "acompanhe cada pedido, da fila até a chegada, e envie o comprovante de pagamento.",
+            "tudo o que você comprou no Mercari, em CEGs e avulso fica aqui. pague, acompanhe a etapa e, se quiser, repasse um item já pago.",
         },
         {
           id: "extrato",
-          rota: "/extrato",
-          alvo: ["extrato"],
-          titulo: "extrato",
-          texto: "o que você já pagou e o que ainda está em aberto, incluindo fretes e taxas.",
+          rota: "/financeiro",
+          alvo: ["financeiro"],
+          titulo: "financeiro",
+          texto:
+            "pague aqui o que está em aberto, incluindo fretes e taxas, e veja o que já foi pago.",
         },
       ],
     },

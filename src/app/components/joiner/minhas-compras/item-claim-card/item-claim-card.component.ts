@@ -1,0 +1,75 @@
+import { Component, computed, inject, input, output } from "@angular/core";
+import { RouterLink } from "@angular/router";
+import { rotuloEtapa } from "@/lib/envios-types";
+import { COMPROVANTE_ENVIADO } from "@/lib/sucesso";
+import { ClaimsService } from "@/services/claims.service";
+import { EnviosService } from "@/services/envios.service";
+import { RepassesService } from "@/services/repasses.service";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
+import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
+import { EstrelasComponent } from "@/shared/estrelas/estrelas.component";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
+import {
+  ETAPA_CEG,
+  ORIGEM_COMPRA,
+  SITUACAO_META,
+  brl,
+  fmtDate,
+  situacaoDoClaim,
+  type ItemClaimJoiner,
+} from "../minhas-compras.model";
+
+/** Item de CEG ou avulso em minhas compras: pagamento, etapa, envio, repasse e feedback. */
+@Component({
+  selector: "app-item-claim-card",
+  imports: [
+    ComprovanteChipComponent,
+    EstrelasComponent,
+    IconeSolidoDirective,
+    LinkPerfilComponent,
+    RouterLink,
+  ],
+  templateUrl: "./item-claim-card.component.html",
+  styleUrl: "./item-claim-card.component.scss",
+})
+export class ItemClaimCardComponent {
+  readonly item = input.required<ItemClaimJoiner>();
+  readonly repassar = output<void>();
+  readonly darFeedback = output<void>();
+
+  private readonly claims = inject(ClaimsService);
+  private readonly envios = inject(EnviosService);
+  private readonly repasses = inject(RepassesService);
+  private readonly comprovantes = inject(ComprovanteService);
+  private readonly avisos = inject(AvisosService);
+  protected readonly ORIGEM = ORIGEM_COMPRA;
+  protected readonly ETAPA = ETAPA_CEG;
+  protected readonly brl = brl;
+  protected readonly fmtDate = fmtDate;
+
+  protected readonly situacao = computed(() => situacaoDoClaim(this.item()));
+  protected readonly meta = computed(() => SITUACAO_META[this.situacao()]);
+  protected readonly envio = computed(() => {
+    const envio = this.envios.envioDoItem(this.item().id);
+    return envio ? rotuloEtapa(envio.status, envio.modalidade) : null;
+  });
+  protected readonly enviado = computed(() => this.envios.itemEnviado(this.item().id));
+  protected readonly pronto = computed(() =>
+    this.envios.prontos().some((i) => i.refId === this.item().id),
+  );
+  protected readonly repasse = computed(() => this.repasses.pendentePorItem().get(this.item().id));
+
+  protected async pagar(): Promise<void> {
+    const i = this.item();
+    const r = await this.comprovantes.pedir({
+      titulo: `pagar #${i.codigo}`,
+      mensagem: `${i.nome}: faça o pix para a comunidade e anexe o comprovante.`,
+      valor: i.valor,
+    });
+    if (r?.arquivo) {
+      await this.avisos.tentar(this.claims.enviarComprovante(i.id, r.arquivo), COMPROVANTE_ENVIADO);
+    }
+  }
+}

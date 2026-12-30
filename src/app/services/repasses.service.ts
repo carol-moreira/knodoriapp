@@ -1,15 +1,17 @@
 import { Injectable, computed, inject } from "@angular/core";
+import type { OrigemItem } from "@/lib/envios-types";
 import type { JoinerCadastro, SolicitacaoRepasse } from "@/lib/repasse-types";
 import { ApiService, ErroApi } from "./api.service";
 
 export interface NovaSolicitacaoRepasse {
-  pedidoId: string;
+  origem: OrigemItem;
+  refId: string;
   destinatarioId: string;
   observacao?: string;
   comprovante: File;
 }
 
-/** Repasses de claim (joiner → joiner). GOM: os da comunidade; joiner: os que ela pediu. */
+/** Repasses de item pago (joiner → joiner). GOM: os da comunidade; joiner: os que ela pediu. */
 @Injectable({ providedIn: "root" })
 export class RepassesService {
   private readonly api = inject(ApiService);
@@ -21,13 +23,13 @@ export class RepassesService {
 
   readonly pendentes = computed(() => this.solicitacoes().filter((s) => s.status === "PENDENTE"));
 
-  /** pedidoId → repasse pendente (bloqueia nova solicitação para o mesmo item). */
-  readonly pendentePorPedido = computed(
+  /** Pedido mercari ou item de CEG → repasse pendente (bloqueia outro para o mesmo item). */
+  readonly pendentePorItem = computed(
     () =>
       new Map(
         this.pendentes()
-          .filter((s) => s.pedidoId)
-          .map((s) => [s.pedidoId as string, s]),
+          .filter((s) => s.refId)
+          .map((s) => [s.refId as string, s]),
       ),
   );
 
@@ -49,7 +51,8 @@ export class RepassesService {
 
   async solicitar(nova: NovaSolicitacaoRepasse): Promise<void> {
     await this.api.enviarArquivo("/api/repasses", nova.comprovante, {
-      pedidoId: nova.pedidoId,
+      origem: nova.origem,
+      refId: nova.refId,
       destinatarioId: nova.destinatarioId,
       observacao: nova.observacao ?? "",
     });

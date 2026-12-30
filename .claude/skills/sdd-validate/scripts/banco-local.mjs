@@ -453,7 +453,7 @@ async function mercari() {
     const destino = await c.j1.get(`/api/joiners/${c.j2.username.slice(1)}`);
     const { id } = await c.j1.post(
       "/api/repasses",
-      formulario({ pedidoId: f.p2, destinatarioId: destino.id }),
+      formulario({ origem: "MERCARI", refId: f.p2, destinatarioId: destino.id }),
     );
     exigir(
       (await c.gom.get("/api/repasses")).some((r) => r.id === id),
@@ -475,6 +475,10 @@ async function mercari() {
     const { cobranca } = (await c.gom.get("/api/cegs")).find((x) => x.id === f.caixa);
     const total = Object.values(cobranca.porJoiner).reduce((t, v) => t + Math.round(v * 100), 0);
     igual(total, 11001, "rateio do frete + taxas (centavos)");
+    const { pendencias } = await c.j1.get("/api/extrato");
+    igual(pendencias.length, 1, "frete e taxas da caixa como um pagamento só");
+    igual(pendencias[0].pagar.contexto, "COBRANCA_CAIXA", "contexto do pagamento da caixa");
+    igual(pendencias[0].valor, cobranca.porJoiner[c.j1.id], "valor do pagamento da caixa");
     f.debitoAntes = (await c.gom.get("/api/devedores")).length;
     igual(f.debitoAntes, 2, "devedoras depois da cobrança");
     const dev = (await c.gom.get("/api/devedores")).find((d) => d.joinerId === c.j1.id);
@@ -656,6 +660,61 @@ async function envios() {
       "DELETE",
       `/api/feedbacks/${(await c.j2.post("/api/feedbacks", feedback())).id}`,
     );
+  });
+  await passo("item de claim: pagar pelo financeiro e repassar", async () => {
+    const { id: banco } = await c.gom.post("/api/banco-itens", { nome: "Repassado", valor: 22.5 });
+    await c.j1.post(`/api/vitrine/avulsos/${banco}/claims`);
+    const dados = await c.gom.get("/api/claims");
+    const refId = dados.itens.find((i) => i.bancoId === banco).id;
+    await c.gom.post(`/api/claims/${dados.claims.find((x) => x.itemId === refId).id}/confirmar`);
+
+    const pendencia = async () =>
+      (await c.j1.get("/api/extrato")).pendencias.find((p) => p.pagar.refId === refId);
+    igual((await pendencia()).comprovantes.length, 0, "comprovantes antes de pagar");
+    const repasse = (conta, destino, esperado) =>
+      conta.post(
+        "/api/repasses",
+        formulario({ origem: "CLAIM", refId, destinatarioId: destino.id }),
+        esperado,
+      );
+    await repasse(c.j1, c.j2, 409);
+    const { contexto } = (await pendencia()).pagar;
+    await c.j1.post(`/api/comprovantes/${contexto}/${refId}`, formulario());
+    igual((await pendencia()).comprovantes.length, 1, "comprovante em conferência");
+    await repasse(c.j1, c.j2, 409);
+    await c.gom.post(`/api/itens/${refId}/pagamento`, { pagamento: "PAGO" });
+    igual(await pendencia(), undefined, "pendência depois de conferida");
+
+    const pronto = async (conta) =>
+      (await conta.get("/api/envios")).prontos.some((i) => i.refId === refId);
+    const envio = { itens: [{ origem: "CLAIM", refId }], modalidade: "RETIRADA" };
+    exigir(await pronto(c.j1), "item pago não ficou pronto para envio");
+    await repasse(c.j2, c.j1, 404);
+    await repasse(c.j1, c.j1, 400);
+    await repasse(c.j1, c.gom, 404);
+    const pedidos = await Promise.allSettled([repasse(c.j1, c.j2), repasse(c.j1, c.j2)]);
+    igual(pedidos.filter((x) => x.status === "fulfilled").length, 1, "repasses pedidos juntos");
+    exigir(!(await pronto(c.j1)), "item com repasse pendente continuou pronto para envio");
+    await c.j1.post("/api/envios", envio, 409);
+    await c.gom.post(`/api/itens/${refId}/pagamento`, { pagamento: "PENDENTE" }, 409);
+
+    const { id } = (await c.gom.get("/api/repasses")).find((r) => r.refId === refId);
+    await c.j2.post(`/api/repasses/${id}/confirmar`, {}, 403);
+    const cliques = await Promise.allSettled(
+      [1, 2].map(() => c.gom.post(`/api/repasses/${id}/confirmar`)),
+    );
+    igual(cliques.filter((x) => x.status === "fulfilled").length, 1, "confirmações aceitas");
+    exigir((await pronto(c.j2)) && !(await pronto(c.j1)), "o item não mudou de dono");
+    const doDestino = await c.j2.get("/api/claims");
+    const item = doDestino.itens.find((i) => i.id === refId);
+    igual(item.pagamento, "PAGO", "pagamento depois do repasse");
+    igual(item.comprovantes, undefined, "quem recebeu vê o comprovante de quem repassou");
+    igual(
+      doDestino.claims.find((x) => x.id === item.claimId).joinerId,
+      c.j2.id,
+      "dono do claim depois do repasse",
+    );
+    await repasse(c.j1, c.j2, 404);
   });
 }
 

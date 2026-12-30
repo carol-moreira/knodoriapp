@@ -112,6 +112,26 @@ INSERT OR IGNORE INTO envio_eventos (id, envio_id, status, por_id, em) VALUES
 INSERT OR IGNORE INTO feedbacks (id, comunidade_id, tipo, envio_id, origem, ref_id, descricao, nota, texto, por_id, em) VALUES
  ('fb_e1', 'com_01', 'ITEM', 'env_e3', 'MERCARI', 'req_e8', '1× álbum · caixa mercari 1', 5, 'chegou super bem embalado, obrigada!', 'j2', strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days'));
 
+-- ── Compras da Bia: item de CEG a pagar e avulso já pago ──────────────
+INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, origem, moeda, status, avulsos) VALUES
+ ('ceg_avulsos_com_01', 'AVULSOS', 'com_01', 'itens avulsos', 'NACIONAL', 'BRL', 'CHEGOU_BR', 1);
+INSERT OR IGNORE INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria, atualizado_por_id, atualizado_em) VALUES
+ ('bi_it_e31', 'ITM-0091', 'com_01', 'álbum dopamine', 7800, 'album', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+ ('bi_av1',    'ITM-0092', 'com_01', 'photocard avulsa winter', 3500, 'photocard', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+INSERT OR IGNORE INTO ceg_items (id, ceg_id, codigo, banco_id, nome, valor_cents) VALUES
+ ('it_e31', 'ceg_e3', '01', 'bi_it_e31', 'álbum dopamine', 7800),
+ ('it_av1', 'ceg_avulsos_com_01', 'ITM-0092', 'bi_av1', 'photocard avulsa winter', 3500);
+INSERT OR IGNORE INTO claim_mensagens (id, ceg_id, autor_id, autor_username, texto, data, tipo) VALUES
+ ('msg_e31', 'ceg_e3', 'j1', '@miniheart', '01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-6 days'), 'CLAIM'),
+ ('msg_av1', 'ceg_avulsos_com_01', 'j1', '@miniheart', 'ITM-0092', strftime('%Y-%m-%dT%H:%M:%fZ','now','-8 days'), 'CLAIM');
+INSERT OR IGNORE INTO claims (id, ceg_id, item_id, mensagem_id, joiner_id, joiner_nome, joiner_username, criado_em, seq, status, decidido_em, decidido_por_id) VALUES
+ ('clm_e31', 'ceg_e3', 'it_e31', 'msg_e31', 'j1', 'Bia Costa', '@miniheart', strftime('%Y-%m-%dT%H:%M:%fZ','now','-6 days'), 1, 'CONFIRMADO', strftime('%Y-%m-%dT%H:%M:%fZ','now','-5 days'), 'usr_gom_01'),
+ ('clm_av1', 'ceg_avulsos_com_01', 'it_av1', 'msg_av1', 'j1', 'Bia Costa', '@miniheart', strftime('%Y-%m-%dT%H:%M:%fZ','now','-8 days'), 1, 'CONFIRMADO', strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days'), 'usr_gom_01');
+UPDATE ceg_items SET status = 'CONFIRMADO', claim_id = 'clm_e31', pagamento = 'PENDENTE'
+ WHERE id = 'it_e31' AND status = 'DISPONIVEL' AND EXISTS (SELECT 1 FROM claims WHERE id = 'clm_e31');
+UPDATE ceg_items SET status = 'CONFIRMADO', claim_id = 'clm_av1', pagamento = 'PAGO'
+ WHERE id = 'it_av1' AND status = 'DISPONIVEL' AND EXISTS (SELECT 1 FROM claims WHERE id = 'clm_av1');
+
 -- ── Mensagens ─────────────────────────────────────────────────────────
 INSERT OR IGNORE INTO conversas (id, joiner_id, gom_id) VALUES
  ('conv_e1', 'j1', 'usr_gom_01'), ('conv_e2', 'j2', 'usr_gom_01');

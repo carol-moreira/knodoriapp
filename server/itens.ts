@@ -608,12 +608,13 @@ async function pagamentoDoItem(ctx: Ctx) {
           binds: [item.id],
         }
       : {
-          sql: `NOT EXISTS (SELECT 1 FROM envio_itens WHERE origem = 'CLAIM' AND ref_id = ?)`,
+          sql: `NOT EXISTS (SELECT 1 FROM envio_itens WHERE origem = 'CLAIM' AND ref_id = ?1)
+                AND NOT EXISTS (SELECT 1 FROM repasses WHERE ceg_item_id = ?1 AND status = 'PENDENTE')`,
           binds: [item.id],
         },
     pago
       ? "anexe o comprovante do pagamento antes de marcar como pago."
-      : "este item já está em um envio.",
+      : "este item já está em um envio ou em um repasse.",
     [
       db
         .prepare(
@@ -634,7 +635,7 @@ async function pagamentoDoItem(ctx: Ctx) {
               tipo: "PAGAMENTO_CONFIRMADO",
               titulo: "pagamento confirmado",
               mensagem: `o pagamento do ${item.codigo} (${item.nome}) foi conferido por ${user.username}.`,
-              link: "/claims",
+              link: "/compras",
             }),
           ]
         : []),

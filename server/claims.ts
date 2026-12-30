@@ -530,8 +530,8 @@ async function confirmar(ctx: Ctx) {
       notificar(db, c.joiner_id, {
         tipo: "CLAIM_DECIDIDO",
         titulo: "claim confirmado",
-        mensagem: `seu claim do ${c.rotulo} foi confirmado por ${user.username}. o pagamento aparece em claims.`,
-        link: `/claims?ceg=${c.ceg_id}`,
+        mensagem: `seu claim do ${c.rotulo} foi confirmado por ${user.username}. pague em minhas compras.`,
+        link: "/compras",
       }),
       auditar(
         db,

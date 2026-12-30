@@ -59,7 +59,8 @@ const PRONTOS = `
     FROM ceg_items i JOIN claims k ON k.id = i.claim_id JOIN cegs c ON c.id = i.ceg_id
    WHERE k.joiner_id = ?1 AND i.status = 'CONFIRMADO' AND i.abandonado = 0 AND i.pagamento = 'PAGO'
      AND c.status IN ('CHEGOU_BR','FINALIZADA')
-     AND NOT EXISTS (SELECT 1 FROM envio_itens e WHERE e.origem = 'CLAIM' AND e.ref_id = i.id)`;
+     AND NOT EXISTS (SELECT 1 FROM envio_itens e WHERE e.origem = 'CLAIM' AND e.ref_id = i.id)
+     AND NOT EXISTS (SELECT 1 FROM repasses r WHERE r.ceg_item_id = i.id AND r.status = 'PENDENTE')`;
 
 interface ProntoRow {
   origem: ItemEnvio["origem"];
