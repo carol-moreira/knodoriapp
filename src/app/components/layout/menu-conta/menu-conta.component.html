@@ -1,8 +1,8 @@
 <button
   type="button"
   data-tutorial="topo:perfil"
-  aria-label="menu do perfil"
-  class="grid h-10 w-10 place-items-center rounded-xl outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-primary"
+  [attr.aria-label]="'menu do perfil' + (respostas() ? ', resposta do suporte' : '')"
+  class="relative grid h-10 w-10 place-items-center rounded-xl outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-primary"
   [cdkMenuTriggerFor]="menu"
   [cdkMenuPosition]="posicao"
   (cdkMenuOpened)="lerContas()"
@@ -12,6 +12,13 @@
     [nome]="user().nome"
     class="h-8 w-8 rounded-xl text-xs ring-2 ring-primary/20"
   />
+  @if (respostas() > 0) {
+    <span
+      class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-pill bg-primary px-1 text-[9px] font-bold text-primary-foreground ring-2 ring-background"
+    >
+      {{ respostas() }}
+    </span>
+  }
 </button>
 
 <ng-template #menu>
@@ -99,6 +106,23 @@
       >
         <svg [appIconeSolido]="c.icone" class="h-4 w-4 text-muted-foreground"></svg>
         {{ c.label }}
+      </a>
+    }
+    @if (user().role !== "ADMIN") {
+      <a
+        cdkMenuItem
+        routerLink="/suporte"
+        class="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium outline-none transition hover:bg-muted focus-visible:bg-muted"
+      >
+        <svg appIconeSolido="message-one" class="h-4 w-4 text-muted-foreground"></svg>
+        <span class="flex-1">suporte da KNODORI</span>
+        @if (respostas() > 0) {
+          <span
+            class="grid h-4 min-w-4 place-items-center rounded-pill bg-primary px-1 text-[9px] font-bold text-primary-foreground"
+          >
+            {{ respostas() }}
+          </span>
+        }
       </a>
     }
     @if (tutorial.interrompido()) {

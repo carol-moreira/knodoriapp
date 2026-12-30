@@ -36,6 +36,7 @@ import { rotasPedidos } from "./pedidos";
 import { rotasPerfis } from "./perfis";
 import { enviarPushes, rotasPush } from "./push";
 import { rotasRepasses } from "./repasses";
+import { rotasSuporte } from "./suporte";
 import { TODAS, despachar, rota, type Rota } from "./rotas";
 
 // `Env` (bindings DB e ASSETS) vem de worker-configuration.d.ts, gerado por `npx wrangler types`;
@@ -67,6 +68,7 @@ const ROTAS: Rota[] = [
   ...rotasFinanceiro,
   ...rotasMensagens,
   ...rotasMensagensProntas,
+  ...rotasSuporte,
   ...rotasNotificacoes,
   ...rotasEntrada,
   ...rotasCadastroComunidade,

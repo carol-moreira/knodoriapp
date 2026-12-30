@@ -21,6 +21,8 @@ export interface Conversa {
   nome: string;
   username: string;
   avatarUrl?: string;
+  /** Quem é a pessoa, no cabeçalho da conversa. */
+  detalhe?: string;
   /** A joiner ainda participa da comunidade? Senão, a conversa é só leitura. */
   ativa: boolean;
   naoLidas: number;

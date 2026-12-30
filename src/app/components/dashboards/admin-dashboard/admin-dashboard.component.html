@@ -63,14 +63,38 @@
   <app-painel-section
     icon="message-one"
     title="suportes solicitados"
-    [count]="0"
-    countLabel="em aberto"
-    href="/usuarios"
-    linkLabel="ver contas"
+    [count]="suporte.semResposta().length"
+    countLabel="sem resposta"
+    href="/suporte"
+    linkLabel="abrir suporte"
     iconColor="text-blue-500"
     iconBg="bg-blue-50"
-    emptyLabel="nenhum pedido de suporte."
-  />
+    emptyLabel="ninguém esperando resposta."
+  >
+    <ul class="divide-y divide-border/50">
+      @for (c of suporte.semResposta(); track c.id) {
+        <li>
+          <a
+            routerLink="/suporte"
+            [queryParams]="{ com: c.id }"
+            class="flex items-center gap-3 py-2.5 text-sm hover:underline"
+          >
+            <app-avatar
+              [src]="c.avatarUrl"
+              [nome]="c.nome"
+              class="h-9 w-9 shrink-0 rounded-xl text-xs"
+            />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate font-semibold">{{ c.nome }}</span>
+              <span class="block truncate text-xs text-muted-foreground">{{
+                c.ultima?.texto || "imagem"
+              }}</span>
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+  </app-painel-section>
 
   <!-- ── 3. Acessos GOM a liberar ────────────────────────────────────── -->
   <app-painel-section

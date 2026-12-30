@@ -1,24 +1,16 @@
-import { Component, computed, inject, input, linkedSignal, signal } from "@angular/core";
-import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
-import type { Conversa, NovaMensagem } from "@/lib/mensagens-types";
+import { Component, computed, inject, input } from "@angular/core";
+import type { Conversa } from "@/lib/mensagens-types";
+import { CHAT_DIRETO } from "@/services/chat-direto";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { MensagensService } from "@/services/mensagens.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
-import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
-import { AvatarComponent } from "@/shared/avatar/avatar.component";
-import { ChatThreadComponent } from "../chat-thread/chat-thread.component";
-import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
+import { CaixaConversasComponent } from "../caixa-conversas/caixa-conversas.component";
 
 /** Rota "/mensagens" — caixa de entrada da GOM com todas as joiners. */
 @Component({
   selector: "app-gom-mensagens",
-  imports: [
-    IconeSolidoDirective,
-    EstadoListaComponent,
-    AvatarComponent,
-    LinkPerfilComponent,
-    ChatThreadComponent,
-  ],
+  imports: [CaixaConversasComponent],
+  providers: [{ provide: CHAT_DIRETO, useExisting: MensagensService }],
   templateUrl: "./gom-mensagens.component.html",
   styleUrl: "./gom-mensagens.component.scss",
 })
@@ -27,81 +19,16 @@ export class GomMensagensComponent {
   readonly com = input<string | undefined>();
 
   private readonly comunidade = inject(ComunidadeService);
-  private readonly pedidosService = inject(PedidosMercariService);
-  protected readonly mensagensService = inject(MensagensService);
+  protected readonly pedidos = inject(PedidosMercariService).solicitacoes;
 
-  protected readonly busca = signal("");
-  protected readonly selecionadaId = linkedSignal<string | null>(() => this.com() ?? null);
-
-  protected readonly conversas = computed<Conversa[]>(() => {
-    const termo = this.busca().trim().toLowerCase();
-    return this.mensagensService
-      .conversas()
-      .filter(
-        (c) =>
-          !termo ||
-          c.nome.toLowerCase().includes(termo) ||
-          c.username.toLowerCase().includes(termo),
-      );
-  });
-
-  /** Joiners da comunidade que ainda não têm conversa (para iniciar uma). */
-  protected readonly semConversa = computed(() => {
-    const comConversa = new Set(this.mensagensService.conversas().map((c) => c.id));
-    return this.comunidade.joiners().filter((j) => !comConversa.has(j.id));
-  });
-
-  /** Conversa aberta; com quem ainda não tem mensagens, ela nasce no primeiro envio. */
-  protected readonly selecionada = computed<Conversa | null>(() => {
-    const id = this.selecionadaId();
-    if (!id) return null;
-    const existente = this.mensagensService.conversas().find((c) => c.id === id);
-    if (existente) return existente;
-    const j = this.comunidade.joiner(id);
-    return j
-      ? {
-          id: j.id,
-          nome: j.nome,
-          username: j.username,
-          avatarUrl: j.avatarUrl,
-          ativa: true,
-          naoLidas: 0,
-        }
-      : null;
-  });
-
-  private readonly abertaId = computed(() => this.selecionada()?.id ?? null);
-  protected readonly aberta = this.mensagensService.acompanhar(this.abertaId);
-
-  /** Pedidos da joiner da conversa aberta (para vincular às mensagens). */
-  protected readonly pedidosDaJoiner = computed(() => {
-    const id = this.abertaId();
-    return this.pedidosService.solicitacoes().filter((s) => s.joinerId === id);
-  });
-
-  protected enviar(nova: NovaMensagem): void {
-    const id = this.abertaId();
-    if (id) this.mensagensService.enviar(id, nova);
-  }
-
-  protected previa(c: Conversa): string {
-    const m = c.ultima;
-    if (!m) return "nenhuma mensagem ainda";
-    return (m.minha ? "você: " : "") + (m.texto || (m.imagens === 1 ? "imagem" : "imagens"));
-  }
-
-  protected fmtQuando(iso: string): string {
-    const d = new Date(iso);
-    const hoje = new Date();
-    return d.toDateString() === hoje.toDateString()
-      ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
-      : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
-  }
-
-  protected itemClass(c: Conversa): string {
-    return (
-      "flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition " +
-      (c.id === this.selecionadaId() ? "bg-primary/10" : "hover:bg-muted/60")
-    );
-  }
+  protected readonly contatos = computed(() =>
+    this.comunidade.joiners().map((j): Conversa => ({
+      id: j.id,
+      nome: j.nome,
+      username: j.username,
+      avatarUrl: j.avatarUrl,
+      ativa: true,
+      naoLidas: 0,
+    })),
+  );
 }
