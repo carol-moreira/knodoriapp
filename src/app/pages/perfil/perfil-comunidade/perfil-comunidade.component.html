@@ -1,0 +1,139 @@
+<section class="cozy-card overflow-hidden">
+  <header class="space-y-3 p-5 pb-4">
+    <h2 class="text-sm font-semibold wrap-anywhere">na comunidade {{ dados().nome }}</h2>
+
+    @if (dados().contato; as c) {
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+        @if (whatsapp(); as link) {
+          <a
+            [href]="link"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="flex items-center gap-1.5 font-semibold text-primary hover:underline"
+          >
+            <svg appIconeSolido="message" class="h-3.5 w-3.5"></svg>
+            {{ c.telefone }}
+          </a>
+        }
+        <span class="flex items-center gap-1.5">
+          <svg appIconeSolido="calendar" class="h-3.5 w-3.5"></svg>
+          {{ c.idade === null ? "idade não informada" : c.idade + " anos" }}
+        </span>
+      </div>
+    }
+    @if (dados().totalPagoCents !== undefined) {
+      <p class="text-xs text-muted-foreground">
+        total pago:
+        <strong class="text-foreground">{{ valor(dados().totalPagoCents ?? 0) }}</strong>
+      </p>
+    }
+    @if (dados().completo) {
+      <p class="text-xs text-muted-foreground">
+        {{
+          meu()
+            ? "só você e a equipe veem valores, pagamentos, envios e repasses."
+            : "você vê o perfil completo porque é da equipe."
+        }}
+      </p>
+    }
+
+    <div class="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="aba() === 'itens'"
+        (click)="aba.set('itens')"
+        [class]="
+          'h-10 rounded-xl text-sm font-semibold transition ' +
+          (aba() === 'itens' ? 'bg-card shadow-sm' : 'text-muted-foreground')
+        "
+      >
+        itens ({{ dados().totalItens }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="aba() === 'atividades'"
+        (click)="aba.set('atividades')"
+        [class]="
+          'h-10 rounded-xl text-sm font-semibold transition ' +
+          (aba() === 'atividades' ? 'bg-card shadow-sm' : 'text-muted-foreground')
+        "
+      >
+        atividades
+      </button>
+    </div>
+  </header>
+
+  <div role="tabpanel">
+    @if (aba() === "itens") {
+      <ul class="divide-y divide-border/60 border-t border-border/60">
+        @for (i of itens(); track i.id) {
+          <li class="flex items-center gap-3 px-5 py-3">
+            @if (i.foto) {
+              <app-foto-item [src]="i.foto" [nome]="i.descricao" class="shrink-0" />
+            }
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-medium wrap-anywhere">{{ i.descricao }}</p>
+              <p class="text-xs text-muted-foreground wrap-anywhere">
+                {{ i.origem }}
+                @if (i.data) {
+                  · {{ i.data | date: "dd/MM/yyyy" }}
+                }
+              </p>
+            </div>
+            @if (i.valorCents !== undefined) {
+              <div class="shrink-0 space-y-1 text-right">
+                <p class="text-sm font-semibold">{{ valor(i.valorCents) }}</p>
+                <p
+                  [class]="
+                    'text-xs font-semibold ' + (i.pago ? 'text-muted-foreground' : 'text-primary')
+                  "
+                >
+                  {{ i.pago ? "pago" : "a pagar" }}
+                </p>
+              </div>
+            }
+          </li>
+        } @empty {
+          <li class="px-5 py-8 text-center text-sm text-muted-foreground">
+            {{
+              meu()
+                ? "seus itens nesta comunidade aparecem aqui."
+                : "nenhum item nesta comunidade ainda."
+            }}
+          </li>
+        }
+      </ul>
+    } @else {
+      <ul class="divide-y divide-border/60 border-t border-border/60">
+        @for (a of atividades(); track a.id) {
+          <li class="flex items-start gap-3 px-5 py-3">
+            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary/10">
+              <svg [appIconeSolido]="ICONE[a.tipo]" class="h-4 w-4 text-primary"></svg>
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm wrap-anywhere">{{ a.texto }}</p>
+              <p class="text-xs text-muted-foreground">{{ a.em | date: "dd/MM/yyyy" }}</p>
+            </div>
+          </li>
+        } @empty {
+          <li class="px-5 py-8 text-center text-sm text-muted-foreground">
+            nenhuma atividade nesta comunidade ainda.
+          </li>
+        }
+      </ul>
+    }
+    @if (temMais()) {
+      <div class="border-t border-border/60 p-3">
+        <button
+          type="button"
+          (click)="verMais()"
+          class="h-11 w-full rounded-2xl text-sm font-semibold text-primary transition hover:bg-muted"
+        >
+          ver mais
+        </button>
+      </div>
+    }
+  </div>
+</section>

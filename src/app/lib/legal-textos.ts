@@ -144,9 +144,11 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
         blocos: [
           [
             "Quem entrou no app com a própria conta: nome, @, foto, capa, faves e wishlist do seu perfil.",
+            "Participantes da comunidade, no seu perfil: os itens que você tem nela e suas atividades, como claims confirmados, compras na Mercari e feedbacks. Valores, pagamentos, envios e repasses não aparecem.",
+            "Se você deixar o perfil privado, em preferências, outros joiners veem nele só nome, @, foto e capa. A equipe da comunidade continua vendo o perfil completo de quem é joiner nela.",
             "Participantes da comunidade: o que você escreve nas salas de claims, a sua posição na fila e os seus feedbacks, com nome, @, foto do perfil e o item avaliado. Isso inclui as avaliações de envio que você já tinha feito.",
             "Joiners da comunidade, ao pagar: a chave Pix, o nome, a cidade e o WhatsApp que a pessoa responsável cadastrou para receber.",
-            "Equipe da comunidade: suas compras nela, a sua idade, telefone, endereço de envio, comprovantes e mensagens.",
+            "Equipe da comunidade: suas compras e atividades nela, a sua idade, telefone, endereço de envio, comprovantes e mensagens.",
             "Administração da KNODORI: nome, @, e-mail, idade e situação da conta, as comunidades de que você participa, as mensagens que você enviar a ela, e o que for preciso para suporte, segurança e moderação.",
           ],
           "Uma comunidade não vê o que você compra em outra.",

@@ -1,0 +1,54 @@
+import { DatePipe } from "@angular/common";
+import { Component, computed, input, linkedSignal, signal } from "@angular/core";
+import { brl, telefoneWhatsApp } from "@/lib/financeiro-types";
+import type { AtividadePerfil, PerfilNaComunidade } from "@/lib/perfil";
+import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
+import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
+
+const POR_VEZ = 10;
+
+const ICONE: Record<AtividadePerfil["tipo"], IconeNome> = {
+  ENTRADA: "home",
+  CLAIM: "five-five",
+  MERCARI: "shopping-bag",
+  FEEDBACK: "star",
+  PAGAMENTO: "wallet",
+  REPASSE: "transfer",
+  ENVIO: "transporter",
+};
+
+/** Itens e atividades da pessoa na comunidade aberta. O servidor já manda só o que se pode ver. */
+@Component({
+  selector: "app-perfil-comunidade",
+  imports: [DatePipe, FotoItemComponent, IconeSolidoDirective],
+  templateUrl: "./perfil-comunidade.component.html",
+  styleUrl: "./perfil-comunidade.component.scss",
+})
+export class PerfilComunidadeComponent {
+  readonly dados = input.required<PerfilNaComunidade>();
+  readonly meu = input(false);
+
+  protected readonly ICONE = ICONE;
+  protected readonly aba = signal<"itens" | "atividades">("itens");
+  /** Volta ao começo quando a aba ou o perfil muda. */
+  protected readonly limite = linkedSignal({
+    source: () => [this.aba(), this.dados()],
+    computation: () => POR_VEZ,
+  });
+  protected readonly itens = computed(() => this.dados().itens.slice(0, this.limite()));
+  protected readonly atividades = computed(() => this.dados().atividades.slice(0, this.limite()));
+  protected readonly temMais = computed(() => {
+    const { itens, atividades } = this.dados();
+    return (this.aba() === "itens" ? itens : atividades).length > this.limite();
+  });
+  protected readonly whatsapp = computed(() => {
+    const numero = telefoneWhatsApp(this.dados().contato?.telefone ?? "");
+    return numero ? `https://wa.me/${numero}` : null;
+  });
+
+  protected readonly valor = (cents: number) => brl(cents / 100);
+  protected verMais(): void {
+    this.limite.update((n) => n + POR_VEZ);
+  }
+}

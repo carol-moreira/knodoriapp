@@ -73,6 +73,14 @@
 
           <h1 class="mt-3 text-xl font-bold leading-tight wrap-anywhere">{{ p.nome }}</h1>
           <p class="text-sm text-muted-foreground wrap-anywhere">{{ p.username }}</p>
+          @if (p.privado && !p.meu) {
+            <span
+              class="cozy-pill mt-2 inline-flex items-center gap-1.5 bg-muted text-xs font-semibold text-muted-foreground"
+            >
+              <svg appIconeSolido="lock" class="h-3 w-3"></svg>
+              perfil privado
+            </span>
+          }
 
           <div class="mt-4 space-y-4 text-sm">
             @if (p.faves) {
@@ -105,6 +113,24 @@
           </div>
         </div>
       </article>
+
+      <div class="mx-auto mt-4 max-w-2xl space-y-4">
+        @if (p.meu) {
+          <app-privacidade-perfil />
+        }
+        @if (p.restrito) {
+          <section class="cozy-card p-6 text-center" data-testid="restrito">
+            <svg appIconeSolido="lock" class="mx-auto h-6 w-6 text-muted-foreground"></svg>
+            <h2 class="mt-2 text-sm font-semibold">este perfil é privado</h2>
+            <p class="mt-1 text-xs text-muted-foreground">
+              os itens e as atividades desta pessoa não aparecem para outros joiners.
+            </p>
+          </section>
+        }
+        @if (p.comunidade; as c) {
+          <app-perfil-comunidade [dados]="c" [meu]="p.meu" />
+        }
+      </div>
 
       @if (editando()) {
         <app-editar-perfil

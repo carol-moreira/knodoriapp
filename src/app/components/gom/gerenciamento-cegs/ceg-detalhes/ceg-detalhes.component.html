@@ -521,8 +521,8 @@
                 <span class="shrink-0 font-semibold tabular-nums">{{ brl(l.item.valor) }}</span>
               </div>
 
-              <div class="mt-2 flex items-start gap-2">
-                <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+              <div class="mt-2 flex flex-wrap items-center gap-2">
+                <div class="flex min-w-fit flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                   <span
                     [class]="
                       'cozy-pill text-[10px] font-semibold ' + ITEM_META[l.item.status].badge
@@ -549,15 +549,34 @@
                     </span>
                   }
                 </div>
-                <button
-                  type="button"
-                  (click)="itemModal.set({ id: l.item.id })"
-                  [attr.aria-label]="'editar item ' + l.item.codigo"
-                  class="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-[11px] font-medium text-muted-foreground active:bg-muted"
-                >
-                  <svg appIconeSolido="write" class="h-3 w-3"></svg>
-                  editar
-                </button>
+                <div class="ml-auto flex shrink-0 gap-2">
+                  @if (l.item.status === "DISPONIVEL") {
+                    <button
+                      type="button"
+                      (click)="atrelarAMim(l.item)"
+                      class="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-[11px] font-medium text-primary active:bg-muted"
+                    >
+                      atrelar a mim
+                    </button>
+                  } @else if (claims.ehMeu(l.item)) {
+                    <button
+                      type="button"
+                      (click)="devolver(l.item)"
+                      class="h-8 shrink-0 rounded-lg border border-border px-3 text-[11px] font-medium text-muted-foreground active:bg-muted"
+                    >
+                      devolver
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    (click)="itemModal.set({ id: l.item.id })"
+                    [attr.aria-label]="'editar item ' + l.item.codigo"
+                    class="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-[11px] font-medium text-muted-foreground active:bg-muted"
+                  >
+                    <svg appIconeSolido="write" class="h-3 w-3"></svg>
+                    editar
+                  </button>
+                </div>
               </div>
 
               @if (l.dono?.joinerTelefone || l.item.pagamento) {
@@ -733,7 +752,24 @@
                     }
                   </td>
                   <td class="px-3 py-2.5">
-                    <div class="flex justify-end gap-1">
+                    <div class="flex items-center justify-end gap-1">
+                      @if (l.item.status === "DISPONIVEL") {
+                        <button
+                          type="button"
+                          (click)="atrelarAMim(l.item)"
+                          class="whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-medium text-primary transition hover:bg-muted"
+                        >
+                          atrelar a mim
+                        </button>
+                      } @else if (claims.ehMeu(l.item)) {
+                        <button
+                          type="button"
+                          (click)="devolver(l.item)"
+                          class="rounded-lg px-2 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:bg-muted"
+                        >
+                          devolver
+                        </button>
+                      }
                       <button
                         type="button"
                         (click)="itemModal.set({ id: l.item.id })"
