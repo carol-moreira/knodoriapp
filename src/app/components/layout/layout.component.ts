@@ -17,7 +17,7 @@ import { NotificacoesService } from "@/services/notificacoes.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { CentralNotificacoesComponent } from "./central-notificacoes/central-notificacoes.component";
-import { MenuContaComponent } from "./menu-conta/menu-conta.component";
+import { CONFIGURACOES, MenuContaComponent } from "./menu-conta/menu-conta.component";
 
 // ---------------------------------------------------------------------------
 // Rotas que renderizam sem header/footer (tela cheia)
@@ -44,12 +44,12 @@ type NavItem = {
 const ROTA_MENSAGENS = "/mensagens";
 const ROLES_COM_MENSAGENS: readonly UserRole[] = ["GOM", "JOINER"];
 
+/** As configurações (preferências, ajustes, configurações) ficam no menu da foto, fora da nav. */
 export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   ADMIN: [
     { to: "/inicio", label: "dashboard", curto: "início", icon: "all-application", exact: true },
     { to: "/metricas", label: "métricas", icon: "chart-histogram-two" },
     { to: "/usuarios", label: "contas", icon: "peoples" },
-    { to: "/configuracoes", label: "configurações", curto: "config.", icon: "setting-two" },
   ],
   GOM: [
     { to: "/inicio", label: "dashboard", curto: "início", icon: "all-application", exact: true },
@@ -61,7 +61,6 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { to: "/envios", label: "envios", icon: "transporter", grupo: "entregas" },
     { to: "/feedbacks", label: "feedbacks", icon: "star", grupo: "entregas" },
     { to: "/membros", label: "joiners", icon: "peoples", grupo: "comunidade" },
-    { to: "/ajustes", label: "ajustes", icon: "setting-two", grupo: "comunidade" },
   ],
   JOINER: [
     { to: "/inicio", label: "dashboard", curto: "início", icon: "all-application", exact: true },
@@ -191,7 +190,7 @@ export class LayoutComponent {
     const path = this.path();
     if (path === this.mensagensRota()) return "mensagens";
     if (path.startsWith("/perfil/")) return "perfil";
-    return path === "/preferencias" ? "preferências" : "KNODORI";
+    return CONFIGURACOES.find((c) => c.to === path)?.label ?? "KNODORI";
   });
 
   protected readonly mensagensRota = computed(() => {

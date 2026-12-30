@@ -2,7 +2,7 @@ import { CdkMenu, CdkMenuGroup, CdkMenuItem, CdkMenuTrigger } from "@angular/cdk
 import type { ConnectedPosition } from "@angular/cdk/overlay";
 import { Component, computed, inject, input, signal } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
-import { MAX_CONTAS, type AuthUser, type ContaConectada } from "@/lib/auth";
+import { MAX_CONTAS, type AuthUser, type ContaConectada, type UserRole } from "@/lib/auth";
 import { PAPEL_META } from "@/lib/comunidade-types";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
@@ -20,7 +20,14 @@ const POSICAO: ConnectedPosition[] = [
   { originX: "end", originY: "bottom", overlayX: "end", overlayY: "top", offsetY: 8 },
 ];
 
-/** Menu da foto: comunidades (da equipe ou da joiner), perfil, cores, claro/escuro, contas conectadas e saída. */
+/** Telas de configuração; as com `role` só aparecem para ele. */
+export const CONFIGURACOES: { to: string; label: string; icone: IconeNome; role?: UserRole }[] = [
+  { to: "/ajustes", label: "ajustes", icone: "home", role: "GOM" },
+  { to: "/configuracoes", label: "configurações", icone: "all-application", role: "ADMIN" },
+  { to: "/preferencias", label: "preferências", icone: "setting-two" },
+];
+
+/** Menu da foto: comunidades (da equipe ou da joiner), perfil, configurações, cores, claro/escuro, contas conectadas e saída. */
 @Component({
   selector: "app-menu-conta",
   imports: [
@@ -54,6 +61,10 @@ export class MenuContaComponent {
           ...c,
           detalhe: c.participa ? "" : "você saiu · suas compras continuam aqui",
         })),
+  );
+
+  protected readonly configuracoes = computed(() =>
+    CONFIGURACOES.filter((c) => !c.role || c.role === this.user().role),
   );
 
   /** Contas conectadas neste aparelho. Lidas ao abrir o menu. */

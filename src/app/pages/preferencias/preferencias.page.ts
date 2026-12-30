@@ -9,7 +9,7 @@ import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
-/** Rota "/preferencias" — avisos, tutorial, senha e privacidade, para todos os roles (link no próprio perfil). */
+/** Rota "/preferencias" — avisos, tutorial, senha e privacidade, para todos os roles (link no menu da foto). */
 @Component({
   selector: "app-preferencias-page",
   imports: [
