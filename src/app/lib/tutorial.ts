@@ -103,7 +103,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["claims"],
           titulo: "claims",
           texto:
-            "cada CEG tem uma sala. com a rodada aberta, envie o código do item para entrar na fila. a equipe confirma quem ficou com ele.",
+            "cada CEG tem uma sala. separe os itens antes de abrir e, com a rodada aberta, envie o rascunho com um toque para entrar na fila. a equipe confirma quem ficou com ele.",
         },
         {
           id: "calculadora",

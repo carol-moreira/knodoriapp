@@ -9,21 +9,27 @@
     </h2>
     <ul class="divide-y divide-border/50">
       @for (p of comunidade.pedidosEntrada(); track p.id) {
-        <li class="flex flex-wrap items-center gap-3 px-5 py-3">
+        <li class="flex flex-wrap items-center gap-3 px-5 py-4">
           <app-avatar [src]="p.avatarUrl" [nome]="p.nome" class="h-9 w-9 rounded-xl text-xs" />
           <div class="min-w-0 flex-1 basis-32">
             <p class="truncate text-sm font-semibold">{{ p.nome }}</p>
-            <p class="text-xs text-muted-foreground"><app-link-perfil [username]="p.username" /></p>
-            @if (avisarIdade(p.idade)) {
-              <span
-                class="cozy-pill inline-flex items-center gap-1 bg-amber-50 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200"
-                ><svg appIconeSolido="caution" class="h-3 w-3"></svg>{{ p.idade }} anos</span
-              >
-            }
-            @if (p.papel === "ADMIN") {
-              <span [class]="'cozy-pill mt-1 text-[10px] font-semibold ' + PAPEL_META.ADMIN.badge">
-                quer ser admin
-              </span>
+            <p class="mt-0.5 text-xs text-muted-foreground">
+              <app-link-perfil [username]="p.username" />
+            </p>
+            @if (avisarIdade(p.idade) || p.papel === "ADMIN") {
+              <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                @if (avisarIdade(p.idade)) {
+                  <span
+                    class="cozy-pill inline-flex items-center gap-1 bg-amber-50 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200"
+                    ><svg appIconeSolido="caution" class="h-3 w-3"></svg>{{ p.idade }} anos</span
+                  >
+                }
+                @if (p.papel === "ADMIN") {
+                  <span [class]="'cozy-pill text-[10px] font-semibold ' + PAPEL_META.ADMIN.badge">
+                    quer ser admin
+                  </span>
+                }
+              </div>
             }
           </div>
           <div class="flex gap-2">

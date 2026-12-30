@@ -13,6 +13,7 @@
     "icones": "node scripts/gerar-icones.mjs",
     "vapid": "node scripts/gerar-vapid.mjs",
     "mocks": "node mocks/carregar.mjs",
+    "mocks:claims": "node mocks/rodadas.mjs",
     "mocks:limpar": "node mocks/limpar.mjs",
     "lint": "eslint .",
     "format": "prettier --write ."

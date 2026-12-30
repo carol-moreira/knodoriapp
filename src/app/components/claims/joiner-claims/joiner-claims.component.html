@@ -1,5 +1,5 @@
 <div
-  class="cozy-card grid h-[calc(100dvh-var(--app-chrome))] min-h-104 overflow-hidden md:grid-cols-[16rem_1fr] xl:grid-cols-[16rem_1fr_20rem]"
+  class="cozy-card grid h-[calc(100dvh-var(--app-chrome))] min-h-104 grid-cols-1 overflow-hidden md:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_20rem]"
 >
   <!-- ── Rodadas ───────────────────────────────────────────────────────── -->
   <aside
@@ -29,7 +29,7 @@
 
   @if (selecionada(); as ceg) {
     <!-- ── Chat ──────────────────────────────────────────────────────────── -->
-    <section class="flex min-h-0 flex-col border-border/60 xl:border-r">
+    <section class="flex min-h-0 min-w-0 flex-col border-border/60 xl:border-r">
       <header class="flex items-center gap-3 border-b border-border/60 px-4 py-3">
         <button
           type="button"
@@ -190,7 +190,7 @@
                 class="mx-auto mb-2 h-6 w-6 text-muted-foreground/40"
               ></svg>
               <p class="text-xs text-muted-foreground">
-                quando abrir, digite o código do item no chat — o resto é automático.
+                separe os itens no chat e envie o rascunho quando a rodada abrir.
               </p>
             </div>
           }
