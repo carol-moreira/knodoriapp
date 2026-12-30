@@ -73,6 +73,9 @@
         </div>
       }
     </div>
+    @if (contaComoSet()) {
+      <p class="text-[11px] text-muted-foreground">conta como set</p>
+    }
   </div>
 
   <!-- Forma de pagamento -->
@@ -226,8 +229,8 @@
         >
           <svg appIconeSolido="attention" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"></svg>
           <span>
-            estimativa baseada nas taxas atuais. o valor exato será confirmado pela GOM após análise
-            do pedido.
+            estimativa baseada nas taxas atuais. o valor exato será confirmado pela equipe após
+            análise do pedido.
           </span>
         </div>
 

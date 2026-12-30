@@ -7,8 +7,9 @@
     />
     <h2 class="text-2xl font-bold">solicitação enviada!</h2>
     <p class="text-sm text-muted-foreground">
-      seu pedido foi para a fila de análise da GOM. você receberá uma notificação assim que o status
-      mudar <svg appIconeSolido="like" class="inline h-3 w-3 align-[-1px] text-primary"></svg>
+      seu pedido foi para a fila de análise da comunidade. você receberá uma notificação assim que o
+      status mudar
+      <svg appIconeSolido="like" class="inline h-3 w-3 align-[-1px] text-primary"></svg>
     </p>
     <button
       (click)="novaSolicitacao()"
@@ -19,7 +20,7 @@
   </div>
 } @else {
   <div class="mx-auto max-w-2xl">
-    <header class="mb-6 text-center">
+    <header data-tutorial="calculadora" class="mb-6 text-center">
       <p class="cozy-pill bg-primary/10 text-primary inline-block">
         <svg appIconeSolido="lotus" class="inline h-3 w-3 align-[-2px]"></svg> mercari
       </p>
@@ -96,7 +97,12 @@
         <div class="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
           @for (entry of itemEntries; track entry[0]; let index = $index) {
             <div [class]="itemRowClass(entry[0], index)">
-              <span [class]="itemLabelClass(entry[0])">{{ entry[1] }}</span>
+              <div class="min-w-0">
+                <span [class]="itemLabelClass(entry[0])">{{ entry[1] }}</span>
+                @if (sets().includes(entry[0])) {
+                  <p class="text-[11px] text-muted-foreground">conta como set</p>
+                }
+              </div>
 
               <div
                 class="flex items-center gap-3 bg-background rounded-xl border border-border p-1 shadow-sm"
@@ -194,7 +200,8 @@
             <p class="leading-relaxed">
               <span class="font-bold text-foreground">nota importante:</span> este valor em reais é
               apenas uma estimativa baseada nas taxas atuais. o total exato cobrado será enviado
-              formalmente pela GOM após o pedido ser recebido e verificado na fila de compras.
+              formalmente pela equipe da comunidade após o pedido ser recebido e verificado na fila
+              de compras.
             </p>
           </div>
         </div>

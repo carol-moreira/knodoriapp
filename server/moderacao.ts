@@ -116,7 +116,7 @@ async function pedir({ db, user, request }: Ctx) {
   } catch (e) {
     // Índice moderacao_pendente: uma pendente por joiner e comunidade
     if (e instanceof Error && e.message.includes("UNIQUE")) {
-      throw new ErroHttp(409, "já existe uma solicitação em análise para esta joiner.");
+      throw new ErroHttp(409, "já existe uma solicitação em análise para esta conta.");
     }
     throw e;
   }
@@ -167,7 +167,7 @@ const decidir = (decisao: "APROVADA" | "RECUSADA") => async (ctx: Ctx) => {
             tipo: "MODERACAO",
             titulo: `você saiu da comunidade ${row.comunidade_nome}`,
             mensagem:
-              "a GOM e o admin removeram sua participação. as CEGs dessa comunidade não aparecem mais pra você.",
+              "sua participação foi removida, a pedido da comunidade e com a aprovação da KNODORI. as CEGs dessa comunidade não aparecem mais pra você.",
             link: "/inicio",
           }),
         ]
@@ -175,7 +175,7 @@ const decidir = (decisao: "APROVADA" | "RECUSADA") => async (ctx: Ctx) => {
     notificarEquipe(db, row.comunidade_id, {
       tipo: "MODERACAO",
       titulo: `${label} ${decisao.toLowerCase()}`,
-      mensagem: `o admin ${aprovada ? "aprovou" : "recusou"} a ${label} de ${row.joiner_username}.${nota}`,
+      mensagem: `a administração ${aprovada ? "aprovou" : "recusou"} a ${label} de ${row.joiner_username}.${nota}`,
       link: "/membros",
     }),
     auditar(

@@ -36,6 +36,7 @@ export interface PricingResult {
   baseJpy: number; // JPY original informado pelo usuário
   baseCents: number; // preço à vista no PIX em centavos
   installments: InstallmentOption[]; // [pix, cartao_1x, …, cartao_7x] (sempre 8 itens)
+  sets: ItemKey[]; // tipos cobrados como um set só (a regra fica no servidor)
 }
 
 // ---------------------------------------------------------------------------

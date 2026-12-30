@@ -23,7 +23,7 @@ const SIDEBAR = [
   { id: "dashboard", label: "dashboard", icon: "all-application" as const },
   { id: "goms", label: "gerenciar GOMs", icon: "edit-name" as const },
   { id: "joiners", label: "gerenciar joiners", icon: "peoples" as const },
-  { id: "cegs", label: "todas CEGs global", icon: "globe" as const },
+  { id: "cegs", label: "todas as CEGs", icon: "globe" as const },
   { id: "disputas", label: "moderação de disputas", icon: "shield" as const },
   { id: "config", label: "configurações do sistema", icon: "setting-two" as const },
 ] as const;
@@ -87,12 +87,12 @@ export class SuperAdminPanelComponent {
     return [
       {
         icon: "edit-name" as const,
-        label: "GOMs registradas",
+        label: "contas GOM",
         value: users.filter((u) => u.role === "GOM").length,
       },
       {
         icon: "peoples" as const,
-        label: "joiners ativos",
+        label: "contas joiner ativas",
         value: users.filter((u) => u.role === "JOINER" && u.status === "ATIVO").length,
       },
       {
@@ -117,7 +117,7 @@ export class SuperAdminPanelComponent {
     if (suspender) {
       const ok = await this.confirm.confirmar({
         titulo: `suspender ${u.nome}?`,
-        mensagem: `${u.username} perde o acesso ao app até ser reativada.`,
+        mensagem: `${u.username} perde o acesso ao app até a conta ser reativada.`,
         confirmar: "suspender",
         icone: "forbid",
       });

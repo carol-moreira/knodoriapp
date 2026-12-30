@@ -8,7 +8,7 @@
     <div>
       <h2 class="text-sm font-bold">nova CEG</h2>
       <p class="text-[11px] text-muted-foreground">
-        dados, itens e rodada de claims — a CEG já nasce pronta para a vitrine
+        imagens, itens e rodada de claims são opcionais
       </p>
     </div>
     <button
@@ -45,22 +45,7 @@
         />
       </label>
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <label class="block space-y-1.5">
-          <span class="text-[11px] font-medium text-muted-foreground">loja</span>
-          <select (change)="loja.set(val($event))" [class]="INPUT_CLS">
-            @for (l of lojas; track l) {
-              <option [selected]="l === loja()">{{ l }}</option>
-            }
-          </select>
-        </label>
-        <label class="block space-y-1.5">
-          <span class="text-[11px] font-medium text-muted-foreground">moeda</span>
-          <select (change)="moeda.set($any(val($event)))" [class]="INPUT_CLS">
-            @for (m of moedas; track m) {
-              <option [selected]="m === moeda()">{{ m }}</option>
-            }
-          </select>
-        </label>
+        <app-origem-campos [(origem)]="origem" [(pais)]="pais" />
         <label class="block space-y-1.5">
           <span class="text-[11px] font-medium text-muted-foreground">prazo</span>
           <input
@@ -87,6 +72,20 @@
       }
     </section>
 
+    <!-- ── Imagens ───────────────────────────────────────────────────── -->
+    <section class="space-y-3">
+      <div>
+        <h3 class="flex items-center gap-1.5 text-xs font-semibold">
+          <svg appIconeSolido="add-pic" class="h-3.5 w-3.5 text-primary"></svg>
+          imagens da CEG
+        </h3>
+        <p class="mt-0.5 text-[11px] text-muted-foreground">
+          opcionais, até {{ MAX_IMAGENS }}. valem para a CEG inteira e toda a comunidade vê.
+        </p>
+      </div>
+      <app-escolher-imagens [(imagens)]="imagens" [max]="MAX_IMAGENS" [desabilitado]="salvando()" />
+    </section>
+
     <!-- ── Itens ─────────────────────────────────────────────────────── -->
     <section class="space-y-3">
       <div class="flex items-baseline justify-between gap-2">
@@ -99,7 +98,7 @@
       <ul class="space-y-2">
         @for (i of itens(); track i.key; let n = $index) {
           <li
-            class="grid grid-cols-[4.5rem_1fr_auto] gap-2 rounded-2xl border border-border/60 bg-muted/20 p-2.5 sm:grid-cols-[5rem_1fr_7.5rem_auto]"
+            class="grid grid-cols-[4.5rem_1fr_auto] gap-2 rounded-2xl border border-border/60 bg-muted/20 p-2.5 sm:grid-cols-[4.5rem_1fr_6rem_8.5rem_auto]"
           >
             <input
               [value]="i.codigo"
@@ -123,27 +122,47 @@
               (input)="atualizarLinha(i.key, { valor: +val($event) })"
               placeholder="R$"
               [attr.aria-label]="'valor do item ' + (n + 1)"
-              [class]="INPUT_CLS + ' col-span-2 sm:col-span-1'"
+              [class]="INPUT_CLS"
             />
+            <select
+              (change)="atualizarLinha(i.key, { categoria: $any(val($event)) })"
+              [attr.aria-label]="'categoria do item ' + (n + 1)"
+              [class]="INPUT_CLS + ' col-span-2 sm:col-span-1'"
+            >
+              <option value="" [selected]="!i.categoria">sem categoria</option>
+              @for (c of categorias; track c[0]) {
+                <option [value]="c[0]" [selected]="i.categoria === c[0]">{{ c[1].label }}</option>
+              }
+            </select>
             <button
               type="button"
               (click)="removerLinha(i)"
               [attr.aria-label]="'excluir item ' + (n + 1)"
-              class="row-start-1 col-start-3 grid h-10 w-10 place-items-center self-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-destructive sm:col-start-4"
+              class="row-start-1 col-start-3 grid h-10 w-10 place-items-center self-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-destructive sm:col-start-5"
             >
               <svg appIconeSolido="delete" class="h-4 w-4"></svg>
             </button>
           </li>
         }
       </ul>
-      <button
-        type="button"
-        (click)="adicionarLinha()"
-        class="flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary"
-      >
-        <svg appIconeSolido="add-one" class="h-3.5 w-3.5"></svg>
-        adicionar item
-      </button>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          (click)="adicionarLinha()"
+          class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+        >
+          <svg appIconeSolido="add-one" class="h-3.5 w-3.5"></svg>
+          adicionar item
+        </button>
+        <button
+          type="button"
+          (click)="colarOpen.set(true)"
+          class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+        >
+          <svg appIconeSolido="file-text" class="h-3.5 w-3.5"></svg>
+          colar lista
+        </button>
+      </div>
     </section>
 
     <!-- ── Rodada de claims ──────────────────────────────────────────── -->
@@ -152,14 +171,19 @@
         type="button"
         role="switch"
         [attr.aria-checked]="agendar()"
-        (click)="agendar.set(!agendar())"
-        class="flex w-full items-center gap-3 rounded-2xl border border-border/60 p-3 text-left transition hover:bg-muted/40"
+        [disabled]="itensPreenchidos().length === 0"
+        (click)="alternarAgenda()"
+        class="flex w-full items-center gap-3 rounded-2xl border border-border/60 p-3 text-left transition hover:bg-muted/40 disabled:opacity-50"
       >
         <svg appIconeSolido="schedule" class="h-4 w-4 shrink-0 text-primary"></svg>
         <span class="flex-1">
           <span class="block text-xs font-semibold">agendar a rodada de claims</span>
           <span class="block text-[11px] text-muted-foreground">
-            as joiners recebem o aviso prévio e o aviso de abertura
+            {{
+              itensPreenchidos().length === 0
+                ? "adicione pelo menos um item para agendar"
+                : "joiners recebem o aviso prévio e o aviso de abertura"
+            }}
           </span>
         </span>
         <span
@@ -211,7 +235,7 @@
       } @else {
         <p class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <svg appIconeSolido="five-five" class="h-3 w-3"></svg>
-          dá para agendar depois em “itens & claims” no card da CEG.
+          os itens e a rodada também podem ficar para depois, no card da CEG.
         </p>
       }
     </section>
@@ -243,3 +267,11 @@
     </div>
   </div>
 </app-dialog>
+
+<app-colar-lista-modal
+  [open]="colarOpen()"
+  [existentes]="codigos()"
+  [vagas]="vagas()"
+  [incluir]="incluirColados"
+  (closed)="colarOpen.set(false)"
+/>

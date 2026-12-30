@@ -33,7 +33,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
         titulo: "1. O que é a KNODORI",
         blocos: [
           `A KNODORI é uma plataforma para organizar compras em grupo (CEGs) de produtos de K-pop. Quem responde por ela é ${responsavel}.`,
-          "Cada comunidade é administrada por uma GOM. É a GOM quem abre as CEGs, compra, recebe os pagamentos e envia os itens. A KNODORI oferece a ferramenta: não vende os produtos, não recebe o dinheiro das compras e não faz as entregas.",
+          "Cada comunidade é administrada por GOM, quem organiza o grupo. É essa pessoa quem abre as CEGs, compra, recebe os pagamentos e envia os itens. A KNODORI oferece a ferramenta: não vende os produtos, não recebe o dinheiro das compras e não faz as entregas.",
         ],
       },
       {
@@ -47,12 +47,12 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
         titulo: "3. Claims, pagamentos e entregas",
         blocos: [
           [
-            "Dar claim é um compromisso de compra. A reserva só vale depois que a GOM confirma.",
-            "O pagamento é combinado e feito diretamente com a GOM, fora da KNODORI. Envie no app apenas comprovantes verdadeiros.",
+            "Dar claim é um compromisso de compra. A reserva só vale depois da confirmação de GOM.",
+            "O pagamento é combinado e feito diretamente com GOM, fora da KNODORI. Envie no app apenas comprovantes verdadeiros.",
             "Valores em moeda estrangeira são convertidos com as taxas da comunidade. Frete, impostos e taxas podem ser cobrados depois, quando forem conhecidos.",
             "Prazos de compras internacionais dependem de lojas, transportadoras e alfândega.",
           ],
-          "Dúvidas, trocas, cancelamentos e reembolsos são tratados primeiro com a GOM. Nada nestes termos retira direitos que a lei garante a você como consumidora.",
+          "Dúvidas, trocas, cancelamentos e reembolsos são tratados primeiro com GOM. Nada nestes termos retira direitos que a lei garante a você como parte consumidora.",
         ],
       },
       {
@@ -70,13 +70,13 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
       {
         titulo: "5. Remoção e suspensão",
         blocos: [
-          "Uma GOM pode pedir a remoção de uma joiner da comunidade ou a suspensão da conta, explicando o motivo. A decisão é da administração da KNODORI. Para contestar, escreva para o contato abaixo.",
+          "GOMs podem pedir a remoção de joiners da comunidade ou a suspensão da conta, explicando o motivo. A decisão é da administração da KNODORI. Para contestar, escreva para o contato abaixo.",
         ],
       },
       {
         titulo: "6. Encerrar a conta",
         blocos: [
-          "Você pode excluir a conta em preferências. Antes, é preciso resolver pagamentos, entregas e repasses em aberto. Donas de comunidade pedem o encerramento pelo contato, porque há registros de outras pessoas envolvidos.",
+          "Você pode excluir a conta em preferências. Antes, é preciso resolver pagamentos, entregas e repasses em aberto. Quem criou uma comunidade pede o encerramento pelo contato, porque há registros de outras pessoas envolvidos.",
         ],
       },
       {
@@ -103,7 +103,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
         titulo: "1. Quem cuida dos seus dados",
         blocos: [
           `${responsavel} responde pela plataforma e pelos dados da sua conta. Contato para assuntos de privacidade: ${contato}.`,
-          "Os dados das suas compras em uma comunidade também são de responsabilidade da GOM dela, que os usa para vender, cobrar e enviar.",
+          "Os dados das suas compras em uma comunidade também são de responsabilidade de GOM dessa comunidade, que os usa para vender, cobrar e enviar.",
         ],
       },
       {
@@ -113,10 +113,11 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
             "Conta: nome, @, e-mail, senha (guardada de forma que ninguém consegue ler) e foto. Servem para identificar você e permitir o acesso.",
             "Entrar com o Google: recebemos seu nome, e-mail e foto. Nunca a sua senha do Google.",
             "Perfil: capa, faves e link de wishlist, se você quiser preencher.",
-            "Telefone, se você informar: contato da GOM e avisos de pagamento no WhatsApp, só se você ativar.",
+            "Telefone: pedido ao criar a conta, para a equipe da sua comunidade falar com você sobre pedidos e envios. Avisos de pagamento no WhatsApp, só se você ativar.",
             "Endereço: usado no envio nacional dos seus itens.",
-            "Compras: claims, pedidos, valores, comprovantes, repasses, fretes e avaliações.",
-            "Mensagens: conversas com a GOM e nas salas de claims.",
+            "Compras: claims, pedidos, valores, comprovantes, repasses e fretes.",
+            "Feedbacks: estrelas, comentário e foto que você publica sobre os itens que recebeu. Tiramos da foto os dados escondidos, como a localização.",
+            "Mensagens: conversas com GOM e nas salas de claims.",
             "Segurança: endereço IP, navegador e data dos acessos, e um registro das ações que mudam dados.",
             "Aceites: quando você aceitou os termos e a declaração de que tem 18 anos ou mais.",
           ],
@@ -139,8 +140,8 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
         titulo: "4. Quem vê",
         blocos: [
           [
-            "Quem está conectada ao app: nome, @, foto, capa, faves e wishlist do seu perfil.",
-            "Participantes da comunidade: o que você escreve nas salas de claims e a sua posição na fila.",
+            "Quem entrou no app com a própria conta: nome, @, foto, capa, faves e wishlist do seu perfil.",
+            "Participantes da comunidade: o que você escreve nas salas de claims, a sua posição na fila e os seus feedbacks, com nome, @, foto do perfil e o item avaliado. Isso inclui as avaliações de envio que você já tinha feito.",
             "Equipe da comunidade: suas compras nela, telefone, endereço de envio, comprovantes e mensagens.",
             "Administração da KNODORI: nome, @, e-mail e situação da conta, e o que for preciso para suporte, segurança e moderação.",
           ],
@@ -179,21 +180,21 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
             "Corrigir: em editar perfil.",
             "Baixar uma cópia: em preferências, “baixar meus dados”.",
             "Excluir: em preferências, “excluir minha conta”.",
-            `Outros pedidos: ${contato}. Se não ficar satisfeita, você pode procurar a ANPD.`,
+            `Outros pedidos: ${contato}. Se a resposta não resolver, você pode procurar a ANPD.`,
           ],
         ],
       },
       {
         titulo: "8. O que acontece quando você exclui a conta",
         blocos: [
-          "Apagamos nome, @, e-mail, telefone, endereços, foto, perfil, acessos e o conteúdo das mensagens que você enviou. Não dá para desfazer.",
-          "Continuam guardados, sem o seu nome na conta: valores, datas e itens das compras, e os comprovantes, que podem mostrar seus dados na própria imagem. Textos escritos por outras pessoas, como a resposta de uma GOM, podem citar você.",
+          "Apagamos nome, @, e-mail, telefone, endereços, foto, perfil, acessos, seus feedbacks com as fotos e o conteúdo das mensagens que você enviou. Não dá para desfazer.",
+          "Continuam guardados, sem o seu nome na conta: valores, datas e itens das compras, e os comprovantes, que podem mostrar seus dados na própria imagem. Textos escritos por outras pessoas, como a resposta de GOM, e imagens incluídas pela equipe nos feedbacks podem citar você.",
         ],
       },
       {
         titulo: "9. Cookies e segurança",
         blocos: [
-          "Usamos um único cookie, necessário para manter você conectada. Preferências como o tema ficam no seu aparelho. Não há cookies de publicidade.",
+          "Usamos apenas cookies necessários para manter a sua sessão aberta, inclusive a de outras contas que você conectar no mesmo aparelho. Preferências como o tema ficam no seu aparelho. Não há cookies de publicidade.",
           "O acesso é conferido a cada pedido, as conexões são criptografadas e os comprovantes não ficam em endereços públicos. Se houver um incidente que traga risco para você, vamos avisar.",
         ],
       },
@@ -207,8 +208,8 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
   },
 
   "termo-gom": {
-    titulo: "Termo da GOM",
-    resumo: "O compromisso de quem administra uma comunidade, como dona ou admin.",
+    titulo: "Termo para GOMs",
+    resumo: "O compromisso de quem administra uma comunidade, como responsável ou admin.",
     secoes: [
       {
         titulo: "1. Sua responsabilidade",
@@ -218,7 +219,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
         ],
       },
       {
-        titulo: "2. Dados das joiners",
+        titulo: "2. Dados de joiners",
         blocos: [
           "Você decide como usar os dados das compras na sua comunidade e responde por esse uso diante da LGPD. A KNODORI guarda esses dados para você poder trabalhar. Você se compromete a:",
           [
@@ -226,7 +227,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
             "não publicar nem repassar esses dados, inclusive em grupos de WhatsApp;",
             "mandar mensagem no privado sobre pagamento só para quem aceitou receber;",
             "não guardar cópias fora do app além do necessário, e apagar as que não precisar mais;",
-            "atender as joiners que pedirem acesso, correção ou exclusão, com a ajuda da KNODORI.",
+            "atender joiners que pedirem acesso, correção ou exclusão, com a ajuda da KNODORI.",
           ],
         ],
       },

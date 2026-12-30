@@ -1,0 +1,223 @@
+<div class="space-y-5">
+  <div class="flex items-center justify-between gap-3">
+    <div class="min-w-0">
+      <h1 class="sr-only text-2xl font-bold tracking-tight sm:not-sr-only">feedbacks</h1>
+      <p class="text-sm text-muted-foreground">como chegaram os itens da comunidade.</p>
+    </div>
+    @if (equipe()) {
+      <button
+        type="button"
+        data-tutorial="incluir-imagens"
+        (click)="incluindo.set(true)"
+        class="flex h-10 shrink-0 items-center gap-1.5 rounded-2xl bg-primary px-4 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+      >
+        <svg appIconeSolido="add-pic" class="h-4 w-4"></svg>
+        incluir imagens
+      </button>
+    }
+  </div>
+
+  @if (semComunidade()) {
+    <app-estado-lista [de]="recursoMinhas">
+      <p class="cozy-card px-4 py-12 text-center text-sm text-muted-foreground">
+        os feedbacks aparecem aqui quando você participar de uma comunidade.
+      </p>
+    </app-estado-lista>
+  } @else {
+    @if (!equipe() && minhas().length > 1) {
+      <label class="block space-y-1.5">
+        <span class="text-xs font-semibold">comunidade</span>
+        <select
+          (change)="comunidadeId.set(val($event))"
+          class="h-11 w-full rounded-2xl border border-border bg-card px-3 text-sm outline-none focus:border-primary sm:max-w-xs"
+        >
+          @for (c of minhas(); track c.id) {
+            <option [value]="c.id" [selected]="c.id === comunidadeId()">{{ c.nome }}</option>
+          }
+        </select>
+      </label>
+    }
+
+    <!-- Esperando feedback -->
+    @if (esperando().length) {
+      <section class="cozy-card space-y-3 p-4 sm:p-5">
+        <h2 class="flex items-center gap-1.5 text-sm font-semibold">
+          <svg appIconeSolido="gift" class="h-4 w-4 text-primary"></svg>
+          esperando seu feedback ({{ esperando().length }})
+        </h2>
+        <ul class="space-y-2">
+          @for (i of esperandoNaTela(); track i.refId) {
+            <li class="flex items-center gap-3 rounded-2xl border border-border/60 p-3">
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm">{{ i.descricao }}</p>
+                <p class="truncate text-[11px] text-muted-foreground">{{ i.cegNome }}</p>
+              </div>
+              <button
+                type="button"
+                (click)="avaliando.set([i])"
+                [attr.aria-label]="'dar feedback de ' + i.descricao"
+                class="h-9 shrink-0 rounded-pill bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+              >
+                dar feedback
+              </button>
+            </li>
+          }
+        </ul>
+        @if (esperando().length > esperandoNaTela().length) {
+          <button
+            type="button"
+            (click)="verTodos.set(true)"
+            class="h-9 w-full text-xs font-semibold text-primary"
+          >
+            ver todos
+          </button>
+        }
+      </section>
+    }
+
+    <!-- Média e filtros -->
+    @if (galeria.resumo(); as r) {
+      <section data-tutorial="feedbacks" class="cozy-card flex items-center gap-4 p-4 sm:p-5">
+        @if (r.media !== null) {
+          <p class="text-4xl font-bold tracking-tight">{{ media() }}</p>
+          <div class="space-y-1">
+            <app-estrelas [nota]="mediaEstrelas()" aria-hidden="true" class="text-primary" />
+            <p class="text-xs text-muted-foreground">
+              média de {{ r.total }} feedback{{ r.total !== 1 ? "s" : "" }}
+            </p>
+          </div>
+        } @else {
+          <p class="text-sm text-muted-foreground">ainda sem avaliações.</p>
+        }
+      </section>
+    }
+
+    <div
+      class="-mx-4 flex gap-1.5 overflow-x-auto px-4 no-scrollbar sm:mx-0 sm:flex-wrap sm:px-0"
+      role="group"
+      aria-label="filtros"
+    >
+      <button
+        type="button"
+        (click)="limparFiltro()"
+        [attr.aria-pressed]="!filtrado()"
+        [class]="chipClass(!filtrado())"
+      >
+        todos
+      </button>
+      <button
+        type="button"
+        (click)="alternar('comFoto')"
+        [attr.aria-pressed]="filtro().comFoto"
+        [class]="chipClass(filtro().comFoto)"
+      >
+        <svg appIconeSolido="pic" class="h-3.5 w-3.5"></svg>
+        com foto
+      </button>
+      @for (n of [5, 4, 3, 2, 1]; track n) {
+        <button
+          type="button"
+          (click)="escolherEstrelas(n)"
+          [attr.aria-pressed]="filtro().estrelas === n"
+          [attr.aria-label]="n + (n === 1 ? ' estrela' : ' estrelas')"
+          [class]="chipClass(filtro().estrelas === n)"
+        >
+          {{ n }}
+          <svg appIconeSolido="star" class="h-3.5 w-3.5"></svg>
+          @if (galeria.resumo()?.porEstrela?.[n - 1]; as qtd) {
+            <span class="opacity-70">({{ qtd }})</span>
+          }
+        </button>
+      }
+      @if (equipe()) {
+        <button
+          type="button"
+          (click)="alternar('ocultos')"
+          [attr.aria-pressed]="filtro().ocultos"
+          [class]="chipClass(filtro().ocultos)"
+        >
+          <svg appIconeSolido="preview-off" class="h-3.5 w-3.5"></svg>
+          ocultos
+        </button>
+      }
+    </div>
+
+    <!-- Galeria -->
+    <app-estado-lista [de]="galeria">
+      @if (galeria.feedbacks().length === 0) {
+        <div class="cozy-card flex flex-col items-center gap-3 px-4 py-14 text-center">
+          <div class="grid h-14 w-14 place-items-center rounded-2xl bg-muted text-muted-foreground">
+            <svg appIconeSolido="star" class="h-7 w-7"></svg>
+          </div>
+          <p class="max-w-xs text-sm text-muted-foreground">
+            @if (filtrado()) {
+              nenhum feedback com esse filtro.
+            } @else if (equipe()) {
+              nenhum feedback ainda. eles chegam depois da entrega, e você também pode incluir
+              imagens.
+            } @else {
+              nenhum feedback ainda. quando um item seu for entregue, conte aqui como chegou.
+            }
+          </p>
+        </div>
+      } @else {
+        <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          @for (f of galeria.feedbacks(); track f.id) {
+            <li>
+              <app-feedback-card
+                [feedback]="f"
+                [equipe]="equipe()"
+                class="h-full"
+                (ampliar)="ampliada.set([$event])"
+                (editar)="editando.set(f)"
+                (excluir)="excluir(f)"
+                (ocultar)="ocultar(f)"
+                (mostrar)="mostrar(f)"
+              />
+            </li>
+          }
+        </ul>
+        @if (galeria.falhouMais()) {
+          <div class="py-6 text-center" role="alert">
+            <button
+              type="button"
+              (click)="galeria.carregarMais()"
+              class="h-10 rounded-2xl border border-border px-4 text-sm font-semibold transition hover:bg-muted"
+            >
+              não deu para carregar mais. tentar de novo
+            </button>
+          </div>
+        } @else if (galeria.temMais()) {
+          <div
+            appVisivel
+            [chave]="galeria.feedbacks().length"
+            (visivel)="galeria.carregarMais()"
+            class="flex justify-center py-6"
+            role="status"
+            aria-label="carregando mais"
+          >
+            <svg appIconeSolido="ring-one" class="h-5 w-5 animate-spin text-primary"></svg>
+          </div>
+        }
+      }
+    </app-estado-lista>
+  }
+</div>
+
+@if (avaliando() || editando()) {
+  <app-feedback-modal
+    [itens]="avaliando() ?? []"
+    [editar]="editando()"
+    (salvo)="galeria.recarregar()"
+    (closed)="fecharModal()"
+  />
+}
+@if (incluindo()) {
+  <app-imagens-equipe-modal (salvo)="galeria.recarregar()" (closed)="incluindo.set(false)" />
+}
+<app-image-lightbox
+  [open]="ampliada() !== null"
+  [images]="ampliada() ?? []"
+  [initialIndex]="0"
+  (closed)="ampliada.set(null)"
+/>

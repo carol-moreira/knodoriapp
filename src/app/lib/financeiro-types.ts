@@ -1,6 +1,7 @@
 /** Débitos, cobranças, extrato da joiner e resumo financeiro da GOM (tipos + textos puros). */
 
 import type { Autoria } from "./autoria";
+import type { Comprovante } from "./comprovante";
 
 /** O que falta pagar: item (pedido ou claim), frete (caixa ou envio) ou taxas da caixa. */
 export type TipoDebito = "ITEM" | "FRETE" | "TAXA";
@@ -10,8 +11,19 @@ export interface Debito {
   id: string;
   tipo: TipoDebito;
   descricao: string;
-  valor: number;
+  /** Vazio no frete nacional, combinado com a equipe fora do app. Fica fora das somas. */
+  valor?: number;
   desde: string; // ISO
+}
+
+/** Contexto do comprovante (server/comprovantes.ts) que paga uma pendência. */
+export type ContextoPagamento = "PEDIDO_MERCARI" | "CEG_ITEM" | "COBRANCA_CAIXA" | "ENVIO";
+
+/** O que a joiner tem a pagar. Frete e taxas da mesma caixa são um pagamento só. */
+export interface Pendencia extends Debito {
+  pagar: { contexto: ContextoPagamento; refId: string };
+  /** Já enviados, esperando a equipe conferir. */
+  comprovantes: Comprovante[];
 }
 
 export interface Cobranca {
@@ -72,7 +84,8 @@ export interface CompraExtrato {
 export interface FreteExtrato {
   id: string;
   descricao: string;
-  valor: number;
+  /** Vazio no frete nacional combinado fora do app. */
+  valor?: number;
   data: string; // ISO
   pago: boolean;
 }
@@ -82,7 +95,7 @@ export interface Extrato {
   /** Compras pagas (pedidos mercari e claims). */
   compras: CompraExtrato[];
   /** Tudo o que falta pagar. */
-  pendencias: Debito[];
+  pendencias: Pendencia[];
   /** Fretes internacionais (com taxas) e nacionais. */
   fretes: FreteExtrato[];
 }
@@ -97,6 +110,19 @@ export function brl(v: number): string {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+/** O que aparece no lugar do valor do frete nacional. */
+export const VALOR_COMBINADO = "valor combinado com a equipe";
+
+export const somaDebitos = (debitos: { valor?: number }[]) =>
+  debitos.reduce((t, d) => t + Math.round((d.valor ?? 0) * 100), 0) / 100;
+
+/** "R$ 30,00", "R$ 30,00 + frete combinado" ou, só com frete nacional, "frete combinado". */
+export function textoTotal(debitos: { valor?: number }[]): string {
+  const total = somaDebitos(debitos);
+  if (debitos.every((d) => d.valor !== undefined)) return brl(total);
+  return total > 0 ? `${brl(total)} + frete combinado` : "frete combinado";
+}
+
 /** "(11) 98765-4321" → "5511987654321" (formato do wa.me). */
 export function telefoneWhatsApp(telefone: string): string | null {
   const digitos = telefone.replace(/\D/g, "");
@@ -104,26 +130,11 @@ export function telefoneWhatsApp(telefone: string): string | null {
   return digitos.startsWith("55") && digitos.length >= 12 ? digitos : `55${digitos}`;
 }
 
-/** Aviso para os grupos do WhatsApp: sem nomes nem valores, que são de cada joiner. */
-export function mensagemGrupo(comunidade: string, link: string): string {
-  return (
-    `*pagamento liberado* · ${comunidade}\n\n` +
-    `oi, pessoal! os pagamentos em aberto já estão no app. confira o seu extrato, faça o pix e ` +
-    `anexe o comprovante por lá:\n${link}\n\nqualquer dúvida é só chamar. obrigada!`
-  );
-}
-
-/** Texto padrão da cobrança com os débitos selecionados. */
-export function mensagemCobranca(devedor: Devedor, debitos: Debito[], gomUsername: string): string {
-  const primeiroNome = devedor.nome.split(" ")[0];
-  const linhas = debitos.map((d) => `• ${d.descricao} — ${brl(d.valor)}`).join("\n");
-  const total = debitos.reduce((t, d) => t + d.valor, 0);
-  return (
-    `oi, ${primeiroNome}! tudo bem?\n` +
-    `passando pra lembrar ${debitos.length > 1 ? "dos pagamentos pendentes" : "do pagamento pendente"} na KNODORI:\n\n` +
-    `${linhas}\n\n` +
-    `total: ${brl(total)}\n\n` +
-    `qualquer dúvida é só me chamar por aqui ou pelo app. obrigada!\n` +
-    `— ${gomUsername}`
-  );
-}
+/** Variáveis da mensagem pronta "cobranca", com os débitos selecionados. */
+export const valoresDaCobranca = (devedor: Devedor, debitos: Debito[]) => ({
+  nome: devedor.nome.split(" ")[0],
+  itens: debitos
+    .map((d) => `• ${d.descricao} — ${d.valor === undefined ? VALOR_COMBINADO : brl(d.valor)}`)
+    .join("\n"),
+  total: textoTotal(debitos),
+});

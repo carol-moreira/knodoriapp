@@ -9,6 +9,9 @@
         {{ contagem().livres }} livre{{ contagem().livres !== 1 ? "s" : "" }} ({{
           brl(contagem().valorLivre)
         }}) · {{ contagem().emCeg }} em CEG
+        @if (contagem().avulsos > 0) {
+          · {{ contagem().avulsos }} avulso{{ contagem().avulsos !== 1 ? "s" : "" }} com claim
+        }
       </p>
     </div>
     <div class="flex flex-wrap gap-2">
@@ -24,6 +27,7 @@
       </button>
       <button
         type="button"
+        data-tutorial="novo-item"
         (click)="itemModal.set({ id: null })"
         class="flex h-10 items-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.98]"
       >
@@ -80,6 +84,9 @@
         @for (l of linhas(); track l.item.id) {
           <li class="cozy-card p-4 text-xs">
             <div class="flex items-start gap-2">
+              @if (l.item.foto && (!l.cegItem || l.ceg?.avulsos)) {
+                <app-foto-item [src]="l.item.foto" [nome]="l.item.nome" />
+              }
               <div class="min-w-0 flex-1">
                 <p class="text-[11px] font-bold text-muted-foreground">{{ l.item.codigo }}</p>
                 <p class="text-sm font-semibold leading-snug">{{ l.item.nome }}</p>
@@ -99,30 +106,42 @@
             <div class="mt-3 flex flex-wrap items-center gap-1.5">
               @if (l.cegItem; as ci) {
                 <a
-                  routerLink="/cegs"
+                  [routerLink]="l.ceg?.avulsos ? '/claims' : '/cegs'"
+                  [queryParams]="l.ceg?.avulsos ? { ceg: ci.cegId } : {}"
                   class="cozy-pill bg-primary/10 text-[10px] font-semibold text-primary"
                 >
-                  {{ l.ceg?.codigo }} · #{{ ci.codigo }}
+                  {{ l.ceg?.avulsos ? "item avulso" : l.ceg?.codigo + " · #" + ci.codigo }}
                 </a>
                 <span
                   [class]="'cozy-pill text-[10px] font-semibold ' + ITEM_STATUS[ci.status].badge"
                 >
                   {{ ITEM_STATUS[ci.status].label }}
                 </span>
-                <span class="w-full truncate text-[11px] text-muted-foreground">
-                  {{ l.ceg?.nome }}
-                </span>
+                @if (!l.ceg?.avulsos) {
+                  <span class="w-full truncate text-[11px] text-muted-foreground">
+                    {{ l.ceg?.nome }}
+                  </span>
+                }
               } @else {
                 <span
                   class="cozy-pill bg-lime-50 text-[10px] font-semibold text-lime-700 ring-1 ring-lime-200"
                 >
-                  livre no banco
+                  {{ l.item.naVitrine ? "livre · na vitrine" : "livre no banco" }}
                 </span>
               }
             </div>
 
             <div class="mt-3 flex items-center gap-2 border-t border-border/60 pt-3">
-              @if (l.cegItem) {
+              @if (l.cegItem && l.ceg?.avulsos) {
+                <button
+                  type="button"
+                  (click)="abrirClaims(l.cegItem)"
+                  class="flex h-9 flex-1 rounded-xl items-center justify-center gap-1.5 border border-border text-[11px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                >
+                  <svg appIconeSolido="five-five" class="h-3.5 w-3.5"></svg>
+                  claims e pagamento
+                </button>
+              } @else if (l.cegItem) {
                 <button
                   type="button"
                   (click)="desatrelar(l)"
@@ -183,27 +202,34 @@
               <tr class="align-top">
                 <td class="whitespace-nowrap px-4 py-3 font-bold">{{ l.item.codigo }}</td>
                 <td class="px-4 py-3">
-                  <p class="font-medium">{{ l.item.nome }}</p>
-                  @if (l.item.categoria || l.item.notas) {
-                    <p class="mt-0.5 text-[11px] text-muted-foreground">
-                      @if (l.item.categoria) {
-                        <svg
-                          [appIconeSolido]="ITEM_META[l.item.categoria].icone"
-                          class="inline h-3 w-3 align-[-2px]"
-                        ></svg>
-                        {{ ITEM_META[l.item.categoria].label }}
+                  <div class="flex items-start gap-3">
+                    @if (l.item.foto && (!l.cegItem || l.ceg?.avulsos)) {
+                      <app-foto-item [src]="l.item.foto" [nome]="l.item.nome" />
+                    }
+                    <div class="min-w-0">
+                      <p class="font-medium">{{ l.item.nome }}</p>
+                      @if (l.item.categoria || l.item.notas) {
+                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                          @if (l.item.categoria) {
+                            <svg
+                              [appIconeSolido]="ITEM_META[l.item.categoria].icone"
+                              class="inline h-3 w-3 align-[-2px]"
+                            ></svg>
+                            {{ ITEM_META[l.item.categoria].label }}
+                          }
+                          @if (l.item.categoria && l.item.notas) {
+                            ·
+                          }
+                          {{ l.item.notas }}
+                        </p>
                       }
-                      @if (l.item.categoria && l.item.notas) {
-                        ·
+                      @if (l.item.atualizadoPor; as por) {
+                        <p class="mt-1 text-[10px] text-muted-foreground">
+                          <app-assinatura [por]="por" acao="por" />
+                        </p>
                       }
-                      {{ l.item.notas }}
-                    </p>
-                  }
-                  @if (l.item.atualizadoPor; as por) {
-                    <p class="mt-1 text-[10px] text-muted-foreground">
-                      <app-assinatura [por]="por" acao="por" />
-                    </p>
-                  }
+                    </div>
+                  </div>
                 </td>
                 <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
                   {{ brl(l.item.valor) }}
@@ -212,10 +238,11 @@
                   @if (l.cegItem; as ci) {
                     <div class="flex flex-wrap items-center gap-1.5">
                       <a
-                        routerLink="/cegs"
+                        [routerLink]="l.ceg?.avulsos ? '/claims' : '/cegs'"
+                        [queryParams]="l.ceg?.avulsos ? { ceg: ci.cegId } : {}"
                         class="cozy-pill bg-primary/10 text-[10px] font-semibold text-primary hover:underline"
                       >
-                        {{ l.ceg?.codigo }} · #{{ ci.codigo }}
+                        {{ l.ceg?.avulsos ? "item avulso" : l.ceg?.codigo + " · #" + ci.codigo }}
                       </a>
                       <span
                         [class]="
@@ -225,23 +252,34 @@
                         {{ ITEM_STATUS[ci.status].label }}
                       </span>
                     </div>
-                    <p class="mt-1 text-[11px] text-muted-foreground">
-                      {{ l.ceg?.nome }}
-                      @if (ci.valor !== l.item.valor) {
-                        · {{ brl(ci.valor) }} na CEG
-                      }
-                    </p>
+                    @if (!l.ceg?.avulsos) {
+                      <p class="mt-1 text-[11px] text-muted-foreground">
+                        {{ l.ceg?.nome }}
+                        @if (ci.valor !== l.item.valor) {
+                          · {{ brl(ci.valor) }} na CEG
+                        }
+                      </p>
+                    }
                   } @else {
                     <span
                       class="cozy-pill bg-lime-50 text-[10px] font-semibold text-lime-700 ring-1 ring-lime-200"
                     >
-                      livre no banco
+                      {{ l.item.naVitrine ? "livre · na vitrine" : "livre no banco" }}
                     </span>
                   }
                 </td>
                 <td class="px-4 py-3">
                   <div class="flex justify-end gap-1.5">
-                    @if (l.cegItem) {
+                    @if (l.cegItem && l.ceg?.avulsos) {
+                      <button
+                        type="button"
+                        (click)="abrirClaims(l.cegItem)"
+                        class="flex h-8 rounded-lg px-2.5 items-center justify-center gap-1.5 border border-border text-[11px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                      >
+                        <svg appIconeSolido="five-five" class="h-3.5 w-3.5"></svg>
+                        claims e pagamento
+                      </button>
+                    } @else if (l.cegItem) {
                       <button
                         type="button"
                         (click)="desatrelar(l)"
@@ -279,7 +317,13 @@
                       type="button"
                       (click)="excluir(l)"
                       [disabled]="!!l.cegItem"
-                      [title]="l.cegItem ? 'tire o item da CEG antes de excluir' : ''"
+                      [title]="
+                        l.ceg?.avulsos
+                          ? 'item com claim não pode ser excluído'
+                          : l.cegItem
+                            ? 'tire o item da CEG antes de excluir'
+                            : ''
+                      "
                       [attr.aria-label]="'excluir ' + l.item.codigo"
                       class="grid h-8 w-8 place-items-center rounded-lg border border-border text-muted-foreground transition hover:text-destructive disabled:opacity-30 disabled:hover:text-muted-foreground"
                     >
@@ -305,5 +349,23 @@
     [open]="true"
     [bancoIds]="m.bancoIds"
     (closed)="atrelarModal.set(null)"
+  />
+}
+@if (claimsModal(); as m) {
+  <app-claims-joiner-modal
+    [open]="true"
+    [cegId]="m.cegId"
+    cegNome="itens avulsos"
+    [joinerInicial]="m.joinerId"
+    (closed)="claimsModal.set(null)"
+    (editarItem)="claimsModal.set(null); cegItemModal.set({ cegId: m.cegId, id: $event })"
+  />
+}
+@if (cegItemModal(); as m) {
+  <app-item-modal
+    [open]="true"
+    [cegId]="m.cegId"
+    [itemId]="m.id"
+    (closed)="cegItemModal.set(null)"
   />
 }

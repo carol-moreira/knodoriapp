@@ -1,15 +1,15 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import {
-  brl,
-  mensagemCobranca,
-  mensagemGrupo,
   telefoneWhatsApp,
+  textoTotal,
+  valoresDaCobranca,
   type Devedor,
   type ResultadoDisparo,
 } from "@/lib/financeiro-types";
 import { erroDe } from "@/services/api.service";
-import { AuthService } from "@/services/auth.service";
 import { CobrancasService } from "@/services/cobrancas.service";
+import { MensagensProntasService } from "@/services/mensagens-prontas.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
@@ -25,7 +25,7 @@ interface LinhaResultado {
  */
 @Component({
   selector: "app-disparo-modal",
-  imports: [DialogComponent, IconeSolidoDirective],
+  imports: [RouterLink, DialogComponent, IconeSolidoDirective],
   templateUrl: "./disparo-modal.component.html",
   styleUrl: "./disparo-modal.component.scss",
 })
@@ -34,8 +34,8 @@ export class DisparoModalComponent {
   readonly closed = output<void>();
 
   private readonly cobrancas = inject(CobrancasService);
-  private readonly auth = inject(AuthService);
-  protected readonly brl = brl;
+  private readonly prontas = inject(MensagensProntasService);
+  protected readonly textoTotal = textoTotal;
 
   /** Fixa na abertura: a lista não muda enquanto a GOM escolhe ou lê o resultado. */
   protected readonly devedores = linkedSignal<boolean, Devedor[]>({
@@ -46,13 +46,13 @@ export class DisparoModalComponent {
     {
       titulo: "no privado do WhatsApp + app",
       icon: "message" as const,
-      vazio: "nenhuma joiner com pagamento em aberto aceitou o privado.",
+      vazio: "ninguém com pagamento em aberto aceitou o privado.",
       lista: this.devedores().filter((d) => d.whatsapp),
     },
     {
       titulo: "só pelo app",
       icon: "iphone" as const,
-      vazio: "todas aceitaram o privado.",
+      vazio: "todo mundo aceitou o privado.",
       lista: this.devedores().filter((d) => !d.whatsapp),
     },
   ]);
@@ -61,9 +61,11 @@ export class DisparoModalComponent {
     () => new Set(this.devedores().map((d) => d.joinerId)),
   );
   protected readonly total = computed(() =>
-    this.devedores()
-      .filter((d) => this.selecionadas().has(d.joinerId))
-      .reduce((t, d) => t + d.total, 0),
+    textoTotal(
+      this.devedores()
+        .filter((d) => this.selecionadas().has(d.joinerId))
+        .flatMap((d) => d.debitos),
+    ),
   );
 
   protected readonly enviando = signal(false);
@@ -86,10 +88,7 @@ export class DisparoModalComponent {
   });
 
   protected readonly textoGrupo = computed(() =>
-    mensagemGrupo(
-      this.auth.user()?.comunidadeNome ?? "nossa comunidade",
-      `${location.origin}/extrato`,
-    ),
+    this.prontas.montar("grupo", { link: `${location.origin}/financeiro` }),
   );
   protected readonly linkGrupo = computed(
     () => `https://wa.me/?text=${encodeURIComponent(this.textoGrupo())}`,
@@ -131,7 +130,7 @@ export class DisparoModalComponent {
 
   private linkDe(d: Devedor): string | null {
     const tel = telefoneWhatsApp(d.telefone ?? "");
-    const texto = mensagemCobranca(d, d.debitos, this.auth.user()?.username ?? "sua GOM");
+    const texto = this.prontas.montar("cobranca", valoresDaCobranca(d, d.debitos));
     return tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto)}` : null;
   }
 

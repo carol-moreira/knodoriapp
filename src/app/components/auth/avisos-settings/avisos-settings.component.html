@@ -40,7 +40,7 @@
         <p class="text-xs text-muted-foreground">
           @if (temTelefone()) {
             aceito receber mensagens no privado, em {{ auth.user()?.telefone }}, quando um pagamento
-            for liberado. desligado, você é avisada só pelo app e pelos grupos.
+            for liberado. desligado, os avisos chegam só pelo app e pelos grupos.
           } @else {
             para ativar, adicione seu WhatsApp com DDD no
             <a [routerLink]="meuPerfil()" class="font-semibold text-primary hover:underline"

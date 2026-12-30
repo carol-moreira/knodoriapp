@@ -7,7 +7,7 @@
 -- Pode ser rodado mais de uma vez.
 --   admin@knodori.app   → ADMIN
 --   gom@knodori.app     → GOM, dona da comunidade Knodori (com_01)
---   lia@knodori.app     → GOM, admin da comunidade Knodori
+--   lia@knodori.app     → GOM, admin da comunidade Knodori e da Sakura CEGs
 --   sakura@exemplo.com  → GOM, dona da comunidade Sakura CEGs (com_02)
 --   bia@exemplo.com     → JOINER da Knodori
 --   ana@exemplo.com     → JOINER da Knodori
@@ -49,13 +49,14 @@ VALUES ('com_02', 'Sakura CEGs', '@gomsakura', 'usr_gom_02');
 INSERT OR IGNORE INTO comunidade_membros
  (id, comunidade_id, user_id, email, nome, username, papel, status, adicionado_por_id) VALUES
  ('adm_lia',    'com_01', 'adm_lia',    'lia@knodori.app',    'Lia Park',    '@liapark',   'ADMIN', 'ATIVO', 'usr_gom_01'),
- ('usr_gom_02', 'com_02', 'usr_gom_02', 'sakura@exemplo.com', 'Sakura Lima', '@gomsakura', 'DONA',  'ATIVO', NULL);
+ ('usr_gom_02', 'com_02', 'usr_gom_02', 'sakura@exemplo.com', 'Sakura Lima', '@gomsakura', 'DONA',  'ATIVO', NULL),
+ ('adm_lia_s',  'com_02', 'adm_lia',    'lia@knodori.app',    'Lia Park',    '@liapark',   'ADMIN', 'ATIVO', 'usr_gom_02');
 
 INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES
  ('com_01', 'j2'), ('com_02', 'j5');
 
-INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, loja, moeda)
-VALUES ('ceg_s1', 'CEG-001', 'com_02', 'twice with you-th', 'jyp shop', 'KRW');
+INSERT OR IGNORE INTO cegs (id, codigo, comunidade_id, nome, origem, pais, moeda)
+VALUES ('ceg_s1', 'CEG-001', 'com_02', 'twice with you-th', 'INTER', 'KR', 'KRW');
 
 -- Administração: uma chave de API (só o prefixo aparece na tela) e um pedido de moderação
 INSERT OR IGNORE INTO api_keys (id, label, key_hash, key_prefix, ultimo_uso)
@@ -78,3 +79,6 @@ INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES
 INSERT OR IGNORE INTO comunidade_membros
  (id, comunidade_id, email, nome, username, papel, status, adicionado_por_id) VALUES
  ('adm_duda', 'com_01', 'duda@knodori.app', 'Duda Lima', '@dudalima', 'ADMIN', 'CONVIDADO', 'usr_gom_01');
+
+-- Contas de teste entram sem o tutorial abrir sozinho (para ver a abertura, crie uma conta nova)
+INSERT OR IGNORE INTO tutoriais (user_id, role) SELECT id, role FROM users WHERE onboarding_ok = 1;

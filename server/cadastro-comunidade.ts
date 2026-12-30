@@ -1,12 +1,14 @@
 /**
  * Cadastro de comunidade: a conta (Google ou e-mail) pede, a admin da plataforma decide. Só a
- * aprovação cria a comunidade e muda o role; ninguém vira GOM sozinha.
+ * aprovação cria a comunidade e muda o role; ninguém vira GOM sozinha. Quem já é GOM pede outra
+ * do mesmo jeito.
  */
 
 import { z } from "zod";
 import type { CadastroComunidade, MeuCadastroComunidade } from "../src/app/lib/comunidade-types";
-import type { AuthUser } from "../src/app/lib/auth";
+import type { AuthUser, UserRole } from "../src/app/lib/auth";
 import { LIMITES, tentar } from "./auth/limite";
+import { JA_E_JOINER } from "./auth/usuario";
 import {
   auditar,
   avatarSql,
@@ -29,43 +31,33 @@ export const CadastroComunidadeSchema = z.object({
   aceite: versaoAtual("GOM"),
 });
 
-/** Uma conta tem um papel só: quem já compra em uma comunidade perderia o acesso às compras. */
-const JA_E_JOINER = `(EXISTS (SELECT 1 FROM comunidade_joiners WHERE joiner_id = ?1)
-  OR EXISTS (SELECT 1 FROM pedidos_mercari WHERE joiner_id = ?1)
-  OR EXISTS (SELECT 1 FROM claims WHERE joiner_id = ?1))`;
-
-/** Comandos que tornam a conta GOM, dona de uma comunidade nova (se ainda não tiver equipe). */
-export function virarGom(
+/** Cria a comunidade com `alvo` como responsável. `se` (SQL, ?1 = conta) limita a criação. */
+export function criarComunidade(
   db: D1Database,
   alvo: { id: string; email: string; nome: string; username: string },
-  comunidade: { nome: string; instagram?: string | null },
+  comunidade: { id: string; nome: string; instagram?: string | null },
   porId: string,
+  se = "1",
 ): D1PreparedStatement[] {
-  const semEquipe = `NOT EXISTS (SELECT 1 FROM comunidade_membros WHERE user_id = ?1)`;
   return [
     db
       .prepare(
-        `INSERT INTO comunidades (id, nome, instagram, gom_id)
-         SELECT ?2, ?3, ?4, ?1 WHERE ${semEquipe}
-           AND NOT EXISTS (SELECT 1 FROM comunidades WHERE gom_id = ?1)`,
+        `INSERT INTO comunidades (id, nome, instagram, gom_id) SELECT ?2, ?3, ?4, ?1 WHERE ${se}`,
       )
-      .bind(alvo.id, novoId("com"), comunidade.nome, comunidade.instagram ?? null),
-    // Um convite pendente para o mesmo e-mail daria duas equipes à mesma pessoa
-    db
-      .prepare(
-        `DELETE FROM comunidade_membros WHERE email = ?2 AND user_id IS NULL AND ${semEquipe}`,
-      )
-      .bind(alvo.id, alvo.email),
+      .bind(alvo.id, comunidade.id, comunidade.nome, comunidade.instagram ?? null),
     db
       .prepare(
         `INSERT INTO comunidade_membros
            (id, comunidade_id, user_id, email, nome, username, papel, status, adicionado_por_id)
-         SELECT ?1, c.id, ?1, ?2, ?3, ?4, 'DONA', 'ATIVO', ?5 FROM comunidades c
-          WHERE c.gom_id = ?1 AND ${semEquipe}`,
+         SELECT ?, id, gom_id, ?, ?, ?, 'DONA', 'ATIVO', ? FROM comunidades WHERE id = ?`,
       )
-      .bind(alvo.id, alvo.email, alvo.nome, alvo.username, porId),
+      .bind(novoId("mem"), alvo.email, alvo.nome, alvo.username, porId, comunidade.id),
   ];
 }
+
+/** A conta (?1) pode ter uma comunidade nova: já é GOM ou é uma joiner que nunca comprou. */
+const PODE_TER_COMUNIDADE = `EXISTS (SELECT 1 FROM users WHERE id = ?1 AND status = 'ATIVO'
+  AND (role = 'GOM' OR (role = 'JOINER' AND NOT ${JA_E_JOINER})))`;
 
 // ── Quem pede ───────────────────────────────────────────────────────────────
 
@@ -79,15 +71,11 @@ export async function pedirComunidade(
     throw new ErroHttp(429, "muitos pedidos. tente de novo amanhã.");
   }
   const id = novoId("cad");
-  const pedido = {
-    sql: `NOT ${JA_E_JOINER} AND EXISTS (SELECT 1 FROM users WHERE id = ?1 AND role = 'JOINER')`,
-    binds: [user.id],
-  };
   try {
     await transacao(
       db,
-      pedido,
-      "esta conta já participa de CEGs como joiner. crie outra conta, com outro e-mail, para a sua comunidade.",
+      { sql: PODE_TER_COMUNIDADE, binds: [user.id] },
+      "esta conta já participa de CEGs como joiner. só a administração da KNODORI pode transformar o perfil dela em GOM.",
       [
         db
           .prepare(
@@ -115,11 +103,11 @@ async function meu({ db, user }: Ctx) {
   const row = await db
     .prepare(
       `SELECT id, nome, status, resposta, criado_em AS criadoEm FROM comunidade_cadastros
-        WHERE user_id = ? AND status <> 'APROVADO' ORDER BY rowid DESC LIMIT 1`,
+        WHERE user_id = ? ORDER BY rowid DESC LIMIT 1`,
     )
     .bind(user.id)
-    .first<MeuCadastroComunidade>();
-  return json(row);
+    .first<Omit<MeuCadastroComunidade, "status"> & { status: string }>();
+  return json(row?.status === "APROVADO" ? null : row);
 }
 
 async function pedir({ db, user, request }: Ctx) {
@@ -146,6 +134,7 @@ interface Row {
   mensagem: string | null;
   criado_em: string;
   gom_nome: string;
+  role: UserRole;
   username: string;
   email: string;
   email_verificado: number;
@@ -153,7 +142,7 @@ interface Row {
 }
 
 const SELECT = `SELECT s.id, s.user_id, s.nome, s.instagram, s.mensagem, s.criado_em,
-    u.nome AS gom_nome, u.username, u.email, u.email_verificado, ${avatarSql("u")} AS avatar
+    u.nome AS gom_nome, u.role, u.username, u.email, u.email_verificado, ${avatarSql("u")} AS avatar
   FROM comunidade_cadastros s JOIN users u ON u.id = s.user_id`;
 
 async function pendentes({ db }: Ctx) {
@@ -189,20 +178,16 @@ const decidir = (aprovar: boolean) =>
     if (!s) throw naoEncontrado();
     const alvo = { id: s.user_id, email: s.email, nome: s.gom_nome, username: s.username };
     const agora = agoraIso();
+    const comunidadeId = novoId("com");
     await transacao(
       db,
       {
         sql: `EXISTS (SELECT 1 FROM comunidade_cadastros WHERE id = ?2 AND user_id = ?1 AND status = 'PENDENTE')
-          ${
-            aprovar
-              ? `AND NOT ${JA_E_JOINER}
-                 AND EXISTS (SELECT 1 FROM users WHERE id = ?1 AND role = 'JOINER' AND status = 'ATIVO')`
-              : ""
-          }`,
+          ${aprovar ? `AND ${PODE_TER_COMUNIDADE}` : ""}`,
         binds: [s.user_id, s.id],
       },
       aprovar
-        ? "não dá para aprovar: o pedido já foi respondido ou a conta já participa de uma comunidade."
+        ? "não dá para aprovar: o pedido já foi respondido ou a conta já compra como joiner."
         : "este pedido já foi respondido.",
       [
         db
@@ -216,7 +201,12 @@ const decidir = (aprovar: boolean) =>
               db
                 .prepare(`UPDATE users SET role = 'GOM', atualizado_em = ? WHERE id = ?`)
                 .bind(agora, s.user_id),
-              ...virarGom(db, alvo, s, user.id),
+              ...criarComunidade(
+                db,
+                alvo,
+                { id: comunidadeId, nome: s.nome, instagram: s.instagram },
+                user.id,
+              ),
               // Pedidos para entrar em outras comunidades não valem para uma GOM
               db
                 .prepare(
@@ -240,26 +230,32 @@ const decidir = (aprovar: boolean) =>
                 tipo: "MODERACAO",
                 titulo: `a ${s.nome} está no ar`,
                 mensagem:
-                  "sua comunidade foi aprovada. confira as taxas e passe o código de entrada para as suas joiners.",
+                  "sua comunidade foi aprovada. confira as taxas e passe o código de entrada para quem vai participar.",
                 link: "/ajustes",
+                comunidadeId,
               },
               "GOM",
             )
-          : notificar(db, s.user_id, {
-              tipo: "MODERACAO",
-              titulo: "cadastro da comunidade recusado",
-              mensagem: `a ${s.nome} não foi aprovada.${resposta ? ` “${resposta}”` : ""}`,
-              link: "/inicio",
-            }),
+          : notificar(
+              db,
+              s.user_id,
+              {
+                tipo: "MODERACAO",
+                titulo: "cadastro da comunidade recusado",
+                mensagem: `a ${s.nome} não foi aprovada.${resposta ? ` “${resposta}”` : ""}`,
+                link: s.role === "GOM" ? "/ajustes" : "/inicio",
+              },
+              s.role,
+            ),
       ],
     );
     return json({ ok: true });
   };
 
 export const rotasCadastroComunidade = [
-  rota("GET", "/api/cadastro-comunidade", ["JOINER"], meu),
-  rota("POST", "/api/cadastro-comunidade", ["JOINER"], pedir),
-  rota("DELETE", "/api/cadastro-comunidade", ["JOINER"], cancelar),
+  rota("GET", "/api/cadastro-comunidade", ["GOM", "JOINER"], meu),
+  rota("POST", "/api/cadastro-comunidade", ["GOM", "JOINER"], pedir),
+  rota("DELETE", "/api/cadastro-comunidade", ["GOM", "JOINER"], cancelar),
   rota("GET", "/api/admin/comunidades", ["ADMIN"], pendentes),
   rota("POST", "/api/admin/comunidades/:id/aprovar", ["ADMIN"], decidir(true)),
   rota("POST", "/api/admin/comunidades/:id/recusar", ["ADMIN"], decidir(false)),

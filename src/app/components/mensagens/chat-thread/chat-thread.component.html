@@ -73,8 +73,17 @@
             @if (linha.mensagem.enviadoPor; as por) {
               <app-assinatura [por]="por" acao="enviado por" [semData]="true" /> ·
             }
-            {{ fmtHora(linha.mensagem.data) }}
+            @if (!linha.mensagem.envio) {
+              {{ fmtHora(linha.mensagem.data) }}
+            }
           </p>
+          @if (linha.mensagem.envio; as e) {
+            <app-estado-envio
+              [envio]="e"
+              (reenviar)="reenviar.emit(e.id)"
+              (descartar)="descartar.emit(e.id)"
+            />
+          }
         </div>
       </div>
     } @empty {
@@ -223,7 +232,7 @@
 
         <button
           type="submit"
-          [disabled]="!podeEnviar() || enviando()"
+          [disabled]="!podeEnviar()"
           aria-label="enviar"
           class="grid h-10 w-10 shrink-0 place-items-center rounded-circulo bg-primary text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-95 disabled:opacity-40"
         >

@@ -27,6 +27,12 @@
   </div>
 
   <form class="space-y-5 px-6 py-5" (submit)="$event.preventDefault(); salvar()">
+    @if (!item()) {
+      <p class="text-[11px] text-muted-foreground">
+        o item também entra no banco de itens, já vinculado a esta CEG.
+      </p>
+    }
+
     <!-- Dados do item -->
     <div class="grid grid-cols-[6rem_1fr] gap-3">
       <label class="block space-y-1.5">
@@ -35,6 +41,7 @@
           [value]="codigo()"
           (input)="codigo.set(val($event))"
           placeholder="07"
+          [disabled]="avulso()"
           [class]="INPUT_CLS"
         />
       </label>
@@ -55,16 +62,26 @@
         min="0"
         step="0.01"
         [appNumberValue]="valor()"
+        [disabled]="avulso()"
         (input)="valor.set(+val($event))"
         [class]="INPUT_CLS"
       />
       @if (item(); as i) {
         @if (i.status === "CONFIRMADO" && valor() !== i.valor) {
           <span class="block text-[11px] text-amber-700">
-            o item já tem dona — o novo valor vale para a cobrança dela.
+            este item já tem claim confirmado — o novo valor vale para a cobrança dele.
           </span>
         }
       }
+    </label>
+    <label class="block space-y-1.5">
+      <span class="text-xs font-semibold">categoria (opcional)</span>
+      <select (change)="mudarCategoria(val($event))" [class]="INPUT_CLS">
+        <option value="" [selected]="categoria() === ''">sem categoria</option>
+        @for (c of categorias; track c[0]) {
+          <option [value]="c[0]" [selected]="categoria() === c[0]">{{ c[1].label }}</option>
+        }
+      </select>
     </label>
 
     <!-- Avaria -->
@@ -80,7 +97,7 @@
         <span class="flex-1">
           <span class="block text-xs font-semibold">item com avaria</span>
           <span class="block text-[11px] opacity-80">
-            amassado, riscado, faltando parte… a dona é avisada.
+            amassado, riscado, faltando parte… quem ficou com o item recebe um aviso.
           </span>
         </span>
         <span class="text-[11px] font-semibold">{{ avaria() ? "sim" : "não" }}</span>
@@ -112,7 +129,7 @@
           <span class="block text-xs font-semibold">item abandonado</span>
           <span class="block text-[11px] opacity-80">
             @if (item()?.status === "CONFIRMADO") {
-              a joiner desistiu ou não pagou.
+              houve desistência ou falta de pagamento.
             } @else {
               disponível só para itens com claim confirmado.
             }
@@ -135,7 +152,7 @@
     <!-- Dona + histórico -->
     @if (item()) {
       <div class="space-y-2 border-t border-border/60 pt-4">
-        <p class="text-xs font-semibold">dona do item</p>
+        <p class="text-xs font-semibold">quem ficou com o item</p>
         @if (dono(); as d) {
           <div class="flex items-center gap-3 rounded-2xl bg-muted/50 p-3 text-xs">
             <div class="min-w-0 flex-1">
@@ -197,13 +214,13 @@
     }
 
     <div class="flex gap-2 pt-1">
-      @if (item(); as i) {
+      @if (!avulso() && item(); as i) {
         <button
           type="button"
           (click)="remover()"
           [disabled]="i.status !== 'DISPONIVEL'"
-          [title]="i.status !== 'DISPONIVEL' ? 'itens com claim não podem ser removidos' : ''"
-          aria-label="remover item"
+          [title]="i.status !== 'DISPONIVEL' ? 'itens com claim não saem da CEG' : 'tirar da CEG'"
+          aria-label="tirar o item da CEG"
           class="grid w-11 place-items-center rounded-2xl border border-border text-muted-foreground transition hover:text-destructive disabled:opacity-30 disabled:hover:text-muted-foreground"
         >
           <svg appIconeSolido="delete" class="h-4 w-4"></svg>

@@ -2,8 +2,13 @@
  * Rotas de autenticação:
  *
  *   POST  /api/auth/register         { email, password }          → cria JOINER + sessão
- *   POST  /api/auth/login            { email, password }          → sessão
- *   POST  /api/auth/logout                                        → encerra a sessão
+ *   POST  /api/auth/login            { email, password }          → sessão; `email` aceita o @
+ *   POST  /api/auth/logout                                        → sai da conta em uso; se houver
+ *                                                                   outra no aparelho, passa para ela
+ *   POST  /api/auth/logout/todas                                  → sai de todas as do aparelho
+ *   GET   /api/auth/contas                                        → contas conectadas no aparelho
+ *   POST  /api/auth/contas/trocar    { id }                       → passa a usar outra conectada
+ *   POST  /api/auth/comunidade       { id }                       → comunidade ativa da sessão
  *   GET   /api/auth/me                                            → { user, needsOnboarding } | 401
  *   PATCH /api/auth/onboarding       { nome, username, avatarUrl?, comunidade?, aceiteTermos, maiorDeIdade }
  *   PATCH /api/auth/perfil           { nome?, username?, avatarUrl?, telefone?, faves?, wishlistUrl?, capaUrl? }
@@ -11,13 +16,15 @@
  *   POST  /api/auth/senha/esqueci   ·  POST /api/auth/senha/redefinir  (recuperacao.ts)
  *   POST  /api/auth/aceite  ·  GET /api/auth/dados  ·  GET /api/auth/exclusao  ·  POST /api/auth/excluir
  *                                                                (../privacidade.ts)
+ *   PUT   /api/auth/tutorial         { role, vistos, passo? }     (../tutorial.ts)
  *   GET   /api/auth/google  ·  GET /api/auth/google/callback
  */
 
 import { z } from "zod";
+import { pareceEmail, telefoneValido } from "../../src/app/lib/auth";
 import { telefoneWhatsApp } from "../../src/app/lib/financeiro-types";
 import { linkHttp } from "../../src/app/lib/perfil";
-import { agoraIso, erro, ipDe, json, lerCorpo, type WorkerEnv } from "../http";
+import { agoraIso, erro, ipDe, json, lerCorpo, naoEncontrado, type WorkerEnv } from "../http";
 import { conferirSenha, gastarTempoDeSenha, gerarHashSenha } from "./cripto";
 import { callbackGoogle, iniciarGoogle, usernameProvisorio } from "./google";
 import { CadastroComunidadeSchema, pedirComunidade } from "../cadastro-comunidade";
@@ -30,10 +37,24 @@ import {
   situacaoExclusao,
   versaoAtual,
 } from "../privacidade";
+import { salvarTutorial } from "../tutorial";
 import { esqueciSenha, redefinirSenha } from "./recuperacao";
 import { LIMITES, bloqueado, contar, tentar, zerar } from "./limite";
-import { cookieApagado, criarSessao, encerrarSessao, lerSessao, type SessaoAtual } from "./sessao";
 import {
+  cookieApagado,
+  criarSessao,
+  encerrarSessao,
+  exigirVaga,
+  lerSessao,
+  listarContas,
+  proximaConta,
+  sairDeTodas,
+  trocarConta,
+  type SessaoAberta,
+  type SessaoAtual,
+} from "./sessao";
+import {
+  COLUNAS_USER,
   buscarPorEmail,
   buscarPorId,
   limiteTrocaUsername,
@@ -41,7 +62,9 @@ import {
   registrarAcesso,
   usernameLiberadoEm,
   vincularConvites,
+  type UserRow,
 } from "./usuario";
+import { conferirContexto } from "../rotas";
 
 // ---------------------------------------------------------------------------
 // Validação
@@ -99,7 +122,18 @@ const textoOpcional = (max: number) =>
     .transform((v) => v || null)
     .nullable();
 
-const CredenciaisSchema = z.object({ email, password: z.string().min(1).max(200) });
+const CredenciaisSchema = z.object({
+  /** E-mail ou o @ atual (com ou sem o "@", maiúsculas ou não). */
+  email: z
+    .string({ error: "informe o e-mail ou o @." })
+    .trim()
+    .toLowerCase()
+    .min(1, "informe o e-mail ou o @.")
+    .max(254, "e-mail ou @ inválido.")
+    .transform((v) => (pareceEmail(v) ? v : `@${v.replace(/^@+/, "")}`)),
+  password: z.string().min(1).max(200),
+});
+const IdSchema = z.object({ id: z.string().min(1).max(100) });
 const RegistroSchema = z.object({ email, password: senhaNova });
 const SenhaSchema = z.object({
   novaSenha: senhaNova,
@@ -107,8 +141,15 @@ const SenhaSchema = z.object({
 });
 const EsqueciSchema = z.object({ email });
 const RedefinirSchema = z.object({ token: z.string().min(20).max(100), novaSenha: senhaNova });
+const MSG_TELEFONE = "informe o seu WhatsApp com DDD.";
+const telefone = z
+  .string({ error: MSG_TELEFONE })
+  .trim()
+  .max(30, MSG_TELEFONE)
+  .refine(telefoneValido, MSG_TELEFONE);
 const OnboardingSchema = z.object({
   nome,
+  telefone,
   username,
   avatarUrl: avatarUrl.nullish(),
   /** Quem é GOM já pede o cadastro da comunidade junto com o perfil. */
@@ -121,7 +162,8 @@ const PerfilSchema = z
     nome,
     username,
     avatarUrl: avatarUrl.nullable(),
-    telefone: textoOpcional(30),
+    /** Pode ser trocado, não apagado. */
+    telefone,
     /** Aceita receber avisos de pagamento no WhatsApp. */
     whatsappPagamentos: z.boolean(),
     faves: textoOpcional(1000),
@@ -134,19 +176,28 @@ const PerfilSchema = z
 // Helpers
 // ---------------------------------------------------------------------------
 
-const MSG_CREDENCIAIS = "e-mail ou senha incorretos.";
+const MSG_CREDENCIAIS = "e-mail, @ ou senha incorretos.";
 const MSG_SUSPENSA = "sua conta está suspensa. fale com o suporte da KNODORI.";
 const MSG_LIMITE = "muitas tentativas. aguarde alguns minutos e tente de novo.";
 
 const violouUnico = (e: unknown, coluna: string) =>
   e instanceof Error && e.message.includes("UNIQUE") && e.message.includes(coluna);
 
-async function respostaDaConta(env: WorkerEnv, userId: string, cookies: string[] = []) {
-  const row = await buscarPorId(env.DB, userId);
-  if (!row) return erro(401, "sessão inválida.");
+const cabecalhos = (cookies: string[]) => {
   const headers = new Headers();
   for (const c of cookies) headers.append("set-cookie", c);
-  return json(await montarSessaoUsuaria(env.DB, row), 200, headers);
+  return headers;
+};
+
+/** A conta da sessão como está no banco agora, com os cookies de quem acabou de entrar ou trocar. */
+async function respostaDaConta(
+  env: WorkerEnv,
+  { userId, sessaoId, cookies }: Omit<SessaoAberta, "cookies"> & { cookies?: string[] },
+) {
+  const row = await buscarPorId(env.DB, userId);
+  if (!row) return erro(401, "sessão inválida.");
+  const conta = await montarSessaoUsuaria(env.DB, row, sessaoId);
+  return json(conta, 200, cabecalhos(cookies ?? []));
 }
 
 // ---------------------------------------------------------------------------
@@ -160,6 +211,7 @@ async function registrar(request: Request, env: WorkerEnv, url: URL) {
   const corpo = await lerCorpo(request, RegistroSchema);
   if (!corpo.ok) return corpo.resposta;
   const { email, password } = corpo.data;
+  await exigirVaga(request, env, url);
 
   const msgExiste = "este e-mail já tem conta. entre com sua senha ou com o google.";
   if (await buscarPorEmail(env.DB, email)) return erro(409, msgExiste);
@@ -179,7 +231,7 @@ async function registrar(request: Request, env: WorkerEnv, url: URL) {
   }
 
   await registrarAcesso(env.DB, id);
-  return respostaDaConta(env, id, [await criarSessao(request, env, url, id)]);
+  return respostaDaConta(env, await criarSessao(request, env, url, id));
 }
 
 async function entrar(request: Request, env: WorkerEnv, url: URL) {
@@ -187,33 +239,44 @@ async function entrar(request: Request, env: WorkerEnv, url: URL) {
   if (!corpo.ok) return corpo.resposta;
   const { email, password } = corpo.data;
 
-  const chaveEmail = `email:${email}`;
+  const row = await contaDoLogin(env.DB, email);
+  // O limite é da conta: tentar pelo e-mail e pelo @ gasta as mesmas tentativas
+  const chaveConta = `login:${row?.id ?? email}`;
   const chaveIp = `ip:${ipDe(request)}`;
   if (
-    (await bloqueado(env.DB, chaveEmail, LIMITES.loginEmail)) ||
+    (await bloqueado(env.DB, chaveConta, LIMITES.loginConta)) ||
     (await bloqueado(env.DB, chaveIp, LIMITES.loginIp))
   ) {
     return erro(429, MSG_LIMITE);
   }
 
-  const row = await buscarPorEmail(env.DB, email);
   const ok = row?.password_hash
     ? await conferirSenha(password, row.password_hash)
     : (await gastarTempoDeSenha(password), false);
 
   if (!row || !ok) {
-    await contar(env.DB, chaveEmail, LIMITES.loginEmail);
+    await contar(env.DB, chaveConta, LIMITES.loginConta);
     await contar(env.DB, chaveIp, LIMITES.loginIp);
     return erro(401, MSG_CREDENCIAIS);
   }
   // Só depois da senha certa (não revela o status de contas alheias)
   if (row.status === "SUSPENSO") return erro(403, MSG_SUSPENSA);
 
-  await zerar(env.DB, chaveEmail);
+  await zerar(env.DB, chaveConta);
   await vincularConvites(env.DB, row);
   await registrarAcesso(env.DB, row.id);
-  return respostaDaConta(env, row.id, [await criarSessao(request, env, url, row.id)]);
+  return respostaDaConta(env, await criarSessao(request, env, url, row.id));
 }
+
+/** Conta pelo e-mail ou pelo @ atual. Quem ainda não escolheu o @ só entra pelo e-mail. */
+const contaDoLogin = (db: D1Database, login: string) =>
+  db
+    .prepare(
+      `SELECT ${COLUNAS_USER} FROM users
+        WHERE ${pareceEmail(login) ? "email = ?" : "username = ? AND onboarding_ok = 1"}`,
+    )
+    .bind(login)
+    .first<UserRow>();
 
 const MSG_USERNAME = "esse @ já está em uso. escolha outro.";
 
@@ -227,14 +290,14 @@ async function onboarding(request: Request, env: WorkerEnv, sessao: SessaoAtual)
 
   const corpo = await lerCorpo(request, OnboardingSchema);
   if (!corpo.ok) return corpo.resposta;
-  const { nome, username, avatarUrl, comunidade } = corpo.data;
+  const { nome, username, telefone, avatarUrl, comunidade } = corpo.data;
   try {
     const [{ meta }] = await env.DB.batch([
       env.DB.prepare(
         `UPDATE users SET username = ?1, nome = ?3, avatar_url = COALESCE(?4, avatar_url),
-              onboarding_ok = 1, atualizado_em = ?5
+              telefone = ?6, onboarding_ok = 1, atualizado_em = ?5
         WHERE id = ?2 AND onboarding_ok = 0 AND ${NAO_RESERVADO}`,
-      ).bind(username, sessao.user.id, nome, avatarUrl ?? null, agoraIso()),
+      ).bind(username, sessao.user.id, nome, avatarUrl ?? null, agoraIso(), telefone),
       gravarAceite(env.DB, sessao.user.id, "TERMOS", true, {
         sql: `EXISTS (SELECT 1 FROM users WHERE id = ? AND onboarding_ok = 1)`,
         binds: [sessao.user.id],
@@ -254,7 +317,7 @@ async function onboarding(request: Request, env: WorkerEnv, sessao: SessaoAtual)
       console.error("cadastro de comunidade", e),
     );
   }
-  return respostaDaConta(env, sessao.user.id);
+  return respostaDaConta(env, desta(sessao));
 }
 
 /**
@@ -288,7 +351,7 @@ async function salvarSenha(request: Request, env: WorkerEnv, sessao: SessaoAtual
     ).bind(id, sessao.sessaoId, novoHash),
   ]);
   if (!gravou.meta.changes) return erro(409, "a senha acabou de ser alterada. tente de novo.");
-  return respostaDaConta(env, id);
+  return respostaDaConta(env, desta(sessao));
 }
 
 const COLUNA_PERFIL = {
@@ -402,8 +465,40 @@ async function salvarPerfil(request: Request, env: WorkerEnv, sessao: SessaoAtua
       throw e;
     }
   }
-  return respostaDaConta(env, id);
+  return respostaDaConta(env, desta(sessao));
 }
+
+/**
+ * Comunidade ativa da sessão. Só vale para uma equipe de que a conta faz parte agora; a cada
+ * requisição isso é conferido de novo (`equipeSql`).
+ */
+async function escolherComunidade(request: Request, env: WorkerEnv, sessao: SessaoAtual) {
+  const corpo = await lerCorpo(request, IdSchema);
+  if (!corpo.ok) return corpo.resposta;
+  const faz = `SELECT 1 FROM comunidade_membros m JOIN users u ON u.id = m.user_id
+    WHERE m.comunidade_id = ?1 AND m.user_id = ?2 AND m.status = 'ATIVO' AND u.role = 'GOM'`;
+  const [{ meta }] = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE sessoes SET comunidade_id = ?1 WHERE id = ?3 AND user_id = ?2 AND EXISTS (${faz})`,
+    ).bind(corpo.data.id, sessao.user.id, sessao.sessaoId),
+    // A próxima vez que a pessoa entrar começa por aqui
+    env.DB.prepare(
+      `UPDATE comunidade_membros SET ultimo_acesso = ?3
+        WHERE comunidade_id = ?1 AND user_id = ?2 AND status = 'ATIVO'`,
+    ).bind(corpo.data.id, sessao.user.id, agoraIso()),
+  ]);
+  if (!meta.changes) throw naoEncontrado();
+  return respostaDaConta(env, desta(sessao));
+}
+
+const desta = (s: SessaoAtual) => ({ userId: s.user.id, sessaoId: s.sessaoId });
+
+/** Rotas que valem para qualquer aba: leem, trocam ou encerram a sessão que estiver em uso. */
+const SEM_CONTEXTO = new Set([
+  "GET /api/auth/me",
+  "GET /api/auth/contas",
+  "POST /api/auth/comunidade",
+]);
 
 // ---------------------------------------------------------------------------
 // Roteador
@@ -439,20 +534,46 @@ export async function rotasAuth(
 
   if (!url.pathname.startsWith("/api/auth/")) return null;
 
+  if (rota === "POST /api/auth/logout/todas") {
+    return json({ ok: true }, 200, cabecalhos(await sairDeTodas(request, env, url)));
+  }
+  if (rota === "POST /api/auth/contas/trocar") {
+    const c = await lerCorpo(request, IdSchema);
+    if (!c.ok) return c.resposta;
+    return respostaDaConta(env, await trocarConta(request, env, url, c.data.id));
+  }
+
   const sessao = await lerSessao(request, env, url);
 
   if (rota === "POST /api/auth/logout") {
     if (sessao) await encerrarSessao(env, sessao.sessaoId);
-    return json({ ok: true }, 200, { "set-cookie": cookieApagado(env, url) });
+    const proxima = await proximaConta(request, env, url);
+    return json(
+      { outraConta: !!proxima },
+      200,
+      cabecalhos(proxima?.cookies ?? [cookieApagado(env, url)]),
+    );
+  }
+  if (!sessao && rota === "GET /api/auth/me") {
+    const proxima = await proximaConta(request, env, url);
+    if (proxima) return respostaDaConta(env, proxima);
   }
 
   if (!sessao)
     return json({ message: "sem sessão." }, 401, { "set-cookie": cookieApagado(env, url) });
 
+  if (!SEM_CONTEXTO.has(rota)) conferirContexto(request, sessao.user);
+
   switch (rota) {
+    case "GET /api/auth/contas":
+      return json(await listarContas(request, env, url, sessao.sessaoId));
+    case "POST /api/auth/comunidade":
+      return escolherComunidade(request, env, sessao);
     case "GET /api/auth/me": {
       const headers = new Headers();
       if (sessao.renovada) headers.append("set-cookie", sessao.renovada);
+      // Convite feito com a conta já aberta: não precisa sair e entrar de novo
+      if (await vincularConvites(env.DB, sessao.row)) return respostaDaConta(env, desta(sessao));
       return json({ user: sessao.user, needsOnboarding: sessao.needsOnboarding }, 200, headers);
     }
     case "PATCH /api/auth/onboarding":
@@ -463,7 +584,9 @@ export async function rotasAuth(
       return salvarPerfil(request, env, sessao);
     case "POST /api/auth/aceite":
       await aceitar(request, env, sessao);
-      return respostaDaConta(env, sessao.user.id);
+      return respostaDaConta(env, desta(sessao));
+    case "PUT /api/auth/tutorial":
+      return salvarTutorial(request, env, sessao);
     case "GET /api/auth/dados":
       return exportarDados(env, sessao);
     case "GET /api/auth/exclusao":

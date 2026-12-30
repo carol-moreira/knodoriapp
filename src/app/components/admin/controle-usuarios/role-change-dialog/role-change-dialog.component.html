@@ -22,11 +22,18 @@
   </div>
 
   <p class="mb-4 text-sm text-muted-foreground">
-    alteração de cargo é uma ação sensível. confirme sua senha de administrador para prosseguir.
+    alteração de cargo é uma ação sensível. confirme sua senha de admin para prosseguir.
   </p>
 
+  @if (pending()?.newRole === "GOM") {
+    <p class="mb-4 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+      se a pessoa compra como joiner, ela deixa de ver as próprias compras e de pagar pelo app
+      enquanto for GOM. nada é apagado: tudo volta se o perfil voltar a ser joiner.
+    </p>
+  }
+
   <div class="space-y-1.5">
-    <label class="text-xs font-semibold">senha de administrador</label>
+    <label class="text-xs font-semibold">senha de admin</label>
     <input
       type="password"
       [value]="senha()"

@@ -8,11 +8,14 @@ import {
   signal,
   untracked,
 } from "@angular/core";
+import { prepararImagem } from "@/lib/imagem";
+import { TIPOS_IMAGEM } from "@/lib/mensagens-types";
 import { ITEM_META, type ItemKey } from "@/lib/gom-types";
 import { ITEM_STATUS_META } from "@/lib/claims-types";
 import { BancoItensService } from "@/services/banco-itens.service";
 import { CegsService } from "@/services/cegs.service";
 import { ClaimsService } from "@/services/claims.service";
+import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
@@ -39,6 +42,8 @@ export class ItemBancoModalComponent {
   private readonly banco = inject(BancoItensService);
   private readonly claims = inject(ClaimsService);
   private readonly cegs = inject(CegsService);
+  private readonly confirm = inject(ConfirmService);
+  protected readonly ACEITA = TIPOS_IMAGEM.join(",");
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly ITEM_STATUS = ITEM_STATUS_META;
   protected readonly categorias = Object.entries(ITEM_META) as [
@@ -51,11 +56,30 @@ export class ItemBancoModalComponent {
   protected readonly valor = signal(0);
   protected readonly categoria = signal<ItemKey | "">("");
   protected readonly notas = signal("");
+  protected readonly naVitrine = signal(true);
   protected readonly continuar = signal(false);
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
   /** Código do último item cadastrado com "cadastrar outro" ligado. */
   protected readonly cadastrado = signal("");
+
+  /** Foto escolhida agora, ainda não enviada. */
+  private readonly foto = signal<File | null>(null);
+  private readonly fotoRemovida = signal(false);
+  /** Item já cadastrado cuja foto falhou: salvar de novo não repete o cadastro. */
+  private readonly criado = signal<{ id: string; codigo: string; nome: string } | null>(null);
+  private readonly previa = computed(() => {
+    const foto = this.foto();
+    return foto ? URL.createObjectURL(foto) : null;
+  });
+  protected readonly imagem = computed(
+    () => this.previa() ?? (this.fotoRemovida() ? null : (this.item()?.foto ?? null)),
+  );
+  /** Item de CEG não tem foto própria. */
+  protected readonly aceitaFoto = computed(() => {
+    const v = this.vinculo();
+    return !v || !!v.ceg?.avulsos;
+  });
 
   protected readonly item = computed(() => {
     const id = this.itemId();
@@ -70,6 +94,10 @@ export class ItemBancoModalComponent {
   });
 
   constructor() {
+    effect((onCleanup) => {
+      const url = this.previa();
+      if (url) onCleanup(() => URL.revokeObjectURL(url));
+    });
     effect(() => {
       if (!this.open()) return;
       const id = this.itemId();
@@ -78,13 +106,46 @@ export class ItemBancoModalComponent {
       this.valor.set(item?.valor ?? 0);
       this.categoria.set(item?.categoria ?? "");
       this.notas.set(item?.notas ?? "");
+      this.naVitrine.set(item?.naVitrine ?? true);
       this.erro.set("");
       this.cadastrado.set("");
+      this.limparFoto();
     });
   }
 
   protected onOpenChange(open: boolean): void {
     if (!open) this.closed.emit();
+  }
+
+  private limparFoto(): void {
+    this.foto.set(null);
+    this.fotoRemovida.set(false);
+    this.criado.set(null);
+  }
+
+  protected async escolherFoto(e: Event): Promise<void> {
+    const campo = e.target as HTMLInputElement;
+    const arquivo = campo.files?.[0];
+    campo.value = "";
+    if (!arquivo) return;
+    this.erro.set("");
+    try {
+      this.foto.set(await prepararImagem(arquivo));
+    } catch (err) {
+      this.erro.set((err as Error).message);
+    }
+  }
+
+  protected async tirarFoto(): Promise<void> {
+    if (!(await this.confirm.confirmar({ titulo: "excluir a foto?" }))) return;
+    this.foto.set(null);
+    this.fotoRemovida.set(true);
+  }
+
+  private async salvarFoto(id: string): Promise<void> {
+    const foto = this.foto();
+    if (foto) await this.banco.enviarFoto(id, foto);
+    else if (this.fotoRemovida() && this.item()?.foto) await this.banco.removerFoto(id);
   }
 
   protected async salvar(): Promise<void> {
@@ -94,15 +155,21 @@ export class ItemBancoModalComponent {
       valor: this.valor() || 0,
       categoria: this.categoria() || undefined,
       notas: this.notas(),
+      naVitrine: this.naVitrine(),
     };
     const id = this.itemId();
     this.salvando.set(true);
-    let novo: { codigo: string; nome: string } | undefined;
+    let novo = this.criado();
     try {
-      if (id) await this.banco.atualizar(id, dados);
-      else novo = await this.banco.adicionar(dados);
+      const existente = id ?? novo?.id;
+      if (existente) await this.banco.atualizar(existente, dados);
+      else this.criado.set((novo = await this.banco.adicionar(dados)));
+      await this.salvarFoto(existente ?? novo!.id);
     } catch (e) {
-      this.erro.set((e as Error).message);
+      const motivo = (e as Error).message;
+      this.erro.set(
+        !id && this.criado() ? `o item foi cadastrado, mas a foto não: ${motivo}` : motivo,
+      );
       return;
     } finally {
       this.salvando.set(false);
@@ -117,5 +184,6 @@ export class ItemBancoModalComponent {
     this.nome.set("");
     this.valor.set(0);
     this.notas.set("");
+    this.limparFoto();
   }
 }

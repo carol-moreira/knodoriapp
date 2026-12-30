@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from "@angular/core";
-import { Router, RouterLink } from "@angular/router";
+import { RouterLink } from "@angular/router";
 import { AuthService } from "@/services/auth.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { inputValue } from "@/shared/dom";
@@ -16,7 +16,6 @@ import { inputCls } from "../auth-form.styles";
 export class MeusDadosComponent {
   protected readonly auth = inject(AuthService);
   private readonly confirm = inject(ConfirmService);
-  private readonly router = inject(Router);
   protected readonly inputCls = inputCls;
   protected readonly val = inputValue;
   protected readonly temSenha = computed(() => !!this.auth.user()?.temSenha);
@@ -75,7 +74,6 @@ export class MeusDadosComponent {
     this.erro.set("");
     try {
       await this.auth.excluirConta(this.senha());
-      await this.router.navigateByUrl("/login", { replaceUrl: true });
     } catch (err) {
       this.erro.set((err as Error).message);
     } finally {

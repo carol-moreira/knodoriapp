@@ -1,8 +1,9 @@
 import { Injectable, computed, inject } from "@angular/core";
-import type { Extrato } from "@/lib/financeiro-types";
+import { somaDebitos } from "@/lib/financeiro-types";
+import type { Extrato, Pendencia } from "@/lib/financeiro-types";
 import { ApiService } from "./api.service";
 
-/** Extrato da joiner logada: compras pagas, pendências e fretes. */
+/** Financeiro da joiner logada: compras pagas, pendências e fretes. */
 @Injectable({ providedIn: "root" })
 export class ExtratoService {
   private readonly api = inject(ApiService);
@@ -19,11 +20,18 @@ export class ExtratoService {
     const { compras, fretes } = this.extrato();
     return (
       compras.reduce((t, c) => t + c.valor, 0) +
-      fretes.reduce((t, f) => t + (f.pago ? f.valor : 0), 0)
+      fretes.reduce((t, f) => t + (f.pago ? (f.valor ?? 0) : 0), 0)
     );
   });
 
-  readonly totalPendente = computed(() =>
-    this.extrato().pendencias.reduce((t, d) => t + d.valor, 0),
-  );
+  /** Sem o frete nacional, que não tem valor no app. */
+  readonly totalPendente = computed(() => somaDebitos(this.extrato().pendencias));
+
+  /** Anexa o comprovante; a pendência só sai da lista quando a equipe conferir. */
+  pagar({ pagar }: Pendencia, comprovante: File): Promise<void> {
+    return this.api.enviarArquivo(
+      `/api/comprovantes/${pagar.contexto}/${encodeURIComponent(pagar.refId)}`,
+      comprovante,
+    );
+  }
 }

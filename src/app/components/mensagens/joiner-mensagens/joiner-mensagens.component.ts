@@ -2,7 +2,6 @@ import { Component, computed, inject, input, linkedSignal } from "@angular/core"
 import type { NovaMensagem } from "@/lib/mensagens-types";
 import { MensagensService } from "@/services/mensagens.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
-import { AvisosService } from "@/shared/avisos/avisos.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
@@ -26,11 +25,10 @@ export class JoinerMensagensComponent {
   /** Query param `?pedido=` — já abre com o pedido vinculado (botão do card de compras). */
   readonly pedido = input<string | undefined>();
 
-  /** Query param `?com=` — dona da comunidade da conversa (link das notificações). */
+  /** Query param `?com=` — comunidade da conversa (link das notificações). */
   readonly com = input<string | undefined>();
 
   private readonly pedidosService = inject(PedidosMercariService);
-  private readonly avisos = inject(AvisosService);
   protected readonly mensagensService = inject(MensagensService);
 
   protected readonly conversas = this.mensagensService.conversas;
@@ -42,7 +40,7 @@ export class JoinerMensagensComponent {
     const pedido = this.pedidosService.solicitacoes().find((s) => s.id === this.pedido());
     return (
       lista.find((c) => c.id === this.escolhidaId()) ??
-      lista.find((c) => c.username === pedido?.gomUsername) ??
+      lista.find((c) => c.id === pedido?.comunidadeId) ??
       lista[0] ??
       null
     );
@@ -51,23 +49,23 @@ export class JoinerMensagensComponent {
   private readonly abertaId = computed(() => this.conversa()?.id ?? null);
   protected readonly aberta = this.mensagensService.acompanhar(this.abertaId);
 
-  /** Pedidos feitos com a GOM da conversa aberta. */
+  /** Pedidos feitos na comunidade da conversa aberta. */
   protected readonly meusPedidos = computed(() => {
-    const username = this.conversa()?.username;
-    return this.pedidosService.solicitacoes().filter((s) => s.gomUsername === username);
+    const id = this.conversa()?.id;
+    return this.pedidosService.solicitacoes().filter((s) => s.comunidadeId === id);
   });
 
   protected readonly pedidoInicial = computed(
     () => this.meusPedidos().find((s) => s.id === this.pedido())?.id ?? null,
   );
 
-  protected readonly enviar = async (nova: NovaMensagem): Promise<boolean> => {
+  protected enviar(nova: NovaMensagem): void {
     const c = this.conversa();
-    if (!c) return false;
+    if (!c) return;
     // Fixa a conversa: a ordem da lista muda quando chega mensagem
     this.escolhidaId.set(c.id);
-    return this.avisos.tentar(this.mensagensService.enviar(c.id, nova, this.aberta));
-  };
+    this.mensagensService.enviar(c.id, nova);
+  }
 
   protected abaClass(ativa: boolean): string {
     return `flex shrink-0 items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-medium transition ${

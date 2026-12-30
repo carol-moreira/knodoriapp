@@ -72,7 +72,7 @@ export class PedidosMercariService {
     return this.comprovantes.pedir({
       titulo: `pagamento de ${s.joinerUsername}`,
       mensagem: s.comprovantes?.length
-        ? "confira o comprovante que a joiner enviou antes de marcar como pago."
+        ? "confira o comprovante recebido antes de marcar como pago."
         : "anexe o comprovante do pagamento que você recebeu.",
       valor: s.valorBrl,
       existentes: s.comprovantes,

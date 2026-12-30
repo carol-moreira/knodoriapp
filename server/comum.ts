@@ -45,9 +45,11 @@ export interface Aviso {
   titulo: string;
   mensagem: string;
   link?: string;
+  /** Só em avisos para a equipe: de qual comunidade é. */
+  comunidadeId?: string;
 }
 
-const COLUNAS_NOTIF = "id, user_id, role, type, title, message, link_url";
+const COLUNAS_NOTIF = "id, user_id, role, type, title, message, link_url, comunidade_id";
 const ID_NOTIF = "'ntf_' || lower(hex(randomblob(16)))";
 
 /** Notifica uma pessoa. */
@@ -58,8 +60,8 @@ export const notificar = (
   role: UserRole = "JOINER",
 ): D1PreparedStatement =>
   db
-    .prepare(`INSERT INTO notifications (${COLUNAS_NOTIF}) SELECT ${ID_NOTIF}, ?, ?, ?, ?, ?, ?`)
-    .bind(userId, role, a.tipo, a.titulo, a.mensagem, a.link ?? null);
+    .prepare(`INSERT INTO notifications (${COLUNAS_NOTIF}) SELECT ${ID_NOTIF}, ?, ?, ?, ?, ?, ?, ?`)
+    .bind(userId, role, a.tipo, a.titulo, a.mensagem, a.link ?? null, a.comunidadeId ?? null);
 
 /** Notifica cada pessoa da equipe (dona e admins ativas) de uma comunidade. */
 export const notificarEquipe = (
@@ -70,7 +72,7 @@ export const notificarEquipe = (
   db
     .prepare(
       `INSERT INTO notifications (${COLUNAS_NOTIF})
-       SELECT ${ID_NOTIF}, user_id, 'GOM', ?, ?, ?, ? FROM comunidade_membros
+       SELECT ${ID_NOTIF}, user_id, 'GOM', ?, ?, ?, ?, comunidade_id FROM comunidade_membros
         WHERE comunidade_id = ? AND status = 'ATIVO' AND user_id IS NOT NULL`,
     )
     .bind(a.tipo, a.titulo, a.mensagem, a.link ?? null, comunidadeId);
@@ -80,7 +82,7 @@ export const notificarAdmins = (db: D1Database, a: Aviso): D1PreparedStatement =
   db
     .prepare(
       `INSERT INTO notifications (${COLUNAS_NOTIF})
-       SELECT ${ID_NOTIF}, id, 'ADMIN', ?, ?, ?, ? FROM users
+       SELECT ${ID_NOTIF}, id, 'ADMIN', ?, ?, ?, ?, NULL FROM users
         WHERE role = 'ADMIN' AND status = 'ATIVO'`,
     )
     .bind(a.tipo, a.titulo, a.mensagem, a.link ?? null);

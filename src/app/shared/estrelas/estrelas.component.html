@@ -1,0 +1,5 @@
+<span class="flex items-center gap-0.5">
+  @for (n of estrelas; track n) {
+    <svg appIconeSolido="star" [class]="'h-3.5 w-3.5 ' + (n <= nota() ? '' : 'opacity-25')"></svg>
+  }
+</span>

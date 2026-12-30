@@ -9,12 +9,23 @@ import {
   type Claim,
   type ClaimMensagem,
 } from "../src/app/lib/claims-types";
+import { MAX_MENSAGENS_LEITURA } from "../src/app/lib/mensagens-types";
+import { A_VENDA, abrirAvulso, cegDeAvulsos, urlDaFoto } from "./avulsos";
 import { cegsVisiveis } from "./cegs";
 import { comprovantesPorRef } from "./comprovantes";
-import { auditar, autoria, notificar, notificarEquipe, novoId, transacao } from "./comum";
+import {
+  auditar,
+  autoria,
+  notificar,
+  notificarEquipe,
+  novoId,
+  transacao,
+  violouUnique,
+} from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { mensagemSistema } from "./itens";
-import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
+import { mensagensDaEquipe } from "./mensagens-prontas";
+import { comunidadeDaSessao, desdeDe, idDoEnvio, rota, type Ctx } from "./rotas";
 
 const EQUIPE_E_JOINER = ["GOM", "JOINER"] as const;
 
@@ -23,13 +34,14 @@ const txt = (v: Linha[string]) => (v === null ? undefined : String(v));
 
 /** Tudo das rodadas visíveis, menos o chat. Joiner não recebe contato nem pagamento de outras. */
 async function rodadas({ db, user }: Ctx) {
-  await abrirRodadas(db);
   const v = cegsVisiveis(user);
   const minha = user.role === "JOINER" ? user.id : null;
-  const [itens, agendas, claims, comprovantes] = await Promise.all([
+  const [itens, agendas, claims, comprovantes, devida] = await Promise.all([
     db
       .prepare(
-        `SELECT i.*, cl.joiner_id, u.nome AS u_nome, u.username AS u_username FROM ceg_items i
+        `SELECT i.*, cl.joiner_id, u.nome AS u_nome, u.username AS u_username,
+                (SELECT b.foto_key FROM itens_banco b JOIN cegs c ON c.id = i.ceg_id
+                  WHERE b.id = i.banco_id AND c.avulsos = 1) AS foto_key FROM ceg_items i
            LEFT JOIN claims cl ON cl.id = i.claim_id LEFT JOIN users u ON u.id = i.atualizado_por_id
           WHERE i.ceg_id IN (${v.sql})`,
       )
@@ -55,7 +67,9 @@ async function rodadas({ db, user }: Ctx) {
       { sql: `SELECT id FROM ceg_items WHERE ceg_id IN (${v.sql})`, binds: v.binds },
       minha ?? undefined,
     ),
+    haRodadaDevida(db).first(),
   ]);
+  if (devida) await abrirRodadas(db);
   return json({
     agora: agoraIso(),
     itens: itens.results.map((r): CegItem => {
@@ -88,6 +102,7 @@ async function rodadas({ db, user }: Ctx) {
               avariaNota: txt(r["avaria_nota"]),
               abandonado: !!r["abandonado"],
               comprovantes: comprovantes.get(id),
+              foto: urlDaFoto(String(r["banco_id"]), r["foto_key"] as string | null),
             }
           : {}),
       };
@@ -142,15 +157,16 @@ interface Sala {
   nome: string;
   comunidade_id: string;
   status: string;
+  avulsos: number;
   abre_em: string | null;
   fecha_em: string | null;
 }
 
-/** Sala da CEG: equipe da comunidade ou joiner que participa dela; senão, 404. */
-async function sala(db: D1Database, user: AuthUser, cegId: string): Promise<Sala> {
-  const row = await db
+/** Sala da CEG: equipe da comunidade ou joiner que participa dela; sem linha, 404. */
+const consultaSala = (db: D1Database, user: AuthUser, cegId: string) =>
+  db
     .prepare(
-      `SELECT c.id, c.nome, c.comunidade_id, c.status, s.abre_em, s.fecha_em FROM cegs c
+      `SELECT c.id, c.nome, c.comunidade_id, c.status, c.avulsos, s.abre_em, s.fecha_em FROM cegs c
          LEFT JOIN ceg_schedules s ON s.ceg_id = c.id
         WHERE c.id = ? AND c.tipo = 'CEG' AND ${
           user.role === "GOM"
@@ -158,62 +174,84 @@ async function sala(db: D1Database, user: AuthUser, cegId: string): Promise<Sala
             : "c.comunidade_id IN (SELECT comunidade_id FROM comunidade_joiners WHERE joiner_id = ?)"
         }`,
     )
-    .bind(cegId, user.role === "GOM" ? comunidadeDaSessao(user) : user.id)
-    .first<Sala>();
-  if (!row) throw naoEncontrado();
-  return row;
+    .bind(cegId, user.role === "GOM" ? comunidadeDaSessao(user) : user.id);
+
+/** A sala e os itens dela que podem receber claim, em uma ida ao banco. */
+async function salaComItens({ db, user, params }: Ctx): Promise<{ s: Sala; itens: ItemCitado[] }> {
+  const [salas, itens] = await db.batch([
+    consultaSala(db, user, params["id"]),
+    db.prepare(`SELECT id, codigo, nome FROM ceg_items WHERE ceg_id = ?`).bind(params["id"]),
+  ]);
+  const s = salas.results[0] as Sala | undefined;
+  if (!s) throw naoEncontrado();
+  // Nos avulsos valem os itens do banco que estão à venda
+  return {
+    s,
+    itens: s.avulsos ? await avulsosAVenda(db, s) : (itens.results as ItemCitado[]),
+  };
 }
 
 type Estado = "SEM_AGENDA" | "AGENDADA" | "ABERTA" | "ENCERRADA";
 function estadoDa(s: Sala, agora = agoraIso()): Estado {
+  // Os avulsos não têm rodada: aceitam claim a qualquer hora
+  if (s.avulsos) return "ABERTA";
   if (!s.abre_em) return "SEM_AGENDA";
   if (s.status !== "ABERTA" || (s.fecha_em && agora >= s.fecha_em)) return "ENCERRADA";
   return agora >= s.abre_em ? "ABERTA" : "AGENDADA";
 }
 
-async function mensagens({ db, user, params }: Ctx) {
-  const s = await sala(db, user, params["id"]);
-  await abrirRodadas(db);
-  const [msgs, claims] = await Promise.all([
+interface MensagemRow {
+  id: string;
+  ceg_id: string;
+  autor_id: string;
+  username: string;
+  texto: string;
+  data: string;
+  tipo: ClaimMensagem["tipo"];
+  claim_ids: string;
+}
+
+const MENSAGEM_SQL = `SELECT m.id, m.ceg_id, m.autor_id, COALESCE(u.username, m.autor_username) AS username,
+         m.texto, m.data, m.tipo,
+         (SELECT json_group_array(id) FROM (SELECT id FROM claims
+           WHERE mensagem_id = m.id ORDER BY seq)) AS claim_ids
+    FROM claim_mensagens m LEFT JOIN users u ON u.id = m.autor_id`;
+
+function lerMensagem(m: MensagemRow): ClaimMensagem {
+  const claimIds = JSON.parse(m.claim_ids) as string[];
+  return {
+    id: m.id,
+    cegId: m.ceg_id,
+    autorId: m.autor_id,
+    autorUsername: m.username,
+    texto: m.texto,
+    data: m.data,
+    tipo: m.tipo,
+    claimIds: claimIds.length ? claimIds : undefined,
+  };
+}
+
+/** As mais recentes; com `?desde=`, só as que chegaram desse instante em diante. */
+async function mensagens(ctx: Ctx) {
+  const { db, user, params } = ctx;
+  const [salas, msgs, devidas] = await db.batch([
+    consultaSala(db, user, params["id"]),
     db
       .prepare(
-        `SELECT m.id, m.autor_id, COALESCE(u.username, m.autor_username) AS username, m.texto,
-                m.data, m.tipo FROM claim_mensagens m LEFT JOIN users u ON u.id = m.autor_id
-          WHERE m.ceg_id = ? ORDER BY m.data DESC LIMIT 300`,
+        `${MENSAGEM_SQL} WHERE m.ceg_id = ? AND m.data >= ?
+          ORDER BY m.data DESC, m.rowid DESC LIMIT ${MAX_MENSAGENS_LEITURA}`,
       )
-      .bind(s.id)
-      .all<{
-        id: string;
-        autor_id: string;
-        username: string;
-        texto: string;
-        data: string;
-        tipo: ClaimMensagem["tipo"];
-      }>(),
-    db
-      .prepare(`SELECT id, mensagem_id FROM claims WHERE ceg_id = ? ORDER BY seq`)
-      .bind(s.id)
-      .all<{ id: string; mensagem_id: string }>(),
+      .bind(params["id"], desdeDe(ctx)),
+    haRodadaDevida(db),
   ]);
-  const porMensagem = new Map<string, string[]>();
-  for (const c of claims.results) {
-    porMensagem.set(c.mensagem_id, [...(porMensagem.get(c.mensagem_id) ?? []), c.id]);
-  }
-  return json(
-    msgs.results.reverse().map((m): ClaimMensagem => ({
-      id: m.id,
-      cegId: s.id,
-      autorId: m.autor_id,
-      autorUsername: m.username,
-      texto: m.texto,
-      data: m.data,
-      tipo: m.tipo,
-      claimIds: porMensagem.get(m.id),
-    })),
-  );
+  if (!salas.results.length) throw naoEncontrado();
+  // O aviso de abertura entra na próxima leitura, segundos depois
+  if (devidas.results.length) await abrirRodadas(db);
+  return json((msgs.results as MensagemRow[]).reverse().map(lerMensagem));
 }
 
 interface ItemCitado {
+  /** Id do item da CEG ou, nos avulsos, do banco. */
   id: string;
   codigo: string;
   nome: string;
@@ -222,12 +260,36 @@ interface ItemCitado {
 /**
  * Grava a mensagem e, para cada item, o claim — uma transação só. Quem chega primeiro ao banco
  * fica na frente: horário e `seq` são dele. Item confirmado, rodada fechada ou claim repetido
- * não geram claim, mesmo que mudem no meio do caminho.
+ * não geram claim, mesmo que mudem no meio do caminho. Repetir o `envioId` (a resposta se perdeu
+ * no caminho) devolve o que já foi gravado, sem outra mensagem nem outro claim.
  */
-async function publicar({ db, user }: Ctx, s: Sala, texto: string, itens: ItemCitado[]) {
-  const mensagemId = novoId("cmsg");
+async function publicar(
+  { db, user }: Ctx,
+  s: Sala,
+  texto: string,
+  itens: ItemCitado[],
+  envioId?: string,
+) {
+  const mensagemId = envioId ? `cmsg_${envioId}` : novoId("cmsg");
+  // Nos avulsos o item vem do banco e entra na CEG interna agora, na mesma transação
+  const abrir = s.avulsos ? itens.flatMap((i) => abrirAvulso(db, s.comunidade_id, i.id)) : [];
   const agoraSql = `strftime('%Y-%m-%dT%H:%M:%fZ','now')`;
-  await db.batch([
+  // Lidas na mesma transação, em seguida: a mensagem, os claims dela e os meus nesta sala
+  const leituras = [
+    db
+      .prepare(`${MENSAGEM_SQL} WHERE m.id = ? AND m.autor_id = ? AND m.ceg_id = ?`)
+      .bind(mensagemId, user.id, s.id),
+    db
+      .prepare(
+        `SELECT k.item_id, i.banco_id, k.mensagem_id FROM claims k
+           JOIN ceg_items i ON i.id = k.item_id
+          WHERE k.ceg_id = ? AND k.joiner_id = ?
+            AND (k.mensagem_id = ? OR k.status <> 'REJEITADO')`,
+      )
+      .bind(s.id, user.id, mensagemId),
+  ];
+  const escritas = [
+    ...abrir,
     db
       .prepare(
         `INSERT INTO claim_mensagens (id, ceg_id, autor_id, autor_username, texto, data, tipo)
@@ -241,9 +303,11 @@ async function publicar({ db, user }: Ctx, s: Sala, texto: string, itens: ItemCi
                                joiner_username, joiner_telefone, criado_em, seq)
            SELECT ?1, i.ceg_id, i.id, ?2, ?3, ?4, ?5, ?6, ${agoraSql},
                   (SELECT COALESCE(MAX(seq), 0) + 1 FROM claims WHERE ceg_id = i.ceg_id)
-             FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id JOIN ceg_schedules s ON s.ceg_id = c.id
-            WHERE i.id = ?7 AND i.ceg_id = ?8 AND i.status <> 'CONFIRMADO' AND c.status = 'ABERTA'
-              AND s.abre_em <= ${agoraSql} AND (s.fecha_em IS NULL OR s.fecha_em > ${agoraSql})
+             FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id
+             LEFT JOIN ceg_schedules s ON s.ceg_id = c.id
+            WHERE (i.id = ?7 OR i.banco_id = ?7) AND i.ceg_id = ?8 AND i.status <> 'CONFIRMADO'
+              AND (c.avulsos = 1 OR (c.status = 'ABERTA' AND s.abre_em <= ${agoraSql}
+                   AND (s.fecha_em IS NULL OR s.fecha_em > ${agoraSql})))
               AND NOT EXISTS (SELECT 1 FROM claims x WHERE x.item_id = i.id AND x.joiner_id = ?3
                                 AND x.status <> 'REJEITADO')`,
         )
@@ -259,7 +323,7 @@ async function publicar({ db, user }: Ctx, s: Sala, texto: string, itens: ItemCi
         ),
       db
         .prepare(
-          `UPDATE ceg_items SET status = 'RESERVADO' WHERE id = ? AND status = 'DISPONIVEL'
+          `UPDATE ceg_items SET status = 'RESERVADO' WHERE (id = ?1 OR banco_id = ?1) AND status = 'DISPONIVEL'
              AND EXISTS (SELECT 1 FROM claims WHERE item_id = ceg_items.id AND status = 'PENDENTE')`,
         )
         .bind(i.id),
@@ -270,15 +334,28 @@ async function publicar({ db, user }: Ctx, s: Sala, texto: string, itens: ItemCi
           WHERE id = ?1 AND EXISTS (SELECT 1 FROM claims WHERE mensagem_id = ?1)`,
       )
       .bind(mensagemId),
-  ]);
-
-  const { results: criados } = await db
-    .prepare(`SELECT item_id FROM claims WHERE mensagem_id = ?`)
-    .bind(mensagemId)
-    .all<{ item_id: string }>();
-  const comClaim = new Set(criados.map((c) => c.item_id));
+  ];
+  let repetida = false;
+  let lidas: D1Result[];
+  try {
+    lidas = (await db.batch([...escritas, ...leituras])).slice(escritas.length);
+  } catch (e) {
+    if (!envioId || !violouUnique(e, "claim_mensagens.id")) throw e;
+    repetida = true;
+    lidas = await db.batch(leituras);
+  }
+  const gravada = lidas[0].results[0] as MensagemRow | undefined;
+  // O id repetido não é de uma mensagem desta conta nesta sala
+  if (!gravada) throw naoEncontrado();
+  const meus = lidas[1].results as {
+    item_id: string;
+    banco_id: string | null;
+    mensagem_id: string;
+  }[];
+  const criados = meus.filter((c) => c.mensagem_id === mensagemId);
+  const comClaim = new Set(criados.flatMap((c) => [c.item_id, c.banco_id]));
   const feitos = itens.filter((i) => comClaim.has(i.id));
-  if (feitos.length) {
+  if (feitos.length && !repetida) {
     const rotulos = feitos.map((i) => `${i.codigo} (${i.nome})`).join(", ");
     await db.batch([
       auditar(db, user, "CLAIM", `deu claim em ${rotulos} (${s.nome})`, s.id, s.comunidade_id),
@@ -290,15 +367,10 @@ async function publicar({ db, user }: Ctx, s: Sala, texto: string, itens: ItemCi
       }),
     ]);
   }
-  const { results: meus } = await db
-    .prepare(
-      `SELECT item_id FROM claims WHERE ceg_id = ? AND joiner_id = ? AND status <> 'REJEITADO'`,
-    )
-    .bind(s.id, user.id)
-    .all<{ item_id: string }>();
-  const jaPedi = new Set(meus.map((c) => c.item_id));
+  const jaPedi = new Set(meus.flatMap((c) => [c.item_id, c.banco_id]));
   return {
-    claims: feitos.length,
+    mensagem: lerMensagem(gravada),
+    claims: criados.length,
     ignorados: itens
       .filter((i) => !comClaim.has(i.id))
       .map((i) => ({
@@ -308,38 +380,44 @@ async function publicar({ db, user }: Ctx, s: Sala, texto: string, itens: ItemCi
   };
 }
 
-const itensDaSala = async (db: D1Database, cegId: string) =>
+const avulsosAVenda = async (db: D1Database, s: Sala) =>
   (
     await db
-      .prepare(`SELECT id, codigo, nome FROM ceg_items WHERE ceg_id = ?`)
-      .bind(cegId)
+      .prepare(`SELECT b.id, b.codigo, b.nome ${A_VENDA} AND b.comunidade_id = ?`)
+      .bind(s.comunidade_id)
       .all<ItemCitado>()
   ).results;
 
+/** O chat dos avulsos fica sempre aberto: só o código vira claim, para conversa não virar pedido. */
+const citadosNo = (texto: string, s: Sala, itens: ItemCitado[]) =>
+  s.avulsos
+    ? itensCitados(
+        texto,
+        itens.map((item) => ({ codigo: item.codigo, nome: "", item })),
+      ).map((c) => c.item)
+    : itensCitados(texto, itens);
+
 const MensagemSchema = z.object({
+  envioId: idDoEnvio,
   texto: z.string().trim().min(1, "escreva a mensagem.").max(1000, "mensagem longa demais."),
 });
 
 /** Mensagem no chat. De joiner, com a rodada aberta, cada item citado vira um claim. */
 async function enviarMensagem(ctx: Ctx) {
-  const { db, user, request, params } = ctx;
-  const { texto } = await corpo(request, MensagemSchema);
-  const s = await sala(db, user, params["id"]);
+  const { user, request } = ctx;
+  const { texto, envioId } = await corpo(request, MensagemSchema);
+  const { s, itens } = await salaComItens(ctx);
   const estado = estadoDa(s);
   if (estado === "ENCERRADA") throw new ErroHttp(409, "rodada encerrada — o chat é só leitura.");
-  const citados =
-    user.role === "JOINER" && estado === "ABERTA"
-      ? itensCitados(texto, await itensDaSala(db, s.id))
-      : [];
-  return json(await publicar(ctx, s, texto, citados), 201);
+  const citados = user.role === "JOINER" && estado === "ABERTA" ? citadosNo(texto, s, itens) : [];
+  return json(await publicar(ctx, s, texto, citados, envioId), 201);
 }
 
 /** Claim pela vitrine: mesmo caminho do chat. */
 async function darClaim(ctx: Ctx) {
-  const { db, user, request, params } = ctx;
-  const { itemId } = await corpo(request, z.object({ itemId: z.string().min(1).max(100) }));
-  const s = await sala(db, user, params["id"]);
-  const item = (await itensDaSala(db, s.id)).find((i) => i.id === itemId);
+  const { itemId } = await corpo(ctx.request, z.object({ itemId: z.string().min(1).max(100) }));
+  const { s, itens } = await salaComItens(ctx);
+  const item = itens.find((i) => i.id === itemId);
   if (!item) throw naoEncontrado();
   const estado = estadoDa(s);
   if (estado !== "ABERTA") {
@@ -354,6 +432,33 @@ async function darClaim(ctx: Ctx) {
     await publicar(ctx, s, `claim #${item.codigo} · ${item.nome} (pela vitrine)`, [item]),
     201,
   );
+}
+
+/** Claim em um item avulso (`:id` do banco): a CEG interna é criada junto, se for o primeiro. */
+async function darClaimAvulso(ctx: Ctx) {
+  const { db, user, params } = ctx;
+  const item = await db
+    .prepare(
+      `SELECT b.id, b.codigo, b.nome, b.comunidade_id FROM itens_banco b
+        WHERE b.id = ? AND b.na_vitrine = 1 AND b.comunidade_id IN
+              (SELECT comunidade_id FROM comunidade_joiners WHERE joiner_id = ?)`,
+    )
+    .bind(params["id"], user.id)
+    .first<ItemCitado & { comunidade_id: string }>();
+  if (!item) throw naoEncontrado();
+  const aVenda = await db.prepare(`SELECT 1 ${A_VENDA} AND b.id = ?`).bind(item.id).first();
+  if (!aVenda) throw new ErroHttp(409, "este item não está mais disponível.");
+  const s: Sala = {
+    id: cegDeAvulsos(item.comunidade_id),
+    nome: "itens avulsos",
+    comunidade_id: item.comunidade_id,
+    status: "CHEGOU_BR",
+    avulsos: 1,
+    abre_em: null,
+    fecha_em: null,
+  };
+  const texto = `claim #${item.codigo} · ${item.nome} (pela vitrine)`;
+  return json(await publicar(ctx, s, texto, [item]), 201);
 }
 
 // ── Decisão da GOM ──────────────────────────────────────────────────────────
@@ -385,6 +490,7 @@ const JA_DECIDIDO = "este claim já foi decidido.";
 async function confirmar(ctx: Ctx) {
   const { db, user } = ctx;
   const c = await claimDaEquipe(ctx);
+  const montar = await mensagensDaEquipe(db, user);
   const agora = agoraIso();
   await transacao(
     db,
@@ -402,10 +508,10 @@ async function confirmar(ctx: Ctx) {
                   'claim não confirmado', ?, '/claims'
              FROM claims WHERE item_id = ? AND status = 'PENDENTE' AND id <> ?`,
         )
-        .bind(`o ${c.rotulo} foi confirmado para outra joiner da fila. :(`, c.item_id, c.id),
+        .bind(montar("claim_outra_pessoa", { item: c.rotulo }), c.item_id, c.id),
       db
         .prepare(
-          `UPDATE claims SET status = 'REJEITADO', motivo = 'item confirmado para outra joiner',
+          `UPDATE claims SET status = 'REJEITADO', motivo = 'item confirmado para outra pessoa',
                   decidido_em = ?, decidido_por_id = ?
             WHERE item_id = ? AND status = 'PENDENTE' AND id <> ?`,
         )
@@ -429,8 +535,8 @@ async function confirmar(ctx: Ctx) {
       notificar(db, c.joiner_id, {
         tipo: "CLAIM_DECIDIDO",
         titulo: "claim confirmado",
-        mensagem: `seu claim do ${c.rotulo} foi confirmado por ${user.username}. o pagamento aparece em claims.`,
-        link: `/claims?ceg=${c.ceg_id}`,
+        mensagem: montar("claim_confirmado", { item: c.rotulo }),
+        link: "/compras",
       }),
       auditar(
         db,
@@ -450,6 +556,7 @@ async function rejeitar(ctx: Ctx) {
   const { db, user, request } = ctx;
   const { motivo } = await corpo(request, RejeitarSchema);
   const c = await claimDaEquipe(ctx);
+  const montar = await mensagensDaEquipe(db, user);
   await transacao(
     db,
     {
@@ -479,7 +586,8 @@ async function rejeitar(ctx: Ctx) {
       notificar(db, c.joiner_id, {
         tipo: "CLAIM_DECIDIDO",
         titulo: "claim rejeitado",
-        mensagem: `seu claim do ${c.rotulo} foi rejeitado por ${user.username}${motivo ? `: ${motivo}` : "."}`,
+        mensagem:
+          montar("claim_rejeitado", { item: c.rotulo }) + (motivo ? ` motivo: ${motivo}` : ""),
         link: `/claims?ceg=${c.ceg_id}`,
       }),
       auditar(
@@ -496,21 +604,27 @@ async function rejeitar(ctx: Ctx) {
 
 // ── Avisos de abertura ──────────────────────────────────────────────────────
 
+/** Rodadas com aviso prévio ou abertura por avisar em ?1. */
+const DEVIDAS = `FROM ceg_schedules s JOIN cegs c ON c.id = s.ceg_id
+  WHERE c.status = 'ABERTA' AND s.abertura_enviada = 0
+    AND (s.fecha_em IS NULL OR s.fecha_em > ?1)
+    AND (s.abre_em <= ?1 OR (s.aviso_enviado = 0 AND s.aviso_minutos > 0
+         AND datetime(s.abre_em, '-' || s.aviso_minutos || ' minutes') <= datetime(?1)))`;
+
+/** As leituras das salas só perguntam (junto com as outras consultas); quase nunca há o que abrir. */
+const haRodadaDevida = (db: D1Database) =>
+  db.prepare(`SELECT 1 ${DEVIDAS} LIMIT 1`).bind(agoraIso());
+
 /**
- * Aviso prévio e abertura das rodadas: roda no cron e a cada leitura das salas. Cada aviso sai
- * uma vez, porque a marca na agenda é a condição da transação.
+ * Aviso prévio e abertura das rodadas: roda no cron e quando uma leitura das salas encontra algo
+ * a avisar. Cada aviso sai uma vez, porque a marca na agenda é a condição da transação.
  */
 export async function abrirRodadas(db: D1Database): Promise<void> {
   const agora = agoraIso();
   const { results } = await db
     .prepare(
       `SELECT s.ceg_id, s.abre_em, s.abre_em <= ?1 AS aberta, c.nome, c.comunidade_id
-         FROM ceg_schedules s JOIN cegs c ON c.id = s.ceg_id
-        WHERE c.status = 'ABERTA' AND s.abertura_enviada = 0
-          AND (s.fecha_em IS NULL OR s.fecha_em > ?1)
-          AND (s.abre_em <= ?1 OR (s.aviso_enviado = 0 AND s.aviso_minutos > 0
-               AND datetime(s.abre_em, '-' || s.aviso_minutos || ' minutes') <= datetime(?1)))
-        LIMIT 20`,
+         ${DEVIDAS} LIMIT 20`,
     )
     .bind(agora)
     .all<{
@@ -583,6 +697,7 @@ export const rotasClaims = [
   rota("GET", "/api/cegs/:id/mensagens", EQUIPE_E_JOINER, mensagens),
   rota("POST", "/api/cegs/:id/mensagens", EQUIPE_E_JOINER, enviarMensagem),
   rota("POST", "/api/cegs/:id/claims", ["JOINER"], darClaim),
+  rota("POST", "/api/vitrine/avulsos/:id/claims", ["JOINER"], darClaimAvulso),
   rota("POST", "/api/claims/:id/confirmar", ["GOM"], confirmar),
   rota("POST", "/api/claims/:id/rejeitar", ["GOM"], rejeitar),
 ];

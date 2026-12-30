@@ -11,20 +11,30 @@ import { AvisosService } from "@/shared/avisos/avisos.service";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 
 /** Etapas da caixa, derivadas do status da CEG + cobrança. */
-const ETAPAS_CAIXA = ["aberta", "fechada", "frete cobrado", "chegou na GOM", "envio liberado"];
+const ETAPAS_CAIXA = [
+  "aberta",
+  "fechada",
+  "frete cobrado",
+  "chegou na comunidade",
+  "envio liberado",
+];
 
 type Acao = "fechar" | "chegou" | "liberar";
 
 const SUCESSO_CAIXA: Record<Acao, Sucesso> = {
-  fechar: { titulo: "caixa fechada", mensagem: "as joiners já foram avisadas.", icone: "box" },
+  fechar: {
+    titulo: "caixa fechada",
+    mensagem: "os avisos já foram enviados para joiners.",
+    icone: "box",
+  },
   chegou: {
     titulo: "chegou no Brasil",
-    mensagem: "as joiners já foram avisadas.",
+    mensagem: "os avisos já foram enviados para joiners.",
     icone: "airplane",
   },
   liberar: {
     titulo: "envio liberado",
-    mensagem: "as joiners já podem pedir o envio.",
+    mensagem: "joiners já podem pedir o envio.",
     icone: "transporter",
   },
 };
@@ -116,7 +126,7 @@ export class CaixasMercariComponent {
     this.enviando.set(true);
     const ok = await this.avisos.tentar(this.pedidos.cobrarFreteTaxas(cegId, frete, taxa), {
       titulo: "cobrança enviada",
-      mensagem: "as joiners da caixa já foram avisadas.",
+      mensagem: "os avisos já foram enviados para joiners da caixa.",
       icone: "bill",
     });
     this.enviando.set(false);

@@ -1,0 +1,125 @@
+<app-dialog
+  [open]="true"
+  (openChange)="onOpenChange($event)"
+  contentClass="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-3xl border-t border-border bg-card shadow-2xl animate-in slide-in-from-bottom duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border"
+>
+  <div class="flex items-center justify-between gap-2 border-b border-border/60 px-5 py-4">
+    <div class="flex min-w-0 items-center gap-2.5">
+      <div class="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary/10">
+        <svg appIconeSolido="star" class="h-4 w-4 text-primary"></svg>
+      </div>
+      <div class="min-w-0">
+        <h2 class="text-sm font-bold">{{ editar() ? "editar feedback" : "como chegou?" }}</h2>
+        <p class="truncate text-[11px] text-muted-foreground">
+          {{ editar()?.item ?? (editar() ? "envio" : "a comunidade vê o seu feedback") }}
+        </p>
+      </div>
+    </div>
+    <button
+      type="button"
+      (click)="onOpenChange(false)"
+      aria-label="fechar"
+      class="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted"
+    >
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
+    </button>
+  </div>
+
+  <form
+    id="form-feedback"
+    tabindex="-1"
+    data-foco-inicial
+    class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 outline-none no-scrollbar"
+    (submit)="$event.preventDefault(); enviar()"
+  >
+    @if (!editar()) {
+      <div class="space-y-1.5" role="radiogroup" aria-label="item avaliado">
+        @for (i of restantes(); track i.refId) {
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-checked]="item() === i"
+            (click)="item.set(i)"
+            [class]="
+              'flex w-full items-center gap-2 rounded-2xl border p-3 text-left transition ' +
+              (item() === i ? 'border-primary bg-primary/5' : 'border-border/60 hover:bg-muted/50')
+            "
+          >
+            <svg appIconeSolido="box" class="h-3.5 w-3.5 shrink-0 text-muted-foreground"></svg>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm">{{ i.descricao }}</span>
+              <span class="block truncate text-[11px] text-muted-foreground">{{ i.cegNome }}</span>
+            </span>
+          </button>
+        }
+      </div>
+    }
+
+    <div class="flex justify-center gap-1" role="radiogroup" aria-label="nota">
+      @for (n of ESTRELAS; track n) {
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="nota() === n"
+          [attr.aria-label]="n + (n === 1 ? ' estrela' : ' estrelas')"
+          (click)="nota.set(n)"
+          class="grid h-12 w-12 place-items-center rounded-xl text-primary transition active:scale-90"
+        >
+          <svg appIconeSolido="star" [class]="'h-8 w-8 ' + (n <= nota() ? '' : 'opacity-25')"></svg>
+        </button>
+      }
+    </div>
+
+    <label class="block space-y-1.5">
+      <span class="text-[11px] font-medium text-muted-foreground">comentário (opcional)</span>
+      <textarea
+        rows="3"
+        [attr.maxlength]="MAX_TEXTO"
+        [value]="texto()"
+        (input)="texto.set(val($event))"
+        placeholder="conte como foi…"
+        class="w-full resize-none rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-sm outline-none transition placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
+      ></textarea>
+    </label>
+
+    @if (imagem(); as src) {
+      <div class="relative overflow-hidden rounded-2xl border border-border bg-muted">
+        <img [src]="src" alt="foto do feedback" class="max-h-64 w-full object-contain" />
+        <button
+          type="button"
+          (click)="tirarFoto()"
+          aria-label="excluir a foto"
+          class="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-circulo bg-black/60 text-white transition hover:bg-black/80"
+        >
+          <svg appIconeSolido="delete" class="h-4 w-4"></svg>
+        </button>
+      </div>
+    }
+    <label
+      class="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:bg-muted/50 has-focus-visible:ring-2 has-focus-visible:ring-primary"
+    >
+      <svg appIconeSolido="add-pic" class="h-4 w-4"></svg>
+      {{ imagem() ? "trocar a foto" : "adicionar foto (opcional)" }}
+      <input type="file" class="sr-only" [accept]="ACEITA" (change)="escolherFoto($event)" />
+    </label>
+    <p class="text-[11px] text-muted-foreground">
+      na foto, cubra dados pessoais como endereço e telefone. a localização é removida.
+    </p>
+  </form>
+
+  <div
+    class="space-y-2 border-t border-border/60 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+  >
+    @if (erro()) {
+      <p role="alert" class="text-[11px] font-medium text-destructive">{{ erro() }}</p>
+    }
+    <button
+      type="submit"
+      form="form-feedback"
+      [disabled]="!nota() || enviando()"
+      class="h-11 w-full rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
+    >
+      {{ enviando() ? "enviando…" : editar() ? "salvar" : "enviar feedback" }}
+    </button>
+  </div>
+</app-dialog>

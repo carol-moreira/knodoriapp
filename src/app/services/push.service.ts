@@ -2,8 +2,8 @@ import { Injectable, effect, inject, signal, untracked } from "@angular/core";
 import { ApiService } from "./api.service";
 import { AuthService } from "./auth.service";
 
-/** Conta que ligou o push neste aparelho: outra que entrar aqui precisa ligar o dela. */
-const CHAVE_CONTA = "knodori-push";
+/** Contas que ligaram o push neste aparelho, separadas por vírgula: cada uma liga o seu. */
+const CHAVE_CONTAS = "knodori-push";
 const SW = "/push-sw.js";
 
 /**
@@ -52,7 +52,7 @@ export class PushService {
     this.chave = (await this.api.get<{ chave: string | null }>("/api/push/chave")).chave;
     if (!this.chave) return "INDISPONIVEL";
     if (Notification.permission === "denied") return "BLOQUEADO";
-    if (Notification.permission !== "granted" || lerConta() !== conta) return "DESLIGADO";
+    if (Notification.permission !== "granted" || !lerContas().includes(conta)) return "DESLIGADO";
     const reg = await navigator.serviceWorker.getRegistration(SW);
     const inscricao = await reg?.pushManager.getSubscription();
     if (!inscricao) return "DESLIGADO";
@@ -81,18 +81,20 @@ export class PushService {
       inscricao = await pushManager.subscribe(opcoes);
     }
     await this.registrar(inscricao);
-    gravarConta(conta);
+    gravarContas([...new Set([...lerContas(), conta])]);
     this._estado.set("LIGADO");
   }
 
+  /** Desliga só para a conta em uso; as outras deste aparelho continuam recebendo. */
   async desligar(): Promise<void> {
+    const outras = lerContas().filter((id) => id !== this.auth.contaId());
     const reg = await navigator.serviceWorker.getRegistration(SW);
     const inscricao = await reg?.pushManager.getSubscription();
     if (inscricao) {
       await this.api.post("/api/push/cancelar", { endpoint: inscricao.endpoint }, []);
-      await inscricao.unsubscribe();
+      if (!outras.length) await inscricao.unsubscribe();
     }
-    gravarConta(null);
+    gravarContas(outras);
     this._estado.set("DESLIGADO");
   }
 
@@ -113,18 +115,18 @@ function precisaInstalar(): boolean {
   return iOS && !matchMedia("(display-mode: standalone)").matches;
 }
 
-function lerConta(): string | null {
+function lerContas(): string[] {
   try {
-    return localStorage.getItem(CHAVE_CONTA);
+    return (localStorage.getItem(CHAVE_CONTAS) ?? "").split(",").filter(Boolean);
   } catch {
-    return null;
+    return [];
   }
 }
 
-function gravarConta(id: string | null): void {
+function gravarContas(ids: string[]): void {
   try {
-    if (id) localStorage.setItem(CHAVE_CONTA, id);
-    else localStorage.removeItem(CHAVE_CONTA);
+    if (ids.length) localStorage.setItem(CHAVE_CONTAS, ids.join(","));
+    else localStorage.removeItem(CHAVE_CONTAS);
   } catch {
     // storage bloqueado: vale só até recarregar
   }

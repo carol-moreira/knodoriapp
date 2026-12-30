@@ -1,0 +1,347 @@
+// ---------------------------------------------------------------------------
+// Tutorial guiado: assuntos e passos de cada role. Os ids são gravados na conta
+// (tabela `tutoriais`): mudar um texto é livre, mudar um id faz o assunto voltar a "não visto".
+//
+// `alvo` são valores de `data-tutorial` nos templates, em ordem de preferência; vale o primeiro
+// visível. Os itens da navegação já têm `nav:/caminho`, e quando o item da rota está escondido o
+// destaque vai para o botão do menu. Sem alvo na tela (lista vazia, por exemplo), o destaque vai
+// para o item da navegação que leva à rota do passo.
+// ---------------------------------------------------------------------------
+
+import type { UserRole } from "./auth";
+import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
+
+export interface PassoTutorial {
+  id: string;
+  rota: string;
+  alvo?: string[];
+  titulo: string;
+  texto: string;
+}
+
+export interface AssuntoTutorial {
+  id: string;
+  titulo: string;
+  icone: IconeNome;
+  passos: PassoTutorial[];
+}
+
+/** O que a conta já viu no role atual. */
+export interface ProgressoTutorial {
+  /** Ids dos assuntos vistos até o fim. */
+  vistos: string[];
+  /** Passo em que o tutorial inteiro foi interrompido; null se terminou. */
+  passo: string | null;
+}
+
+const AVISOS: PassoTutorial = {
+  id: "avisos",
+  rota: "/inicio",
+  alvo: ["topo:avisos"],
+  titulo: "notificações",
+  texto:
+    "tudo o que precisa da sua atenção chega no sino. toque em um aviso para abrir a tela dele.",
+};
+
+const CONTA: AssuntoTutorial = {
+  id: "conta",
+  titulo: "sua conta",
+  icone: "people",
+  passos: [
+    {
+      id: "conta",
+      rota: "/inicio",
+      alvo: ["topo:perfil"],
+      titulo: "sua conta",
+      texto:
+        "na sua foto ficam o perfil, as cores do app, as outras contas deste aparelho e a saída. pelo perfil você chega em preferências, com avisos, senha e este tutorial, para rever quando quiser.",
+    },
+  ],
+};
+
+export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
+  JOINER: [
+    {
+      id: "inicio",
+      titulo: "primeiros passos",
+      icone: "all-application",
+      passos: [
+        {
+          id: "inicio",
+          rota: "/inicio",
+          alvo: ["inicio"],
+          titulo: "boas-vindas à KNODORI",
+          texto:
+            "este é o seu resumo: compras, pagamentos e o que está a caminho. toque em um cartão para abrir os detalhes.",
+        },
+        AVISOS,
+        {
+          id: "mensagens",
+          rota: "/inicio",
+          alvo: ["topo:mensagens"],
+          titulo: "mensagens",
+          texto: "ficou com dúvida? fale direto com a equipe da sua comunidade por aqui.",
+        },
+      ],
+    },
+    {
+      id: "comprar",
+      titulo: "comunidade e compras",
+      icone: "shop",
+      passos: [
+        {
+          id: "vitrine",
+          rota: "/vitrine",
+          alvo: ["entrar-comunidade", "vitrine"],
+          titulo: "comunidade e vitrine",
+          texto:
+            "peça o código para a equipe da comunidade e digite nesta página. com a entrada aprovada, as CEGs abertas e os itens avulsos aparecem aqui.",
+        },
+        {
+          id: "claims",
+          rota: "/claims",
+          alvo: ["claims"],
+          titulo: "claims",
+          texto:
+            "cada CEG tem uma sala. com a rodada aberta, envie o código do item para entrar na fila. a equipe confirma quem ficou com ele.",
+        },
+        {
+          id: "calculadora",
+          rota: "/calculadora",
+          alvo: ["calculadora"],
+          titulo: "compras no Mercari",
+          texto:
+            "achou algo no Mercari? cole o link, diga o que vem no anúncio e veja o valor em reais antes de pedir.",
+        },
+      ],
+    },
+    {
+      id: "pagar",
+      titulo: "pedidos e pagamentos",
+      icone: "wallet",
+      passos: [
+        {
+          id: "compras",
+          rota: "/compras",
+          alvo: ["compras"],
+          titulo: "minhas compras",
+          texto:
+            "tudo o que você comprou no Mercari, em CEGs e avulso fica aqui. pague, acompanhe a etapa e, se quiser, repasse um item já pago.",
+        },
+        {
+          id: "extrato",
+          rota: "/financeiro",
+          alvo: ["financeiro"],
+          titulo: "financeiro",
+          texto:
+            "pague aqui o que está em aberto, incluindo fretes e taxas, e veja o que já foi pago.",
+        },
+      ],
+    },
+    {
+      id: "receber",
+      titulo: "CEGs, envios e feedbacks",
+      icone: "transporter",
+      passos: [
+        {
+          id: "cegs",
+          rota: "/cegs",
+          alvo: ["cegs"],
+          titulo: "minhas CEGs",
+          texto: "veja em que etapa está cada CEG com itens seus e leia as novidades da equipe.",
+        },
+        {
+          id: "envios",
+          rota: "/envios",
+          alvo: ["envios"],
+          titulo: "envio para a sua casa",
+          texto:
+            "o que já chegou na comunidade aparece aqui. escolha os itens e confirme o endereço: a equipe manda as opções de frete no chat ou no WhatsApp.",
+        },
+        {
+          id: "feedbacks",
+          rota: "/feedbacks",
+          alvo: ["feedbacks"],
+          titulo: "feedbacks",
+          texto: "recebeu? conte como chegou e veja os feedbacks da comunidade.",
+        },
+      ],
+    },
+    CONTA,
+  ],
+
+  GOM: [
+    {
+      id: "inicio",
+      titulo: "primeiros passos",
+      icone: "all-application",
+      passos: [
+        {
+          id: "inicio",
+          rota: "/inicio",
+          alvo: ["inicio"],
+          titulo: "boas-vindas à KNODORI",
+          texto:
+            "este é o resumo da operação: quantos pedidos há em cada etapa e o que está parado.",
+        },
+        AVISOS,
+        {
+          id: "mensagens",
+          rota: "/inicio",
+          alvo: ["topo:mensagens"],
+          titulo: "mensagens",
+          texto: "as conversas com joiners ficam aqui. toda a equipe lê e responde no mesmo lugar.",
+        },
+      ],
+    },
+    {
+      id: "comunidade",
+      titulo: "sua comunidade",
+      icone: "peoples",
+      passos: [
+        {
+          id: "ajustes",
+          rota: "/ajustes",
+          alvo: ["ajustes"],
+          titulo: "ajustes da comunidade",
+          texto:
+            "em comunidade está o código de entrada para passar a joiners e a lista da equipe. em mensagens você muda os textos prontos enviados a joiners. em taxas você define como as cotações são calculadas.",
+        },
+        {
+          id: "membros",
+          rota: "/membros",
+          alvo: ["pedidos-entrada"],
+          titulo: "joiners",
+          texto:
+            "aprove aqui quem pediu para entrar com o código. a página também mostra quem tem pagamento em aberto.",
+        },
+      ],
+    },
+    {
+      id: "cegs",
+      titulo: "CEGs e claims",
+      icone: "layers",
+      passos: [
+        {
+          id: "cegs",
+          rota: "/cegs",
+          alvo: ["nova-ceg"],
+          titulo: "crie uma CEG",
+          texto:
+            "informe os dados e, se já tiver, os itens (dá para colar a lista inteira) e o horário da rodada. depois, tudo da CEG fica no cartão dela: itens, status, novidades e pagamentos.",
+        },
+        {
+          id: "itens",
+          rota: "/itens",
+          alvo: ["novo-item"],
+          titulo: "banco de itens",
+          texto:
+            "guarde aqui os itens da comunidade. os livres podem entrar em uma CEG ou ficar à venda na vitrine, como avulsos.",
+        },
+        {
+          id: "claims",
+          rota: "/claims",
+          alvo: ["claims"],
+          titulo: "claims",
+          texto:
+            "com a rodada aberta, as mensagens com código de item viram uma fila por ordem de chegada. você confirma quem fica com cada item.",
+        },
+      ],
+    },
+    {
+      id: "mercari",
+      titulo: "Mercari e financeiro",
+      icone: "shopping-bag",
+      passos: [
+        {
+          id: "fila",
+          rota: "/fila",
+          alvo: ["fila"],
+          titulo: "fila mercari",
+          texto:
+            "os pedidos de compra chegam aqui. mude o status conforme avança, e cada joiner recebe o aviso. as caixas ficam no fim da página.",
+        },
+        {
+          id: "financeiro",
+          rota: "/financeiro",
+          alvo: ["financeiro"],
+          titulo: "financeiro",
+          texto: "quanto já entrou, quanto falta receber e quais pagamentos esperam conferência.",
+        },
+      ],
+    },
+    {
+      id: "envios",
+      titulo: "envios e feedbacks",
+      icone: "transporter",
+      passos: [
+        {
+          id: "envios",
+          rota: "/envios",
+          alvo: ["envios"],
+          titulo: "envios nacionais",
+          texto:
+            "os pedidos de envio aparecem por etapa. comece por “a fazer”, que reúne o que depende da equipe.",
+        },
+        {
+          id: "feedbacks",
+          rota: "/feedbacks",
+          alvo: ["incluir-imagens", "feedbacks"],
+          titulo: "feedbacks",
+          texto:
+            "veja como os itens chegaram e inclua prints de elogios. antes, cubra os dados pessoais.",
+        },
+      ],
+    },
+    CONTA,
+  ],
+
+  ADMIN: [
+    {
+      id: "inicio",
+      titulo: "primeiros passos",
+      icone: "all-application",
+      passos: [
+        {
+          id: "inicio",
+          rota: "/inicio",
+          alvo: ["inicio"],
+          titulo: "boas-vindas à KNODORI",
+          texto:
+            "este é o resumo da plataforma, com as contas GOM ativas e o que precisa de atenção.",
+        },
+        AVISOS,
+      ],
+    },
+    {
+      id: "plataforma",
+      titulo: "contas e plataforma",
+      icone: "setting-two",
+      passos: [
+        {
+          id: "usuarios",
+          rota: "/usuarios",
+          alvo: ["usuarios"],
+          titulo: "contas",
+          texto:
+            "busque contas, mude o papel e suspenda o acesso. os cadastros de comunidade e os pedidos de moderação aparecem no topo.",
+        },
+        {
+          id: "metricas",
+          rota: "/metricas",
+          alvo: ["nav:/metricas"],
+          titulo: "métricas",
+          texto: "o movimento da plataforma, calculado a partir dos pedidos e claims pagos.",
+        },
+        {
+          id: "configuracoes",
+          rota: "/configuracoes",
+          alvo: ["nav:/configuracoes"],
+          titulo: "configurações",
+          texto: "a situação do banco de dados e dos serviços da plataforma.",
+        },
+      ],
+    },
+    CONTA,
+  ],
+};

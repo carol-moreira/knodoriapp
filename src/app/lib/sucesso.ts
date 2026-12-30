@@ -10,26 +10,30 @@ export interface Sucesso {
 
 /** Etapas do pedido mercari que a GOM marca e a joiner recebe como aviso. */
 export const SUCESSO_PEDIDO: Partial<Record<MercariStatus, Sucesso>> = {
-  PAGO: { titulo: "pagamento confirmado", mensagem: "a joiner já foi avisada.", icone: "success" },
+  PAGO: {
+    titulo: "pagamento confirmado",
+    mensagem: "o aviso já foi enviado.",
+    icone: "success",
+  },
   PEDIDO_FEITO: {
     titulo: "pedido feito",
-    mensagem: "a joiner já foi avisada.",
+    mensagem: "o aviso já foi enviado.",
     icone: "shopping-bag",
   },
   COMPRADO: {
     titulo: "compra confirmada",
-    mensagem: "a joiner já pode ver o proof.",
+    mensagem: "o proof já está disponível para joiner.",
     icone: "file-success",
   },
   NA_WAREHOUSE: {
     titulo: "chegou na warehouse",
-    mensagem: "a joiner já foi avisada.",
+    mensagem: "o aviso já foi enviado.",
     icone: "box",
   },
 };
 
 export const COMPROVANTE_ENVIADO: Sucesso = {
   titulo: "comprovante enviado",
-  mensagem: "a GOM confere e te avisa.",
+  mensagem: "a equipe confere e te avisa.",
   icone: "bill",
 };

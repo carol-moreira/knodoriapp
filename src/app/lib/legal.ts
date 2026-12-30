@@ -11,7 +11,7 @@ export type DocumentoAceite = "TERMOS" | "GOM";
  * data: o app pede o aceite de novo a todo mundo.
  */
 export const VERSOES: Record<DocumentoAceite, string> = {
-  TERMOS: "2026-12-28",
+  TERMOS: "2026-12-29",
   GOM: "2026-12-28",
 };
 

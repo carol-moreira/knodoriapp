@@ -29,7 +29,7 @@
     >
       @if (resultados()) {
         <p role="status" class="text-sm">
-          <span class="font-semibold">{{ resumo().app }}</span> avisada{{
+          <span class="font-semibold">{{ resumo().app }}</span> aviso{{
             resumo().app !== 1 ? "s" : ""
           }}
           no app
@@ -45,7 +45,9 @@
               <div class="flex items-center gap-2 rounded-xl border border-border px-3 py-2">
                 <p class="min-w-0 flex-1 truncate text-sm font-medium">
                   {{ r.devedor.nome }}
-                  <span class="text-xs text-muted-foreground">{{ brl(r.devedor.total) }}</span>
+                  <span class="text-xs text-muted-foreground">{{
+                    textoTotal(r.devedor.debitos)
+                  }}</span>
                 </p>
                 @if (abertas().has(r.devedor.joinerId)) {
                   <svg appIconeSolido="correct" class="h-4 w-4 text-lime-600"></svg>
@@ -74,6 +76,16 @@
           <p class="whitespace-pre-line rounded-xl bg-muted/50 px-3 py-2.5 text-xs">
             {{ textoGrupo() }}
           </p>
+          <p class="text-xs text-muted-foreground">
+            <a
+              routerLink="/ajustes"
+              [queryParams]="{ aba: 'mensagens', modelo: 'grupo' }"
+              target="_blank"
+              class="font-semibold text-primary hover:underline"
+              >editar texto padrão</a
+            >
+            (abre em outra aba)
+          </p>
           <div class="flex gap-2">
             <button
               type="button"
@@ -94,6 +106,15 @@
           </div>
         </section>
       } @else {
+        <p class="text-xs text-muted-foreground">
+          quer mudar o que está escrito antes de enviar?
+          <a
+            routerLink="/ajustes"
+            [queryParams]="{ aba: 'mensagens', modelo: 'cobranca' }"
+            class="font-semibold text-primary hover:underline"
+            >editar texto padrão</a
+          >
+        </p>
         @for (g of grupos(); track g.titulo) {
           <section class="space-y-2">
             <h3 class="flex items-center gap-1.5 text-xs font-semibold">
@@ -116,7 +137,9 @@
                       {{ d.nome }}
                       <span class="text-xs text-muted-foreground">{{ d.username }}</span>
                     </span>
-                    <span class="shrink-0 text-sm font-bold tabular-nums">{{ brl(d.total) }}</span>
+                    <span class="shrink-0 text-sm font-bold tabular-nums">{{
+                      textoTotal(d.debitos)
+                    }}</span>
                   </label>
                 }
               </div>
@@ -141,7 +164,7 @@
           {{
             enviando()
               ? "enviando… " + feitas() + " de " + selecionadas().size
-              : "avisar " + selecionadas().size + " · " + brl(total())
+              : "avisar " + selecionadas().size + " · " + total()
           }}
         </button>
       </footer>

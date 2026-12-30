@@ -12,6 +12,7 @@
 import { rotasAdmin } from "./admin";
 import { enviarAlertas } from "./alertas";
 import { rotasAuth } from "./auth/rotas";
+import { rotasAvulsos } from "./avulsos";
 import { rotasCegs } from "./cegs";
 import { abrirRodadas, rotasClaims } from "./claims";
 import { rotasComprovantes } from "./comprovantes";
@@ -22,9 +23,11 @@ import { limparTentativas } from "./auth/limite";
 import { rotasCadastroComunidade } from "./cadastro-comunidade";
 import { rotasEntrada } from "./entrada";
 import { rotasEnvios } from "./envios";
+import { rotasFeedbacks } from "./feedbacks";
 import { rotasFinanceiro } from "./financeiro";
 import { rotasItens } from "./itens";
 import { rotasMensagens } from "./mensagens";
+import { rotasMensagensProntas } from "./mensagens-prontas";
 import { rotasModeracao } from "./moderacao";
 import { rotasNotificacoes } from "./notificacoes";
 import { rotasPedidos } from "./pedidos";
@@ -53,12 +56,15 @@ const ROTAS: Rota[] = [
   ...rotasComunidade,
   ...rotasItens,
   ...rotasClaims,
+  ...rotasAvulsos,
   ...rotasComprovantes,
   ...rotasPedidos,
   ...rotasRepasses,
   ...rotasEnvios,
+  ...rotasFeedbacks,
   ...rotasFinanceiro,
   ...rotasMensagens,
+  ...rotasMensagensProntas,
   ...rotasNotificacoes,
   ...rotasEntrada,
   ...rotasCadastroComunidade,

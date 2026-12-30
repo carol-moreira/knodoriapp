@@ -38,7 +38,7 @@ const VALIDADE_MS = 15_000;
 
 export type EstadoRecurso = "carregando" | "pronto" | "erro";
 
-/** Dados da API da conta logada. Troca de conta → esvazia e recarrega. */
+/** Dados da API da conta logada. Troca de conta ou de comunidade → esvazia e recarrega. */
 export interface Recurso<T> {
   valor: Signal<T>;
   estado: Signal<EstadoRecurso>;
@@ -156,7 +156,7 @@ export class ApiService {
     };
 
     effect((onCleanup) => {
-      this.auth.contaId();
+      this.auth.contexto();
       const ok = permitido();
       pedido++;
       untracked(() => {

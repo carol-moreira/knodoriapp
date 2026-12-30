@@ -7,7 +7,7 @@
       'min-h-0 flex-col border-border/60 md:flex md:border-r ' + (selecionada() ? 'hidden' : 'flex')
     "
   >
-    <div class="border-b border-border/60 px-4 py-3.5">
+    <div data-tutorial="claims" class="border-b border-border/60 px-4 py-3.5">
       <h1 class="text-sm font-semibold">claims</h1>
       <p class="text-[11px] text-muted-foreground">
         agende e cadastre itens em CEGs › itens & claims
@@ -68,12 +68,7 @@
         </button>
       </header>
 
-      <app-claim-chat
-        class="min-h-0 flex-1"
-        [cegId]="ceg.id"
-        [meuId]="auth.user()?.id ?? ''"
-        [enviar]="enviar"
-      />
+      <app-claim-chat class="min-h-0 flex-1" [cegId]="ceg.id" [meuId]="auth.user()?.id ?? ''" />
     </section>
 
     <!-- ── Moderação ─────────────────────────────────────────────────────── -->

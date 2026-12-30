@@ -1,0 +1,56 @@
+<button
+  type="button"
+  (click)="aberto.set(true)"
+  [attr.aria-label]="(aguardando() ? 'conferir comprovante de ' : 'ver comprovante de ') + titulo()"
+  [class]="
+    'inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold whitespace-nowrap transition ' +
+    (aguardando()
+      ? 'bg-sky-600 text-white hover:opacity-90'
+      : 'border border-border text-muted-foreground hover:text-foreground')
+  "
+>
+  <svg appIconeSolido="preview-open" class="h-3 w-3"></svg>
+  ver comprovante
+  @if (comprovantes().length > 1) {
+    ({{ comprovantes().length }})
+  }
+</button>
+
+<app-dialog
+  [open]="aberto()"
+  (openChange)="aberto.set($event)"
+  overlayClass="fixed inset-0 z-[55] bg-black/40 backdrop-blur-sm animate-in fade-in duration-150"
+  contentClass="fixed inset-x-0 bottom-0 z-[55] max-h-[90dvh] overflow-y-auto no-scrollbar rounded-t-3xl border-t border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl animate-in slide-in-from-bottom duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[calc(100%-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-5"
+>
+  <div class="space-y-4">
+    <div>
+      <h2 class="text-base font-bold leading-snug">
+        {{ comprovantes().length === 1 ? "comprovante enviado" : "comprovantes enviados" }}
+      </h2>
+      <p class="text-xs text-muted-foreground">{{ titulo() }}</p>
+    </div>
+    <div class="space-y-1.5">
+      @for (c of comprovantes(); track c.id) {
+        <app-comprovante-chip [comprovante]="c" />
+      }
+    </div>
+    <div class="flex gap-2">
+      <button
+        type="button"
+        (click)="aberto.set(false)"
+        class="h-11 flex-1 rounded-2xl border border-border text-sm font-medium text-muted-foreground transition hover:text-foreground"
+      >
+        fechar
+      </button>
+      @if (aguardando()) {
+        <button
+          type="button"
+          (click)="confirmar()"
+          class="h-11 flex-1 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 active:scale-[0.98]"
+        >
+          marcar como pago
+        </button>
+      }
+    </div>
+  </div>
+</app-dialog>

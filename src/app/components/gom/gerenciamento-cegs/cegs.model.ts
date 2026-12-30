@@ -1,12 +1,12 @@
 import type { Autoria } from "@/lib/autoria";
 import type { Comprovante } from "@/lib/comprovante";
+import type { Moeda, Origem, Pais } from "@/lib/origem";
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
 export type CegStatus = "ABERTA" | "EM_COMPRA" | "TRANSITO" | "CHEGOU_BR" | "FINALIZADA";
-export type Moeda = "KRW" | "JPY" | "USD" | "IDR";
 
 export interface CegGOM {
   /** Chave interna (API) — não aparece na interface. */
@@ -16,14 +16,21 @@ export interface CegGOM {
   /** Comunidade dona da CEG — as joiners dela veem a CEG na vitrine. */
   comunidadeId: string;
   nome: string;
-  loja: string;
+  origem: Origem;
+  /** Só em CEGs inter; as antigas em USD não têm. */
+  pais?: Pais;
   prazo: string;
   status: CegStatus;
   qtdJoiners: number;
   qtdItens: number;
+  /** Definida pela origem (lib/origem.ts). Os valores dos itens são sempre em BRL. */
   moeda: Moeda;
   /** Caixa mercari: CEG que agrupa os pedidos Mercari confirmados. */
   tipo?: "CAIXA_MERCARI";
+  /** CEG interna dos itens avulsos da comunidade: só aparece nas salas de claims. */
+  avulsos?: true;
+  /** Imagens da CEG inteira. Item de CEG não tem foto própria. */
+  imagens?: { id: string; url: string }[];
   /** Frete internacional + taxas cobrados das joiners da caixa (após o fechamento). */
   cobranca?: CobrancaCaixa;
   /** Última alteração feita por alguém da equipe (criação, edição, status). */
@@ -87,8 +94,6 @@ export const PAGAMENTO_META = {
   PAGO: { label: "pago", cls: "bg-lime-50 text-lime-700 ring-1 ring-lime-200" },
 };
 
-export const LOJAS = ["Mercari", "Ktown4u", "Weverse", "YesAsia", "Outra"];
-export const MOEDAS: Moeda[] = ["JPY", "KRW", "USD", "IDR"];
 export const FILTROS: { label: string; value: CegStatus | "TODAS" }[] = [
   { label: "todas", value: "TODAS" },
   { label: "aberta", value: "ABERTA" },
@@ -97,6 +102,9 @@ export const FILTROS: { label: string; value: CegStatus | "TODAS" }[] = [
   { label: "chegou BR", value: "CHEGOU_BR" },
   { label: "finalizada", value: "FINALIZADA" },
 ];
+
+/** Imagens por CEG. */
+export const MAX_IMAGENS_CEG = 10;
 
 export const INPUT_CLS =
   "w-full rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground/60";

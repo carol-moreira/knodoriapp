@@ -5,7 +5,7 @@
 >
   <div class="flex items-center justify-between border-b border-border/60 px-5 py-4">
     <div>
-      <h2 class="text-sm font-bold">solicitar ao admin</h2>
+      <h2 class="text-sm font-bold">solicitar à administração</h2>
       <p class="text-[11px] text-muted-foreground">
         {{ joiner().nome }} · <app-link-perfil [username]="joiner().username" />
       </p>
@@ -48,7 +48,7 @@
         rows="4"
         [value]="motivo()"
         (input)="motivo.set(val($event)); erro.set('')"
-        placeholder="explique o que aconteceu — o admin decide com base nisso."
+        placeholder="explique o que aconteceu — a administração decide com base nisso."
         [class]="INPUT_CLS + ' resize-none'"
       ></textarea>
       <span class="block text-[11px] text-muted-foreground">
@@ -61,8 +61,8 @@
     </label>
 
     <p class="rounded-2xl bg-muted/50 p-3 text-[11px] text-muted-foreground">
-      você só solicita: quem aprova ou recusa é o admin da KNODORI. a resposta chega nas suas
-      notificações.
+      você só solicita: quem aprova ou recusa é a administração da KNODORI. a resposta chega nas
+      suas notificações.
     </p>
 
     @if (erro()) {

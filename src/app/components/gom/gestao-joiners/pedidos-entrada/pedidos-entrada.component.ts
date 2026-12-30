@@ -25,7 +25,7 @@ export class PedidosEntradaComponent {
     if (!aprovar) {
       const ok = await this.confirm.confirmar({
         titulo: `recusar a entrada de ${p.nome}?`,
-        mensagem: "ela é avisada e pode pedir de novo com o código.",
+        mensagem: "a pessoa recebe um aviso e pode pedir de novo com o código.",
         confirmar: "recusar",
         icone: "forbid",
       });

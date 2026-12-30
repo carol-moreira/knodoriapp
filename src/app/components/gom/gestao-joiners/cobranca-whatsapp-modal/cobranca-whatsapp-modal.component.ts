@@ -1,15 +1,17 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from "@angular/core";
-import { AuthService } from "@/services/auth.service";
+import { RouterLink } from "@angular/router";
 import { CobrancasService } from "@/services/cobrancas.service";
 import {
   TIPO_DEBITO_META,
   brl,
-  mensagemCobranca,
   telefoneWhatsApp,
+  textoTotal,
+  valoresDaCobranca,
   type Debito,
   type Devedor,
 } from "@/lib/financeiro-types";
 import { erroDe } from "@/services/api.service";
+import { MensagensProntasService } from "@/services/mensagens-prontas.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { inputValue } from "@/shared/dom";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
@@ -21,7 +23,7 @@ import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directi
  */
 @Component({
   selector: "app-cobranca-whatsapp-modal",
-  imports: [LinkPerfilComponent, DialogComponent, IconeSolidoDirective],
+  imports: [RouterLink, LinkPerfilComponent, DialogComponent, IconeSolidoDirective],
   templateUrl: "./cobranca-whatsapp-modal.component.html",
   styleUrl: "./cobranca-whatsapp-modal.component.scss",
 })
@@ -30,7 +32,7 @@ export class CobrancaWhatsappModalComponent {
   readonly devedor = input.required<Devedor | null>();
   readonly closed = output<void>();
 
-  private readonly auth = inject(AuthService);
+  private readonly prontas = inject(MensagensProntasService);
   private readonly cobrancas = inject(CobrancasService);
   protected readonly TIPO_META = TIPO_DEBITO_META;
   protected readonly brl = brl;
@@ -47,16 +49,18 @@ export class CobrancaWhatsappModalComponent {
     return this.devedor()?.debitos.filter((d) => sel.has(d.id)) ?? [];
   });
 
-  protected readonly total = computed(() =>
-    this.debitosSelecionados().reduce((t, d) => t + d.valor, 0),
-  );
+  protected readonly total = computed(() => textoTotal(this.debitosSelecionados()));
 
-  /** Gerada a partir da seleção; a GOM pode editar (mudar a seleção regenera o texto). */
-  protected readonly mensagem = linkedSignal(() => {
+  private readonly textoPronto = computed(() => {
     const devedor = this.devedor();
     const debitos = this.debitosSelecionados();
     if (!devedor || debitos.length === 0) return "";
-    return mensagemCobranca(devedor, debitos, this.auth.user()?.username ?? "sua GOM");
+    return this.prontas.montar("cobranca", valoresDaCobranca(devedor, debitos));
+  });
+  /** Gerada a partir da seleção; a GOM pode editar (mudar a seleção regenera o texto). */
+  protected readonly mensagem = linkedSignal(() => {
+    this.open();
+    return this.textoPronto();
   });
 
   protected readonly telefone = computed(() => {

@@ -16,9 +16,12 @@
           </p>
         }
         <p class="mt-0.5 text-[11px] text-muted-foreground">
-          {{ MODALIDADE[envio().modalidade].label }} · pedido em
+          @if (envio().modalidade; as m) {
+            {{ MODALIDADE[m] }} ·
+          }
+          pedido em
           {{ fmtData(envio().eventos[0].por.em) }}
-          @if (envio().frete !== undefined && envio().modalidade !== "RETIRADA") {
+          @if (envio().frete) {
             · frete {{ brl(envio().frete!) }}
           }
         </p>
@@ -26,7 +29,7 @@
       <span
         [class]="'cozy-pill shrink-0 text-[10px] font-semibold ' + STATUS[envio().status].badge"
       >
-        {{ rotulo(envio().status, envio().modalidade) }}
+        {{ rotulo(envio().status) }}
       </span>
     </div>
 
@@ -39,7 +42,7 @@
               'h-1.5 flex-1 rounded-full ' +
               (i <= passo() ? (aguardando() ? 'bg-orange-400' : 'bg-primary') : 'bg-muted')
             "
-            [title]="rotulo(e, envio().modalidade)"
+            [title]="rotulo(e)"
           ></div>
         }
       </div>
@@ -73,6 +76,9 @@
         <li class="flex items-center gap-2 text-xs">
           <svg appIconeSolido="box" class="h-3 w-3 shrink-0 text-muted-foreground"></svg>
           <span class="min-w-0 flex-1 truncate">{{ i.descricao }}</span>
+          @if (i.nota) {
+            <app-estrelas [nota]="i.nota" class="shrink-0 text-primary" />
+          }
           <span class="shrink-0 text-[10px] text-muted-foreground">{{ i.cegNome }}</span>
         </li>
       }
@@ -97,10 +103,6 @@
           </button>
         }
       </div>
-    } @else if (envio().modalidade === "RETIRADA") {
-      <p class="rounded-2xl bg-muted/50 p-3 text-xs text-muted-foreground">
-        retirada em mãos — combinem pelo chat.
-      </p>
     }
 
     @if (envio().observacao) {
@@ -148,17 +150,7 @@
 
     @if (envio().feedback; as f) {
       <div class="space-y-1 rounded-2xl bg-primary/5 p-3 text-xs">
-        <p
-          class="flex items-center gap-0.5 text-primary"
-          [attr.aria-label]="f.nota + ' de 5 estrelas'"
-        >
-          @for (n of estrelas; track n) {
-            <svg
-              appIconeSolido="star"
-              [class]="'h-3.5 w-3.5 ' + (n <= f.nota ? '' : 'opacity-25')"
-            ></svg>
-          }
-        </p>
+        <app-estrelas [nota]="f.nota" class="text-primary" />
         @if (f.texto) {
           <p>“{{ f.texto }}”</p>
         }
@@ -198,7 +190,7 @@
       <ol class="space-y-1.5 border-l border-border pl-3">
         @for (ev of envio().eventos; track $index) {
           <li class="text-[11px]">
-            <span class="font-semibold">{{ rotulo(ev.status, envio().modalidade) }}</span>
+            <span class="font-semibold">{{ rotulo(ev.status) }}</span>
             @if (ev.nota) {
               <span class="text-muted-foreground"> — {{ ev.nota }}</span>
             }

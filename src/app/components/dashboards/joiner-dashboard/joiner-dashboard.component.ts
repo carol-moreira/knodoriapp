@@ -125,7 +125,7 @@ export class JoinerDashboardComponent {
         label: "finalizados",
         value: String(finalizados),
         money: false,
-        to: "/extrato",
+        to: "/financeiro",
         accent: "emerald",
         alert: false,
         small: false,
@@ -135,7 +135,7 @@ export class JoinerDashboardComponent {
         label: "total movimentado",
         value: brl(this.extrato.totalPago()),
         money: true,
-        to: "/extrato",
+        to: "/financeiro",
         accent: "neutral",
         alert: false,
         small: true,
@@ -147,7 +147,7 @@ export class JoinerDashboardComponent {
     {
       icon: "shopping-bag",
       label: "minhas compras",
-      desc: "pedidos em andamento",
+      desc: "pedidos e itens de claims",
       to: "/compras",
     },
     {
@@ -159,10 +159,10 @@ export class JoinerDashboardComponent {
     {
       icon: "message",
       label: "mensagens",
-      desc: "fale com a sua GOM",
+      desc: "fale com a equipe",
       to: "/mensagens",
     },
-    { icon: "file-text", label: "extrato", desc: "histórico e pendências", to: "/extrato" },
+    { icon: "wallet", label: "financeiro", desc: "pagar e ver o histórico", to: "/financeiro" },
   ];
 
   constructor() {

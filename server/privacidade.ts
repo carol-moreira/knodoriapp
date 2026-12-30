@@ -11,6 +11,7 @@ import { conferirSenha } from "./auth/cripto";
 import { LIMITES, tentar, zerar } from "./auth/limite";
 import { cookieApagado, type SessaoAtual } from "./auth/sessao";
 import { auditar, transacao } from "./comum";
+import { chavesDe } from "./feedbacks";
 import { ErroHttp, agoraIso, corpo, json, type WorkerEnv } from "./http";
 
 // ── Aceite ──────────────────────────────────────────────────────────────────
@@ -69,7 +70,10 @@ const PARTES: Record<string, string> = {
   capa_do_perfil: `SELECT imagem, atualizado_em FROM perfil_capas WHERE user_id = ?1`,
   aceites: `SELECT documento, versao, maior_idade, em FROM aceites WHERE user_id = ?1`,
   usernames_anteriores: `SELECT de, para, em FROM username_historico WHERE user_id = ?1 ORDER BY em`,
-  sessoes: `SELECT criada_em, ultimo_uso, expira_em, ip, user_agent AS navegador
+  tutorial: `SELECT role AS papel, vistos AS assuntos_vistos, passo AS parou_em, em
+               FROM tutoriais WHERE user_id = ?1`,
+  sessoes: `SELECT criada_em, ultimo_uso, expira_em, ip, user_agent AS navegador,
+              (SELECT nome FROM comunidades c WHERE c.id = comunidade_id) AS comunidade_ativa
               FROM sessoes WHERE user_id = ?1 ORDER BY criada_em`,
   aparelhos_com_push: `SELECT user_agent AS navegador, criado_em FROM push_subscriptions WHERE user_id = ?1`,
   comunidades: `SELECT c.nome, j.desde FROM comunidade_joiners j
@@ -102,16 +106,22 @@ const PARTES: Record<string, string> = {
   cobrancas_recebidas: `SELECT valor_cents AS valor_centavos, mensagem, canal, data
              FROM cobrancas WHERE joiner_id = ?1 ORDER BY data`,
   repasses: `SELECT item_descricao AS item, valor_cents AS valor_centavos, status, data_solicitacao,
-             data_confirmacao, CASE WHEN remetente_id = ?1 THEN 'enviado' ELSE 'recebido' END AS sentido,
+             decidido_em, CASE WHEN remetente_id = ?1 THEN motivo END AS motivo_da_recusa,
+             CASE WHEN remetente_id = ?1 THEN 'enviado' ELSE 'recebido' END AS sentido,
              CASE WHEN remetente_id = ?1 THEN observacao END AS observacao
              FROM repasses WHERE remetente_id = ?1 OR destinatario_id = ?1 ORDER BY data_solicitacao`,
-  envios: `SELECT e.modalidade, e.joiner_nome AS nome, e.joiner_telefone AS telefone, e.cep, e.rua,
+  envios: `SELECT COALESCE(e.modalidade, 'frete combinado com a equipe') AS modalidade, e.joiner_nome AS nome, e.joiner_telefone AS telefone, e.cep, e.rua,
              e.numero, e.complemento, e.bairro, e.cidade, e.estado, e.observacao,
              e.frete_cents AS frete_centavos, e.rastreio, e.status, e.criado_em,
-             (SELECT json_group_array(i.descricao) FROM envio_itens i WHERE i.envio_id = e.id) AS itens,
-             f.nota AS avaliacao, f.texto AS comentario
-             FROM envios e LEFT JOIN envio_feedbacks f ON f.envio_id = e.id
-            WHERE e.joiner_id = ?1 ORDER BY e.criado_em`,
+             (SELECT json_group_array(i.descricao) FROM envio_itens i WHERE i.envio_id = e.id) AS itens
+             FROM envios e WHERE e.joiner_id = ?1 ORDER BY e.criado_em`,
+  feedbacks: `SELECT CASE f.tipo WHEN 'ITEM' THEN 'item' WHEN 'ENVIO' THEN 'envio'
+                       ELSE 'imagem incluída pela equipe' END AS sobre,
+             c.nome AS comunidade, f.descricao AS item, f.nota AS estrelas, f.texto AS comentario,
+             CASE WHEN f.r2_key IS NOT NULL THEN '/api/feedbacks/' || f.id || '/foto' END AS foto,
+             f.em, f.editado_em, f.oculto_em
+             FROM feedbacks f JOIN comunidades c ON c.id = f.comunidade_id
+            WHERE f.por_id = ?1 ORDER BY f.em`,
   mensagens_diretas_enviadas: `SELECT m.texto, m.data,
              (SELECT json_group_array('/api/mensagens/imagens/' || i.id) FROM mensagem_imagens i
                WHERE i.mensagem_id = m.id) AS imagens
@@ -121,7 +131,7 @@ const PARTES: Record<string, string> = {
 };
 
 /** Colunas que o SQLite devolve como texto JSON. */
-const JSON_COLS = ["itens", "imagens"];
+const JSON_COLS = ["itens", "imagens", "assuntos_vistos"];
 
 /** GET /api/auth/dados: arquivo JSON com o que o app guarda sobre a conta. */
 export async function exportarDados({ DB }: WorkerEnv, { user }: SessaoAtual) {
@@ -177,17 +187,17 @@ const IMPEDIMENTOS: { se: string; texto: string }[] = [
   {
     se: `EXISTS (SELECT 1 FROM comunidades WHERE gom_id = ?1)`,
     texto:
-      "você é dona de uma comunidade, com registros de outras pessoas. peça o encerramento pelo contato da política de privacidade.",
+      "sua conta é responsável por uma comunidade, com registros de outras pessoas. peça o encerramento pelo contato da política de privacidade.",
   },
   {
     se: `EXISTS (SELECT 1 FROM vw_debitos WHERE joiner_id = ?1)`,
-    texto: "há pagamentos em aberto. veja em extrato.",
+    texto: "há pagamentos em aberto. veja em financeiro.",
   },
   {
     se: `EXISTS (SELECT 1 FROM pedidos_mercari p WHERE p.joiner_id = ?1 AND p.status = 'PENDENTE'
            AND EXISTS (SELECT 1 FROM comprovantes k
                         WHERE k.contexto = 'PEDIDO_MERCARI' AND k.ref_id = p.id))`,
-    texto: "há um comprovante esperando a conferência da GOM.",
+    texto: "há um comprovante esperando a conferência da equipe.",
   },
   {
     se: `(EXISTS (SELECT 1 FROM pedidos_mercari p WHERE p.joiner_id = ?1
@@ -206,7 +216,7 @@ const IMPEDIMENTOS: { se: string; texto: string }[] = [
   {
     se: `EXISTS (SELECT 1 FROM repasses WHERE status = 'PENDENTE'
            AND (remetente_id = ?1 OR destinatario_id = ?1))`,
-    texto: "há um repasse esperando a confirmação da GOM.",
+    texto: "há um repasse esperando a confirmação da equipe.",
   },
   {
     se: `EXISTS (SELECT 1 FROM moderacao_solicitacoes WHERE joiner_id = ?1 AND status = 'PENDENTE')`,
@@ -299,9 +309,11 @@ export async function excluirConta(
     { sql: `NOT (${IMPEDIMENTOS.map((i) => i.se).join(" OR ")})`, binds: [id] },
     "sua conta tem pendências. resolva antes de excluir.",
     [
-      // Primeiro comando: o resultado traz as imagens a apagar do R2
+      // Os dois primeiros comandos devolvem as imagens a apagar do R2
       da(`DELETE FROM mensagem_imagens WHERE mensagem_id IN
             (SELECT id FROM mensagens WHERE autor_id = ?1) RETURNING r2_key`),
+      // As imagens incluídas como equipe são da comunidade e ficam, sem o nome da pessoa
+      da(`DELETE FROM feedbacks WHERE por_id = ?1 AND tipo <> 'EQUIPE' RETURNING r2_key`),
       da(`UPDATE mensagens SET texto = '[mensagem apagada]' WHERE autor_id = ?1`),
       // Claims ainda na fila são retirados, e o item sem fila volta a ficar disponível
       db
@@ -327,13 +339,13 @@ export async function excluirConta(
         .bind(JSON.stringify(await avisosDeSala(db, id, termos))),
       // Pedido ainda na fila, sem pagamento: deixa de existir
       da(`DELETE FROM pedidos_mercari WHERE joiner_id = ?1 AND status = 'PENDENTE'`),
-      // O CEP não pode ser nulo em PAC e SEDEX
+      // O CEP só pode ser nulo na retirada
       da(`UPDATE envios SET joiner_nome = 'conta removida', joiner_username = '@removida',
                  joiner_telefone = NULL, cep = CASE WHEN cep IS NULL THEN NULL ELSE '' END,
                  rua = NULL, numero = NULL, complemento = NULL, bairro = NULL, cidade = NULL,
                  estado = NULL, observacao = NULL WHERE joiner_id = ?1`),
-      da(`UPDATE envio_feedbacks SET texto = NULL WHERE por_id = ?1`),
-      da(`UPDATE repasses SET observacao = NULL WHERE remetente_id = ?1`),
+      da(`UPDATE repasses SET observacao = NULL,
+                 motivo = CASE WHEN motivo IS NOT NULL THEN '' END WHERE remetente_id = ?1`),
       da(`UPDATE cobrancas SET mensagem = '' WHERE joiner_id = ?1`),
       da(`UPDATE comprovantes SET nome = 'comprovante.' ||
             CASE tipo WHEN 'application/pdf' THEN 'pdf' ELSE substr(tipo, 7) END
@@ -345,6 +357,7 @@ export async function excluirConta(
            WHERE user_id = ?1 OR (type = 'MENSAGEM' AND instr(link_url, ?1) > 0)`),
       da(`DELETE FROM push_subscriptions WHERE user_id = ?1`),
       da(`DELETE FROM perfil_capas WHERE user_id = ?1`),
+      da(`DELETE FROM tutoriais WHERE user_id = ?1`),
       da(`DELETE FROM username_historico WHERE user_id = ?1`),
       da(`DELETE FROM senha_tokens WHERE user_id = ?1`),
       da(`DELETE FROM mercari_wishlist WHERE joiner_id = ?1`),
@@ -360,8 +373,9 @@ export async function excluirConta(
         .prepare(`DELETE FROM tentativas_login WHERE chave IN (SELECT value FROM json_each(?))`)
         .bind(
           JSON.stringify([
-            `email:${row.email}`,
-            ...["senha", "esqueci", "comunidade", "entrada", "dados"].map((c) => `${c}:${id}`),
+            ...["login", "senha", "esqueci", "comunidade", "entrada", "dados"].map(
+              (c) => `${c}:${id}`,
+            ),
           ]),
         ),
       auditar(db, user, "MODERACAO", "excluiu a própria conta", id),
@@ -380,7 +394,7 @@ export async function excluirConta(
     ],
   );
 
-  const imagens = (resultados[0].results as { r2_key: string }[]).map((i) => i.r2_key);
+  const imagens = [...chavesDe(resultados[0]), ...chavesDe(resultados[1])];
   for (let i = 0; i < imagens.length; i += 1000) {
     // A conta já foi excluída: uma falha aqui fica no log, para apagar à mão
     await env.ARQUIVOS.delete(imagens.slice(i, i + 1000)).catch((e) =>

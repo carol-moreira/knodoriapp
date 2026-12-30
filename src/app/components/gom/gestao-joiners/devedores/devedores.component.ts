@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
-import { TIPO_DEBITO_META, brl, type Devedor } from "@/lib/financeiro-types";
+import { TIPO_DEBITO_META, brl, textoTotal, type Devedor } from "@/lib/financeiro-types";
 import { CobrancasService } from "@/services/cobrancas.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
@@ -28,6 +28,7 @@ export class DevedoresComponent {
   protected readonly cobrancas = inject(CobrancasService);
   protected readonly TIPO_META = TIPO_DEBITO_META;
   protected readonly brl = brl;
+  protected readonly textoTotal = textoTotal;
 
   /** Aviso de pagamento liberado para várias joiners. */
   protected readonly disparando = signal(false);

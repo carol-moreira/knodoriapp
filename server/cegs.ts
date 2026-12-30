@@ -3,17 +3,26 @@
 import { z } from "zod";
 import {
   CEG_STATUS_META,
+  MAX_IMAGENS_CEG,
   type CegGOM,
   type CegStatus,
   type CobrancaCaixa,
   type PagamentoJoiner,
 } from "../src/app/components/gom/gerenciamento-cegs/cegs.model";
 import type { AuthUser } from "../src/app/lib/auth";
+import { moedaDaOrigem, type Origem, type Pais } from "../src/app/lib/origem";
 import type { CegPostTipo } from "../src/app/lib/ceg-posts-types";
-import { AgendaSchema, NovoItemSchema, comandoAgenda, comandoItem, codigoRepetido } from "./itens";
-import { auditar, autoria, novoId, type Aviso } from "./comum";
-import { comprovantesPorRef } from "./comprovantes";
+import {
+  AgendaSchema,
+  ItensNovosSchema,
+  codigoRepetido,
+  comandoAgenda,
+  comandosItensNovos,
+} from "./itens";
+import { auditar, autoria, novoId, transacao, type Aviso } from "./comum";
+import { comArquivos, comprovantesPorRef, servirArquivo } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
+import { apagarFotos, lerImagens } from "./imagem";
 import { TODAS, comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 /**
@@ -42,10 +51,12 @@ interface CegRow {
   comunidade_id: string;
   tipo: "CEG" | "CAIXA_MERCARI";
   nome: string;
-  loja: string;
+  origem: Origem;
+  pais: Pais | null;
   prazo: string | null;
   status: CegStatus;
   moeda: CegGOM["moeda"];
+  avulsos: number;
   qtd_itens: number;
   qtd_joiners: number;
   atualizado_por_id: string | null;
@@ -70,7 +81,7 @@ interface CobrancaRow {
 async function listar({ db, user }: Ctx) {
   const visiveis = cegsVisiveis(user);
   const joinerId = user.role === "JOINER" ? user.id : undefined;
-  const [cegs, cobrancas, comprovantes] = await Promise.all([
+  const [cegs, cobrancas, comprovantes, imagens] = await Promise.all([
     db
       .prepare(
         `SELECT v.*, a.nome AS a_nome, a.username AS a_username FROM vw_cegs v
@@ -89,6 +100,12 @@ async function listar({ db, user }: Ctx) {
       .bind(...visiveis.binds, ...(joinerId ? [joinerId] : []))
       .all<CobrancaRow>(),
     comprovantesPorRef(db, "COBRANCA_CAIXA", visiveis, joinerId),
+    db
+      .prepare(
+        `SELECT id, ceg_id FROM ceg_imagens WHERE ceg_id IN (${visiveis.sql}) ORDER BY em, rowid`,
+      )
+      .bind(...visiveis.binds)
+      .all<{ id: string; ceg_id: string }>(),
   ]);
 
   const porCeg = new Map<string, CobrancaCaixa>();
@@ -109,31 +126,41 @@ async function listar({ db, user }: Ctx) {
     porCeg.set(r.ceg_id, c);
   }
 
+  const imagensPorCeg = new Map<string, NonNullable<CegGOM["imagens"]>>();
+  for (const { id, ceg_id } of imagens.results) {
+    const lista = imagensPorCeg.get(ceg_id) ?? [];
+    lista.push({ id, url: `/api/ceg-imagens/${id}` });
+    imagensPorCeg.set(ceg_id, lista);
+  }
+
   return json(
     cegs.results.map((r): CegGOM => ({
       id: r.id,
       codigo: r.codigo,
       comunidadeId: r.comunidade_id,
       nome: r.nome,
-      loja: r.loja,
+      origem: r.origem,
+      pais: r.pais ?? undefined,
       prazo: r.prazo ?? "",
       status: r.status,
       moeda: r.moeda,
       qtdItens: r.qtd_itens,
       qtdJoiners: r.qtd_joiners,
+      ...(r.avulsos ? { avulsos: true } : {}),
       ...(r.tipo === "CAIXA_MERCARI" ? { tipo: "CAIXA_MERCARI" as const } : {}),
+      imagens: imagensPorCeg.get(r.id),
       cobranca: porCeg.get(r.id),
       atualizadoPor: autoria(r.atualizado_por_id, r.a_nome, r.a_username, r.atualizado_em),
     })),
   );
 }
 
-/** CEG da comunidade da GOM logada, ou 404. */
+/** CEG da comunidade da GOM logada, ou 404. A interna, de avulsos, não é editável. */
 export async function cegDaEquipe({ db, user }: Ctx, id: string) {
   const row = await db
     .prepare(
       `SELECT id, codigo, nome, tipo, status, comunidade_id FROM cegs
-        WHERE id = ? AND comunidade_id = ?`,
+        WHERE id = ? AND comunidade_id = ? AND avulsos = 0`,
     )
     .bind(id, comunidadeDaSessao(user))
     .first<{
@@ -167,18 +194,18 @@ export const comandoCriarCeg = (
     comunidadeId: string;
     tipo: "CEG" | "CAIXA_MERCARI";
     nome: string;
-    loja: string;
+    origem: Origem;
+    pais?: Pais | null;
     prazo: string;
     status: CegStatus;
-    moeda: string;
   },
 ) =>
   db
     .prepare(
-      `INSERT INTO cegs (id, codigo, comunidade_id, tipo, nome, loja, prazo, status, moeda,
+      `INSERT INTO cegs (id, codigo, comunidade_id, tipo, nome, origem, pais, moeda, prazo, status,
                          atualizado_por_id, atualizado_em)
        SELECT ?1, 'CEG-' || printf('%03d', COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0) + 1),
-              ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+              ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
          FROM cegs WHERE comunidade_id = ?2`,
     )
     .bind(
@@ -186,28 +213,32 @@ export const comandoCriarCeg = (
       c.comunidadeId,
       c.tipo,
       c.nome,
-      c.loja,
+      c.origem,
+      c.origem === "INTER" ? c.pais : null,
+      moedaDaOrigem(c.origem, c.pais),
       c.prazo,
       c.status,
-      c.moeda,
       user.id,
       agoraIso(),
     );
 
 const DadosSchema = z.object({
   nome: z.string().trim().min(1, "dê um nome para a CEG.").max(120),
-  loja: z.string().trim().max(60),
+  origem: z.enum(["INTER", "NACIONAL"], { error: "escolha a origem." }),
+  pais: z.enum(["INA", "JP", "KR", "CH", "PH"], { error: "escolha o país de origem." }).optional(),
   prazo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "escolha o prazo de encerramento."),
-  moeda: z.enum(["KRW", "JPY", "USD", "IDR"]),
   status: z.enum(["ABERTA", "EM_COMPRA", "TRANSITO", "CHEGOU_BR", "FINALIZADA"]),
 });
 
+/** Inter exige o país. A moeda sai da origem: a que vier no corpo é ignorada. */
+const origemValida = (d: { origem?: Origem; pais?: Pais }) =>
+  d.origem ? !!moedaDaOrigem(d.origem, d.pais) : !d.pais;
+const ORIGEM_INVALIDA = "escolha o país de origem.";
+
 const CriarSchema = DadosSchema.extend({
-  // O padrão fica só aqui: no PATCH ele apagaria a loja de quem não a enviou
-  loja: DadosSchema.shape.loja.default(""),
-  itens: z.array(NovoItemSchema).max(300, "itens demais de uma vez.").default([]),
+  itens: ItensNovosSchema.default([]),
   agenda: AgendaSchema.optional(),
-});
+}).refine(origemValida, ORIGEM_INVALIDA);
 
 /** CEG + itens + agenda em uma transação. */
 async function criar({ db, user, request }: Ctx) {
@@ -221,7 +252,7 @@ async function criar({ db, user, request }: Ctx) {
   const id = novoId("ceg");
   await db.batch([
     comandoCriarCeg(db, user, { id, comunidadeId, tipo: "CEG", ...dados }),
-    ...itens.map((i) => comandoItem(db, user, id, i)),
+    ...comandosItensNovos(db, user, { id, comunidadeId }, itens),
     ...(agenda ? [comandoAgenda(db, user, id, agenda)] : []),
     auditar(db, user, "CEG", `criou a CEG ${dados.nome} com ${itens.length} item(ns)`, id),
   ]);
@@ -230,7 +261,7 @@ async function criar({ db, user, request }: Ctx) {
 
 /** Status da CEG que valem aviso às joiners. */
 const AVISO_STATUS: Partial<Record<CegStatus, string>> = {
-  EM_COMPRA: "a GOM está fazendo as compras",
+  EM_COMPRA: "a equipe está fazendo as compras",
   TRANSITO: "saiu para o Brasil",
   CHEGOU_BR: "chegou no Brasil",
   FINALIZADA: "foi finalizada",
@@ -240,27 +271,34 @@ async function editar(ctx: Ctx) {
   const { db, user, request, params } = ctx;
   const dados = await corpo(
     request,
-    DadosSchema.partial().refine((d) => Object.keys(d).length > 0, "nada para alterar."),
+    DadosSchema.partial()
+      .refine((d) => Object.keys(d).length > 0, "nada para alterar.")
+      .refine(origemValida, ORIGEM_INVALIDA),
   );
   const ceg = await cegDaEquipe(ctx, params["id"]);
   const mudou = dados.status !== undefined && dados.status !== ceg.status;
   if (mudou && ceg.tipo === "CAIXA_MERCARI") {
     throw new ErroHttp(409, "o status da caixa mercari muda pelas ações da fila.");
   }
+  if (dados.origem && ceg.tipo === "CAIXA_MERCARI") {
+    throw new ErroHttp(409, "a caixa mercari é sempre inter, do Japão.");
+  }
   const texto = mudou ? AVISO_STATUS[dados.status!] : undefined;
   await db.batch([
     db
       .prepare(
-        `UPDATE cegs SET nome = COALESCE(?, nome), loja = COALESCE(?, loja),
-                prazo = COALESCE(?, prazo), moeda = COALESCE(?, moeda), status = COALESCE(?, status),
-                atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`,
+        `UPDATE cegs SET nome = COALESCE(?1, nome), prazo = COALESCE(?2, prazo),
+                status = COALESCE(?3, status), origem = COALESCE(?4, origem),
+                pais = CASE WHEN ?4 IS NULL THEN pais ELSE ?5 END, moeda = COALESCE(?6, moeda),
+                atualizado_por_id = ?7, atualizado_em = ?8 WHERE id = ?9`,
       )
       .bind(
         dados.nome ?? null,
-        dados.loja ?? null,
         dados.prazo ?? null,
-        dados.moeda ?? null,
         dados.status ?? null,
+        dados.origem ?? null,
+        dados.origem === "INTER" ? dados.pais : null,
+        (dados.origem && moedaDaOrigem(dados.origem, dados.pais)) ?? null,
         user.id,
         agoraIso(),
         ceg.id,
@@ -286,6 +324,75 @@ async function editar(ctx: Ctx) {
       : []),
   ]);
   return json({ ok: true });
+}
+
+// ── Imagens da CEG ──────────────────────────────────────────────────────────
+
+const assinarCeg = (db: D1Database, user: AuthUser, cegId: string) =>
+  db
+    .prepare(`UPDATE cegs SET atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`)
+    .bind(user.id, agoraIso(), cegId);
+
+/** Multipart com uma ou mais imagens em `arquivo`. */
+async function incluirImagens(ctx: Ctx) {
+  const { db, env, user, params, request } = ctx;
+  const ceg = await cegDaEquipe(ctx, params["id"]);
+  const { arquivos } = await lerImagens(request, MAX_IMAGENS_CEG);
+  if (arquivos.length === 0) throw new ErroHttp(400, "escolha pelo menos uma imagem.");
+  const novas = arquivos.map((arquivo) => {
+    const id = novoId("cgi");
+    return { id, chave: `cegs/${ceg.comunidade_id}/${id}`, arquivo };
+  });
+  const agora = agoraIso();
+  await comArquivos(env, novas, () =>
+    transacao(
+      db,
+      {
+        sql: `(SELECT COUNT(*) FROM ceg_imagens WHERE ceg_id = ?) + ? <= ${MAX_IMAGENS_CEG}`,
+        binds: [ceg.id, novas.length],
+      },
+      `cada CEG tem até ${MAX_IMAGENS_CEG} imagens.`,
+      [
+        ...novas.map((n) =>
+          db
+            .prepare(`INSERT INTO ceg_imagens (id, ceg_id, r2_key, por_id, em) VALUES (?,?,?,?,?)`)
+            .bind(n.id, ceg.id, n.chave, user.id, agora),
+        ),
+        assinarCeg(db, user, ceg.id),
+        auditar(db, user, "CEG", `incluiu ${novas.length} imagem(ns) na CEG ${ceg.nome}`, ceg.id),
+      ],
+    ),
+  );
+  return json({ ok: true }, 201);
+}
+
+async function excluirImagem({ db, env, user, params }: Ctx) {
+  const img = await db
+    .prepare(
+      `SELECT i.id, i.r2_key, c.id AS ceg_id, c.nome FROM ceg_imagens i JOIN cegs c ON c.id = i.ceg_id
+        WHERE i.id = ? AND c.comunidade_id = ?`,
+    )
+    .bind(params["id"], comunidadeDaSessao(user))
+    .first<{ id: string; r2_key: string; ceg_id: string; nome: string }>();
+  if (!img) throw naoEncontrado();
+  await db.batch([
+    db.prepare(`DELETE FROM ceg_imagens WHERE id = ?`).bind(img.id),
+    assinarCeg(db, user, img.ceg_id),
+    auditar(db, user, "CEG", `excluiu uma imagem da CEG ${img.nome}`, img.ceg_id),
+  ]);
+  await apagarFotos(env, [img.r2_key]);
+  return json({ ok: true });
+}
+
+/** Quem vê a CEG vê as imagens dela. */
+async function verImagem({ db, env, user, params }: Ctx) {
+  const v = cegsVisiveis(user);
+  const img = await db
+    .prepare(`SELECT r2_key FROM ceg_imagens WHERE id = ? AND ceg_id IN (${v.sql})`)
+    .bind(params["id"], ...v.binds)
+    .first<{ r2_key: string }>();
+  if (!img) throw naoEncontrado();
+  return servirArquivo(env, img.r2_key, { nome: "ceg" });
 }
 
 // ── Novidades ───────────────────────────────────────────────────────────────
@@ -418,6 +525,9 @@ export const rotasCegs = [
   rota("GET", "/api/cegs", TODAS, listar),
   rota("POST", "/api/cegs", ["GOM"], criar),
   rota("PATCH", "/api/cegs/:id", ["GOM"], editar),
+  rota("POST", "/api/cegs/:id/imagens", ["GOM"], incluirImagens),
+  rota("GET", "/api/ceg-imagens/:id", TODAS, verImagem),
+  rota("DELETE", "/api/ceg-imagens/:id", ["GOM"], excluirImagem),
   rota("GET", "/api/novidades", ["GOM", "JOINER"], novidades),
   rota("POST", "/api/cegs/:id/novidades", ["GOM"], publicar),
   rota("DELETE", "/api/novidades/:id", ["GOM"], excluirNovidade),

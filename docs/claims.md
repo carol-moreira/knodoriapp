@@ -1,7 +1,7 @@
 # Claims de CEG — modelo, API e tempo real
 
 > Documento de projeto, anterior à implementação. O que existe hoje está em `server/claims.ts` e no
-> CLAUDE.md: a API e o banco estão prontos, com consulta periódica no chat. Falta só o tempo real por
+> CLAUDE.md: a API e o banco estão prontos, com consulta a cada 2,5 s no chat. Falta só o tempo real por
 > Durable Object, descrito abaixo.
 
 - Tipos canônicos: [src/app/lib/claims-types.ts](../src/app/lib/claims-types.ts)
@@ -100,7 +100,7 @@ Corpos validados com Zod, como em `/api/pricing`.
 | ------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | GET    | `/api/cegs/:id/claims`                    | snapshot: `{ itens, agenda, claims, mensagens }`                                                               |
 | POST   | `/api/gom/cegs/:id/itens`                 | `{ codigo, nome, valorCents }` → `CegItem` (409 se o código repetir)                                           |
-| PATCH  | `/api/gom/cegs/:id`                       | dados gerais da CEG: `{ nome?, loja?, moeda?, prazo?, status? }`                                               |
+| PATCH  | `/api/gom/cegs/:id`                       | dados gerais da CEG: `{ nome?, origem?, pais?, prazo?, status? }`                                              |
 | PATCH  | `/api/gom/cegs/:id/itens/:itemId`         | `{ codigo?, nome?, valorCents?, pagamento?, avaria?, avariaNota?, abandonado? }` (avaria nova notifica a dona) |
 | POST   | `/api/gom/cegs/:id/itens/:itemId/liberar` | item abandonado volta ao estoque: claim → `REJEITADO` ("item abandonado")                                      |
 | DELETE | `/api/gom/cegs/:id/itens/:itemId`         | 409 se o item tiver claims                                                                                     |

@@ -9,7 +9,11 @@ import {
   untracked,
 } from "@angular/core";
 import { CLAIM_STATUS_META, ITEM_STATUS_META, type CegItem } from "@/lib/claims-types";
+import { CATEGORIAS } from "@/lib/colar-lista";
+import type { ItemKey } from "@/lib/gom-types";
 import { erroDe } from "@/services/api.service";
+import { BancoItensService } from "@/services/banco-itens.service";
+import { CegsService } from "@/services/cegs.service";
 import { ClaimsService } from "@/services/claims.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
@@ -44,6 +48,9 @@ export class ItemModalComponent {
   readonly closed = output<void>();
 
   protected readonly claims = inject(ClaimsService);
+  private readonly cegs = inject(CegsService);
+  private readonly banco = inject(BancoItensService);
+  protected readonly categorias = CATEGORIAS;
   private readonly confirm = inject(ConfirmService);
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly ITEM_META = ITEM_STATUS_META;
@@ -54,6 +61,14 @@ export class ItemModalComponent {
   protected readonly codigo = signal("");
   protected readonly nome = signal("");
   protected readonly valor = signal(0);
+  /** Categoria do item no banco: é a mesma, não fica gravada na CEG. */
+  private readonly categoriaSalva = computed<ItemKey | "">(() => {
+    const id = this.item()?.bancoId;
+    return (id && this.banco.porId(id)?.categoria) || "";
+  });
+  /** null = a pessoa não mexeu (vale a do banco, que pode chegar depois do modal abrir). */
+  private readonly categoriaEscolhida = signal<ItemKey | "" | null>(null);
+  protected readonly categoria = computed(() => this.categoriaEscolhida() ?? this.categoriaSalva());
   protected readonly avaria = signal(false);
   protected readonly avariaNota = signal("");
   protected readonly abandonado = signal(false);
@@ -65,6 +80,8 @@ export class ItemModalComponent {
     const id = this.itemId();
     return id ? this.claims.itensDa(this.cegId()).find((i) => i.id === id) : undefined;
   });
+  /** Item avulso: código e valor são os do banco de itens. */
+  protected readonly avulso = computed(() => !!this.cegs.porId(this.cegId())?.avulsos);
   protected readonly dono = computed(() => {
     const item = this.item();
     return item ? this.claims.donoDo(item) : undefined;
@@ -86,6 +103,7 @@ export class ItemModalComponent {
       this.codigo.set(item?.codigo ?? "");
       this.nome.set(item?.nome ?? "");
       this.valor.set(item?.valor ?? 0);
+      this.categoriaEscolhida.set(null);
       this.avaria.set(!!item?.avaria);
       this.avariaNota.set(item?.avariaNota ?? "");
       this.abandonado.set(!!item?.abandonado);
@@ -95,6 +113,10 @@ export class ItemModalComponent {
 
   protected onOpenChange(open: boolean): void {
     if (!open) this.closed.emit();
+  }
+
+  protected mudarCategoria(valor: string): void {
+    this.categoriaEscolhida.set(valor as ItemKey | "");
   }
 
   protected async salvar(): Promise<void> {
@@ -108,6 +130,8 @@ export class ItemModalComponent {
       codigo: this.codigo(),
       nome: this.nome(),
       valor: this.valor() || 0,
+      // Só vai quando a pessoa escolheu: assim não apaga a que está no banco
+      categoria: this.categoriaParaEnviar(),
       avaria: this.avaria(),
       avariaNota: this.avariaNota(),
       abandonado: this.abandonado(),
@@ -122,14 +146,20 @@ export class ItemModalComponent {
     return !erro;
   }
 
+  /** Item novo sem categoria não manda nada; na edição, null tira a que existe. */
+  private categoriaParaEnviar(): ItemKey | null | undefined {
+    const escolhida = this.categoriaEscolhida();
+    if (escolhida === null) return undefined;
+    return escolhida || (this.itemId() ? null : undefined);
+  }
+
   protected async remover(): Promise<void> {
     const item = this.item();
     if (!item) return;
     const ok = await this.confirm.confirmar({
-      titulo: item.bancoId ? `tirar o #${item.codigo} da CEG?` : `excluir o item #${item.codigo}?`,
-      mensagem: item.bancoId
-        ? `${item.nome} sai do inventário da CEG e volta livre para o banco de itens.`
-        : `${item.nome} sai do inventário da CEG.`,
+      titulo: `tirar o #${item.codigo} da CEG?`,
+      mensagem: `${item.nome} sai do inventário da CEG e volta livre para o banco de itens.`,
+      confirmar: "tirar da CEG",
     });
     if (!ok) return;
     const erro = await erroDe(this.claims.removerItem(item.id));

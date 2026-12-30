@@ -2,10 +2,15 @@
   <div>
     <h2 class="flex items-center gap-1.5 text-sm font-semibold">
       <svg appIconeSolido="home" class="h-4 w-4 text-primary"></svg>
-      é GOM? cadastre sua comunidade
+      {{ ehGom() ? "cadastrar outra comunidade" : "é GOM? cadastre sua comunidade" }}
     </h2>
     <p class="mt-0.5 text-xs text-muted-foreground">
-      suas CEGs, joiners e pagamentos em um espaço só seu. a equipe da KNODORI confere cada pedido.
+      {{
+        ehGom()
+          ? "ela fica separada desta, com os próprios joiners, CEGs e pagamentos. você troca de uma para outra no menu da sua foto."
+          : "suas CEGs, joiners e pagamentos em um espaço só seu."
+      }}
+      a equipe da KNODORI confere cada pedido.
     </p>
   </div>
 
@@ -26,7 +31,7 @@
   } @else {
     @if (pedido(); as p) {
       <p class="rounded-xl bg-muted/50 px-3 py-2 text-xs">
-        <span class="font-semibold">{{ p.nome }}</span> · não foi aprovada.
+        <span class="font-semibold">{{ p.nome }}</span> · pedido não aprovado.
         @if (p.resposta) {
           “{{ p.resposta }}”
         }
