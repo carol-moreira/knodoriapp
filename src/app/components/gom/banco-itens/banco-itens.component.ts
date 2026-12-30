@@ -1,3 +1,4 @@
+import { PrecoComponent } from "@/shared/preco/preco.component";
 import {
   AcoesEmMassaComponent,
   type ItemMarcado,
@@ -45,6 +46,7 @@ interface Linha {
 @Component({
   selector: "app-banco-itens",
   imports: [
+    PrecoComponent,
     AcoesEmMassaComponent,
     FiltroTagsComponent,
     ListaTagsComponent,

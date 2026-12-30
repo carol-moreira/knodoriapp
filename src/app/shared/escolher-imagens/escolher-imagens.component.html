@@ -1,22 +1,44 @@
-@if (imagens().length) {
-  <ul class="grid grid-cols-3 gap-2">
-    @for (i of imagens(); track i.url; let n = $index) {
-      <li class="relative aspect-square overflow-hidden rounded-2xl border border-border bg-muted">
-        <img [src]="i.url" [alt]="'imagem ' + (n + 1)" class="h-full w-full object-cover" />
-        <button
-          type="button"
-          (click)="tirar(i.url)"
+<ul [class]="compacto() ? 'flex flex-wrap gap-2' : 'grid grid-cols-3 gap-2 empty:hidden'">
+  @for (i of imagens(); track i.url; let n = $index) {
+    <li
+      [class]="
+        'relative overflow-hidden rounded-2xl border border-border bg-muted ' +
+        (compacto() ? 'h-20 w-20' : 'aspect-square')
+      "
+    >
+      <img [src]="i.url" [alt]="'imagem ' + (n + 1)" class="h-full w-full object-cover" />
+      <button
+        type="button"
+        (click)="tirar(i.url)"
+        [disabled]="desabilitado()"
+        [attr.aria-label]="'excluir a imagem ' + (n + 1)"
+        class="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-circulo bg-black/60 text-white transition hover:bg-black/80"
+      >
+        <svg appIconeSolido="delete" class="h-3.5 w-3.5"></svg>
+      </button>
+    </li>
+  }
+  @if (compacto()) {
+    <li>
+      <label
+        class="grid h-20 w-20 cursor-pointer place-items-center content-center gap-1 rounded-2xl border border-dashed border-border bg-card text-[10px] text-muted-foreground transition hover:border-primary/40 hover:text-primary has-focus-visible:ring-2 has-focus-visible:ring-primary"
+      >
+        <svg appIconeSolido="add-pic" class="h-4 w-4"></svg>
+        <span aria-hidden="true">{{ imagens().length ? "mais fotos" : "fotos" }}</span>
+        <input
+          type="file"
+          multiple
+          class="sr-only"
+          [accept]="ACEITA"
           [disabled]="desabilitado()"
-          [attr.aria-label]="'excluir a imagem ' + (n + 1)"
-          class="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-circulo bg-black/60 text-white transition hover:bg-black/80"
-        >
-          <svg appIconeSolido="delete" class="h-3.5 w-3.5"></svg>
-        </button>
-      </li>
-    }
-  </ul>
-}
-@if (imagens().length < max()) {
+          [attr.aria-label]="rotulo()"
+          (change)="escolher($event)"
+        />
+      </label>
+    </li>
+  }
+</ul>
+@if (!compacto() && imagens().length < max()) {
   <label
     [class.mt-2]="imagens().length > 0"
     class="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:bg-muted/50 has-focus-visible:ring-2 has-focus-visible:ring-primary"

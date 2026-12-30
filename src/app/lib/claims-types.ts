@@ -11,6 +11,7 @@
  * Contrato da API e arquitetura de tempo real: docs/claims.md
  */
 
+import type { Imagem } from "./imagem-types";
 import type { AvulsoStatus } from "./ceg-status";
 import type { Autoria } from "./autoria";
 import type { Comprovante } from "./comprovante";
@@ -33,8 +34,10 @@ export interface CegItem {
   /** Item correspondente no banco (ItemBanco.id): todo item de CEG tem um. Só a equipe recebe. */
   bancoId?: string;
   nome: string;
-  /** Valor unitário em BRL. */
+  /** Valor unitário em BRL, já com o desconto. */
   valor: number;
+  /** Valor antes do desconto; só existe com desconto (SALE). */
+  valorCheio?: number;
   status: CegItemStatus;
   /** Claim confirmado — dono do item. */
   claimId?: string;
@@ -42,8 +45,8 @@ export interface CegItem {
   pagamento?: PagamentoItem;
   /** Comprovantes do pagamento (enviados pela joiner ou anexados pela GOM ao marcar pago). */
   comprovantes?: Comprovante[];
-  /** Foto (proof): só de item avulso. */
-  foto?: string;
+  /** Fotos (proof) do item no banco. */
+  fotos?: Imagem[];
   /** Status do item: só de avulso (na CEG, vale o dela). */
   etapa?: AvulsoStatus;
   /** Do item no banco; as da CEG inteira ficam nela. */
@@ -70,9 +73,11 @@ export interface ItemAvulso {
   codigo: string;
   nome: string;
   valor: number;
+  /** Valor antes do desconto; só existe com desconto (SALE). */
+  valorCheio?: number;
   categoria?: ItemKey;
-  /** Foto (proof) do item. */
-  foto?: string;
+  /** Fotos (proof) do item. */
+  fotos?: Imagem[];
   etapa: AvulsoStatus;
   /** false = reservado: a equipe segurou, ou o claim de alguém já foi confirmado. */
   aceitaClaim: boolean;

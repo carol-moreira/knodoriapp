@@ -1,3 +1,4 @@
+import { IMAGENS_POR_ENVIO } from "@/lib/imagem-types";
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import {
   DestroyRef,
@@ -88,6 +89,19 @@ export class ApiService {
     for (const [k, v] of Object.entries(campos)) form.append(k, v);
     for (const f of Array.isArray(arquivo) ? arquivo : [arquivo]) form.append("arquivo", f, f.name);
     return this.post<T>(url, form);
+  }
+
+  /** Quantas imagens forem, em partes. Se uma parte falha, as anteriores já ficaram salvas. */
+  async enviarImagens(url: string, imagens: File[]): Promise<void> {
+    try {
+      for (let i = 0; i < imagens.length; i += IMAGENS_POR_ENVIO) {
+        const form = new FormData();
+        for (const f of imagens.slice(i, i + IMAGENS_POR_ENVIO)) form.append("arquivo", f, f.name);
+        await this.post(url, form, []);
+      }
+    } finally {
+      await this.atualizarTudo();
+    }
   }
 
   private async escrever<T>(

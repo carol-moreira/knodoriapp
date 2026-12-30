@@ -13,7 +13,7 @@ import { cegDaEquipe } from "./cegs";
 import { auditar, brl, centavos, transacao } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { apagarFotos } from "./imagem";
-import { TagsSchema, categoria, dinheiro } from "./itens";
+import { TagsSchema, categoria, desconto, dinheiro } from "./itens";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 const base = {
@@ -26,6 +26,8 @@ const Schema = z.discriminatedUnion("acao", [
   z.object({ ...base, acao: z.literal("TIRAR") }),
   z.object({ ...base, acao: z.literal("EXCLUIR") }),
   z.object({ ...base, acao: z.literal("VALOR"), valor: dinheiro }),
+  /** Sobre o valor sem desconto; 0 tira o desconto. */
+  z.object({ ...base, acao: z.literal("DESCONTO"), desconto }),
   z.object({ ...base, acao: z.literal("CATEGORIA"), categoria: categoria.nullable() }),
   z.object({
     ...base,
@@ -38,7 +40,8 @@ type Dados = z.infer<typeof Schema>;
 interface Linha {
   id: string;
   codigo: string;
-  foto_key: string | null;
+  /** Chaves das fotos no R2, em JSON. */
+  fotos: string;
   tags: string;
   item_id: string | null;
   codigo_ceg: string | null;
@@ -52,8 +55,9 @@ function impedimento(l: Linha, d: Dados): string | undefined {
   const comClaim = !!l.item_id && l.status !== "DISPONIVEL";
   if (d.acao === "TIRAR" && (!l.item_id || l.avulsos)) return "não está em uma CEG";
   if ((d.acao === "TIRAR" || d.acao === "EXCLUIR") && comClaim) return "tem claim";
-  if (d.acao === "VALOR" && d.cegId && l.pagamento === "PAGO") return "já está pago";
-  if (d.acao === "VALOR" && !d.cegId && l.avulsos && comClaim) return "tem claim na vitrine";
+  const preco = d.acao === "VALOR" || d.acao === "DESCONTO";
+  if (preco && d.cegId && l.pagamento === "PAGO") return "já está pago";
+  if (preco && !d.cegId && l.avulsos && comClaim) return "tem claim na vitrine";
   if (d.acao === "TAGS" && juntarTags(JSON.parse(l.tags), d.tags).length > MAX_TAGS) {
     return `passaria de ${MAX_TAGS} tags`;
   }
@@ -82,23 +86,31 @@ function comandos({ db, user }: Ctx, d: Dados, linhas: Linha[]): D1PreparedState
         db.prepare(`DELETE FROM ceg_items WHERE banco_id IN ${DOS_IDS}`).bind(ids),
         db.prepare(`DELETE FROM itens_banco WHERE id IN ${DOS_IDS}`).bind(ids),
       ];
-    case "VALOR": {
-      const cents = centavos(d.valor);
+    case "VALOR":
+    case "DESCONTO": {
+      const cheio = `COALESCE(valor_cheio_cents, valor_cents)`;
+      // O mesmo arredondamento de comDesconto()
+      const set =
+        d.acao === "VALOR"
+          ? `valor_cents = ?2, valor_cheio_cents = NULL`
+          : `valor_cents = MAX(1, CAST(ROUND(${cheio} * (100 - ?2) / 100.0) AS INTEGER)),
+             valor_cheio_cents = CASE WHEN ?2 > 0 THEN ${cheio} END`;
+      const numero = d.acao === "VALOR" ? centavos(d.valor) : d.desconto;
       const naCeg = db
         .prepare(
-          `UPDATE ceg_items SET valor_cents = ?2, atualizado_por_id = ?3, atualizado_em = ?4
+          `UPDATE ceg_items SET ${set}, atualizado_por_id = ?3, atualizado_em = ?4
             WHERE banco_id IN ${DOS_IDS}
               AND ceg_id IN (SELECT id FROM cegs WHERE avulsos = ${d.cegId ? 0 : 1})`,
         )
-        .bind(ids, cents, user.id, agora);
+        .bind(ids, numero, user.id, agora);
       if (d.cegId) return [naCeg];
       return [
         db
           .prepare(
-            `UPDATE itens_banco SET valor_cents = ?2, atualizado_por_id = ?3, atualizado_em = ?4
+            `UPDATE itens_banco SET ${set}, atualizado_por_id = ?3, atualizado_em = ?4
               WHERE id IN ${DOS_IDS}`,
           )
-          .bind(ids, cents, user.id, agora),
+          .bind(ids, numero, user.id, agora),
         naCeg,
       ];
     }
@@ -136,6 +148,9 @@ const descricao = (d: Dados): string => {
   if (d.acao === "TIRAR") return "tirou da CEG";
   if (d.acao === "EXCLUIR") return "excluiu";
   if (d.acao === "VALOR") return `mudou o valor para ${brl(centavos(d.valor))} em`;
+  if (d.acao === "DESCONTO") {
+    return d.desconto ? `deu ${d.desconto}% de desconto em` : "tirou o desconto de";
+  }
   if (d.acao === "CATEGORIA") return `mudou a categoria para ${d.categoria ?? "nenhuma"} em`;
   return `incluiu as tags ${d.tags.join(", ")} em`;
 };
@@ -147,7 +162,8 @@ async function emMassa(ctx: Ctx) {
   const ids = [...new Set(d.ids)];
   const { results } = await db
     .prepare(
-      `SELECT b.id, b.codigo, b.foto_key, b.tags, i.id AS item_id, i.codigo AS codigo_ceg, i.status,
+      `SELECT b.id, b.codigo, b.tags,
+              (SELECT json_group_array(f.r2_key) FROM item_fotos f WHERE f.banco_id = b.id) AS fotos, i.id AS item_id, i.codigo AS codigo_ceg, i.status,
               i.pagamento, c.avulsos
          FROM itens_banco b LEFT JOIN ceg_items i ON i.banco_id = b.id
          LEFT JOIN cegs c ON c.id = i.ceg_id
@@ -202,7 +218,7 @@ async function emMassa(ctx: Ctx) {
   if (d.acao === "EXCLUIR") {
     await apagarFotos(
       env,
-      linhas.flatMap((l) => l.foto_key ?? []),
+      linhas.flatMap((l) => JSON.parse(l.fotos) as string[]),
     );
   }
   return json({ feitos: linhas.length, ignorados } satisfies ResultadoEmMassa);

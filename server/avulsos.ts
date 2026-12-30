@@ -13,14 +13,26 @@ import {
   type AvulsoStatus,
   type CegStatus,
 } from "../src/app/lib/ceg-status";
+import type { Imagem } from "../src/app/lib/imagem-types";
 import type { ItemAvulso } from "../src/app/lib/claims-types";
 import { novoId } from "./comum";
 import { json } from "./http";
 import { comunidadeAtiva, rota, type Ctx } from "./rotas";
 
-/** `v` muda junto com a foto, para o navegador não mostrar a antiga. */
-export const urlDaFoto = (bancoId: string, chave: string | null) =>
-  chave ? `/api/banco-itens/${encodeURIComponent(bancoId)}/foto?v=${chave.slice(-8)}` : undefined;
+/** SQL: ids das fotos do item `banco`, em JSON, na ordem em que entraram. */
+export const fotosSql = (banco: string) =>
+  `(SELECT json_group_array(id) FROM
+     (SELECT id FROM item_fotos WHERE banco_id = ${banco} ORDER BY em, rowid))`;
+
+/** Fotos a partir de `fotosSql`; undefined sem nenhuma. */
+export function fotosDe(ids: string | null): Imagem[] | undefined {
+  const lista = JSON.parse(ids ?? "[]") as string[];
+  return lista.length ? lista.map((id) => ({ id, url: `/api/item-fotos/${id}` })) : undefined;
+}
+
+/** Valor sem o desconto, em reais; undefined sem desconto. */
+export const valorCheio = (cents: number, cheio: number | null) =>
+  cheio && cheio > cents ? cheio / 100 : undefined;
 
 export const cegDeAvulsos = (comunidadeId: string) => `ceg_avulsos_${comunidadeId}`;
 
@@ -57,8 +69,8 @@ export const abrirAvulso = (
     db
       .prepare(
         `INSERT OR IGNORE INTO ceg_items (id, ceg_id, codigo, banco_id, nome, valor_cents,
-                                          atualizado_por_id, atualizado_em)
-         SELECT ?, ?, codigo, id, nome, valor_cents, atualizado_por_id, atualizado_em FROM itens_banco
+                                          valor_cheio_cents, atualizado_por_id, atualizado_em)
+         SELECT ?, ?, codigo, id, nome, valor_cents, valor_cheio_cents, atualizado_por_id, atualizado_em FROM itens_banco
           WHERE id = ? AND comunidade_id = ? ${soDaVitrine ? "AND na_vitrine = 1" : ""}`,
       )
       .bind(novoId("it"), cegId, bancoId, comunidadeId),
@@ -108,7 +120,8 @@ export const A_VENDA = `${NA_VITRINE} AND ${ACEITA_CLAIM}`;
 async function listar({ db, user }: Ctx) {
   const { results } = await db
     .prepare(
-      `SELECT b.id, b.comunidade_id, b.codigo, b.nome, b.valor_cents, b.categoria, b.foto_key, b.tags,
+      `SELECT b.id, b.comunidade_id, b.codigo, b.nome, b.valor_cents, b.valor_cheio_cents,
+              b.categoria, ${fotosSql("b.id")} AS fotos, b.tags,
               ${ETAPA_AVULSO} AS etapa, ${ACEITA_CLAIM} AS aceita,
               EXISTS (SELECT 1 FROM claims k WHERE k.id = i.claim_id AND k.joiner_id = ?1) AS meu,
               (SELECT COUNT(*) FROM claims k WHERE k.item_id = i.id AND k.status = 'PENDENTE') AS fila,
@@ -127,8 +140,9 @@ async function listar({ db, user }: Ctx) {
       codigo: string;
       nome: string;
       valor_cents: number;
+      valor_cheio_cents: number | null;
       categoria: ItemAvulso["categoria"] | null;
-      foto_key: string | null;
+      fotos: string;
       etapa: AvulsoStatus;
       aceita: number;
       meu: number;
@@ -143,8 +157,9 @@ async function listar({ db, user }: Ctx) {
       codigo: r.codigo,
       nome: r.nome,
       valor: r.valor_cents / 100,
+      valorCheio: valorCheio(r.valor_cents, r.valor_cheio_cents),
       categoria: r.categoria ?? undefined,
-      foto: urlDaFoto(r.id, r.foto_key),
+      fotos: fotosDe(r.fotos),
       etapa: r.etapa,
       aceitaClaim: !!r.aceita,
       meu: !!r.meu,

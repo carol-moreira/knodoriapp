@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output, signal } from "@angular/core";
 import type { AcaoEmMassa } from "@/lib/banco-itens-types";
 import { CATEGORIAS } from "@/lib/colar-lista";
+import { MAX_DESCONTO } from "@/lib/desconto";
 import type { ItemKey } from "@/lib/gom-types";
 import { BancoItensService } from "@/services/banco-itens.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -22,10 +23,11 @@ export interface ItemMarcado {
   valorTravado: boolean;
 }
 
-type Edicao = "VALOR" | "CATEGORIA" | "TAGS";
+type Edicao = "VALOR" | "DESCONTO" | "CATEGORIA" | "TAGS";
 
 const TITULO: Record<Edicao, string> = {
   VALOR: "mudar o valor",
+  DESCONTO: "dar desconto",
   CATEGORIA: "mudar a categoria",
   TAGS: "incluir tags",
 };
@@ -65,6 +67,8 @@ export class AcoesEmMassaComponent {
 
   protected readonly edicao = signal<Edicao | null>(null);
   protected readonly valor = signal(0);
+  protected readonly desconto = signal(0);
+  protected readonly MAX_DESCONTO = MAX_DESCONTO;
   protected readonly categoria = signal<ItemKey | "" | null>(null);
   protected readonly tags = signal<string[]>([]);
   protected readonly erro = signal("");
@@ -73,6 +77,7 @@ export class AcoesEmMassaComponent {
 
   protected editar(edicao: Edicao): void {
     this.valor.set(0);
+    this.desconto.set(0);
     this.categoria.set(null);
     this.tags.set([]);
     this.erro.set("");
@@ -127,6 +132,12 @@ export class AcoesEmMassaComponent {
         return this.valor() > 0
           ? { acao: "VALOR", valor: this.valor() }
           : "informe um valor maior que zero.";
+      case "DESCONTO": {
+        const desconto = this.desconto() || 0;
+        return Number.isInteger(desconto) && desconto >= 0 && desconto <= MAX_DESCONTO
+          ? { acao: "DESCONTO", desconto }
+          : `informe um número inteiro de 0 a ${MAX_DESCONTO}.`;
+      }
       case "CATEGORIA": {
         const categoria = this.categoria();
         return categoria === null

@@ -1,3 +1,5 @@
+import type { Imagem } from "./imagem-types";
+
 /** Item da pessoa na comunidade aberta. */
 export interface ItemPerfil {
   id: string;
@@ -5,7 +7,7 @@ export interface ItemPerfil {
   /** Nome da CEG ou "Mercari". */
   origem: string;
   /** Daqui para baixo, só para a própria pessoa e a equipe da comunidade. */
-  foto?: string;
+  fotos?: Imagem[];
   valorCents?: number;
   pago?: boolean;
   data?: string; // ISO

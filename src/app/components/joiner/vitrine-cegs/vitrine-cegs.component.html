@@ -13,7 +13,7 @@
   <app-entrar-comunidade data-tutorial="entrar-comunidade" />
 
   <div class="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0">
-    @for (f of filtros; track f.value) {
+    @for (f of filtros(); track f.value) {
       <button type="button" (click)="filtro.set(f.value)" [class]="filtroClass(f.value)">
         {{ f.label }}
       </button>
@@ -55,144 +55,19 @@
     </div>
     <app-filtro-tags [opcoes]="tags()" [(escolhidas)]="tagsEscolhidas" />
 
-    @for (v of vitrine(); track v.ceg.id) {
-      <article class="cozy-card overflow-hidden">
-        <!-- Cabeçalho da CEG -->
-        <div class="space-y-2 p-4 sm:p-5">
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <h2 class="text-[15px] font-bold leading-snug sm:text-sm">{{ v.ceg.nome }}</h2>
-            </div>
-            <a
-              routerLink="/claims"
-              [queryParams]="{ ceg: v.ceg.id }"
-              class="flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-border bg-muted/50 px-3 text-xs font-medium transition hover:bg-muted"
-            >
-              <svg appIconeSolido="comments" class="h-3.5 w-3.5"></svg>
-              chat
-            </a>
-          </div>
-          <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span class="flex items-center gap-1">
-              <svg appIconeSolido="layers" class="h-3 w-3"></svg>
-              {{ rotuloOrigem(v.ceg) }}
-            </span>
-            <span class="flex items-center gap-1">
-              <svg appIconeSolido="time" class="h-3 w-3"></svg>
-              até {{ fmtDate(v.ceg.prazo) }}
-            </span>
-          </div>
-          <app-lista-tags [tags]="v.ceg.tags" />
-          @if (v.ceg.imagens; as imagens) {
-            <app-galeria-imagens [imagens]="imagens" [nome]="v.ceg.nome" />
-          }
-          <app-rodada-status [cegId]="v.ceg.id" />
+    @if (sale().length) {
+      <section
+        class="overflow-hidden rounded-3xl border border-rose-300 bg-card shadow-sm dark:border-rose-500/50"
+        aria-labelledby="titulo-sale"
+      >
+        <div class="p-4 sm:p-5">
+          <h2 id="titulo-sale" class="flex items-center gap-1.5 text-[15px] font-bold leading-snug">
+            <svg appIconeSolido="percentage" class="h-4 w-4 text-rose-600"></svg>SALE
+          </h2>
+          <p class="mt-0.5 text-[11px] text-muted-foreground">itens com desconto</p>
         </div>
 
-        @if (feedback()[v.ceg.id]; as f) {
-          <p
-            role="status"
-            [class]="
-              'border-y px-4 py-2 text-[11px] font-medium sm:px-5 ' +
-              (f.ok
-                ? 'border-lime-200 bg-lime-50 text-lime-700'
-                : 'border-amber-200 bg-amber-50 text-amber-700')
-            "
-          >
-            {{ f.texto }}
-          </p>
-        }
-
-        <!-- Itens -->
-        @if (v.itens.length === 0) {
-          <p class="border-t border-border/60 px-4 py-5 text-center text-xs text-muted-foreground">
-            {{
-              v.temItens
-                ? "todos os itens desta CEG já têm claim confirmado."
-                : "os itens desta CEG ainda não foram cadastrados."
-            }}
-          </p>
-        } @else {
-          <ul class="divide-y divide-border/60 border-t border-border/60">
-            @for (item of v.itens; track item.id) {
-              <li class="flex items-center gap-3 px-4 py-3 sm:px-5">
-                <div class="min-w-0 flex-1">
-                  <p class="text-sm leading-snug">
-                    <span class="font-bold">#{{ item.codigo }}</span>
-                    {{ item.nome }}
-                  </p>
-                  <app-lista-tags [tags]="item.tags" />
-                  <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span class="font-semibold tabular-nums">{{ brl(item.valor) }}</span>
-                    @if (claims.meuClaimNoItem(item.id); as meu) {
-                      <span
-                        [class]="
-                          'rounded-pill px-2 py-0.5 text-[10px] font-semibold ' +
-                          CLAIM_META[meu.status].badge
-                        "
-                      >
-                        meu claim · {{ CLAIM_META[meu.status].label }}
-                        @if (meu.status === "PENDENTE" && claims.posicaoNaFila(meu) > 1) {
-                          ({{ claims.posicaoNaFila(meu) }}º na fila)
-                        }
-                      </span>
-                    } @else {
-                      <span
-                        [class]="
-                          'rounded-pill px-2 py-0.5 text-[10px] font-semibold ' +
-                          ITEM_META[item.status].badge
-                        "
-                      >
-                        {{ ITEM_META[item.status].label }}
-                        @if (item.status === "RESERVADO") {
-                          · {{ claims.filaDoItem(item.id).length }} na fila
-                        }
-                      </span>
-                    }
-                  </div>
-                </div>
-
-                @if (!claims.meuClaimNoItem(item.id)) {
-                  <button
-                    type="button"
-                    (click)="darClaim(v.ceg, item)"
-                    [disabled]="v.estado !== 'ABERTA'"
-                    [title]="claims.bloqueioDeClaim(v.ceg.id) ?? ''"
-                    class="flex h-9 shrink-0 items-center gap-1.5 rounded-pill bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.98] disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
-                  >
-                    <svg appIconeSolido="five-five" class="h-3.5 w-3.5"></svg>
-                    {{ item.status === "RESERVADO" ? "entrar na fila" : "dar claim" }}
-                  </button>
-                }
-              </li>
-            }
-          </ul>
-        }
-      </article>
-    }
-
-    @if (avulsos().length) {
-      <section class="cozy-card overflow-hidden">
-        <div class="flex items-start justify-between gap-2 p-4 sm:p-5">
-          <div class="min-w-0">
-            <h2 class="text-[15px] font-bold leading-snug sm:text-sm">itens avulsos</h2>
-            <p class="mt-0.5 text-[11px] text-muted-foreground">
-              à venda sem rodada, por ordem de chegada
-            </p>
-          </div>
-          @if (salaAvulsos(); as sala) {
-            <a
-              routerLink="/claims"
-              [queryParams]="{ ceg: sala }"
-              class="flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-border bg-muted/50 px-3 text-xs font-medium transition hover:bg-muted"
-            >
-              <svg appIconeSolido="comments" class="h-3.5 w-3.5"></svg>
-              chat
-            </a>
-          }
-        </div>
-
-        @if (feedback()["avulsos"]; as f) {
+        @if (feedback()["sale"]; as f) {
           <p
             role="status"
             [class]="
@@ -207,81 +82,134 @@
         }
 
         <ul class="divide-y divide-border/60 border-t border-border/60">
-          @for (item of avulsos(); track item.id) {
-            <li class="flex items-center gap-3 px-4 py-3 sm:px-5">
-              @if (item.foto; as foto) {
-                <app-foto-item [src]="foto" [nome]="item.nome" />
-              }
-              <div class="min-w-0 flex-1">
-                <p class="text-sm leading-snug">
-                  <span class="font-bold">#{{ item.codigo }}</span>
-                  {{ item.nome }}
-                </p>
-                <app-lista-tags [tags]="item.tags" />
-                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span class="font-semibold tabular-nums">{{ brl(item.valor) }}</span>
-                  @if (!EM_VENDA.includes(item.etapa)) {
-                    <span
-                      [class]="
-                        'rounded-pill px-2 py-0.5 text-[10px] font-semibold ' +
-                        STATUS_META[item.etapa].badge
-                      "
-                      >{{ STATUS_META[item.etapa].label }}</span
-                    >
-                  }
-                  @if (item.minhaPosicao) {
-                    <span
-                      [class]="
-                        'rounded-pill px-2 py-0.5 text-[10px] font-semibold ' +
-                        CLAIM_META.PENDENTE.badge
-                      "
-                    >
-                      meu claim · {{ CLAIM_META.PENDENTE.label }}
-                      @if (item.minhaPosicao > 1) {
-                        ({{ item.minhaPosicao }}º na fila)
-                      }
-                    </span>
-                  } @else {
-                    @let status = item.naFila > 0 || !item.aceitaClaim ? "RESERVADO" : "DISPONIVEL";
-                    <span
-                      [class]="
-                        'rounded-pill px-2 py-0.5 text-[10px] font-semibold ' +
-                        ITEM_META[status].badge
-                      "
-                    >
-                      {{ ITEM_META[status].label }}{{ item.meu ? " para você" : "" }}
-                      @if (item.naFila > 0) {
-                        · {{ item.naFila }} na fila
-                      }
-                    </span>
-                  }
-                </div>
-              </div>
-              @if (item.meu) {
-                <a
-                  routerLink="/compras"
-                  class="flex h-9 shrink-0 items-center gap-1.5 rounded-pill bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
-                >
-                  <svg appIconeSolido="bill" class="h-3.5 w-3.5"></svg>
-                  ver compra
-                </a>
-              } @else if (!item.minhaPosicao && item.aceitaClaim) {
-                <button
-                  type="button"
-                  (click)="darClaimAvulso(item)"
-                  class="flex h-9 shrink-0 items-center gap-1.5 rounded-pill bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.98]"
-                >
-                  <svg appIconeSolido="five-five" class="h-3.5 w-3.5"></svg>
-                  {{ item.naFila > 0 ? "entrar na fila" : "dar claim" }}
-                </button>
-              }
+          @for (item of sale(); track item.id) {
+            <li>
+              <app-item-vitrine
+                [item]="item"
+                [mostrarOrigem]="true"
+                (claim)="item.darClaim('sale')"
+              />
             </li>
           }
         </ul>
       </section>
     }
 
-    @if (vitrine().length === 0 && avulsos().length === 0) {
+    @if (!soSale()) {
+      @for (v of vitrine(); track v.ceg.id) {
+        <article class="cozy-card overflow-hidden">
+          <!-- Cabeçalho da CEG -->
+          <div class="space-y-2 p-4 sm:p-5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h2 class="text-[15px] font-bold leading-snug sm:text-sm">{{ v.ceg.nome }}</h2>
+              </div>
+              <a
+                routerLink="/claims"
+                [queryParams]="{ ceg: v.ceg.id }"
+                class="flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-border bg-muted/50 px-3 text-xs font-medium transition hover:bg-muted"
+              >
+                <svg appIconeSolido="comments" class="h-3.5 w-3.5"></svg>
+                chat
+              </a>
+            </div>
+            <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <span class="flex items-center gap-1">
+                <svg appIconeSolido="layers" class="h-3 w-3"></svg>
+                {{ rotuloOrigem(v.ceg) }}
+              </span>
+              <span class="flex items-center gap-1">
+                <svg appIconeSolido="time" class="h-3 w-3"></svg>
+                até {{ fmtDate(v.ceg.prazo) }}
+              </span>
+            </div>
+            <app-lista-tags [tags]="v.ceg.tags" />
+            @if (v.ceg.imagens; as imagens) {
+              <app-galeria-imagens [imagens]="imagens" [nome]="v.ceg.nome" />
+            }
+            <app-rodada-status [cegId]="v.ceg.id" />
+          </div>
+
+          @if (feedback()[v.ceg.id]; as f) {
+            <p
+              role="status"
+              [class]="
+                'border-y px-4 py-2 text-[11px] font-medium sm:px-5 ' +
+                (f.ok
+                  ? 'border-lime-200 bg-lime-50 text-lime-700'
+                  : 'border-amber-200 bg-amber-50 text-amber-700')
+              "
+            >
+              {{ f.texto }}
+            </p>
+          }
+
+          <!-- Itens -->
+          @if (v.itens.length === 0) {
+            <p
+              class="border-t border-border/60 px-4 py-5 text-center text-xs text-muted-foreground"
+            >
+              {{
+                v.temItens
+                  ? "todos os itens desta CEG já têm claim confirmado."
+                  : "os itens desta CEG ainda não foram cadastrados."
+              }}
+            </p>
+          } @else {
+            <ul class="divide-y divide-border/60 border-t border-border/60">
+              @for (item of v.itens; track item.id) {
+                <li><app-item-vitrine [item]="item" (claim)="item.darClaim()" /></li>
+              }
+            </ul>
+          }
+        </article>
+      }
+
+      @if (avulsosFora().length) {
+        <section class="cozy-card overflow-hidden">
+          <div class="flex items-start justify-between gap-2 p-4 sm:p-5">
+            <div class="min-w-0">
+              <h2 class="text-[15px] font-bold leading-snug sm:text-sm">itens avulsos</h2>
+              <p class="mt-0.5 text-[11px] text-muted-foreground">
+                à venda sem rodada, por ordem de chegada
+              </p>
+            </div>
+            @if (salaAvulsos(); as sala) {
+              <a
+                routerLink="/claims"
+                [queryParams]="{ ceg: sala }"
+                class="flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-border bg-muted/50 px-3 text-xs font-medium transition hover:bg-muted"
+              >
+                <svg appIconeSolido="comments" class="h-3.5 w-3.5"></svg>
+                chat
+              </a>
+            }
+          </div>
+
+          @if (feedback()["avulsos"]; as f) {
+            <p
+              role="status"
+              [class]="
+                'border-y px-4 py-2 text-[11px] font-medium sm:px-5 ' +
+                (f.ok
+                  ? 'border-lime-200 bg-lime-50 text-lime-700'
+                  : 'border-amber-200 bg-amber-50 text-amber-700')
+              "
+            >
+              {{ f.texto }}
+            </p>
+          }
+
+          <ul class="divide-y divide-border/60 border-t border-border/60">
+            @for (item of avulsosFora(); track item.id) {
+              <li><app-item-vitrine [item]="item" (claim)="item.darClaim()" /></li>
+            }
+          </ul>
+        </section>
+      }
+    }
+
+    @if (sale().length === 0 && (soSale() || (vitrine().length === 0 && avulsos().length === 0))) {
       <div class="cozy-card flex flex-col items-center gap-2 py-14 text-center">
         <svg appIconeSolido="shop" class="h-8 w-8 text-muted-foreground/40"></svg>
         <p class="text-sm font-semibold">nada por aqui ainda</p>

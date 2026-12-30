@@ -70,8 +70,8 @@
       <ul class="divide-y divide-border/60 border-t border-border/60">
         @for (i of itens(); track i.id) {
           <li class="flex items-center gap-3 px-5 py-3">
-            @if (i.foto) {
-              <app-foto-item [src]="i.foto" [nome]="i.descricao" class="shrink-0" />
+            @if (i.fotos; as fotos) {
+              <app-foto-item [fotos]="fotos" [nome]="i.descricao" class="shrink-0" />
             }
             <div class="min-w-0 flex-1">
               <p class="text-sm font-medium wrap-anywhere">{{ i.descricao }}</p>

@@ -122,8 +122,8 @@
                   [attr.aria-label]="'selecionar ' + l.item.codigo"
                 />
               }
-              @if (l.item.foto && (!l.cegItem || l.ceg?.avulsos)) {
-                <app-foto-item [src]="l.item.foto" [nome]="l.item.nome" />
+              @if (l.item.fotos; as fotos) {
+                <app-foto-item [fotos]="fotos" [nome]="l.item.nome" />
               }
               <div class="min-w-0 flex-1">
                 <p class="text-[11px] font-bold text-muted-foreground">{{ l.item.codigo }}</p>
@@ -139,7 +139,11 @@
                 }
                 <app-lista-tags [tags]="l.item.tags" />
               </div>
-              <span class="shrink-0 font-semibold tabular-nums">{{ brl(l.item.valor) }}</span>
+              <app-preco
+                class="max-w-20 shrink-0 justify-end"
+                [valor]="l.item.valor"
+                [cheio]="l.item.valorCheio"
+              />
             </div>
 
             <div class="mt-3 flex flex-wrap items-center gap-1.5">
@@ -278,8 +282,8 @@
                 <td class="whitespace-nowrap px-4 py-3 font-bold">{{ l.item.codigo }}</td>
                 <td class="px-4 py-3">
                   <div class="flex items-start gap-3">
-                    @if (l.item.foto && (!l.cegItem || l.ceg?.avulsos)) {
-                      <app-foto-item [src]="l.item.foto" [nome]="l.item.nome" />
+                    @if (l.item.fotos; as fotos) {
+                      <app-foto-item [fotos]="fotos" [nome]="l.item.nome" />
                     }
                     <div class="min-w-0">
                       <p class="font-medium">{{ l.item.nome }}</p>
@@ -307,8 +311,12 @@
                     </div>
                   </div>
                 </td>
-                <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
-                  {{ brl(l.item.valor) }}
+                <td class="px-4 py-3 text-right">
+                  <app-preco
+                    class="justify-end"
+                    [valor]="l.item.valor"
+                    [cheio]="l.item.valorCheio"
+                  />
                 </td>
                 <td class="px-4 py-3">
                   @if (l.cegItem; as ci) {
