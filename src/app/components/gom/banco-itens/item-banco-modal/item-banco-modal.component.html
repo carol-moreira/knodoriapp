@@ -116,15 +116,28 @@
       <label class="block space-y-1.5">
         <span class="text-xs font-semibold">status do item avulso</span>
         <select (change)="etapa.set($any(val($event)))" [class]="INPUT_CLS">
-          @for (s of TODOS_STATUS; track s) {
-            <option [value]="s" [selected]="s === etapa()">{{ STATUS_META[s].label }}</option>
+          @for (s of etapas(); track s) {
+            <option
+              [value]="s"
+              [selected]="s === etapa()"
+              [disabled]="s === 'DISPONIVEL' && comClaim()"
+            >
+              {{ STATUS_META[s].label }}
+            </option>
           }
         </select>
         <span class="block text-[11px] text-muted-foreground">
-          @if (etapa() === "FECHADA" || etapa() === "FINALIZADA") {
+          @if (pago()) {
+            já está pago e fora da vitrine. o envio é liberado em "chegou GOM" ou "envios joiner".
+          } @else if (etapa() === "FINALIZADA") {
             neste status o item sai da vitrine.
+          } @else if (etapa() === "RESERVADO" && comClaim()) {
+            fica reservado por causa do claim e sai da vitrine depois de pago.
+          } @else if (etapa() === "RESERVADO") {
+            aparece na vitrine como reservado, sem aceitar claim.
           } @else {
-            depois de pago, o envio é liberado em "chegou GOM" ou "envios joiner".
+            com um claim, passa para reservado. depois de pago, sai da vitrine e vai para "chegou
+            GOM", com o envio liberado.
           }
         </span>
       </label>
