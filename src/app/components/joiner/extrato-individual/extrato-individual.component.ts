@@ -1,3 +1,4 @@
+import { diaMes } from "@/lib/atraso";
 import { Component, computed, inject } from "@angular/core";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import {
@@ -31,6 +32,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 })
 export class ExtratoIndividualComponent {
   protected readonly brl = brl;
+  protected readonly diaMes = diaMes;
   protected readonly VALOR_COMBINADO = VALOR_COMBINADO;
 
   private readonly comprovantes = inject(ComprovanteService);

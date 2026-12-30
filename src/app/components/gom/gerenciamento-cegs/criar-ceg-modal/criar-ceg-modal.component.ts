@@ -1,3 +1,5 @@
+import { CampoGrupoComponent } from "@/components/gom/campo-grupo/campo-grupo.component";
+import type { Grupo } from "@/lib/grupos";
 import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
 import { BancoItensService } from "@/services/banco-itens.service";
@@ -31,6 +33,7 @@ interface LinhaItem {
   valor: number;
   categoria: ItemKey | "";
   tags: string[];
+  grupo: Grupo | null;
   fotos: ImagemEscolhida[];
 }
 
@@ -41,11 +44,12 @@ const linhaVazia = (key: number): LinhaItem => ({
   valor: 0,
   categoria: "",
   tags: [],
+  grupo: null,
   fotos: [],
 });
 
 const preenchida = (i: LinhaItem) =>
-  !!(i.codigo.trim() || i.nome.trim() || i.valor > 0 || i.fotos.length);
+  !!(i.codigo.trim() || i.nome.trim() || i.valor > 0 || i.grupo || i.fotos.length);
 
 /**
  * Nova CEG com os mesmos campos da visualização detalhada: dados (origem, prazo, status),
@@ -55,6 +59,7 @@ const preenchida = (i: LinhaItem) =>
 @Component({
   selector: "app-criar-ceg-modal",
   imports: [
+    CampoGrupoComponent,
     CampoTagsComponent,
     DialogComponent,
     EscolherImagensComponent,
@@ -118,6 +123,12 @@ export class CriarCegModalComponent {
   );
   protected readonly vagas = computed(() => MAX_ITENS_POR_VEZ - this.itensPreenchidos().length);
 
+  /** Mesma cor, mesma regra: o último usado serve de sugestão. */
+  protected readonly grupos = computed(() =>
+    this.itens()
+      .map((i) => i.grupo)
+      .reverse(),
+  );
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
 
@@ -180,6 +191,7 @@ export class CriarCegModalComponent {
         ...i,
         categoria: i.categoria ?? ("" as const),
         tags: i.tags ?? [],
+        grupo: null,
         fotos: [],
         key: this.proximaKey++,
       })),
@@ -245,12 +257,13 @@ export class CriarCegModalComponent {
         prazo: this.prazo(),
         status: this.status(),
         tags: this.tags(),
-        itens: linhas.map(({ codigo, nome, valor, categoria, tags }) => ({
+        itens: linhas.map(({ codigo, nome, valor, categoria, tags, grupo }) => ({
           codigo,
           nome,
           valor,
           categoria: categoria || undefined,
           tags,
+          grupo,
         })),
         agenda: this.agendar()
           ? {

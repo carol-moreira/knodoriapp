@@ -1,3 +1,5 @@
+import { COR_META, gruposSemPar, nomeDoGrupo, paresDoGrupo, regraDoGrupo } from "@/lib/grupos";
+import { SeloGrupoComponent } from "@/shared/selo-grupo/selo-grupo.component";
 import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
 import { tagsEmUso, temTags } from "@/lib/tags";
 import {
@@ -13,7 +15,13 @@ import {
 } from "@angular/core";
 import { semEmojiFinal } from "@/lib/utils";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
-import { CLAIM_STATUS_META, ITEM_STATUS_META, type CegItem, type Claim } from "@/lib/claims-types";
+import {
+  CLAIM_STATUS_META,
+  ITEM_STATUS_META,
+  itensCitados,
+  type CegItem,
+  type Claim,
+} from "@/lib/claims-types";
 import { ClaimsService, type ClaimMensagemNaTela } from "@/services/claims.service";
 import { EstadoEnvioComponent } from "@/shared/estado-envio/estado-envio.component";
 import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
@@ -32,7 +40,13 @@ interface LinhaChat {
  */
 @Component({
   selector: "app-claim-chat",
-  imports: [FiltroTagsComponent, IconeSolidoDirective, LinkPerfilComponent, EstadoEnvioComponent],
+  imports: [
+    SeloGrupoComponent,
+    FiltroTagsComponent,
+    IconeSolidoDirective,
+    LinkPerfilComponent,
+    EstadoEnvioComponent,
+  ],
   templateUrl: "./claim-chat.component.html",
   styleUrl: "./claim-chat.component.scss",
 })
@@ -77,6 +91,21 @@ export class ClaimChatComponent {
   protected readonly totalRascunho = computed(() =>
     this.rascunho().reduce((s, i) => s + i.valor, 0),
   );
+  /**
+   * Grupos sem o par: do rascunho, do que está sendo digitado e dos claims na fila. O par também
+   * pode ser um item já confirmado.
+   */
+  protected readonly semPar = computed(() => {
+    if (!this.modoJoiner()) return [];
+    const novos = [...this.rascunho(), ...itensCitados(this.texto(), this.atalhos())];
+    const pedidos = this.claimsService.itensPedidos(this.cegId());
+    const naFila = pedidos.filter((i) => i.status !== "CONFIRMADO");
+    return gruposSemPar([...novos, ...naFila], [...novos, ...pedidos]);
+  });
+  protected readonly regra = regraDoGrupo;
+  protected readonly pares = paresDoGrupo;
+  protected readonly COR = COR_META;
+  protected readonly nomeDoGrupo = nomeDoGrupo;
   /** Itens em lista, com nome inteiro e valor, em vez da fileira de códigos. */
   protected readonly listaAberta = signal(false);
 

@@ -1,0 +1,102 @@
+<app-estado-lista [de]="atraso.recurso">
+  <form class="cozy-card space-y-4 p-5" (submit)="$event.preventDefault(); salvar()">
+    <div>
+      <h3 class="flex items-center gap-1.5 text-sm font-semibold">
+        <svg appIconeSolido="time" class="h-4 w-4 text-primary"></svg>
+        taxa de atraso
+      </h3>
+      <p class="mt-1 text-xs text-muted-foreground">
+        entra sozinha no valor de itens de CEG, itens avulsos e cobranças de frete e taxas que
+        passam do prazo sem comprovante. não vale para pedidos mercari nem para o frete nacional.
+      </p>
+      @if (atraso.taxa()?.por; as por) {
+        <p class="mt-1 text-[10px] text-muted-foreground">
+          <app-assinatura [por]="por" acao="alterado por" />
+        </p>
+      }
+    </div>
+
+    <label class="flex cursor-pointer items-center gap-2.5 text-sm font-medium">
+      <input
+        type="checkbox"
+        [checked]="ligada()"
+        (change)="ligada.set($any($event.target).checked)"
+        class="h-5 w-5 accent-primary"
+      />
+      cobrar taxa de atraso
+    </label>
+
+    @if (ligada()) {
+      <fieldset class="space-y-2">
+        <legend class="pb-1.5 text-xs font-semibold">como cobrar</legend>
+        <div class="grid gap-2 sm:grid-cols-3">
+          @for (b of BASES; track b) {
+            <label
+              class="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-border p-3 has-checked:border-primary has-checked:bg-primary/5"
+            >
+              <input
+                type="radio"
+                name="base-atraso"
+                class="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                [checked]="base() === b"
+                (change)="base.set(b)"
+              />
+              <span>
+                <span class="block text-xs font-semibold">{{ META[b].label }}</span>
+                <span class="block text-[11px] text-muted-foreground">{{ META[b].ajuda }}</span>
+              </span>
+            </label>
+          }
+        </div>
+      </fieldset>
+      <div class="grid grid-cols-2 gap-3 sm:max-w-md">
+        <label class="block space-y-1.5">
+          <span class="text-xs font-semibold">valor (R$) {{ META[base()].label }}</span>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            inputmode="decimal"
+            [appNumberValue]="valor()"
+            (input)="valor.set(+$any($event.target).value || 0)"
+            [class]="INPUT_CLS"
+          />
+        </label>
+        <label class="block space-y-1.5">
+          <span class="text-xs font-semibold">prazo para pagar (dias)</span>
+          <input
+            type="number"
+            min="1"
+            [attr.max]="PRAZO_MAX"
+            step="1"
+            inputmode="numeric"
+            [appNumberValue]="prazo()"
+            (input)="prazo.set(+$any($event.target).value || 0)"
+            [class]="INPUT_CLS"
+          />
+        </label>
+      </div>
+      @if (!erro()) {
+        <p class="rounded-xl bg-muted/50 px-3 py-2 text-xs">{{ regra() }}</p>
+      }
+      <p class="text-[11px] text-muted-foreground">
+        o prazo conta da confirmação do claim. na cobrança de frete e taxas, vale a data escolhida
+        ao cobrar. joiners veem esta regra no financeiro, e o que já está em aberto ganha o prazo
+        inteiro a partir de hoje.
+      </p>
+    }
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button
+        type="submit"
+        [disabled]="enviando() || !!erro()"
+        class="h-11 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+      >
+        {{ enviando() ? "salvando…" : "salvar taxa de atraso" }}
+      </button>
+      @if (erro(); as e) {
+        <p role="status" class="text-xs font-medium text-amber-700">{{ e }}</p>
+      }
+    </div>
+  </form>
+</app-estado-lista>

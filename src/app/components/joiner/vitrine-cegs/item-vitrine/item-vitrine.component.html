@@ -11,6 +11,7 @@
       <p class="text-[11px] text-muted-foreground wrap-anywhere">{{ item().origem }}</p>
     }
     <app-lista-tags [tags]="item().tags" />
+    <app-selo-grupo [grupo]="item().grupo" />
     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
       <app-preco [valor]="item().valor" [cheio]="item().valorCheio" />
       @for (s of item().selos; track s.texto) {

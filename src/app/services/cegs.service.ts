@@ -1,3 +1,4 @@
+import type { JoinerACobrar, ValoresPorTipo } from "@/lib/cobranca-ceg";
 import { Injectable, computed, inject } from "@angular/core";
 import type { CegGOM, PagamentoJoiner } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import type { Origem, Pais } from "@/lib/origem";
@@ -66,6 +67,37 @@ export class CegsService {
   /** Exclui a CEG. Os itens voltam para o banco ou são excluídos junto. */
   excluir(id: string, itens: "BANCO" | "EXCLUIR"): Promise<void> {
     return this.api.delete(`/api/cegs/${id}?itens=${itens}`);
+  }
+
+  // ── Frete e taxas ──
+
+  /** Quem tem itens comprados na CEG e quantos de cada tipo. */
+  previaCobranca(id: string): Promise<JoinerACobrar[]> {
+    return this.api.get(`/api/cegs/${id}/cobrancas/previa`);
+  }
+
+  cobrar(id: string, valores: ValoresPorTipo, vence: string): Promise<void> {
+    return this.api.post(`/api/cegs/${id}/cobrancas`, { valores, vence });
+  }
+
+  cancelarCobranca(id: string): Promise<void> {
+    return this.api.delete(`/api/ceg-cobrancas/${id}`);
+  }
+
+  /** A joiner paga a parte dela. */
+  pagarCobranca(id: string, comprovante: File): Promise<void> {
+    return this.api.enviarArquivo(`/api/comprovantes/COBRANCA_CAIXA/${id}`, comprovante);
+  }
+
+  /** A equipe confere, com o comprovante que já chegou ou um anexado agora. */
+  async confirmarCobranca(id: string, joinerId: string, comprovante?: File): Promise<void> {
+    if (comprovante) {
+      await this.api.enviarArquivo(
+        `/api/comprovantes/COBRANCA_CAIXA/${id}?joiner=${encodeURIComponent(joinerId)}`,
+        comprovante,
+      );
+    }
+    await this.api.post(`/api/ceg-cobrancas/${id}/${joinerId}/pago`);
   }
 
   /** Imagens da CEG inteira, vistas pela comunidade. */

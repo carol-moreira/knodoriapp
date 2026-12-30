@@ -36,10 +36,6 @@ export class PedidosMercariService {
     return this.solicitacoes().filter((s) => s.cegId === cegId);
   }
 
-  joinersDaCaixa(cegId: string): string[] {
-    return [...new Set(this.pedidosDaCaixa(cegId).map((s) => s.joinerId))];
-  }
-
   /** Pedidos da caixa que ainda não chegaram na warehouse (impedem o fechamento). */
   faltandoWarehouse(cegId: string): number {
     return this.pedidosDaCaixa(cegId).filter((s) => s.status !== "NA_WAREHOUSE").length;
@@ -53,10 +49,6 @@ export class PedidosMercariService {
 
   enviarComprovante(id: string, arquivo: File): Promise<void> {
     return this.api.enviarArquivo(`/api/comprovantes/PEDIDO_MERCARI/${id}`, arquivo);
-  }
-
-  enviarComprovanteCaixa(cegId: string, arquivo: File): Promise<void> {
-    return this.api.enviarArquivo(`/api/comprovantes/COBRANCA_CAIXA/${cegId}`, arquivo);
   }
 
   // ── GOM ──────────────────────────────────────────────────────────────────
@@ -103,26 +95,6 @@ export class PedidosMercariService {
 
   fecharCaixa(cegId: string): Promise<void> {
     return this.api.post(`/api/caixas/${cegId}/fechar`);
-  }
-
-  /** Frete rateado igualmente entre as joiners da caixa + taxa fixa por joiner. */
-  cobrarFreteTaxas(cegId: string, freteTotal: number, taxaPorJoiner: number): Promise<void> {
-    return this.api.post(`/api/caixas/${cegId}/cobranca`, { freteTotal, taxaPorJoiner });
-  }
-
-  /** GOM confere o frete + taxas de uma joiner (com o comprovante dela ou um anexado agora). */
-  async confirmarPagamentoCaixa(
-    cegId: string,
-    joinerId: string,
-    comprovante?: File,
-  ): Promise<void> {
-    if (comprovante) {
-      await this.api.enviarArquivo(
-        `/api/comprovantes/COBRANCA_CAIXA/${cegId}?joiner=${encodeURIComponent(joinerId)}`,
-        comprovante,
-      );
-    }
-    await this.api.post(`/api/caixas/${cegId}/cobranca/${joinerId}/pago`);
   }
 
   caixaChegou(cegId: string): Promise<void> {

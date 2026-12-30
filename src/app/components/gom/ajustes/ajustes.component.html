@@ -37,7 +37,10 @@
       <app-mensagens-ajustes [modelo]="modelo()" />
     }
     @case ("taxas") {
-      <app-painel-taxas />
+      <div class="space-y-5">
+        <app-atraso-ajustes />
+        <app-painel-taxas />
+      </div>
     }
   }
 </div>

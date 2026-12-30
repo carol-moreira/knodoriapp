@@ -13,6 +13,7 @@ import {
   type AvulsoStatus,
   type CegStatus,
 } from "../src/app/lib/ceg-status";
+import type { Grupo } from "../src/app/lib/grupos";
 import type { Imagem } from "../src/app/lib/imagem-types";
 import type { ItemAvulso } from "../src/app/lib/claims-types";
 import { novoId } from "./comum";
@@ -29,6 +30,10 @@ export function fotosDe(ids: string | null): Imagem[] | undefined {
   const lista = JSON.parse(ids ?? "[]") as string[];
   return lista.length ? lista.map((id) => ({ id, url: `/api/item-fotos/${id}` })) : undefined;
 }
+
+/** Grupo gravado em `itens_banco.grupo`. */
+export const grupoDe = (json: string | null): Grupo | undefined =>
+  json ? (JSON.parse(json) as Grupo) : undefined;
 
 /** Valor sem o desconto, em reais; undefined sem desconto. */
 export const valorCheio = (cents: number, cheio: number | null) =>
@@ -121,7 +126,7 @@ async function listar({ db, user }: Ctx) {
   const { results } = await db
     .prepare(
       `SELECT b.id, b.comunidade_id, b.codigo, b.nome, b.valor_cents, b.valor_cheio_cents,
-              b.categoria, ${fotosSql("b.id")} AS fotos, b.tags,
+              b.categoria, ${fotosSql("b.id")} AS fotos, b.tags, b.grupo,
               ${ETAPA_AVULSO} AS etapa, ${ACEITA_CLAIM} AS aceita,
               EXISTS (SELECT 1 FROM claims k WHERE k.id = i.claim_id AND k.joiner_id = ?1) AS meu,
               (SELECT COUNT(*) FROM claims k WHERE k.item_id = i.id AND k.status = 'PENDENTE') AS fila,
@@ -147,6 +152,7 @@ async function listar({ db, user }: Ctx) {
       aceita: number;
       meu: number;
       tags: string;
+      grupo: string | null;
       fila: number;
       posicao: number | null;
     }>();
@@ -164,6 +170,7 @@ async function listar({ db, user }: Ctx) {
       aceitaClaim: !!r.aceita,
       meu: !!r.meu,
       tags: JSON.parse(r.tags) as string[],
+      grupo: grupoDe(r.grupo),
       naFila: r.fila,
       minhaPosicao: r.posicao ?? undefined,
     })),

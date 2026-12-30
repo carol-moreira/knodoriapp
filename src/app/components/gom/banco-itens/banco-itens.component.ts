@@ -1,3 +1,5 @@
+import { nomeDoGrupo } from "@/lib/grupos";
+import { SeloGrupoComponent } from "@/shared/selo-grupo/selo-grupo.component";
 import { PrecoComponent } from "@/shared/preco/preco.component";
 import {
   AcoesEmMassaComponent,
@@ -46,6 +48,7 @@ interface Linha {
 @Component({
   selector: "app-banco-itens",
   imports: [
+    SeloGrupoComponent,
     PrecoComponent,
     AcoesEmMassaComponent,
     FiltroTagsComponent,
@@ -134,6 +137,7 @@ export class BancoItensComponent {
             l.item.codigo,
             l.item.nome,
             l.item.notas,
+            l.item.grupo && nomeDoGrupo(l.item.grupo),
             ...(l.ceg?.avulsos ? [] : [l.ceg?.codigo, l.ceg?.nome]),
             ...this.tagsDa(l),
           ]),

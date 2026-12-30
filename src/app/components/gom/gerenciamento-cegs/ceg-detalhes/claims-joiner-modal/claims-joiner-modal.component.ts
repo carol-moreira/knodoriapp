@@ -100,7 +100,7 @@ export class ClaimsJoinerModalComponent {
       mensagem: item.comprovantes?.length
         ? "confira o comprovante recebido antes de marcar como pago."
         : "anexe o comprovante do pagamento que você recebeu.",
-      valor: item.valor,
+      valor: item.valor + (item.atraso ?? 0),
       existentes: item.comprovantes,
       confirmar: "marcar como pago",
     });

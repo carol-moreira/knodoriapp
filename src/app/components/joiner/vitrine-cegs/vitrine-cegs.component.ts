@@ -1,3 +1,4 @@
+import { gruposSemPar, nomeDoGrupo, paresDoGrupo, regraDoGrupo, type Grupo } from "@/lib/grupos";
 import { ListaTagsComponent } from "@/shared/lista-tags/lista-tags.component";
 import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
 import { achou, tagsEmUso, temTags } from "@/lib/tags";
@@ -150,7 +151,14 @@ export class VitrineCegsComponent {
     const tags = [...(item?.tags ?? []), ...(ceg?.tags ?? [])];
     return (
       temTags(tags, this.tagsEscolhidas()) &&
-      achou(this.busca(), [item?.codigo, item?.nome, ceg?.codigo, ceg?.nome, ...tags])
+      achou(this.busca(), [
+        item?.codigo,
+        item?.nome,
+        ceg?.codigo,
+        ceg?.nome,
+        item?.grupo && nomeDoGrupo(item.grupo),
+        ...tags,
+      ])
     );
   }
 
@@ -200,7 +208,9 @@ export class VitrineCegsComponent {
       comFila: naFila > 0,
       indisponivel: !aceitaClaim,
       darClaim: (chave = "avulsos") =>
-        this.pedir(chave, item, naFila, () => this.claims.darClaimAvulso(item.id)),
+        this.pedir(chave, item, naFila, this.salaAvulsos(), () =>
+          this.claims.darClaimAvulso(item.id),
+        ),
     };
   }
 
@@ -221,7 +231,7 @@ export class VitrineCegsComponent {
   }
 
   private darClaim(ceg: CegGOM, item: CegItem, chave = ceg.id): Promise<void> {
-    return this.pedir(chave, item, this.claims.filaDoItem(item.id).length, () =>
+    return this.pedir(chave, item, this.claims.filaDoItem(item.id).length, ceg.id, () =>
       this.claims.darClaim(ceg.id, item.id),
     );
   }
@@ -229,15 +239,21 @@ export class VitrineCegsComponent {
   /** Confirma, envia o claim e mostra o retorno no cartão `chave`. */
   private async pedir(
     chave: string,
-    item: { codigo: string; nome: string; valor: number },
+    item: { codigo: string; nome: string; valor: number; grupo?: Grupo },
     fila: number,
+    /** Onde procurar o par do grupo: a CEG do item ou a dos avulsos. */
+    cegId: string | undefined,
     enviar: () => Promise<ResultadoEnvio>,
   ): Promise<void> {
+    const [semPar] = gruposSemPar([item], cegId ? this.claims.itensPedidos(cegId) : []);
+    const aviso = semPar
+      ? ` atenção: ${regraDoGrupo(semPar)} dê claim também em um item do ${paresDoGrupo(semPar)}.`
+      : "";
     const confirmou = await this.confirm.confirmar({
       titulo: `dar claim no #${item.codigo}?`,
       mensagem: `${item.nome} · ${brl(item.valor)}${
-        fila > 0 ? ` — você entra na fila em ${fila + 1}º lugar.` : ""
-      } a equipe confirma em seguida.`,
+        fila > 0 ? ` — você entra na fila em ${fila + 1}º lugar.` : "."
+      } a equipe confirma em seguida.${aviso}`,
       confirmar: "dar claim",
       icone: "five-five",
     });
@@ -257,7 +273,9 @@ export class VitrineCegsComponent {
     if (ok) {
       this.avisos.sucesso({
         titulo: "claim enviado",
-        mensagem: "agora é só esperar a confirmação.",
+        mensagem: semPar
+          ? `falta um item do ${paresDoGrupo(semPar)} para sair junto.`
+          : "agora é só esperar a confirmação.",
         icone: "five-five",
       });
     }

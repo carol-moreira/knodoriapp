@@ -1,0 +1,77 @@
+<section class="space-y-2">
+  <h4 class="flex items-center gap-1.5 text-xs font-semibold">
+    <svg appIconeSolido="transporter" class="h-3.5 w-3.5 text-primary"></svg>
+    frete e taxas
+  </h4>
+  @for (c of ceg().cobrancas; track c.id) {
+    <div class="rounded-2xl border border-border/60 bg-card p-3 text-xs">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p class="font-semibold">{{ pagos(c) }} de {{ c.joiners.length }} pagos</p>
+        <p class="text-[11px] text-muted-foreground">
+          @if (c.vence) {
+            pagar até {{ diaMes(c.vence) }}
+          }
+        </p>
+      </div>
+      @if (c.por; as por) {
+        <p class="text-[10px] text-muted-foreground">
+          <app-assinatura [por]="por" acao="cobrado por" />
+        </p>
+      }
+      <ul class="mt-2 divide-y divide-border/50">
+        @for (j of c.joiners; track j.joinerId) {
+          <li class="space-y-1.5 py-2.5">
+            <div class="flex items-start gap-2">
+              <div class="min-w-0 flex-1">
+                <p class="font-semibold wrap-anywhere">{{ j.nome }}</p>
+                <p class="text-[11px] text-muted-foreground">
+                  <app-link-perfil [username]="j.username" />{{
+                    resumo(j.itens) ? " · " + resumo(j.itens) : ""
+                  }}
+                </p>
+                <p class="text-[11px] text-muted-foreground">
+                  frete {{ brl(j.frete) }} + taxas {{ brl(j.taxa) }}
+                  @if (j.atraso) {
+                    <span class="font-semibold text-destructive">+ atraso {{ brl(j.atraso) }}</span>
+                  }
+                </p>
+              </div>
+              <span class="shrink-0 font-bold tabular-nums">{{ brl(total(j)) }}</span>
+            </div>
+            @for (k of j.comprovantes; track k.id) {
+              <app-comprovante-chip [comprovante]="k" />
+            }
+            @if (j.pago) {
+              <span
+                class="cozy-pill inline-block bg-lime-50 text-[10px] font-semibold text-lime-700 ring-1 ring-lime-200"
+                >pago</span
+              >
+            } @else {
+              <button
+                type="button"
+                (click)="confirmar(c, j)"
+                [class]="
+                  'h-9 rounded-lg px-3 text-[11px] font-semibold transition ' +
+                  (j.comprovantes.length
+                    ? 'bg-lime-600 text-white hover:opacity-90'
+                    : 'border border-border text-muted-foreground hover:text-foreground')
+                "
+              >
+                {{ j.comprovantes.length ? "conferir comprovante" : "registrar pagamento" }}
+              </button>
+            }
+          </li>
+        }
+      </ul>
+      @if (podeCancelar(c)) {
+        <button
+          type="button"
+          (click)="cancelar(c)"
+          class="mt-1 text-[11px] text-muted-foreground underline underline-offset-2 transition hover:text-destructive"
+        >
+          cancelar esta cobrança
+        </button>
+      }
+    </div>
+  }
+</section>

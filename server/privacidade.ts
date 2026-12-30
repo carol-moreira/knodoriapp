@@ -140,8 +140,12 @@ const PARTES: Record<string, string> = {
              (SELECT json_group_array(json_object('tipo', x.item_key, 'quantidade', x.quantidade))
                 FROM pedido_mercari_itens x WHERE x.pedido_id = p.id) AS itens
              FROM pedidos_mercari p WHERE p.joiner_id = ?1 ORDER BY p.data_solicitacao`,
-  fretes_e_taxas_de_caixas: `SELECT c.nome AS caixa, j.valor_cents AS valor_centavos, j.pago_em
-             FROM caixa_cobranca_joiners j JOIN cegs c ON c.id = j.ceg_id WHERE j.joiner_id = ?1`,
+  fretes_e_taxas: `SELECT c.nome AS ceg, j.itens, j.frete_cents AS frete_centavos,
+             j.taxa_cents AS taxas_centavos, b.data, b.vence_em, j.pago_em
+             FROM ceg_cobranca_joiners j JOIN ceg_cobrancas b ON b.id = j.cobranca_id
+             JOIN cegs c ON c.id = b.ceg_id WHERE j.joiner_id = ?1 ORDER BY b.data`,
+  taxas_de_atraso: `SELECT CASE contexto WHEN 'CEG_ITEM' THEN 'item' ELSE 'frete e taxas' END AS sobre,
+             valor_cents AS valor_centavos, em FROM multas_atraso WHERE joiner_id = ?1 ORDER BY em`,
   pagamentos_por_ceg: `SELECT c.nome AS ceg, p.valor_total_cents AS total_centavos,
              p.valor_pago_cents AS pago_centavos, p.status, p.data_vencimento
              FROM ceg_pagamentos p JOIN cegs c ON c.id = p.ceg_id WHERE p.joiner_id = ?1`,

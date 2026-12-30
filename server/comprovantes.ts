@@ -8,6 +8,7 @@ import {
   type Comprovante,
   type ComprovanteTipo,
 } from "../src/app/lib/comprovante";
+import { fixarAtraso } from "./atraso";
 import { auditar, autoria, notificarEquipe, novoId, transacao } from "./comum";
 import { ErroHttp, json, naoEncontrado, type WorkerEnv } from "./http";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
@@ -150,7 +151,7 @@ export const inserirComprovante = (
     );
 
 /**
- * Comprovantes de um contexto, agrupados por registro (e joiner, na cobrança da caixa).
+ * Comprovantes de um contexto, agrupados por registro (e joiner, na cobrança da CEG).
  * `refs` é uma subconsulta com os ids que a sessão pode ver; `joinerId` limita aos dela.
  */
 export async function comprovantesPorRef(
@@ -224,12 +225,12 @@ const ALVOS: Partial<Record<ContextoComprovante, { sql: string; aberto: string; 
     link: "/fila",
   },
   COBRANCA_CAIXA: {
-    sql: `SELECT c.comunidade_id, j.joiner_id, 'frete + taxas · ' || c.nome AS rotulo
-            FROM caixa_cobranca_joiners j JOIN cegs c ON c.id = j.ceg_id
-           WHERE j.ceg_id = ?1 AND j.joiner_id = ?2`,
-    aberto: `EXISTS (SELECT 1 FROM caixa_cobranca_joiners
-              WHERE ceg_id = ?1 AND joiner_id = ?2 AND pago_em IS NULL)`,
-    link: "/fila",
+    sql: `SELECT c.comunidade_id, j.joiner_id, 'frete e taxas · ' || c.nome AS rotulo
+            FROM ceg_cobranca_joiners j JOIN ceg_cobrancas b ON b.id = j.cobranca_id
+            JOIN cegs c ON c.id = b.ceg_id WHERE b.id = ?1 AND j.joiner_id = ?2`,
+    aberto: `EXISTS (SELECT 1 FROM ceg_cobranca_joiners
+              WHERE cobranca_id = ?1 AND joiner_id = ?2 AND pago_em IS NULL)`,
+    link: "/cegs",
   },
   ENVIO: {
     sql: `SELECT comunidade_id, joiner_id, 'frete do envio nacional' AS rotulo FROM envios
@@ -267,6 +268,7 @@ async function enviar(ctx: Ctx) {
       },
       "este pagamento não espera comprovante.",
       [
+        fixarAtraso(db, { joinerId: alvo.joiner_id, contexto, refs: [refId], porId: user.id }),
         inserirComprovante(ctx, {
           id,
           chave,
@@ -303,7 +305,7 @@ async function enviar(ctx: Ctx) {
 export const COMUNIDADE_DO_COMPROVANTE = `CASE k.contexto
   WHEN 'CEG_ITEM' THEN (SELECT c.comunidade_id FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id WHERE i.id = k.ref_id)
   WHEN 'PEDIDO_MERCARI' THEN (SELECT comunidade_id FROM pedidos_mercari WHERE id = k.ref_id)
-  WHEN 'COBRANCA_CAIXA' THEN (SELECT comunidade_id FROM cegs WHERE id = k.ref_id)
+  WHEN 'COBRANCA_CAIXA' THEN (SELECT c.comunidade_id FROM ceg_cobrancas b JOIN cegs c ON c.id = b.ceg_id WHERE b.id = k.ref_id)
   WHEN 'ENVIO' THEN (SELECT comunidade_id FROM envios WHERE id = k.ref_id)
   WHEN 'REPASSE' THEN (SELECT c.comunidade_id FROM repasses r JOIN cegs c ON c.id = r.ceg_id WHERE r.id = k.ref_id)
   WHEN 'CEG_PAGAMENTO' THEN (SELECT c.comunidade_id FROM ceg_pagamentos p JOIN cegs c ON c.id = p.ceg_id WHERE p.id = k.ref_id)

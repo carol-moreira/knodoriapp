@@ -29,7 +29,10 @@
   </div>
 
   <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-    <span class="text-xl font-bold tracking-tight">{{ brl(item().valor) }}</span>
+    <span class="text-xl font-bold tracking-tight">{{ brl(item().valor + item().atraso) }}</span>
+    @if (item().atraso; as atraso) {
+      <span class="text-xs font-semibold text-destructive">com {{ brl(atraso) }} de atraso</span>
+    }
     <span class="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
       <svg appIconeSolido="box" class="h-3 w-3"></svg>
       {{ envio() ? "envio: " + envio() : STATUS[item().status].label }}

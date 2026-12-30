@@ -1,0 +1,147 @@
+<app-dialog
+  [open]="true"
+  (openChange)="closed.emit()"
+  contentClass="fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col cozy-card shadow-2xl animate-in zoom-in-95 fade-in duration-150"
+>
+  <div class="flex items-start justify-between gap-3 border-b border-border/60 px-5 py-4">
+    <div class="min-w-0">
+      <h2 class="text-sm font-bold">cobrar frete e taxas</h2>
+      <p class="truncate text-[11px] text-muted-foreground">{{ ceg().nome }}</p>
+    </div>
+    <button
+      type="button"
+      (click)="closed.emit()"
+      aria-label="fechar"
+      class="grid h-9 w-9 shrink-0 place-items-center rounded-circulo text-muted-foreground transition hover:bg-muted"
+    >
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
+    </button>
+  </div>
+
+  <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-5" tabindex="-1" data-foco-inicial>
+    @if (caixaAberta()) {
+      <p class="text-xs">feche a caixa em fila mercari antes de cobrar o frete e as taxas.</p>
+    } @else if (joiners() === null) {
+      @if (!erro()) {
+        <p class="flex items-center gap-2 py-6 text-xs text-muted-foreground">
+          <svg appIconeSolido="ring-one" class="h-4 w-4 animate-spin"></svg> carregando os itens…
+        </p>
+      }
+    } @else if (tipos().length === 0) {
+      <p class="py-4 text-xs text-muted-foreground">
+        ninguém tem item confirmado aqui ainda. a cobrança aparece depois que você confirma os
+        claims.
+      </p>
+    } @else {
+      @if (ceg().cobrancas.length; as n) {
+        <p
+          class="flex items-start gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
+        >
+          <svg appIconeSolido="caution" class="mt-px h-3.5 w-3.5 shrink-0"></svg>
+          já {{ n === 1 ? "saiu 1 cobrança" : "saíram " + n + " cobranças" }} aqui. esta é uma nova
+          e soma com {{ n === 1 ? "a anterior" : "as anteriores" }}.
+        </p>
+      }
+      <div class="space-y-2">
+        <p class="text-xs font-semibold">quanto ficou cada unidade</p>
+        @for (t of tipos(); track t.tipo) {
+          <div
+            role="group"
+            [attr.aria-label]="nomeDoTipo(t.tipo)"
+            class="space-y-1.5 rounded-2xl border border-border/60 bg-muted/30 p-3"
+          >
+            <p class="flex items-baseline justify-between gap-2 text-xs font-semibold">
+              {{ nomeDoTipo(t.tipo) }}
+              <span class="shrink-0 text-[11px] font-normal text-muted-foreground"
+                >{{ t.qtd }} {{ t.qtd === 1 ? "unidade" : "unidades" }}</span
+              >
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              @for (campo of $any(["frete", "taxa"]); track campo) {
+                <label class="block space-y-1">
+                  <span class="block px-1 text-[10px] text-muted-foreground"
+                    >{{ campo === "frete" ? "frete" : "taxas" }} (R$)</span
+                  >
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputmode="decimal"
+                    [appNumberValue]="$any(valores())[t.tipo]?.[campo] ?? 0"
+                    (input)="mudar(t.tipo, campo, $event)"
+                    [attr.aria-label]="
+                      (campo === 'frete' ? 'frete de ' : 'taxas de ') + nomeDoTipo(t.tipo)
+                    "
+                    [class]="INPUT_CLS"
+                  />
+                </label>
+              }
+            </div>
+          </div>
+        }
+        @if ($any(tipos()).at(-1)?.tipo === "sem_categoria") {
+          <p class="px-1 text-[11px] text-muted-foreground">
+            para separar os itens sem categoria, edite cada um e escolha a dele.
+          </p>
+        }
+      </div>
+
+      <label class="block space-y-1.5">
+        <span class="block text-xs font-semibold">pagar até</span>
+        <input
+          type="date"
+          [attr.min]="hoje"
+          [value]="vence()"
+          (input)="vence.set(val($event))"
+          [class]="INPUT_CLS + ' sm:max-w-52'"
+        />
+      </label>
+
+      <div class="space-y-1.5">
+        <p class="text-xs font-semibold">quanto cada pessoa paga</p>
+        <ul class="divide-y divide-border/50 rounded-2xl border border-border/60 px-3">
+          @for (p of partes(); track p.id) {
+            <li class="flex items-start justify-between gap-3 py-2.5 text-xs">
+              <div class="min-w-0">
+                <p class="font-semibold wrap-anywhere">{{ p.nome }}</p>
+                <p class="text-[11px] text-muted-foreground">{{ resumo(p.itens) }}</p>
+              </div>
+              <span class="shrink-0 font-bold tabular-nums">{{ brl(p.total) }}</span>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+    @if (erro()) {
+      <p role="alert" class="text-xs font-medium text-destructive">{{ erro() }}</p>
+    }
+  </div>
+
+  <div class="space-y-3 border-t border-border/60 px-5 py-4">
+    @if (tipos().length && !caixaAberta()) {
+      <p class="flex justify-between text-xs">
+        <span class="text-muted-foreground">total da cobrança</span>
+        <span class="font-bold tabular-nums">{{ brl(total()) }}</span>
+      </p>
+    }
+    <div class="flex gap-2">
+      <button
+        type="button"
+        (click)="closed.emit()"
+        class="h-11 flex-1 rounded-2xl border border-border text-sm font-medium text-muted-foreground transition hover:text-foreground"
+      >
+        {{ tipos().length && !caixaAberta() ? "cancelar" : "fechar" }}
+      </button>
+      @if (tipos().length && !caixaAberta()) {
+        <button
+          type="button"
+          (click)="cobrar()"
+          [disabled]="enviando() || !cobrados() || !vence()"
+          class="h-11 flex-1 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+        >
+          {{ enviando() ? "enviando…" : "cobrar e avisar" }}
+        </button>
+      }
+    </div>
+  </div>
+</app-dialog>

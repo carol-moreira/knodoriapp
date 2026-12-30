@@ -37,21 +37,19 @@ export interface PedidoJoiner {
   imagens?: string[];
   /** Comprovantes do pagamento do pedido. */
   comprovantes: Comprovante[];
-  /** Frete internacional + taxas cobrados desta joiner na caixa. */
-  cobrancaCaixa?: number;
-  /** A GOM já conferiu o frete + taxas da caixa. */
-  caixaPaga: boolean;
-  comprovantesCaixa: Comprovante[];
+  /** Frete e taxas cobrados desta joiner na caixa. */
+  cobrancas: CobrancaDoPedido[];
 }
 
-/** O que a joiner deve de frete + taxas na caixa do pedido. */
-export interface CobrancaDaJoiner {
+/** Uma cobrança de frete e taxas da caixa, na parte da joiner. */
+export interface CobrancaDoPedido {
+  id: string;
   valor: number;
   pago: boolean;
   comprovantes: Comprovante[];
 }
 
-export function toPedidoJoiner(s: SolicitacaoGOM, cobranca?: CobrancaDaJoiner): PedidoJoiner {
+export function toPedidoJoiner(s: SolicitacaoGOM, cobrancas: CobrancaDoPedido[]): PedidoJoiner {
   return {
     id: s.id,
     cegId: s.cegId ?? "",
@@ -70,9 +68,7 @@ export function toPedidoJoiner(s: SolicitacaoGOM, cobranca?: CobrancaDaJoiner): 
     envioLiberado: s.status === "ENVIO_LIBERADO",
     imagens: s.proofs,
     comprovantes: s.comprovantes ?? [],
-    cobrancaCaixa: cobranca?.valor,
-    caixaPaga: cobranca?.pago ?? false,
-    comprovantesCaixa: cobranca?.comprovantes ?? [],
+    cobrancas,
   };
 }
 
@@ -87,6 +83,8 @@ export interface ItemClaimJoiner {
   /** O da CEG ou, no avulso, o do próprio item. */
   status: CegStatus | AvulsoStatus;
   valor: number;
+  /** Taxa de atraso em aberto. */
+  atraso: number;
   /** Quando o claim foi confirmado (ISO). */
   data: string;
   pago: boolean;
@@ -126,7 +124,9 @@ export const situacaoDoClaim = (i: ItemClaimJoiner) => situacao(i.pago, i.compro
 export function situacaoDoPedido(p: PedidoJoiner): SituacaoCompra {
   if (p.status === "PENDENTE") return "NA_FILA";
   if (!p.pagamentoConfirmado) return situacao(false, p.comprovantes);
-  return situacao(!p.cobrancaCaixa || p.caixaPaga, p.comprovantesCaixa);
+  const abertas = p.cobrancas.filter((c) => !c.pago);
+  if (abertas.some((c) => !c.comprovantes.length)) return "A_PAGAR";
+  return abertas.length ? "EM_CONFERENCIA" : "PAGO";
 }
 
 /** Item escolhido para repasse. */

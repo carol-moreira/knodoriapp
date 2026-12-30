@@ -118,6 +118,18 @@
       >
     </div>
 
+    <div class="space-y-1.5">
+      <span class="text-xs font-semibold">grupo <span class="font-normal">(opcional)</span></span>
+      <app-campo-grupo
+        [grupo]="grupo()"
+        (grupoChange)="grupoEscolhido.set($event)"
+        [vizinhos]="gruposDaCeg()"
+      />
+      <span class="block text-[11px] text-muted-foreground"
+        >para itens que só saem com outros. quem dá claim vê o aviso.</span
+      >
+    </div>
+
     <app-fotos-do-item
       [salvas]="item()?.fotos ?? []"
       [nome]="nome()"
