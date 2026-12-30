@@ -75,7 +75,7 @@ export async function pedirComunidade(
     await transacao(
       db,
       { sql: PODE_TER_COMUNIDADE, binds: [user.id] },
-      "esta conta já participa de CEGs como joiner. crie outra conta, com outro e-mail, para a sua comunidade.",
+      "esta conta já participa de CEGs como joiner. só a administração da KNODORI pode transformar o perfil dela em GOM.",
       [
         db
           .prepare(

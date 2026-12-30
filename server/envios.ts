@@ -397,9 +397,8 @@ async function avancar(ctx: Ctx, e: EnvioRow, p: Passo): Promise<Response> {
     db,
     {
       sql: `EXISTS (SELECT 1 FROM envios WHERE id = ?1 AND status = ?2
-              AND modalidade IS ?3) ${p.condicao ? `AND ${p.condicao}` : ""}`,
-      // Marcar a retirada pode não mudar a etapa: a modalidade lida também precisa valer
-      binds: [e.id, e.status, e.modalidade],
+            ) ${p.condicao ? `AND ${p.condicao}` : ""}`,
+      binds: [e.id, e.status],
     },
     p.erro,
     [
@@ -414,7 +413,7 @@ async function avancar(ctx: Ctx, e: EnvioRow, p: Passo): Promise<Response> {
         db,
         user,
         "ENVIO",
-        `envio de ${e.joiner_username}: ${rotuloEtapa(p.para, e.modalidade ?? undefined)}${p.nota ? ` (${p.nota})` : ""}`,
+        `envio de ${e.joiner_username}: ${rotuloEtapa(p.para)}${p.nota ? ` (${p.nota})` : ""}`,
         e.id,
         e.comunidade_id,
       ),
@@ -439,9 +438,7 @@ async function embalar(ctx: Ctx) {
     aviso: [
       "PACOTE_STATUS",
       "pacote embalado",
-      e.modalidade === "RETIRADA"
-        ? `${ctx.user.username} embalou seus itens. já já fica pronto para retirada.`
-        : `${ctx.user.username} embalou seus itens e vai mandar as opções de frete.`,
+      `${ctx.user.username} embalou seus itens e vai mandar as opções de frete.`,
     ],
   });
 }
@@ -452,7 +449,13 @@ async function embalar(ctx: Ctx) {
  */
 async function opcoesDeFrete(ctx: Ctx) {
   const e = await envioDaSessao(ctx);
-  if (e.modalidade === "RETIRADA") throw new ErroHttp(409, "retirada em mãos não tem frete.");
+  // Só pedidos antigos, de quando dava para retirar em mãos
+  if (!e.cep) {
+    throw new ErroHttp(
+      409,
+      "este pedido antigo não tem endereço. cancele e peça para fazer outro.",
+    );
+  }
   const erro = "embale o pacote antes de mandar as opções de frete.";
   exigirEtapa(e, "EMBALADO", erro);
   const prazo = new Date(Date.now() + PRAZO_PAGAMENTO_DIAS * 86_400_000).toISOString();
@@ -464,49 +467,6 @@ async function opcoesDeFrete(ctx: Ctx) {
       "COTACAO_FRETE",
       "opções de frete enviadas",
       `${ctx.user.username} mandou as opções de frete no chat ou no WhatsApp. pague a escolhida até ${dataHora(prazo)} e anexe o comprovante.`,
-    ],
-  });
-}
-
-const RetiradaSchema = z.object({ retirada: z.boolean() });
-
-/** A equipe marca (ou desfaz) a retirada em mãos, que não passa pelo frete. */
-async function retirada(ctx: Ctx) {
-  const { retirada } = await corpo(ctx.request, RetiradaSchema);
-  const e = await envioDaSessao(ctx);
-  const { username } = ctx.user;
-  const erro = "este envio mudou de etapa. confira e tente de novo.";
-  if (retirada === (e.modalidade === "RETIRADA")) throw new ErroHttp(409, erro);
-  if (!retirada) {
-    if (e.status !== "PENDENTE" && e.status !== "EMBALADO") throw new ErroHttp(409, erro);
-    if (!e.cep) {
-      throw new ErroHttp(409, "este pedido não tem endereço. cancele e peça para fazer outro.");
-    }
-    return avancar(ctx, e, {
-      para: e.status,
-      nota: "volta a ir para o endereço",
-      erro,
-      colunas: { modalidade: null },
-      aviso: [
-        "PACOTE_STATUS",
-        "seu pacote vai pelo correio",
-        `${username} desfez a retirada em mãos: o pacote vai para o seu endereço.`,
-      ],
-    });
-  }
-  if (!["PENDENTE", "EMBALADO", "COTACAO_ENVIADA"].includes(e.status)) {
-    throw new ErroHttp(409, "a retirada só pode ser marcada antes do pagamento do frete.");
-  }
-  return avancar(ctx, e, {
-    para: e.status === "PENDENTE" ? "PENDENTE" : "EMBALADO",
-    nota: "retirada em mãos",
-    erro: "o frete já tem comprovante, ou o envio mudou de etapa.",
-    condicao: `NOT EXISTS (SELECT 1 FROM comprovantes WHERE contexto = 'ENVIO' AND ref_id = ?1)`,
-    colunas: { modalidade: "RETIRADA", frete_cents: null, prazo_pagamento: null },
-    aviso: [
-      "PACOTE_STATUS",
-      "retirada em mãos",
-      `${username} marcou seu envio como retirada em mãos, sem frete. combinem pelo chat.`,
     ],
   });
 }
@@ -533,20 +493,6 @@ async function postar(ctx: Ctx) {
   const dados = await corpo(ctx.request, PostarSchema);
   const e = await envioDaSessao(ctx);
   const { username } = ctx.user;
-  if (e.modalidade === "RETIRADA") {
-    const erro = "embale o pacote antes.";
-    exigirEtapa(e, "EMBALADO", erro);
-    return avancar(ctx, e, {
-      para: "A_CAMINHO",
-      nota: "pronto para retirada",
-      erro,
-      aviso: [
-        "PACOTE_STATUS",
-        "pronto para retirada",
-        `${username} separou seus itens — combine a retirada pelo chat.`,
-      ],
-    });
-  }
   const erro = "o frete ainda não foi pago.";
   exigirEtapa(e, "FRETE_PAGO", erro);
   const codigo = dados.rastreio.toUpperCase().replace(/\s+/g, "");
@@ -591,7 +537,7 @@ async function entregue(ctx: Ctx) {
           ]
         : [
             "PACOTE_STATUS",
-            `pacote ${rotuloEtapa("ENTREGUE", e.modalidade ?? undefined)}`,
+            `pacote ${rotuloEtapa("ENTREGUE")}`,
             `${ctx.user.username} marcou seu envio como entregue. conta pra gente como chegou!`,
           ],
   });
@@ -631,7 +577,7 @@ async function retomar(ctx: Ctx) {
     aviso: [
       "PACOTE_STATUS",
       "pendência resolvida",
-      `${ctx.user.username} resolveu a pendência — seu envio voltou para “${rotuloEtapa(etapa, e.modalidade ?? undefined)}”.`,
+      `${ctx.user.username} resolveu a pendência — seu envio voltou para “${rotuloEtapa(etapa)}”.`,
     ],
   });
 }
@@ -680,7 +626,6 @@ export const rotasEnvios = [
   rota("DELETE", "/api/envios/:id", ["GOM", "JOINER"], cancelar),
   rota("POST", "/api/envios/:id/embalar", ["GOM"], embalar),
   rota("POST", "/api/envios/:id/opcoes-de-frete", ["GOM"], opcoesDeFrete),
-  rota("POST", "/api/envios/:id/retirada", ["GOM"], retirada),
   rota("POST", "/api/envios/:id/pagamento", ["GOM"], confirmarPagamento),
   rota("POST", "/api/envios/:id/postar", ["GOM"], postar),
   rota("POST", "/api/envios/:id/entregue", ["GOM", "JOINER"], entregue),

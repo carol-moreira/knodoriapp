@@ -114,11 +114,6 @@ export class EnviosService {
     return this.etapa(id, "opcoes-de-frete");
   }
 
-  /** Marca ou desfaz a retirada em mãos, que não passa pelo frete. */
-  marcarRetirada(id: string, retirada: boolean): Promise<string | null> {
-    return this.etapa(id, "retirada", { retirada });
-  }
-
   /** Confere o frete com o comprovante da joiner ou com `comprovante`, anexado agora pela GOM. */
   async confirmarPagamento(id: string, comprovante?: File): Promise<string | null> {
     const erro = comprovante ? await this.pagarFrete(id, comprovante) : null;

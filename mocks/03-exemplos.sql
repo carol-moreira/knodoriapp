@@ -96,9 +96,9 @@ INSERT OR IGNORE INTO pedidos_mercari (id, comunidade_id, joiner_id, link_mercar
  ('req_e8', 'com_01', 'j2', 'https://jp.mercari.com/item/m10000000008', 3100, 12900, 'pix', 1, 'ENVIO_LIBERADO', strftime('%Y-%m-%dT%H:%M:%fZ','now','-61 days'), 'ceg_x1', 'usr_gom_01', strftime('%Y-%m-%dT%H:%M:%fZ','now','-20 days'));
 INSERT OR IGNORE INTO pedido_mercari_itens (pedido_id, item_key, quantidade) VALUES
  ('req_e7','postcard',2), ('req_e8','album',1);
-INSERT OR IGNORE INTO envios (id, comunidade_id, joiner_id, joiner_nome, joiner_username, modalidade, status, criado_em) VALUES
- ('env_e2', 'com_01', 'j1', 'Bia Costa', '@miniheart', 'RETIRADA', 'ENTREGUE', strftime('%Y-%m-%dT%H:%M:%fZ','now','-10 days')),
- ('env_e3', 'com_01', 'j2', 'Ana Reis', '@bunbun', 'RETIRADA', 'FEEDBACK_FEITO', strftime('%Y-%m-%dT%H:%M:%fZ','now','-12 days'));
+INSERT OR IGNORE INTO envios (id, comunidade_id, joiner_id, joiner_nome, joiner_username, cep, rua, numero, bairro, cidade, estado, rastreio, status, criado_em) VALUES
+ ('env_e2', 'com_01', 'j1', 'Bia Costa', '@miniheart', '01001000', 'rua de exemplo', '10', 'centro', 'são paulo', 'SP', 'AA111111111BR', 'ENTREGUE', strftime('%Y-%m-%dT%H:%M:%fZ','now','-10 days')),
+ ('env_e3', 'com_01', 'j2', 'Ana Reis', '@bunbun', '20040002', 'rua de exemplo', '100', 'centro', 'rio de janeiro', 'RJ', 'AA222222222BR', 'FEEDBACK_FEITO', strftime('%Y-%m-%dT%H:%M:%fZ','now','-12 days'));
 INSERT OR IGNORE INTO envio_itens (envio_id, origem, ref_id, descricao, ceg_nome) VALUES
  ('env_e2', 'CLAIM', 'it_e42', '#A2 pc wonyoung lucky draw', 'haul golden hour'),
  ('env_e2', 'MERCARI', 'req_e7', '2× postcard', 'caixa mercari 1'),

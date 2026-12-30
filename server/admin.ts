@@ -107,7 +107,9 @@ const RoleSchema = z.object({
 
 /**
  * Troca de role, com a senha da própria admin.
- *   → GOM: precisa de uma comunidade; quem não tem ganha uma nova, como dona.
+ *   → GOM: entra nas equipes que convidaram o e-mail (verificado); sem nenhuma, ganha uma
+ *     comunidade nova, como dona. É o único caminho para quem já compra como joiner: as compras
+ *     ficam guardadas e voltam a aparecer se o role voltar a ser JOINER.
  *   GOM →: sai das equipes em que é admin; a dona mantém as comunidades (volta se for GOM).
  */
 async function alterarRole(ctx: Ctx) {
@@ -133,6 +135,15 @@ async function alterarRole(ctx: Ctx) {
   ];
   if (role === "GOM") {
     comandos.push(
+      db
+        .prepare(
+          `UPDATE comunidade_membros SET user_id = ?1, status = 'ATIVO'
+            WHERE user_id IS NULL AND status = 'CONVIDADO'
+              AND email = (SELECT email FROM users WHERE id = ?1 AND email_verificado = 1)
+              AND comunidade_id NOT IN
+                (SELECT comunidade_id FROM comunidade_membros WHERE user_id = ?1)`,
+        )
+        .bind(alvo.id),
       ...criarComunidade(
         db,
         alvo,

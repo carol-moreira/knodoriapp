@@ -114,11 +114,17 @@ const versao = (doc) => new RegExp(`${doc}: "([\\d-]+)"`).exec(legal)[1];
 async function novaConta(apelido, extra = {}) {
   const c = new Conta(`${apelido}@teste.invalid`);
   await c.post("/api/auth/register", { email: c.email, password: SENHA });
-  const { user } = await c.api("PATCH", "/api/auth/onboarding", {
+  const semTelefone = {
     nome: `Teste ${apelido}`,
     username: `@teste_${apelido}`,
     aceiteTermos: versao("TERMOS"),
     maiorDeIdade: true,
+  };
+  await c.api("PATCH", "/api/auth/onboarding", semTelefone, 400);
+  await c.api("PATCH", "/api/auth/onboarding", { ...semTelefone, telefone: "1234" }, 400);
+  const { user } = await c.api("PATCH", "/api/auth/onboarding", {
+    ...semTelefone,
+    telefone: "(11) 98888-7777",
     ...extra,
   });
   c.id = user.id;
@@ -549,20 +555,8 @@ async function envios() {
     const p = await pendencia();
     igual(`${p.pagar.contexto} ${p.valor}`, "ENVIO undefined", "frete sem valor nas pendências");
 
-    // Retirada em mãos: volta para embalado, sai das pendências e pode ser desfeita
-    await c.j1.post(`${e}/retirada`, { retirada: true }, 403);
-    const cliques = await Promise.allSettled(
-      [1, 2].map(() => c.gom.post(`${e}/retirada`, { retirada: true })),
-    );
-    igual(cliques.filter((x) => x.status === "fulfilled").length, 1, "retiradas marcadas");
-    igual(await pendencia(), undefined, "frete cobrado na retirada");
-    await c.gom.post(`${e}/opcoes-de-frete`, {}, 409);
-    await c.gom.post(`${e}/retirada`, { retirada: false });
-    await c.gom.post(`${e}/opcoes-de-frete`);
-
     await c.gom.post(`${e}/pagamento`, {}, 409);
     await c.j1.post(`/api/comprovantes/ENVIO/${id}`, formulario());
-    await c.gom.post(`${e}/retirada`, { retirada: true }, 409);
     await c.gom.post(`${e}/pagamento`);
     const pago = (await c.j1.get("/api/extrato")).fretes.find((x) => x.id === `envio:${id}`);
     igual(`${pago.pago} ${pago.valor}`, "true undefined", "frete nacional pago no extrato");
@@ -702,8 +696,11 @@ async function envios() {
       "a cobrança do frete saiu com valor",
     );
 
-    await c.gom.post(`${envio}/retirada`, { retirada: true });
-    await c.gom.post(`${envio}/postar`);
+    await c.gom.post(`${envio}/retirada`, {}, 404);
+    await c.gom.post(`${envio}/postar`, { rastreio: "AA123456785BR" }, 409);
+    await c.j2.post(`/api/comprovantes/ENVIO/${envio.split("/").at(-1)}`, formulario());
+    await c.gom.post(`${envio}/pagamento`);
+    await c.gom.post(`${envio}/postar`, { rastreio: "AA123456785BR" });
     await c.j2.post("/api/feedbacks", feedback(), 409);
     await c.gom.post(`${envio}/entregue`);
     await c.j2.api(
@@ -994,6 +991,7 @@ async function contaPropria() {
       username: "@teste_j3b",
     });
     await c.j3.api("PATCH", "/api/auth/perfil", { username: "@teste_j3c" }, 409);
+    await c.j3.api("PATCH", "/api/auth/perfil", { telefone: "" }, 400);
     igual((await c.j1.get("/api/perfis/teste_j3")).username, "@teste_j3b", "@ antigo → atual");
     await c.j1.get(`/api/avatares/${c.gom.id}`);
     await c.j3.post("/api/auth/senha", { senhaAtual: SENHA, novaSenha: "outra1234" });
@@ -1136,6 +1134,20 @@ async function variasContas() {
   });
   await passo("quem já compra como joiner não vira GOM", async () => {
     await c.j2.post("/api/cadastro-comunidade", { nome: "Não", aceite: versao("GOM") }, 409);
+  });
+  await passo("só a administração transforma quem compra em GOM", async () => {
+    const senha = "knodori123";
+    const ana = await entrar("ana@exemplo.com", senha);
+    const sakura = await entrar("sakura@exemplo.com", senha);
+    const convite = { nome: "Ana", email: "ana@exemplo.com", username: "bunbun" };
+    await sakura.post("/api/comunidade/membros", convite);
+    igual((await ana.get("/api/auth/me")).user.role, "JOINER", "papel só com o convite");
+    await c.admin.post("/api/admin/usuarios/j2/role", { role: "GOM", senha });
+    const { user } = await ana.get("/api/auth/me");
+    igual(`${user.role}/${user.papel}/${user.comunidadeId}`, "GOM/ADMIN/com_02", "depois");
+    igual((await ana.get("/api/equipes")).length, 1, "equipes");
+    await c.admin.post("/api/admin/usuarios/j2/role", { role: "JOINER", senha });
+    exigir((await ana.get("/api/pedidos")).length > 0, "as compras não voltaram");
   });
   await passo("admin em duas equipes: sair de uma não tira a outra", async () => {
     const lia = await entrar("lia@knodori.app", "knodori123");

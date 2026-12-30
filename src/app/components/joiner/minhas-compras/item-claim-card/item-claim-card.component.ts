@@ -56,7 +56,7 @@ export class ItemClaimCardComponent {
   protected readonly meta = computed(() => SITUACAO_META[this.situacao()]);
   protected readonly envio = computed(() => {
     const envio = this.envios.envioDoItem(this.item().id);
-    return envio ? rotuloEtapa(envio.status, envio.modalidade) : null;
+    return envio ? rotuloEtapa(envio.status) : null;
   });
   protected readonly enviado = computed(() => this.envios.itemEnviado(this.item().id));
   protected readonly pronto = computed(() =>

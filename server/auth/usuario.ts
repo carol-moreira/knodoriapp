@@ -49,7 +49,7 @@ export const COLUNAS_USER =
 
 /**
  * Uma conta tem um papel só: quem já compra em uma comunidade (?1) perderia o acesso às compras se
- * virasse GOM, e precisa de outra conta.
+ * virasse GOM. Só a administração da plataforma transforma essa conta (admin.ts).
  */
 export const JA_E_JOINER = `(EXISTS (SELECT 1 FROM comunidade_joiners WHERE joiner_id = ?1)
   OR EXISTS (SELECT 1 FROM pedidos_mercari WHERE joiner_id = ?1)
@@ -154,7 +154,8 @@ export async function montarSessaoUsuaria(
 /**
  * Convites de equipe (admin cadastrada em Ajustes › comunidade): vincula a conta a cada comunidade
  * que a convidou e a torna GOM. Só para e-mail VERIFICADO — senão qualquer pessoa poderia criar uma
- * conta com o e-mail convidado e entrar na equipe. Quem já compra como joiner não é vinculada.
+ * conta com o e-mail convidado e entrar na equipe. Quem já compra como joiner não é vinculada aqui: só
+ * a administração da plataforma transforma o perfil (admin.ts), e aí o convite vale.
  */
 export async function vincularConvites(db: D1Database, row: UserRow): Promise<boolean> {
   if (!row.tem_convite || !row.email_verificado || row.role === "ADMIN") return false;

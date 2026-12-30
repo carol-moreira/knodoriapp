@@ -11,17 +11,16 @@
  *   4. COTACAO_ENVIADA  — a GOM mandou as opções de frete por fora (chat ou WhatsApp); a joiner
  *                         paga a que escolher e anexa o comprovante. O app não guarda o valor
  *   5. FRETE_PAGO       — a GOM conferiu o comprovante
- *   6. A_CAMINHO        — postado com rastreio (retirada: pronto para retirar)
+ *   6. A_CAMINHO        — postado com rastreio
  *   7. ENTREGUE
  *   8. FEEDBACK_FEITO   — a joiner deu feedback de pelo menos um item do pacote
- * Retirada em mãos, marcada pela GOM no card, não tem frete: embalado → a caminho (pronto para retirada).
  * Cancelar (antes de "a caminho") apaga o pedido de envio e devolve os itens para "prontos".
  */
 
 import type { Autoria } from "./autoria";
 import type { Comprovante } from "./comprovante";
 
-/** PAC e SEDEX só existem nos envios antigos. */
+/** Só existe nos envios antigos: hoje o frete é combinado fora do app e não há retirada em mãos. */
 export type ModalidadeEnvio = "PAC" | "SEDEX" | "RETIRADA";
 export type StatusEnvio =
   | "PENDENTE"
@@ -83,9 +82,9 @@ export interface EnvioNacional {
   joinerUsername: string;
   joinerTelefone?: string;
   itens: ItemEnvio[];
-  /** Vazio na retirada em mãos. */
+  /** Vazio só nos envios antigos com retirada em mãos. */
   endereco?: Endereco;
-  /** Vazia quando o frete é combinado fora do app. */
+  /** Só nos envios antigos. */
   modalidade?: ModalidadeEnvio;
   observacao?: string;
   /** Só nos envios antigos, cotados no app. */
@@ -192,14 +191,8 @@ export const STATUS_ENVIO_META: Record<
   },
 };
 
-/** Barra de progresso: etapas lineares da modalidade (sem "aguardando"). */
-export function fluxoEnvio(modalidade?: ModalidadeEnvio): StatusEnvio[] {
-  return ETAPAS_ENVIO.filter(
-    (s) =>
-      s !== "AGUARDANDO" &&
-      !(modalidade === "RETIRADA" && (s === "COTACAO_ENVIADA" || s === "FRETE_PAGO")),
-  );
-}
+/** Barra de progresso: as etapas em linha (sem "aguardando"). */
+export const FLUXO_ENVIO: StatusEnvio[] = ETAPAS_ENVIO.filter((s) => s !== "AGUARDANDO");
 
 /** Etapa em que o envio estava antes de entrar em "aguardando" (é para lá que ele volta). */
 export function etapaAntesDeAguardar(envio: Pick<EnvioNacional, "eventos">): StatusEnvio {
@@ -211,24 +204,7 @@ export function motivoAguardando(envio: Pick<EnvioNacional, "eventos">): string 
   return [...envio.eventos].reverse().find((e) => e.status === "AGUARDANDO")?.nota;
 }
 
-/** Rótulo da etapa considerando a modalidade (retirada não vai "a caminho"). */
-export function rotuloEtapa(status: StatusEnvio, modalidade?: ModalidadeEnvio): string {
-  if (modalidade === "RETIRADA") {
-    if (status === "A_CAMINHO") return "pronto para retirada";
-    if (status === "ENTREGUE") return "retirado";
-  }
-  return STATUS_ENVIO_META[status].label;
-}
-
-/** Explicação da etapa. Na retirada não há frete nem postagem. */
-export function descricaoEtapa(status: StatusEnvio, modalidade?: ModalidadeEnvio): string {
-  if (modalidade === "RETIRADA") {
-    if (status === "EMBALADO") return "itens embalados — a equipe avisa quando der para retirar.";
-    if (status === "A_CAMINHO") return "tudo separado — combinem a retirada pelo chat.";
-    if (status === "ENTREGUE") return "itens retirados — conte como chegou!";
-  }
-  return STATUS_ENVIO_META[status].descricao;
-}
+export const rotuloEtapa = (status: StatusEnvio): string => STATUS_ENVIO_META[status].label;
 
 export const BR_ESTADOS = [
   "AC",

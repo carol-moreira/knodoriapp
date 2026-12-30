@@ -29,7 +29,7 @@
       <span
         [class]="'cozy-pill shrink-0 text-[10px] font-semibold ' + STATUS[envio().status].badge"
       >
-        {{ rotulo(envio().status, envio().modalidade) }}
+        {{ rotulo(envio().status) }}
       </span>
     </div>
 
@@ -42,12 +42,12 @@
               'h-1.5 flex-1 rounded-full ' +
               (i <= passo() ? (aguardando() ? 'bg-orange-400' : 'bg-primary') : 'bg-muted')
             "
-            [title]="rotulo(e, envio().modalidade)"
+            [title]="rotulo(e)"
           ></div>
         }
       </div>
       <p class="text-[11px] text-muted-foreground">
-        {{ descricao(envio().status, envio().modalidade) }}
+        {{ STATUS[envio().status].descricao }}
       </p>
     </div>
 
@@ -85,11 +85,7 @@
     </ul>
 
     <!-- Endereço -->
-    @if (envio().modalidade === "RETIRADA") {
-      <p class="rounded-2xl bg-muted/50 p-3 text-xs text-muted-foreground">
-        retirada em mãos, sem frete — combinem pelo chat.
-      </p>
-    } @else if (envio().endereco) {
+    @if (envio().endereco) {
       <div class="flex items-start gap-2 rounded-2xl bg-muted/50 p-3 text-xs">
         <svg appIconeSolido="local-two" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"></svg>
         <p class="min-w-0 flex-1 leading-snug">{{ endereco() }}</p>
@@ -194,7 +190,7 @@
       <ol class="space-y-1.5 border-l border-border pl-3">
         @for (ev of envio().eventos; track $index) {
           <li class="text-[11px]">
-            <span class="font-semibold">{{ rotulo(ev.status, envio().modalidade) }}</span>
+            <span class="font-semibold">{{ rotulo(ev.status) }}</span>
             @if (ev.nota) {
               <span class="text-muted-foreground"> — {{ ev.nota }}</span>
             }

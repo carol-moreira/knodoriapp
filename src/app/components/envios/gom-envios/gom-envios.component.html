@@ -70,52 +70,41 @@
               </button>
             }
             @case ("EMBALADO") {
-              @if (e.modalidade === "RETIRADA") {
+              <div class="space-y-2 rounded-2xl border border-border/60 bg-muted/30 p-3">
+                <p class="text-xs text-muted-foreground">
+                  mande as opções de frete com o print, pelo chat ou WhatsApp. depois, marque como
+                  enviadas.
+                </p>
+                <div class="flex gap-2">
+                  <a
+                    routerLink="/mensagens"
+                    [queryParams]="{ com: e.joinerId }"
+                    class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-border bg-card text-xs font-medium transition hover:bg-muted"
+                  >
+                    <svg appIconeSolido="message" class="h-3.5 w-3.5"></svg>
+                    chat
+                  </a>
+                  @if (whatsapp(e); as link) {
+                    <a
+                      [href]="link"
+                      target="_blank"
+                      rel="noopener"
+                      class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-border bg-card text-xs font-medium transition hover:bg-muted"
+                    >
+                      <svg appIconeSolido="share-two" class="h-3.5 w-3.5"></svg>
+                      WhatsApp
+                    </a>
+                  }
+                </div>
                 <button
                   type="button"
                   [disabled]="agindo() === e.id"
-                  (click)="postar(e)"
+                  (click)="agir(e.id, acoes.opcoes(e.id), SUCESSO.opcoes)"
                   class="h-10 w-full rounded-2xl bg-primary text-xs font-semibold text-primary-foreground transition hover:opacity-90"
                 >
-                  pronto para retirada
+                  opções de frete enviadas
                 </button>
-              } @else {
-                <div class="space-y-2 rounded-2xl border border-border/60 bg-muted/30 p-3">
-                  <p class="text-xs text-muted-foreground">
-                    mande as opções de frete com o print, pelo chat ou WhatsApp. depois, marque como
-                    enviadas.
-                  </p>
-                  <div class="flex gap-2">
-                    <a
-                      routerLink="/mensagens"
-                      [queryParams]="{ com: e.joinerId }"
-                      class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-border bg-card text-xs font-medium transition hover:bg-muted"
-                    >
-                      <svg appIconeSolido="message" class="h-3.5 w-3.5"></svg>
-                      chat
-                    </a>
-                    @if (whatsapp(e); as link) {
-                      <a
-                        [href]="link"
-                        target="_blank"
-                        rel="noopener"
-                        class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-border bg-card text-xs font-medium transition hover:bg-muted"
-                      >
-                        <svg appIconeSolido="share-two" class="h-3.5 w-3.5"></svg>
-                        WhatsApp
-                      </a>
-                    }
-                  </div>
-                  <button
-                    type="button"
-                    [disabled]="agindo() === e.id"
-                    (click)="agir(e.id, acoes.opcoes(e.id), SUCESSO.opcoes)"
-                    class="h-10 w-full rounded-2xl bg-primary text-xs font-semibold text-primary-foreground transition hover:opacity-90"
-                  >
-                    opções de frete enviadas
-                  </button>
-                </div>
-              }
+              </div>
             }
             @case ("COTACAO_ENVIADA") {
               @if (e.comprovantes?.length) {
@@ -180,7 +169,7 @@
                 (click)="agir(e.id, acoes.marcarEntregue(e.id), SUCESSO.entregue)"
                 class="h-10 w-full rounded-2xl border border-lime-300 bg-lime-50 text-xs font-semibold text-lime-700 transition hover:bg-lime-100"
               >
-                marcar como {{ e.modalidade === "RETIRADA" ? "retirado" : "entregue" }}
+                marcar como entregue
               </button>
             }
             @case ("AGUARDANDO") {
@@ -244,26 +233,6 @@
               >
                 <svg appIconeSolido="caution" class="h-3 w-3"></svg>
                 marcar aguardando
-              </button>
-            }
-            @if (podeRetirar(e)) {
-              <button
-                type="button"
-                [disabled]="agindo() === e.id"
-                (click)="agir(e.id, acoes.retirada(e.id, true), SUCESSO.retirada)"
-                class="h-8 text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
-              >
-                retirada em mãos
-              </button>
-            }
-            @if (podeDesfazerRetirada(e)) {
-              <button
-                type="button"
-                [disabled]="agindo() === e.id"
-                (click)="agir(e.id, acoes.retirada(e.id, false))"
-                class="h-8 text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
-              >
-                desfazer retirada
               </button>
             }
             @if (podeCancelar(e)) {

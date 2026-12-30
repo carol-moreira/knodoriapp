@@ -113,7 +113,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
             "Conta: nome, @, e-mail, senha (guardada de forma que ninguém consegue ler) e foto. Servem para identificar você e permitir o acesso.",
             "Entrar com o Google: recebemos seu nome, e-mail e foto. Nunca a sua senha do Google.",
             "Perfil: capa, faves e link de wishlist, se você quiser preencher.",
-            "Telefone, se você informar: contato de GOM com você e avisos de pagamento no WhatsApp, só se você ativar.",
+            "Telefone: pedido ao criar a conta, para a equipe da sua comunidade falar com você sobre pedidos e envios. Avisos de pagamento no WhatsApp, só se você ativar.",
             "Endereço: usado no envio nacional dos seus itens.",
             "Compras: claims, pedidos, valores, comprovantes, repasses e fretes.",
             "Feedbacks: estrelas, comentário e foto que você publica sobre os itens que recebeu. Tiramos da foto os dados escondidos, como a localização.",

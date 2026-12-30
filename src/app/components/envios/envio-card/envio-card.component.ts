@@ -2,9 +2,8 @@ import { Component, computed, input, signal } from "@angular/core";
 import {
   MODALIDADE_LABEL,
   STATUS_ENVIO_META,
-  descricaoEtapa,
   etapaAntesDeAguardar,
-  fluxoEnvio,
+  FLUXO_ENVIO,
   formatarEndereco,
   linkRastreio,
   motivoAguardando,
@@ -40,7 +39,6 @@ export class EnvioCardComponent {
   protected readonly MODALIDADE = MODALIDADE_LABEL;
   protected readonly STATUS = STATUS_ENVIO_META;
   protected readonly rotulo = rotuloEtapa;
-  protected readonly descricao = descricaoEtapa;
   protected readonly linkRastreio = linkRastreio;
 
   protected readonly etapasAberto = signal(false);
@@ -51,8 +49,8 @@ export class EnvioCardComponent {
     return e ? formatarEndereco(e) : "";
   });
 
-  /** Etapas lineares da modalidade; "aguardando" mostra a barra parada (em laranja) onde estava. */
-  protected readonly etapas = computed(() => fluxoEnvio(this.envio().modalidade));
+  /** Etapas em linha; "aguardando" mostra a barra parada (em laranja) onde estava. */
+  protected readonly etapas = computed(() => FLUXO_ENVIO);
   protected readonly aguardando = computed(() => this.envio().status === "AGUARDANDO");
   protected readonly motivo = computed(() => motivoAguardando(this.envio()));
   protected readonly passo = computed(() => {

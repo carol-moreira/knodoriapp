@@ -21,7 +21,7 @@
  */
 
 import { z } from "zod";
-import { pareceEmail } from "../../src/app/lib/auth";
+import { pareceEmail, telefoneValido } from "../../src/app/lib/auth";
 import { telefoneWhatsApp } from "../../src/app/lib/financeiro-types";
 import { linkHttp } from "../../src/app/lib/perfil";
 import { agoraIso, erro, ipDe, json, lerCorpo, naoEncontrado, type WorkerEnv } from "../http";
@@ -141,8 +141,15 @@ const SenhaSchema = z.object({
 });
 const EsqueciSchema = z.object({ email });
 const RedefinirSchema = z.object({ token: z.string().min(20).max(100), novaSenha: senhaNova });
+const MSG_TELEFONE = "informe o seu WhatsApp com DDD.";
+const telefone = z
+  .string({ error: MSG_TELEFONE })
+  .trim()
+  .max(30, MSG_TELEFONE)
+  .refine(telefoneValido, MSG_TELEFONE);
 const OnboardingSchema = z.object({
   nome,
+  telefone,
   username,
   avatarUrl: avatarUrl.nullish(),
   /** Quem é GOM já pede o cadastro da comunidade junto com o perfil. */
@@ -155,7 +162,8 @@ const PerfilSchema = z
     nome,
     username,
     avatarUrl: avatarUrl.nullable(),
-    telefone: textoOpcional(30),
+    /** Pode ser trocado, não apagado. */
+    telefone,
     /** Aceita receber avisos de pagamento no WhatsApp. */
     whatsappPagamentos: z.boolean(),
     faves: textoOpcional(1000),
@@ -282,14 +290,14 @@ async function onboarding(request: Request, env: WorkerEnv, sessao: SessaoAtual)
 
   const corpo = await lerCorpo(request, OnboardingSchema);
   if (!corpo.ok) return corpo.resposta;
-  const { nome, username, avatarUrl, comunidade } = corpo.data;
+  const { nome, username, telefone, avatarUrl, comunidade } = corpo.data;
   try {
     const [{ meta }] = await env.DB.batch([
       env.DB.prepare(
         `UPDATE users SET username = ?1, nome = ?3, avatar_url = COALESCE(?4, avatar_url),
-              onboarding_ok = 1, atualizado_em = ?5
+              telefone = ?6, onboarding_ok = 1, atualizado_em = ?5
         WHERE id = ?2 AND onboarding_ok = 0 AND ${NAO_RESERVADO}`,
-      ).bind(username, sessao.user.id, nome, avatarUrl ?? null, agoraIso()),
+      ).bind(username, sessao.user.id, nome, avatarUrl ?? null, agoraIso(), telefone),
       gravarAceite(env.DB, sessao.user.id, "TERMOS", true, {
         sql: `EXISTS (SELECT 1 FROM users WHERE id = ? AND onboarding_ok = 1)`,
         binds: [sessao.user.id],

@@ -33,7 +33,6 @@ const SUCESSO = {
     mensagem: "agora é esperar o comprovante. " + AVISADA,
     icone: "bill",
   },
-  retirada: { titulo: "retirada em mãos", mensagem: AVISADA, icone: "like" },
   fretePago: { titulo: "frete pago", mensagem: AVISADA, icone: "success" },
   postado: { titulo: "pacote a caminho", mensagem: AVISADA, icone: "transporter" },
   entregue: { titulo: "pacote entregue", mensagem: AVISADA, icone: "like" },
@@ -72,7 +71,6 @@ export class GomEnviosComponent {
     marcarEntregue: (id: string) => () => this.envios.marcarEntregue(id),
     retomar: (id: string) => () => this.envios.retomar(id),
     opcoes: (id: string) => () => this.envios.opcoesEnviadas(id),
-    retirada: (id: string, sim: boolean) => () => this.envios.marcarRetirada(id, sim),
   };
 
   protected readonly SUCESSO = SUCESSO;
@@ -145,24 +143,6 @@ export class GomEnviosComponent {
     const tel = telefoneWhatsApp(e.joinerTelefone ?? "");
     const texto = `oi, ${e.joinerNome.split(" ")[0]}! seu pacote está embalado. seguem as opções de frete:`;
     return tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto)}` : null;
-  }
-
-  /** Marcada antes do pagamento do frete, enquanto não há comprovante. */
-  protected podeRetirar(e: EnvioNacional): boolean {
-    return (
-      e.modalidade !== "RETIRADA" &&
-      (e.status === "PENDENTE" ||
-        e.status === "EMBALADO" ||
-        (e.status === "COTACAO_ENVIADA" && !e.comprovantes?.length))
-    );
-  }
-
-  protected podeDesfazerRetirada(e: EnvioNacional): boolean {
-    return (
-      e.modalidade === "RETIRADA" &&
-      !!e.endereco &&
-      (e.status === "PENDENTE" || e.status === "EMBALADO")
-    );
   }
 
   protected postar(e: EnvioNacional): void {

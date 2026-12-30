@@ -178,7 +178,7 @@ export class MinhasComprasComponent {
   /** Etapa do envio nacional do pedido, se já foi pedido. */
   protected envioEtapa(pedidoId: string): string | null {
     const envio = this.envios.envioDoItem(pedidoId);
-    return envio ? rotuloEtapa(envio.status, envio.modalidade) : null;
+    return envio ? rotuloEtapa(envio.status) : null;
   }
 
   /** Envio nacional: abre a página de envios já com o pedido selecionado. */

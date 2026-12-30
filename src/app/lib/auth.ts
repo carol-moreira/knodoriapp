@@ -63,6 +63,7 @@ export const contextoDe = (u: Pick<AuthUser, "id" | "comunidadeId">) =>
 
 export interface OnboardingData {
   nome: string;
+  telefone: string;
   username: string;
   avatarUrl?: string;
   /** Só para GOM: pede o cadastro da comunidade junto com o perfil. */
@@ -77,6 +78,10 @@ export type AuthStatus = "loading" | "unauthenticated" | "authenticated";
 
 /** Página inicial de quem entrou. O caminho é o mesmo para todos; o role escolhe a tela. */
 export const ROTA_INICIO = "/inicio";
+
+/** WhatsApp com DDD, celular ou fixo, com ou sem o 55. Obrigatório ao criar a conta. */
+export const telefoneValido = (s: string) =>
+  /^(55)?[1-9]{2}(9\d{8}|[2-8]\d{7})$/.test(s.replace(/\D/g, ""));
 
 /** "@ana.k", "ana.k" ou um e-mail. O @ de usuário só pode estar no começo. */
 export const pareceEmail = (s: string) => s.trim().indexOf("@") > 0;
