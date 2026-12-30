@@ -113,6 +113,14 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           texto:
             "achou algo no Mercari? cole o link, diga o que vem no anúncio e veja o valor em reais antes de pedir.",
         },
+        {
+          id: "shopping",
+          rota: "/shopping",
+          alvo: ["novo-anuncio"],
+          titulo: "joiner shopping",
+          texto:
+            "quer passar algo da sua coleção adiante? anuncie aqui, em set ou por unidade, e combine a venda direto com quem se interessar.",
+        },
       ],
     },
     {

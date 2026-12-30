@@ -157,7 +157,7 @@ export async function perfilNaComunidade(
   pessoaId: string,
   comunidade: { id: string; nome: string },
   visao: Visao,
-): Promise<PerfilNaComunidade> {
+): Promise<Omit<PerfilNaComunidade, "anuncios">> {
   const fontes = visao.completa ? [...PUBLICAS, ...SO_COMPLETAS] : PUBLICAS;
   // Um pedido Mercari só conta como item da pessoa, para os outros, depois de pago
   const visiveis = visao.completa ? "" : "AND (v.origem = 'CLAIM' OR v.pago)";

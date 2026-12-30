@@ -88,7 +88,7 @@ Routes are declared in [src/app/app.routes.ts](src/app/app.routes.ts) (Angular R
 | ------------- | ---------------------------------------------------------------------------------------------------------------- |
 | ADMIN         | `/inicio`, `/metricas`, `/comunidades`, `/usuarios`, `/suporte`, `/configuracoes`, `/sistema` (Super Admin)      |
 | GOM           | `/inicio`, `/cegs`, `/claims`, `/fila`, `/itens`, `/envios`, `/financeiro`, `/membros`, `/ajustes`, `/mensagens` |
-| GOM or JOINER | `/feedbacks`                                                                                                     |
+| GOM or JOINER | `/feedbacks`, `/shopping`                                                                                        |
 | JOINER        | `/inicio`, `/vitrine`, `/claims`, `/compras`, `/envios`, `/cegs`, `/financeiro`, `/mensagens`                    |
 | any logged-in | `/calculadora`, `/perfil/:username`, `/preferencias`                                                             |
 
@@ -332,6 +332,10 @@ Server: [server/envios.ts](server/envios.ts) (rules, signed events, notices); cl
 ### Feedbacks
 
 `/feedbacks` ([galeria-feedbacks](src/app/components/feedbacks/galeria-feedbacks/galeria-feedbacks.component.ts), same component for GOM and joiner) is the community's gallery. Server: [server/feedbacks.ts](server/feedbacks.ts); client `FeedbacksService`; types in [feedbacks-types.ts](src/app/lib/feedbacks-types.ts). One table, `feedbacks`, with three `tipo`s: `ITEM` (one per delivered item, written by who bought it), `ENVIO` (old whole-package reviews, only read, edited or deleted, never created) and `EQUIPE` (image added by the team, no stars or text, out of the average). There is **one form**, `FeedbackModalComponent`, opened from the page, from `/compras` and from the envio card with the items of that package. `ESPERA_FEEDBACK` is the SQL rule for "delivered and still without feedback"; it reaches the client as `ItemEnvio.esperaFeedback` in `/api/envios`. The first feedback of a package moves the envio to `FEEDBACK_FEITO`. The author edits and deletes; the team can only hide it (`oculto_em`: out of the gallery and the average, still visible to the author and under the "ocultos" filter) and delete its own images. Never copy the comment into events, audit rows or notifications: the author can change or delete it. Photos (PNG/JPEG/WebP, 4 MB) go through `lerImagens()` / `semMetadados()` ([server/imagem.ts](server/imagem.ts)), which keeps only the JPEG orientation; bigger ones are reduced in the browser by `prepararImagem()` ([imagem.ts](src/app/lib/imagem.ts)).
+
+### Joiner shopping
+
+`/shopping` ([joiner-shopping](src/app/components/shopping/joiner-shopping/joiner-shopping.component.ts), same component for GOM and joiner) lists personal items joiners sell to each other, always inside one community; the same `AnuncioCardComponent` shows them on the seller's profile (`comunidade.anuncios`, "à venda" tab). Server: [server/anuncios.ts](server/anuncios.ts); types in [anuncios.ts](src/app/lib/anuncios.ts). An ad is a `SET` (one price, 2+ items) or `UNITARIO` (one price per item); the state (`DISPONIVEL`, `RESERVADO`, `VENDIDO`) lives in `anuncio_itens.status` and a set changes as a whole. **The sale happens outside the app**: no claim, payment, receipt or envio, and it never enters any sum. `VISIVEL` is the one SQL rule for who sees an ad and its photos: a fully sold one shows only to its author, and nobody sees the ads of who left the community. The phone leaves the server only when the author ticked it in that ad (`whatsapp`, off by default). Only the joiner side advertises (never the dona); the team can only hide an ad (the author is notified) or show it again. With a private profile the ads stay on `/shopping` and leave the profile. Never copy the title or text into audit rows.
 
 ### Tutorial guiado
 

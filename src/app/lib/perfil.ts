@@ -1,3 +1,4 @@
+import type { Anuncio } from "./anuncios";
 import type { Imagem } from "./imagem-types";
 
 /** Item da pessoa na comunidade aberta. */
@@ -28,6 +29,8 @@ export interface PerfilNaComunidade {
   totalItens: number;
   itens: ItemPerfil[];
   atividades: AtividadePerfil[];
+  /** Do joiner shopping. */
+  anuncios: Anuncio[];
   totalPagoCents?: number;
   /** Só para a equipe. */
   contato?: { telefone: string | null; idade: number | null };
