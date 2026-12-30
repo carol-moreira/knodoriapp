@@ -7,11 +7,18 @@
 
 import { z } from "zod";
 import { avisarIdade, ehMaior, erroNascimento, idadeDe } from "../src/app/lib/auth";
-import { VERSOES, type DocumentoAceite, type SituacaoExclusao } from "../src/app/lib/legal";
+import {
+  DIAS_EXCLUSAO,
+  VERSOES,
+  dataExclusao,
+  type DocumentoAceite,
+  type SituacaoExclusao,
+} from "../src/app/lib/legal";
+import { avisarUmaVez, naoEnviado } from "./alertas";
 import { conferirSenha } from "./auth/cripto";
 import { LIMITES, tentar, zerar } from "./auth/limite";
-import { cookieApagado, type SessaoAtual } from "./auth/sessao";
-import { auditar, notificarEquipe, transacao } from "./comum";
+import type { SessaoAtual } from "./auth/sessao";
+import { auditar, notificar, notificarEquipe, transacao } from "./comum";
 import { chavesDe } from "./feedbacks";
 import { ErroHttp, agoraIso, corpo, json, type WorkerEnv } from "./http";
 
@@ -101,7 +108,7 @@ export async function aceitar(request: Request, env: WorkerEnv, { user, row }: S
 const PARTES: Record<string, string> = {
   conta: `SELECT nome, username, email, email_verificado, telefone, nascimento, faves, wishlist_url, avatar_url,
             role AS papel, criado_em, ultima_atividade, whatsapp_pagamentos_em,
-            google_sub IS NOT NULL AS entra_com_google FROM users WHERE id = ?1`,
+            exclusao_pedida_em, google_sub IS NOT NULL AS entra_com_google FROM users WHERE id = ?1`,
   capa_do_perfil: `SELECT imagem, atualizado_em FROM perfil_capas WHERE user_id = ?1`,
   aceites: `SELECT documento, versao, maior_idade, em FROM aceites WHERE user_id = ?1`,
   usernames_anteriores: `SELECT de, para, em FROM username_historico WHERE user_id = ?1 ORDER BY em`,
@@ -214,6 +221,8 @@ export async function exportarDados({ DB }: WorkerEnv, { user }: SessaoAtual) {
 }
 
 // ── Exclusão ────────────────────────────────────────────────────────────────
+// A pessoa pede, e os dados só são apagados DIAS_EXCLUSAO dias depois, pelo cron. Até lá a conta
+// funciona normalmente e o pedido pode ser cancelado. Nada mais no app apaga os dados de uma conta.
 
 const ENTREGUE = (origem: "MERCARI" | "CLAIM", ref: string) => `EXISTS (
   SELECT 1 FROM envio_itens x JOIN envios v ON v.id = x.envio_id
@@ -310,16 +319,14 @@ async function limparTextos(
     .bind(JSON.stringify(novos));
 }
 
-/**
- * POST /api/auth/excluir { senha }: apaga o que identifica a pessoa. Compras, pagamentos e
- * comprovantes continuam com a comunidade, ligados a uma conta sem nome ("conta removida").
- */
-export async function excluirConta(
+const LIVRE = `NOT (${IMPEDIMENTOS.map((i) => i.se).join(" OR ")})`;
+
+/** POST /api/auth/excluir { senha }: marca o pedido. Pedir de novo não muda a data. */
+export async function pedirExclusao(
   request: Request,
   env: WorkerEnv,
-  url: URL,
   { user, row }: SessaoAtual,
-) {
+): Promise<void> {
   const db = env.DB;
   const id = user.id;
   const { senha } = await corpo(request, ExcluirSchema);
@@ -331,12 +338,109 @@ export async function excluirConta(
       throw new ErroHttp(400, "senha incorreta.");
     await zerar(db, `senha:${id}`);
   }
+  if (row.exclusao_pedida_em) return;
+  const agora = agoraIso();
+  await transacao(
+    db,
+    { sql: LIVRE, binds: [id] },
+    "sua conta tem pendências. resolva antes de excluir.",
+    [
+      db
+        .prepare(
+          `UPDATE users SET exclusao_pedida_em = ? WHERE id = ? AND exclusao_pedida_em IS NULL`,
+        )
+        .bind(agora, id),
+      auditar(db, user, "MODERACAO", "pediu a exclusão da própria conta", id),
+      notificar(
+        db,
+        id,
+        {
+          comunidadeId: null,
+          tipo: "MODERACAO",
+          titulo: "exclusão da conta pedida",
+          mensagem: `seus dados serão apagados em ${diaMes(dataExclusao(agora))}. até lá, dá para cancelar em preferências.`,
+          link: "/preferencias",
+        },
+        user.role,
+      ),
+    ],
+  );
+}
 
+/** Dia no fuso de Brasília: "29/01/2027". */
+const diaMes = (iso: string) =>
+  new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+
+/** DELETE /api/auth/excluir: a conta fica. */
+export async function cancelarExclusao({ DB }: WorkerEnv, { user, row }: SessaoAtual) {
+  if (!row.exclusao_pedida_em) return;
+  await DB.batch([
+    DB.prepare(`UPDATE users SET exclusao_pedida_em = NULL WHERE id = ?`).bind(user.id),
+    auditar(DB, user, "MODERACAO", "cancelou a exclusão da própria conta", user.id),
+  ]);
+}
+
+/** Contas por execução do cron; o resto fica para o minuto seguinte. */
+const LOTE_EXCLUSAO = 3;
+
+/** Cron: apaga as contas cujo prazo acabou. Com pendência nova, espera e avisa uma vez. */
+export async function excluirVencidas(env: WorkerEnv): Promise<void> {
+  const db = env.DB;
+  const limite = new Date(Date.now() - DIAS_EXCLUSAO * 86_400_000).toISOString();
+  const vencidas = (condicao: string) =>
+    db
+      .prepare(
+        `SELECT u.id, u.username, u.email, u.exclusao_pedida_em AS pedida FROM users u
+          WHERE u.exclusao_pedida_em <= ? AND u.excluida_em IS NULL AND ${condicao}
+          ORDER BY u.exclusao_pedida_em LIMIT ${LOTE_EXCLUSAO}`,
+      )
+      .bind(limite)
+      .all<ContaVencida>();
+  const livre = LIVRE.replaceAll("?1", "u.id");
+  for (const conta of (await vencidas(livre)).results) {
+    try {
+      await apagarConta(env, conta, limite);
+    } catch (e) {
+      // 409: a pessoa cancelou ou surgiu uma pendência neste instante
+      if (!(e instanceof ErroHttp)) console.error("exclusão da conta", conta.id, e);
+    }
+  }
+  const chave = "'exclusao:' || u.id || ':' || u.exclusao_pedida_em";
+  const presas = await vencidas(`NOT (${livre}) AND ${naoEnviado(chave)}`);
+  for (const { id, pedida } of presas.results) {
+    await avisarUmaVez(
+      db,
+      `exclusao:${id}:${pedida}`,
+      notificar(db, id, {
+        comunidadeId: null,
+        tipo: "MODERACAO",
+        titulo: "a exclusão da conta está esperando",
+        mensagem: "há pendências na conta. os dados são apagados assim que elas forem resolvidas.",
+        link: "/preferencias",
+      }),
+    );
+  }
+}
+
+interface ContaVencida {
+  id: string;
+  username: string;
+  email: string;
+  pedida: string;
+}
+
+/**
+ * Apaga o que identifica a pessoa. Compras, pagamentos e comprovantes continuam com a comunidade,
+ * ligados a uma conta sem nome ("conta removida"). `limite`: só vale para pedidos até essa data.
+ */
+async function apagarConta(env: WorkerEnv, conta: ContaVencida, limite: string): Promise<void> {
+  const db = env.DB;
+  const id = conta.id;
   const { results: antigos } = await db
     .prepare(`SELECT de FROM username_historico WHERE user_id = ?`)
     .bind(id)
     .all<{ de: string }>();
-  const termos = [...new Set([row.username, row.email, ...antigos.map((a) => a.de)])];
+  const termos = [...new Set([conta.username, conta.email, ...antigos.map((a) => a.de)])];
   const agora = agoraIso();
   const da = (sql: string) => db.prepare(sql).bind(id);
   const textos = await Promise.all([
@@ -347,8 +451,12 @@ export async function excluirConta(
 
   const resultados = await transacao(
     db,
-    { sql: `NOT (${IMPEDIMENTOS.map((i) => i.se).join(" OR ")})`, binds: [id] },
-    "sua conta tem pendências. resolva antes de excluir.",
+    {
+      sql: `${LIVRE} AND EXISTS (SELECT 1 FROM users
+              WHERE id = ?1 AND excluida_em IS NULL AND exclusao_pedida_em <= ?2)`,
+      binds: [id, limite],
+    },
+    "a conta não pode mais ser apagada agora.",
     [
       // Os três primeiros comandos devolvem as imagens a apagar do R2
       da(`DELETE FROM mensagem_imagens WHERE mensagem_id IN
@@ -418,7 +526,7 @@ export async function excluirConta(
             ),
           ]),
         ),
-      auditar(db, user, "MODERACAO", "excluiu a própria conta", id),
+      auditar(db, { id }, "MODERACAO", "teve a conta excluída, a pedido", id),
       da(`DELETE FROM sessoes WHERE user_id = ?1`),
       db
         .prepare(
@@ -441,7 +549,6 @@ export async function excluirConta(
       console.error("exclusão: imagens que sobraram no R2", imagens.slice(i, i + 1000), e),
     );
   }
-  return json({ ok: true }, 200, { "set-cookie": cookieApagado(env, url) });
 }
 
 /** Avisos automáticos das salas que citam o @ da pessoa, já sem ele. */

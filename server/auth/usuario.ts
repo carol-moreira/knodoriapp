@@ -4,7 +4,7 @@
 
 import type { ProgressoTutorial } from "../../src/app/lib/tutorial";
 import { DIAS_TROCA_USERNAME, type AuthUser, type UserRole } from "../../src/app/lib/auth";
-import { VERSOES, type DocumentoAceite } from "../../src/app/lib/legal";
+import { VERSOES, dataExclusao, type DocumentoAceite } from "../../src/app/lib/legal";
 import type { PapelComunidade } from "../../src/app/lib/comunidade-types";
 import { urlDaLogo } from "../comum";
 
@@ -14,6 +14,7 @@ export interface UserRow {
   email: string;
   username: string;
   username_trocado_em: string | null;
+  exclusao_pedida_em: string | null;
   nome: string;
   role: UserRole;
   status: "ATIVO" | "SUSPENSO";
@@ -38,7 +39,7 @@ const aceitou = (doc: DocumentoAceite) =>
      AND a.versao = '${VERSOES[doc]}')`;
 
 export const COLUNAS_USER =
-  "id, email, username, username_trocado_em, nome, role, status, avatar_url, telefone, nascimento, whatsapp_pagamentos_em, faves, wishlist_url, " +
+  "id, email, username, username_trocado_em, exclusao_pedida_em, nome, role, status, avatar_url, telefone, nascimento, whatsapp_pagamentos_em, faves, wishlist_url, " +
   `onboarding_ok, password_hash, google_sub, email_verificado, ${aceitou("TERMOS")} AS aceitou_termos, ` +
   `${aceitou("GOM")} AS aceitou_gom, ` +
   `(SELECT json_group_object(t.role, json_object('vistos', json(t.vistos), 'passo', t.passo))
@@ -217,6 +218,7 @@ export async function montarSessaoUsuaria(
     ...(row.faves ? { faves: row.faves } : {}),
     ...(row.wishlist_url ? { wishlistUrl: row.wishlist_url } : {}),
     ...(liberadoEm ? { usernameLiberadoEm: liberadoEm } : {}),
+    ...(row.exclusao_pedida_em ? { exclusaoEm: dataExclusao(row.exclusao_pedida_em) } : {}),
     ...(ativa ? { comunidadeId: ativa.comunidade_id, comunidadeNome: ativa.comunidade_nome } : {}),
     ...(ativa?.logo_key ? { comunidadeLogo: urlDaLogo(ativa.logo_key) } : {}),
     ...(equipe ? { gomId: equipe.gom_id, papel: equipe.papel } : {}),

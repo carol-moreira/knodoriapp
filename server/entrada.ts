@@ -91,6 +91,13 @@ async function pedir({ db, user, sessao, request }: Ctx) {
       participa: number;
     }>();
   if (!c) throw new ErroHttp(404, "código não encontrado. confira com a equipe da comunidade.");
+  // O vínculo com a equipe fica guardado quando a administração tira o acesso de GOM da conta
+  if (c.na_equipe && sessao.row.role !== "GOM") {
+    throw new ErroHttp(
+      409,
+      `sua conta está na equipe da ${c.nome}, com o acesso pausado. fale com o suporte da KNODORI.`,
+    );
+  }
   if (c.na_equipe) throw new ErroHttp(409, `você já faz parte da equipe da ${c.nome}.`);
   if (c.equipe && c.comprou) throw new ErroHttp(409, MSG_COMPROU(c.nome));
   if (!c.equipe && c.participa) throw new ErroHttp(409, `você já participa da ${c.nome}.`);

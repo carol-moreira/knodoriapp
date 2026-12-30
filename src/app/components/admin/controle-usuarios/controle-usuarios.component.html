@@ -16,7 +16,7 @@
       <input
         [value]="search()"
         (input)="search.set(val($event))"
-        placeholder="buscar por nome, @ ou e-mail…"
+        placeholder="buscar por nome, @, e-mail ou comunidade…"
         class="w-full rounded-2xl border border-border bg-card py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
       />
     </div>
@@ -48,7 +48,7 @@
               <tr>
                 <th class="px-5 py-3.5 text-left font-semibold">conta</th>
                 <th class="px-4 py-3.5 text-left font-semibold hidden sm:table-cell">e-mail</th>
-                <th class="px-4 py-3.5 text-left font-semibold">cargo</th>
+                <th class="px-4 py-3.5 text-left font-semibold">acesso</th>
                 <th class="px-4 py-3.5 text-left font-semibold">status</th>
                 <th class="px-4 py-3.5 text-left font-semibold hidden md:table-cell">ativo em</th>
                 <th class="px-5 py-3.5 text-right font-semibold">ações</th>
@@ -65,12 +65,36 @@
                         [nome]="u.nome"
                         class="h-8 w-8 rounded-xl text-xs"
                       />
-                      <div>
+                      <div class="min-w-48">
                         <p class="font-semibold">{{ u.nome }}</p>
                         <p class="text-xs text-muted-foreground">
                           <app-link-perfil [username]="u.username" />
                           · {{ u.idade ? u.idade + " anos" : "idade não informada" }}
                         </p>
+                        @if (u.vinculos.length) {
+                          <ul class="mt-1.5 flex flex-wrap gap-1" aria-label="cargos">
+                            @for (v of u.vinculos; track $index) {
+                              <li
+                                [class]="
+                                  'cozy-pill px-2 py-0.5 text-[10px] font-semibold ' +
+                                  (v.pausado
+                                    ? 'bg-muted text-muted-foreground'
+                                    : PAPEL_META[v.papel].badge)
+                                "
+                              >
+                                {{ PAPEL_META[v.papel].label }} · {{ v.comunidade
+                                }}{{ v.pausado ? " (sem acesso)" : "" }}
+                              </li>
+                            }
+                          </ul>
+                        } @else if (u.role !== "ADMIN") {
+                          <p class="mt-1 text-[11px] text-muted-foreground">sem comunidade</p>
+                        }
+                        @if (u.exclusaoEm) {
+                          <p class="mt-1 text-[11px] font-medium text-destructive">
+                            exclusão pedida: sai em {{ fmtDate(u.exclusaoEm) }}
+                          </p>
+                        }
                       </div>
                     </div>
                   </td>

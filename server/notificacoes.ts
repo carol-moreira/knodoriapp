@@ -25,7 +25,8 @@ const MINHAS = `FROM notifications n
   LEFT JOIN notification_reads r ON r.notification_id = n.id AND r.user_id = ?1
   WHERE (n.role = 'ADMIN') = (?2 = 'ADMIN') AND n.type <> 'MENSAGEM'
     AND (n.role = 'JOINER' OR n.comunidade_id IS NULL OR EXISTS (SELECT 1 FROM comunidade_membros m
-          WHERE m.comunidade_id = n.comunidade_id AND m.user_id = ?1 AND m.status = 'ATIVO'))
+          WHERE m.comunidade_id = n.comunidade_id AND m.user_id = ?1 AND m.status = 'ATIVO'
+            AND u.role = 'GOM'))
     AND (n.user_id = ?1 OR
     (n.user_id IS NULL AND n.role = ?2 AND r.cleared_at IS NULL AND n.created_at >= u.criado_em))`;
 

@@ -38,7 +38,7 @@ function contaDe({ user, params }: Ctx): string {
 const PAPEIS = `(SELECT group_concat(t, ' · ') FROM (
     SELECT CASE m.papel WHEN 'DONA' THEN 'responsável em ' ELSE 'admin em ' END || c.nome AS t
       FROM comunidade_membros m JOIN comunidades c ON c.id = m.comunidade_id
-     WHERE m.user_id = u.id AND m.status = 'ATIVO'
+     WHERE m.user_id = u.id AND m.status = 'ATIVO' AND u.role = 'GOM'
     UNION ALL
     SELECT 'joiner em ' || c.nome FROM comunidade_joiners j
       JOIN comunidades c ON c.id = j.comunidade_id WHERE j.joiner_id = u.id))`;
