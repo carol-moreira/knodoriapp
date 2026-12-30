@@ -14,6 +14,7 @@ import { ClaimsService, type ResultadoEnvio } from "@/services/claims.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { rotuloOrigem } from "@/lib/origem";
+import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { brl, fmtDate, type CegGOM } from "@/components/gom/gerenciamento-cegs/cegs.model";
 
@@ -32,7 +33,13 @@ const FILTROS: { value: Filtro; label: string }[] = [
  */
 @Component({
   selector: "app-vitrine-cegs",
-  imports: [EntrarComunidadeComponent, IconeSolidoDirective, RouterLink, RodadaStatusComponent],
+  imports: [
+    EntrarComunidadeComponent,
+    FotoItemComponent,
+    IconeSolidoDirective,
+    RouterLink,
+    RodadaStatusComponent,
+  ],
   templateUrl: "./vitrine-cegs.component.html",
   styleUrl: "./vitrine-cegs.component.scss",
 })

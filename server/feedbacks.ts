@@ -14,7 +14,6 @@ import {
   type PaginaFeedbacks,
   type TipoFeedback,
 } from "../src/app/lib/feedbacks-types";
-import { MAX_IMAGEM_BYTES } from "../src/app/lib/mensagens-types";
 import {
   auditar,
   autoria,
@@ -24,10 +23,10 @@ import {
   transacao,
   violouUnique,
 } from "./comum";
-import { comArquivos, lerArquivos, servirArquivo, type Arquivo } from "./comprovantes";
+import { comArquivos, servirArquivo, type Arquivo } from "./comprovantes";
 import { comunidadeDaJoiner } from "./comunidade";
-import { ErroHttp, agoraIso, json, naoEncontrado, type WorkerEnv } from "./http";
-import { semMetadados } from "./imagem";
+import { ErroHttp, agoraIso, json, naoEncontrado } from "./http";
+import { apagarFotos, lerImagens } from "./imagem";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 const EQUIPE_E_JOINER = ["GOM", "JOINER"] as const;
@@ -213,16 +212,6 @@ const NovoSchema = DadosSchema.extend({
 });
 const EdicaoSchema = DadosSchema.extend({ removerFoto: z.string().optional() });
 
-/** Imagens do formulário conferidas pelo conteúdo, com até 4 MB e sem metadados. */
-async function lerImagens(request: Request, max: number) {
-  const { arquivos, campos } = await lerArquivos(request, { max, soImagens: true });
-  if (arquivos.some((a) => a.bytes.byteLength > MAX_IMAGEM_BYTES)) {
-    throw new ErroHttp(413, "imagem muito grande. máximo 4 MB por imagem.");
-  }
-  const limpas = arquivos.map((a) => ({ ...a, bytes: semMetadados(a.bytes, a.tipo) }));
-  return { arquivos: limpas, campos };
-}
-
 function validar<T extends z.ZodTypeAny>(schema: T, campos: unknown): z.infer<T> {
   const lido = schema.safeParse(campos);
   if (!lido.success) throw new ErroHttp(400, lido.error.issues[0]?.message ?? "entrada inválida.");
@@ -233,14 +222,6 @@ const guardar = (comunidadeId: string, arquivo: Arquivo) => ({
   chave: `feedbacks/${comunidadeId}/${novoId("fbi")}`,
   arquivo,
 });
-
-/** Apaga do R2 fotos que o banco já não usa. Uma falha fica no log, para apagar à mão. */
-export const apagarFotos = async (env: WorkerEnv, chaves: string[]) => {
-  if (chaves.length === 0) return;
-  await env.ARQUIVOS.delete(chaves).catch((e) =>
-    console.error("feedbacks: fotos que sobraram no R2", chaves, e),
-  );
-};
 
 /** POST /api/feedbacks (multipart: origem, refId, nota, texto e uma foto opcional). */
 async function criar(ctx: Ctx) {

@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ITEM_STATUS_META, type CegItem } from "@/lib/claims-types";
 import type { ItemBanco } from "@/lib/banco-itens-types";
@@ -34,6 +35,7 @@ interface Linha {
 @Component({
   selector: "app-banco-itens",
   imports: [
+    FotoItemComponent,
     IconeSolidoDirective,
     EstadoListaComponent,
     RouterLink,

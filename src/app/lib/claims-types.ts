@@ -41,6 +41,8 @@ export interface CegItem {
   pagamento?: PagamentoItem;
   /** Comprovantes do pagamento (enviados pela joiner ou anexados pela GOM ao marcar pago). */
   comprovantes?: Comprovante[];
+  /** Foto (proof): só de item avulso. */
+  foto?: string;
   /** Item chegou avariado (amassado, riscado, faltando parte…). */
   avaria?: boolean;
   /** O que aconteceu com o item — visível para a dona do claim. */
@@ -64,6 +66,8 @@ export interface ItemAvulso {
   nome: string;
   valor: number;
   categoria?: ItemKey;
+  /** Foto (proof) do item. */
+  foto?: string;
   /** Quantos claims estão na fila. */
   naFila: number;
   /** Lugar da própria conta na fila, se já deu claim. */

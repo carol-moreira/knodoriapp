@@ -11,6 +11,10 @@ import { novoId } from "./comum";
 import { json } from "./http";
 import { rota, type Ctx } from "./rotas";
 
+/** `v` muda junto com a foto, para o navegador não mostrar a antiga. */
+export const urlDaFoto = (bancoId: string, chave: string | null) =>
+  chave ? `/api/banco-itens/${encodeURIComponent(bancoId)}/foto?v=${chave.slice(-8)}` : undefined;
+
 export const cegDeAvulsos = (comunidadeId: string) => `ceg_avulsos_${comunidadeId}`;
 
 /** Condição SQL: o item `banco` está com claim ativo (ou já vendido) na CEG de avulsos. */
@@ -66,7 +70,7 @@ export const A_VENDA = `FROM itens_banco b
 async function listar({ db, user }: Ctx) {
   const { results } = await db
     .prepare(
-      `SELECT b.id, b.comunidade_id, b.codigo, b.nome, b.valor_cents, b.categoria,
+      `SELECT b.id, b.comunidade_id, b.codigo, b.nome, b.valor_cents, b.categoria, b.foto_key,
               (SELECT COUNT(*) FROM claims k WHERE k.item_id = i.id AND k.status = 'PENDENTE') AS fila,
               (SELECT 1 + (SELECT COUNT(*) FROM claims x WHERE x.item_id = i.id
                               AND x.status = 'PENDENTE' AND x.seq < k.seq)
@@ -84,6 +88,7 @@ async function listar({ db, user }: Ctx) {
       nome: string;
       valor_cents: number;
       categoria: ItemAvulso["categoria"] | null;
+      foto_key: string | null;
       fila: number;
       posicao: number | null;
     }>();
@@ -95,6 +100,7 @@ async function listar({ db, user }: Ctx) {
       nome: r.nome,
       valor: r.valor_cents / 100,
       categoria: r.categoria ?? undefined,
+      foto: urlDaFoto(r.id, r.foto_key),
       naFila: r.fila,
       minhaPosicao: r.posicao ?? undefined,
     })),

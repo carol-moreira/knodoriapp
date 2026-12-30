@@ -89,6 +89,8 @@ export interface ItemClaimJoiner {
   pago: boolean;
   comprovantes: Comprovante[];
   avaria?: string;
+  /** Foto (proof), só de avulso. */
+  foto?: string;
 }
 
 /** NA_FILA: pedido mercari que a equipe ainda não liberou para pagamento. */

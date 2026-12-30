@@ -661,6 +661,57 @@ async function envios() {
       `/api/feedbacks/${(await c.j2.post("/api/feedbacks", feedback())).id}`,
     );
   });
+  await passo("foto do item: só do avulso, sem metadados e com acesso conferido", async () => {
+    const { id } = await c.gom.post("/api/banco-itens", { nome: "Com foto", valor: 15 });
+    const foto = `/api/banco-itens/${id}/foto`;
+    const enviar = (conta, bytes, esperado) => {
+      const form = formulario({}, 0);
+      if (bytes) form.append("arquivo", new Blob([bytes]), "foto.jpg");
+      return conta.post(foto, form, esperado);
+    };
+    const naVitrine = async () =>
+      (await c.j2.get("/api/vitrine/avulsos")).find((i) => i.id === id)?.foto;
+    igual(await naVitrine(), undefined, "foto antes de incluir");
+    await enviar(c.gom, null, 400);
+    await enviar(c.gom, Buffer.from("<svg onload=alert(1)>"), 400);
+    await enviar(c.gom, Buffer.concat([PNG, Buffer.alloc(4 * 1024 * 1024)]), 413);
+    await enviar(c.j2, PNG, 403);
+    await enviar(c.gom, JPEG_COM_GPS);
+    const antiga = await naVitrine();
+    const lida = Buffer.from(await c.j2.get(antiga));
+    exigir(lida.length > 200 && !lida.includes("SEGREDOPHONE"), "a foto ainda tem os metadados");
+    await enviar(c.gom, PNG);
+    exigir((await naVitrine()) !== antiga, "o endereço não mudou com a foto");
+    await (await entrar("anak@exemplo.com", "knodori123")).get(foto, 404);
+    await (await entrar("sakura@exemplo.com", "knodori123")).get(foto, 404);
+
+    // Vendido como avulso: só a equipe e quem ficou com ele veem
+    await c.j2.post(`/api/vitrine/avulsos/${id}/claims`);
+    const dados = await c.gom.get("/api/claims");
+    const item = dados.itens.find((i) => i.bancoId === id).id;
+    await c.gom.post(`/api/claims/${dados.claims.find((x) => x.itemId === item).id}/confirmar`);
+    const doClaim = async (conta) =>
+      (await conta.get("/api/claims")).itens.find((i) => i.id === item)?.foto;
+    await c.j2.get(await doClaim(c.j2));
+    igual(await doClaim(c.j1), undefined, "foto do item de outra pessoa");
+    await c.j1.get(foto, 404);
+    await c.j2.post(`/api/comprovantes/CEG_ITEM/${item}`, formulario());
+    await c.gom.post(`/api/itens/${item}/pagamento`, { pagamento: "PAGO" });
+    await c.gom.api("DELETE", foto);
+    await c.j2.get(foto, 404);
+
+    // Em uma CEG o item não tem foto própria
+    const b = await c.gom.post("/api/banco-itens", { nome: "Foto em CEG", valor: 15 });
+    await c.gom.post(`/api/banco-itens/${b.id}/foto`, formulario());
+    await c.j2.get(`/api/banco-itens/${b.id}/foto`);
+    const vinculo = [{ bancoId: b.id, codigo: "FT1", valor: 15 }];
+    await c.gom.post(`/api/cegs/${f.cegVazia}/itens-do-banco`, vinculo);
+    await c.j2.get(`/api/banco-itens/${b.id}/foto`, 404);
+    exigir(
+      !(await c.gom.get("/api/claims")).itens.find((i) => i.bancoId === b.id).foto,
+      "item de CEG saiu com foto",
+    );
+  });
   await passo("item de claim: pagar pelo financeiro e repassar", async () => {
     const { id: banco } = await c.gom.post("/api/banco-itens", { nome: "Repassado", valor: 22.5 });
     await c.j1.post(`/api/vitrine/avulsos/${banco}/claims`);

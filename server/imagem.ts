@@ -5,7 +5,27 @@
  */
 
 import type { ComprovanteTipo } from "../src/app/lib/comprovante";
-import { ErroHttp } from "./http";
+import { MAX_IMAGEM_BYTES } from "../src/app/lib/mensagens-types";
+import { lerArquivos } from "./comprovantes";
+import { ErroHttp, type WorkerEnv } from "./http";
+
+/** Imagens do formulário conferidas pelo conteúdo, com até 4 MB e sem metadados. */
+export async function lerImagens(request: Request, max: number) {
+  const { arquivos, campos } = await lerArquivos(request, { max, soImagens: true });
+  if (arquivos.some((a) => a.bytes.byteLength > MAX_IMAGEM_BYTES)) {
+    throw new ErroHttp(413, "imagem muito grande. máximo 4 MB por imagem.");
+  }
+  const limpas = arquivos.map((a) => ({ ...a, bytes: semMetadados(a.bytes, a.tipo) }));
+  return { arquivos: limpas, campos };
+}
+
+/** Apaga do R2 fotos que o banco já não usa. Uma falha fica no log, para apagar à mão. */
+export const apagarFotos = async (env: WorkerEnv, chaves: string[]) => {
+  if (chaves.length === 0) return;
+  await env.ARQUIVOS.delete(chaves).catch((e) =>
+    console.error("imagem: fotos que sobraram no R2", chaves, e),
+  );
+};
 
 const ilegivel = () => new ErroHttp(400, "não deu para ler a imagem. tente outra.");
 

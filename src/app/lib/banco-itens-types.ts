@@ -32,6 +32,8 @@ export interface ItemBanco {
   valor: number;
   categoria?: ItemKey;
   notas?: string;
+  /** Foto (proof), opcional. Joiner só vê enquanto o item é avulso. */
+  foto?: string;
   /** Livre, aparece na vitrine como item avulso e aceita claim. */
   naVitrine: boolean;
   criadoEm: string; // ISO

@@ -84,6 +84,9 @@
         @for (l of linhas(); track l.item.id) {
           <li class="cozy-card p-4 text-xs">
             <div class="flex items-start gap-2">
+              @if (l.item.foto && (!l.cegItem || l.ceg?.avulsos)) {
+                <app-foto-item [src]="l.item.foto" [nome]="l.item.nome" />
+              }
               <div class="min-w-0 flex-1">
                 <p class="text-[11px] font-bold text-muted-foreground">{{ l.item.codigo }}</p>
                 <p class="text-sm font-semibold leading-snug">{{ l.item.nome }}</p>
@@ -199,27 +202,34 @@
               <tr class="align-top">
                 <td class="whitespace-nowrap px-4 py-3 font-bold">{{ l.item.codigo }}</td>
                 <td class="px-4 py-3">
-                  <p class="font-medium">{{ l.item.nome }}</p>
-                  @if (l.item.categoria || l.item.notas) {
-                    <p class="mt-0.5 text-[11px] text-muted-foreground">
-                      @if (l.item.categoria) {
-                        <svg
-                          [appIconeSolido]="ITEM_META[l.item.categoria].icone"
-                          class="inline h-3 w-3 align-[-2px]"
-                        ></svg>
-                        {{ ITEM_META[l.item.categoria].label }}
+                  <div class="flex items-start gap-3">
+                    @if (l.item.foto && (!l.cegItem || l.ceg?.avulsos)) {
+                      <app-foto-item [src]="l.item.foto" [nome]="l.item.nome" />
+                    }
+                    <div class="min-w-0">
+                      <p class="font-medium">{{ l.item.nome }}</p>
+                      @if (l.item.categoria || l.item.notas) {
+                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                          @if (l.item.categoria) {
+                            <svg
+                              [appIconeSolido]="ITEM_META[l.item.categoria].icone"
+                              class="inline h-3 w-3 align-[-2px]"
+                            ></svg>
+                            {{ ITEM_META[l.item.categoria].label }}
+                          }
+                          @if (l.item.categoria && l.item.notas) {
+                            ·
+                          }
+                          {{ l.item.notas }}
+                        </p>
                       }
-                      @if (l.item.categoria && l.item.notas) {
-                        ·
+                      @if (l.item.atualizadoPor; as por) {
+                        <p class="mt-1 text-[10px] text-muted-foreground">
+                          <app-assinatura [por]="por" acao="por" />
+                        </p>
                       }
-                      {{ l.item.notas }}
-                    </p>
-                  }
-                  @if (l.item.atualizadoPor; as por) {
-                    <p class="mt-1 text-[10px] text-muted-foreground">
-                      <app-assinatura [por]="por" acao="por" />
-                    </p>
-                  }
+                    </div>
+                  </div>
                 </td>
                 <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
                   {{ brl(l.item.valor) }}

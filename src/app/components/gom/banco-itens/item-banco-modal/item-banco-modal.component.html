@@ -102,6 +102,38 @@
       ></textarea>
     </label>
 
+    @if (aceitaFoto()) {
+      <div class="space-y-1.5">
+        <p class="text-xs font-semibold">
+          foto do item <span class="font-normal">(opcional)</span>
+        </p>
+        @if (imagem(); as src) {
+          <div class="relative overflow-hidden rounded-2xl border border-border bg-muted">
+            <img [src]="src" alt="foto do item" class="max-h-56 w-full object-contain" />
+            <button
+              type="button"
+              (click)="tirarFoto()"
+              aria-label="excluir a foto"
+              class="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-circulo bg-black/60 text-white transition hover:bg-black/80"
+            >
+              <svg appIconeSolido="delete" class="h-4 w-4"></svg>
+            </button>
+          </div>
+        }
+        <label
+          class="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:bg-muted/50 has-focus-visible:ring-2 has-focus-visible:ring-primary"
+        >
+          <svg appIconeSolido="add-pic" class="h-4 w-4"></svg>
+          {{ imagem() ? "trocar a foto" : "adicionar foto" }}
+          <input type="file" class="sr-only" [accept]="ACEITA" (change)="escolherFoto($event)" />
+        </label>
+        <p class="text-[11px] text-muted-foreground">
+          é o proof para joiners, na vitrine. vale só para item avulso: em uma CEG, a foto não
+          aparece.
+        </p>
+      </div>
+    }
+
     <label class="flex items-start gap-2 text-xs">
       <input
         type="checkbox"

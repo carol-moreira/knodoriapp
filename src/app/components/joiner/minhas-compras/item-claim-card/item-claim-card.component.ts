@@ -9,6 +9,7 @@ import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ComprovanteChipComponent } from "@/shared/comprovante/comprovante-chip.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { EstrelasComponent } from "@/shared/estrelas/estrelas.component";
+import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 import {
@@ -27,6 +28,7 @@ import {
   imports: [
     ComprovanteChipComponent,
     EstrelasComponent,
+    FotoItemComponent,
     IconeSolidoDirective,
     LinkPerfilComponent,
     RouterLink,

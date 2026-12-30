@@ -14,9 +14,11 @@ import {
   transacao,
   violouUnique,
 } from "./comum";
-import { avulsoComClaim, soltarAvulsos } from "./avulsos";
+import { A_VENDA, avulsoComClaim, soltarAvulsos, urlDaFoto } from "./avulsos";
 import { cegDaEquipe } from "./cegs";
+import { comArquivos, servirArquivo } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
+import { apagarFotos, lerImagens } from "./imagem";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 const dinheiro = z
@@ -67,6 +69,7 @@ async function listarBanco({ db, user }: Ctx) {
       valor_cents: number;
       categoria: ItemBanco["categoria"] | null;
       notas: string | null;
+      foto_key: string | null;
       na_vitrine: number;
       criado_em: string;
       atualizado_por_id: string | null;
@@ -83,6 +86,7 @@ async function listarBanco({ db, user }: Ctx) {
       valor: r.valor_cents / 100,
       categoria: r.categoria ?? undefined,
       notas: r.notas ?? undefined,
+      foto: urlDaFoto(r.id, r.foto_key),
       naVitrine: !!r.na_vitrine,
       criadoEm: r.criado_em,
       atualizadoPor: autoria(r.atualizado_por_id, r.u_nome, r.u_username, r.atualizado_em),
@@ -121,9 +125,11 @@ async function criarBanco({ db, user, request }: Ctx) {
 
 async function itemDoBanco({ db, user, params }: Ctx) {
   const row = await db
-    .prepare(`SELECT id, codigo, nome FROM itens_banco WHERE id = ? AND comunidade_id = ?`)
+    .prepare(
+      `SELECT id, codigo, nome, foto_key FROM itens_banco WHERE id = ? AND comunidade_id = ?`,
+    )
     .bind(params["id"], comunidadeDaSessao(user))
-    .first<{ id: string; codigo: string; nome: string }>();
+    .first<{ id: string; codigo: string; nome: string; foto_key: string | null }>();
   if (!row) throw naoEncontrado();
   return row;
 }
@@ -174,7 +180,7 @@ async function editarBanco(ctx: Ctx) {
 }
 
 async function excluirBanco(ctx: Ctx) {
-  const { db, user } = ctx;
+  const { db, env, user } = ctx;
   const item = await itemDoBanco(ctx);
   await transacao(
     db,
@@ -190,7 +196,70 @@ async function excluirBanco(ctx: Ctx) {
       auditar(db, user, "ITEM", `excluiu do banco o item ${item.codigo} (${item.nome})`, item.id),
     ],
   );
+  if (item.foto_key) await apagarFotos(env, [item.foto_key]);
   return json({ ok: true });
+}
+
+/** Grava a foto (ou tira, com `chave` null) e apaga do R2 a que saiu. */
+async function trocarFoto(ctx: Ctx, chave: string | null) {
+  const { db, env, user } = ctx;
+  const item = await itemDoBanco(ctx);
+  await transacao(
+    db,
+    {
+      sql: `EXISTS (SELECT 1 FROM itens_banco WHERE id = ? AND foto_key IS ?)`,
+      binds: [item.id, item.foto_key],
+    },
+    "a foto mudou enquanto você editava. confira e salve de novo.",
+    [
+      db
+        .prepare(
+          `UPDATE itens_banco SET foto_key = ?, atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`,
+        )
+        .bind(chave, user.id, agoraIso(), item.id),
+      auditar(
+        db,
+        user,
+        "ITEM",
+        `${chave ? "incluiu" : "tirou"} a foto do item ${item.codigo}`,
+        item.id,
+      ),
+    ],
+  );
+  if (item.foto_key) await apagarFotos(env, [item.foto_key]);
+  return json({ ok: true });
+}
+
+/** POST /api/banco-itens/:id/foto (multipart, uma imagem): inclui ou troca. */
+async function enviarFoto(ctx: Ctx) {
+  await itemDoBanco(ctx);
+  const { arquivos } = await lerImagens(ctx.request, 1);
+  if (!arquivos[0]) throw new ErroHttp(400, "escolha uma foto.");
+  const chave = `itens/${comunidadeDaSessao(ctx.user)}/${novoId("fti")}`;
+  return comArquivos(ctx.env, [{ chave, arquivo: arquivos[0] }], () => trocarFoto(ctx, chave));
+}
+
+/**
+ * GET /api/banco-itens/:id/foto — a equipe da comunidade; joiner, só de avulso: à venda na
+ * comunidade de que participa, ou que já é da própria conta.
+ */
+async function verFoto({ db, env, user, params }: Ctx) {
+  const equipe = user.role === "GOM";
+  const row = await db
+    .prepare(
+      equipe
+        ? `SELECT foto_key, codigo FROM itens_banco WHERE id = ? AND comunidade_id = ?`
+        : `SELECT b.foto_key, b.codigo ${A_VENDA} AND b.id = ?1 AND b.comunidade_id IN
+                  (SELECT comunidade_id FROM comunidade_joiners WHERE joiner_id = ?2)
+           UNION ALL
+           SELECT b.foto_key, b.codigo FROM itens_banco b JOIN ceg_items i ON i.banco_id = b.id
+             JOIN cegs c ON c.id = i.ceg_id JOIN claims k ON k.id = i.claim_id
+            WHERE b.id = ?1 AND c.avulsos = 1 AND k.joiner_id = ?2 LIMIT 1`,
+    )
+    .bind(params["id"], equipe ? comunidadeDaSessao(user) : user.id)
+    .first<{ foto_key: string | null; codigo: string }>();
+  if (!row?.foto_key) throw naoEncontrado();
+  return servirArquivo(env, row.foto_key, { nome: row.codigo });
 }
 
 // ── Inventário da CEG ───────────────────────────────────────────────────────
@@ -728,6 +797,9 @@ export const rotasItens = [
   rota("POST", "/api/banco-itens", ["GOM"], criarBanco),
   rota("PATCH", "/api/banco-itens/:id", ["GOM"], editarBanco),
   rota("DELETE", "/api/banco-itens/:id", ["GOM"], excluirBanco),
+  rota("GET", "/api/banco-itens/:id/foto", ["GOM", "JOINER"], verFoto),
+  rota("POST", "/api/banco-itens/:id/foto", ["GOM"], enviarFoto),
+  rota("DELETE", "/api/banco-itens/:id/foto", ["GOM"], (ctx) => trocarFoto(ctx, null)),
   rota("POST", "/api/cegs/:id/itens", ["GOM"], criarItem),
   rota("POST", "/api/cegs/:id/itens-em-lote", ["GOM"], criarItens),
   rota("POST", "/api/cegs/:id/itens-do-banco", ["GOM"], atrelar),
