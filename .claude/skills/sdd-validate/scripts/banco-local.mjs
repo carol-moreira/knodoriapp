@@ -983,58 +983,138 @@ async function envios() {
       `/api/feedbacks/${(await c.j2.post("/api/feedbacks", feedback())).id}`,
     );
   });
-  await passo("foto do item: só do avulso, sem metadados e com acesso conferido", async () => {
+  await passo("fotos do item: várias, sem metadados, no avulso e na CEG", async () => {
     const { id } = await c.gom.post("/api/banco-itens", { nome: "Com foto", valor: 15 });
-    const foto = `/api/banco-itens/${id}/foto`;
-    const enviar = (conta, bytes, esperado) => {
+    const enviar = (conta, lista, esperado, item = id) => {
       const form = formulario({}, 0);
-      if (bytes) form.append("arquivo", new Blob([bytes]), "foto.jpg");
-      return conta.post(foto, form, esperado);
+      for (const b of lista) form.append("arquivo", new Blob([b]), "foto.jpg");
+      return conta.post(`/api/banco-itens/${item}/fotos`, form, esperado);
     };
     const naVitrine = async () =>
-      (await c.j2.get("/api/vitrine/avulsos")).find((i) => i.id === id)?.foto;
-    igual(await naVitrine(), undefined, "foto antes de incluir");
-    await enviar(c.gom, null, 400);
-    await enviar(c.gom, Buffer.from("<svg onload=alert(1)>"), 400);
-    await enviar(c.gom, Buffer.concat([PNG, Buffer.alloc(4 * 1024 * 1024)]), 413);
-    await enviar(c.j2, PNG, 403);
-    await enviar(c.gom, JPEG_COM_GPS);
-    const antiga = await naVitrine();
-    const lida = Buffer.from(await c.j2.get(antiga));
+      (await c.j2.get("/api/vitrine/avulsos")).find((i) => i.id === id)?.fotos;
+    const anak = await entrar("anak@exemplo.com", "knodori123");
+    const sakura = await entrar("sakura@exemplo.com", "knodori123");
+    igual(await naVitrine(), undefined, "fotos antes de incluir");
+    await enviar(c.gom, [], 400);
+    await enviar(c.gom, [Buffer.from("<svg onload=alert(1)>")], 400);
+    await enviar(c.gom, [Buffer.concat([PNG, Buffer.alloc(4 * 1024 * 1024)])], 413);
+    await enviar(c.j2, [PNG], 403);
+    await enviar(sakura, [PNG], 404);
+    await enviar(c.gom, [JPEG_COM_GPS, PNG]);
+    for (let n = 0; n < 2; n++) await enviar(c.gom, Array(5).fill(PNG)); // sem limite no total
+    const fotos = await naVitrine();
+    igual(fotos.length, 12, "fotos do avulso");
+    const lida = Buffer.from(await c.j2.get(fotos[0].url));
     exigir(lida.length > 200 && !lida.includes("SEGREDOPHONE"), "a foto ainda tem os metadados");
-    await enviar(c.gom, PNG);
-    exigir((await naVitrine()) !== antiga, "o endereço não mudou com a foto");
-    await (await entrar("anak@exemplo.com", "knodori123")).get(foto, 404);
-    await (await entrar("sakura@exemplo.com", "knodori123")).get(foto, 404);
+    await anak.get(fotos[0].url, 404);
+    await sakura.get(fotos[0].url, 404);
+    await c.j2.api("DELETE", fotos[1].url, undefined, 403);
+    await sakura.api("DELETE", fotos[1].url, undefined, 404);
+    await c.gom.api("DELETE", fotos[1].url);
+    await c.gom.get(fotos[1].url, 404);
+    igual((await naVitrine()).length, 11, "fotos depois de excluir");
 
-    // Pago: só a equipe e quem ficou com ele veem
+    // Avulso pago: só a equipe e quem ficou com ele veem
     await c.j2.post(`/api/vitrine/avulsos/${id}/claims`);
     const dados = await c.gom.get("/api/claims");
     const item = dados.itens.find((i) => i.bancoId === id).id;
     await c.gom.post(`/api/claims/${dados.claims.find((x) => x.itemId === item).id}/confirmar`);
     const doClaim = async (conta) =>
-      (await conta.get("/api/claims")).itens.find((i) => i.id === item)?.foto;
-    await c.j2.get(await doClaim(c.j2));
-    igual(await doClaim(c.j1), undefined, "foto do item de outra pessoa");
-    await c.j1.get(foto); // reservado, continua na vitrine até o pagamento
+      (await conta.get("/api/claims")).itens.find((i) => i.id === item)?.fotos;
+    igual((await doClaim(c.j2)).length, 11, "fotos do claim");
+    igual(await doClaim(c.j1), undefined, "fotos do avulso de outra pessoa");
+    await c.j1.get(fotos[0].url); // reservado, continua na vitrine até o pagamento
     await c.j2.post(`/api/comprovantes/CEG_ITEM/${item}`, formulario());
     await c.gom.post(`/api/itens/${item}/pagamento`, { pagamento: "PAGO" });
-    await c.j1.get(foto, 404);
-    await c.j2.get(foto);
-    await c.gom.api("DELETE", foto);
-    await c.j2.get(foto, 404);
+    await c.j1.get(fotos[0].url, 404);
+    await c.j2.get(fotos[0].url);
 
-    // Em uma CEG o item não tem foto própria
+    // As fotos vão com o item para a CEG, e toda a comunidade vê
     const b = await c.gom.post("/api/banco-itens", { nome: "Foto em CEG", valor: 15 });
-    await c.gom.post(`/api/banco-itens/${b.id}/foto`, formulario());
-    await c.j2.get(`/api/banco-itens/${b.id}/foto`);
+    await enviar(c.gom, [PNG, PNG], 201, b.id);
     const vinculo = [{ bancoId: b.id, codigo: "FT1", valor: 15 }];
     await c.gom.post(`/api/cegs/${f.cegVazia}/itens-do-banco`, vinculo);
-    await c.j2.get(`/api/banco-itens/${b.id}/foto`, 404);
-    exigir(
-      !(await c.gom.get("/api/claims")).itens.find((i) => i.bancoId === b.id).foto,
-      "item de CEG saiu com foto",
-    );
+    const naCeg = async (conta) =>
+      (await conta.get("/api/claims")).itens.find(
+        (i) => i.cegId === f.cegVazia && i.codigo === "FT1",
+      ).fotos;
+    const daCeg = await naCeg(c.j2);
+    igual(daCeg.length, 2, "fotos do item na CEG");
+    await c.j2.get(daCeg[0].url);
+    await anak.get(daCeg[0].url, 404);
+    // Item criado direto na CEG também recebe fotos
+    const novo = await c.gom.post(`/api/cegs/${f.cegVazia}/itens`, {
+      codigo: "FT2",
+      nome: "Novo com foto",
+      valor: 9,
+    });
+    await enviar(c.gom, [PNG], 201, novo.bancoId);
+    // Excluir o item leva as fotos
+    await c.gom.post("/api/banco-itens/em-massa", {
+      ids: [b.id, novo.bancoId],
+      cegId: f.cegVazia,
+      acao: "EXCLUIR",
+    });
+    await c.gom.get(daCeg[0].url, 404);
+  });
+  await passo("desconto: o valor cobrado cai, e o de antes aparece na vitrine", async () => {
+    const criar = async (nome, valor, extra = {}) =>
+      (await c.gom.post("/api/banco-itens", { nome, valor, ...extra })).id;
+    const [a, b2] = [await criar("Sale A", 40), await criar("Sale B", 9.99, { desconto: 50 })];
+    const ver = async (id) => {
+      const i = (await c.j2.get("/api/vitrine/avulsos")).find((x) => x.id === id);
+      return [i.valor, i.valorCheio];
+    };
+    const massa = (corpo, esperado) => c.gom.post("/api/banco-itens/em-massa", corpo, esperado);
+    igual(JSON.stringify(await ver(a)), "[40,null]", "sem desconto");
+    igual(JSON.stringify(await ver(b2)), "[5,9.99]", "desconto no cadastro");
+    for (const desconto of [-1, 100, 1.5]) {
+      await massa({ ids: [a], acao: "DESCONTO", desconto }, 400);
+    }
+    await massa({ ids: [a, b2], acao: "DESCONTO", desconto: 20 });
+    igual(JSON.stringify(await ver(a)), "[32,40]", "desconto em massa");
+    await massa({ ids: [a, b2], acao: "DESCONTO", desconto: 25 });
+    igual(JSON.stringify(await ver(a)), "[30,40]", "o desconto conta sobre o valor cheio");
+    igual(JSON.stringify(await ver(b2)), "[7.49,9.99]", "arredondamento");
+    // Editar outra coisa mantém o desconto; valor novo sem desconto tira
+    await c.gom.api("PATCH", `/api/banco-itens/${a}`, { nome: "Sale A2", valor: 40, desconto: 25 });
+    igual(JSON.stringify(await ver(a)), "[30,40]", "edição com o mesmo desconto");
+    await c.gom.api("PATCH", `/api/banco-itens/${a}`, { nome: "Sale A2", valor: 30 });
+    igual(JSON.stringify(await ver(a)), "[30,40]", "edição sem falar do desconto");
+    await massa({ ids: [b2], acao: "VALOR", valor: 12 });
+    igual(JSON.stringify(await ver(b2)), "[12,null]", "valor novo tira o desconto");
+
+    // Na CEG: o desconto vai junto pelo mesmo valor, e muda só nela
+    const cegId = f.cegVazia;
+    await c.gom.post(`/api/cegs/${cegId}/itens-do-banco`, [
+      { bancoId: a, codigo: "SA1", valor: 30 },
+      { bancoId: b2, codigo: "SA2", valor: 12 },
+    ]);
+    const naCeg = async (codigo) => {
+      const i = (await c.j2.get("/api/claims")).itens.find(
+        (x) => x.cegId === cegId && x.codigo === codigo,
+      );
+      return JSON.stringify([i.valor, i.valorCheio]);
+    };
+    igual(await naCeg("SA1"), "[30,40]", "desconto levado para a CEG");
+    await massa({ ids: [a, b2], cegId, acao: "DESCONTO", desconto: 50 });
+    igual(await naCeg("SA1"), "[20,40]", "desconto na CEG");
+    igual(await naCeg("SA2"), "[6,12]", "desconto na CEG");
+    const doBanco = (await c.gom.get("/api/banco-itens")).find((x) => x.id === a);
+    igual(doBanco.valor, 30, "o banco não muda com a CEG");
+    await massa({ ids: [a, b2], cegId, acao: "DESCONTO", desconto: 0 });
+    igual(await naCeg("SA1"), "[40,null]", "desconto tirado");
+    await massa({ ids: [a, b2], cegId, acao: "EXCLUIR" });
+
+    // Com claim o valor do avulso não muda, e a cobrança é a do valor com desconto
+    const d = await criar("Sale cobrado", 100, { desconto: 30 });
+    await c.j2.post(`/api/vitrine/avulsos/${d}/claims`);
+    await massa({ ids: [d], acao: "DESCONTO", desconto: 0 }, 409);
+    const dados = await c.gom.get("/api/claims");
+    const item = dados.itens.find((i) => i.bancoId === d).id;
+    await c.gom.post(`/api/claims/${dados.claims.find((x) => x.itemId === item).id}/confirmar`);
+    const conta = await c.j2.post("/api/pagamentos", { itens: [item] });
+    igual(conta.totalCents, 7000, "cobrança com desconto");
   });
   await passo("imagens da CEG: várias, sem metadados, e só a comunidade vê", async () => {
     const url = `/api/cegs/${f.cegVazia}/imagens`;
@@ -1051,16 +1131,17 @@ async function envios() {
     await enviar(c.gom, [Buffer.from("<svg onload=alert(1)>")], 400);
     await enviar(await entrar("sakura@exemplo.com", "knodori123"), [PNG], 404);
     await enviar(c.gom, [JPEG_COM_GPS, PNG]);
-    await enviar(c.gom, Array(9).fill(PNG), 409);
+    await enviar(c.gom, Array(6).fill(PNG), 400);
+    for (let n = 0; n < 2; n++) await enviar(c.gom, Array(5).fill(PNG)); // sem limite no total
     const imagens = await da(c.j2);
-    igual(imagens.length, 2, "imagens na CEG");
+    igual(imagens.length, 12, "imagens na CEG");
     const lida = Buffer.from(await c.j2.get(imagens[0].url));
     exigir(lida.length > 200 && !lida.includes("SEGREDOPHONE"), "a imagem ainda tem os metadados");
     await (await entrar("anak@exemplo.com", "knodori123")).get(imagens[0].url, 404);
     await c.j2.api("DELETE", imagens[0].url, undefined, 403);
     await c.gom.api("DELETE", imagens[0].url);
     await c.gom.get(imagens[0].url, 404);
-    igual((await da(c.gom)).length, 1, "imagens depois de excluir");
+    igual((await da(c.gom)).length, 11, "imagens depois de excluir");
   });
   await passo("logo da comunidade: só a dona muda, e aparece na sessão e nos avisos", async () => {
     const url = "/api/comunidade/logo";

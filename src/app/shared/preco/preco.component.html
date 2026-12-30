@@ -1,0 +1,13 @@
+@if (desconto(); as d) {
+  <s class="font-normal tabular-nums text-muted-foreground"
+    ><span class="sr-only">de </span>{{ brl(cheio()!) }}</s
+  >
+  <span class="font-semibold tabular-nums"
+    ><span class="sr-only">por </span>{{ brl(valor()) }}</span
+  >
+  <span class="rounded-pill bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
+    >-{{ d }}%</span
+  >
+} @else {
+  <span class="font-semibold tabular-nums">{{ brl(valor()) }}</span>
+}

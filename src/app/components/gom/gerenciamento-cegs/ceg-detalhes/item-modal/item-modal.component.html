@@ -67,13 +67,37 @@
         [class]="INPUT_CLS"
       />
       @if (item(); as i) {
-        @if (i.status === "CONFIRMADO" && valor() !== i.valor) {
+        @if (i.status === "CONFIRMADO" && valorFinal() !== i.valor) {
           <span class="block text-[11px] text-amber-700">
             este item já tem claim confirmado — o novo valor vale para a cobrança dele.
           </span>
         }
       }
     </label>
+    <label class="block space-y-1.5">
+      <span class="text-xs font-semibold"
+        >desconto (%) <span class="font-normal">(opcional)</span></span
+      >
+      <input
+        type="number"
+        min="0"
+        [max]="MAX_DESCONTO"
+        step="1"
+        placeholder="0"
+        [appNumberValue]="desconto()"
+        [disabled]="avulso() || item()?.pagamento === 'PAGO'"
+        (input)="desconto.set(+val($event))"
+        [class]="INPUT_CLS"
+      />
+      <span class="block text-[11px] text-muted-foreground">
+        @if (desconto() > 0 && desconto() <= MAX_DESCONTO && valor() > 0) {
+          sai por <strong>{{ brl(valorFinal()) }}</strong> e aparece primeiro na vitrine, em SALE.
+        } @else {
+          com desconto, o item aparece primeiro na vitrine, em SALE.
+        }
+      </span>
+    </label>
+
     <label class="block space-y-1.5">
       <span class="text-xs font-semibold">categoria (opcional)</span>
       <select (change)="mudarCategoria(val($event))" [class]="INPUT_CLS">
@@ -93,6 +117,13 @@
         >quem procura por elas encontra só os itens marcados.</span
       >
     </div>
+
+    <app-fotos-do-item
+      [salvas]="item()?.fotos ?? []"
+      [nome]="nome()"
+      [(novas)]="fotosNovas"
+      [desabilitado]="salvando()"
+    />
 
     <!-- Avaria -->
     <div class="space-y-2">

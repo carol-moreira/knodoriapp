@@ -53,8 +53,9 @@ export class CegsService {
   }
 
   /** Cria a CEG, os itens e a agenda de uma vez. Devolve o id. */
-  async criar(nova: NovaCeg): Promise<string> {
-    return (await this.api.post<{ id: string }>("/api/cegs", nova)).id;
+  /** `itens`: ids no banco, na ordem enviada. */
+  criar(nova: NovaCeg): Promise<{ id: string; itens: string[] }> {
+    return this.api.post("/api/cegs", nova);
   }
 
   /** Edição pela equipe. Mudança de status avisa as joiners da CEG (no servidor). */
@@ -69,7 +70,7 @@ export class CegsService {
 
   /** Imagens da CEG inteira, vistas pela comunidade. */
   incluirImagens(id: string, imagens: File[]): Promise<void> {
-    return this.api.enviarArquivo(`/api/cegs/${id}/imagens`, imagens);
+    return this.api.enviarImagens(`/api/cegs/${id}/imagens`, imagens);
   }
 
   excluirImagem(id: string): Promise<void> {

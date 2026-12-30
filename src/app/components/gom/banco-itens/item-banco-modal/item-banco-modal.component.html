@@ -75,6 +75,30 @@
       </label>
     </div>
 
+    <label class="block space-y-1.5">
+      <span class="text-xs font-semibold"
+        >desconto (%) <span class="font-normal">(opcional)</span></span
+      >
+      <input
+        type="number"
+        min="0"
+        [max]="MAX_DESCONTO"
+        step="1"
+        placeholder="0"
+        [appNumberValue]="desconto()"
+        [disabled]="!!vinculo()?.ceg?.avulsos"
+        (input)="desconto.set(+val($event))"
+        [class]="INPUT_CLS"
+      />
+      <span class="block text-[11px] text-muted-foreground">
+        @if (desconto() > 0 && desconto() <= MAX_DESCONTO && valor() > 0) {
+          sai por <strong>{{ brl(valorFinal()) }}</strong> e aparece primeiro na vitrine, em SALE.
+        } @else {
+          com desconto, o item aparece primeiro na vitrine, em SALE.
+        }
+      </span>
+    </label>
+
     <div class="space-y-1.5">
       <span class="text-xs font-semibold"
         >tags do item <span class="font-normal">(opcional)</span></span
@@ -125,37 +149,14 @@
           }
         </span>
       </label>
-
-      <div class="space-y-1.5">
-        <p class="text-xs font-semibold">
-          foto do item <span class="font-normal">(opcional)</span>
-        </p>
-        @if (imagem(); as src) {
-          <div class="relative overflow-hidden rounded-2xl border border-border bg-muted">
-            <img [src]="src" alt="foto do item" class="max-h-56 w-full object-contain" />
-            <button
-              type="button"
-              (click)="tirarFoto()"
-              aria-label="excluir a foto"
-              class="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-circulo bg-black/60 text-white transition hover:bg-black/80"
-            >
-              <svg appIconeSolido="delete" class="h-4 w-4"></svg>
-            </button>
-          </div>
-        }
-        <label
-          class="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:bg-muted/50 has-focus-visible:ring-2 has-focus-visible:ring-primary"
-        >
-          <svg appIconeSolido="add-pic" class="h-4 w-4"></svg>
-          {{ imagem() ? "trocar a foto" : "adicionar foto" }}
-          <input type="file" class="sr-only" [accept]="ACEITA" (change)="escolherFoto($event)" />
-        </label>
-        <p class="text-[11px] text-muted-foreground">
-          é o proof para joiners, na vitrine. vale só para item avulso: em uma CEG, a foto não
-          aparece.
-        </p>
-      </div>
     }
+
+    <app-fotos-do-item
+      [salvas]="item()?.fotos ?? []"
+      [nome]="nome()"
+      [(novas)]="fotosNovas"
+      [desabilitado]="salvando()"
+    />
 
     <label class="flex items-start gap-2 text-xs">
       <input
@@ -189,8 +190,10 @@
           </span>
         </p>
         @if (v.ceg?.avulsos) {
-          <p class="text-[11px] text-muted-foreground">com claim, o valor não muda mais.</p>
-        } @else if (v.cegItem.valor !== valor()) {
+          <p class="text-[11px] text-muted-foreground">
+            com claim, o valor e o desconto não mudam mais.
+          </p>
+        } @else if (v.cegItem.valor !== valorFinal()) {
           <p class="text-[11px] text-muted-foreground">
             o valor da CEG não muda ao editar o banco — edite pelo inventário da CEG.
           </p>

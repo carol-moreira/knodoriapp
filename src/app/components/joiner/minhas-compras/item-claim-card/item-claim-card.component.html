@@ -11,8 +11,8 @@
         />
       </label>
     }
-    @if (item().foto; as foto) {
-      <app-foto-item [src]="foto" [nome]="item().nome" />
+    @if (item().fotos; as fotos) {
+      <app-foto-item [fotos]="fotos" [nome]="item().nome" />
     }
     <div class="min-w-0 flex-1 space-y-0.5">
       <p class="text-sm font-semibold leading-snug">

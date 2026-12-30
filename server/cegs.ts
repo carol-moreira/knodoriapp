@@ -1,9 +1,9 @@
 /** CEGs: leitura, criação, edição, novidades e pagamentos por joiner. */
 
+import { IMAGENS_POR_ENVIO } from "../src/app/lib/imagem-types";
 import { z } from "zod";
 import {
   CEG_STATUS_META,
-  MAX_IMAGENS_CEG,
   type CegGOM,
   type CegStatus,
   type CobrancaCaixa,
@@ -20,6 +20,7 @@ import {
   TagsSchema,
   codigoRepetido,
   comandoAgenda,
+  comIdDoBanco,
   comandosItensNovos,
 } from "./itens";
 import { auditar, autoria, novoId, transacao, type Aviso } from "./comum";
@@ -265,13 +266,15 @@ async function criar({ db, user, request }: Ctx) {
   const repetido = codigoRepetido(itens.map((i) => i.codigo));
   if (repetido) throw new ErroHttp(400, `o código ${repetido} está repetido.`);
   const id = novoId("ceg");
+  const novos = comIdDoBanco(itens);
   await db.batch([
     comandoCriarCeg(db, user, { id, comunidadeId, tipo: "CEG", ...dados }),
-    ...comandosItensNovos(db, user, { id, comunidadeId }, itens),
+    ...comandosItensNovos(db, user, { id, comunidadeId }, novos),
     ...(agenda ? [comandoAgenda(db, user, id, agenda)] : []),
     auditar(db, user, "CEG", `criou a CEG ${dados.nome} com ${itens.length} item(ns)`, id),
   ]);
-  return json({ id }, 201);
+  // Na ordem recebida, para a tela enviar as fotos de cada um
+  return json({ id, itens: novos.map((i) => i.bancoId) }, 201);
 }
 
 /** Status da CEG que valem aviso às joiners. */
@@ -366,8 +369,8 @@ async function excluir(ctx: Ctx) {
     .prepare(
       `SELECT r2_key AS chave FROM ceg_imagens WHERE ceg_id = ?1
        UNION ALL
-       SELECT b.foto_key FROM itens_banco b JOIN ceg_items i ON i.banco_id = b.id
-        WHERE i.ceg_id = ?1 AND b.foto_key IS NOT NULL AND ?2 = 1`,
+       SELECT f.r2_key FROM item_fotos f JOIN ceg_items i ON i.banco_id = f.banco_id
+        WHERE i.ceg_id = ?1 AND ?2 = 1`,
     )
     .bind(ceg.id, comItens ? 1 : 0)
     .all<{ chave: string }>();
@@ -440,11 +443,11 @@ const assinarCeg = (db: D1Database, user: AuthUser, cegId: string) =>
     .prepare(`UPDATE cegs SET atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`)
     .bind(user.id, agoraIso(), cegId);
 
-/** Multipart com uma ou mais imagens em `arquivo`. */
+/** Multipart com uma ou mais imagens em `arquivo`. A CEG não tem limite: a tela envia em partes. */
 async function incluirImagens(ctx: Ctx) {
   const { db, env, user, params, request } = ctx;
   const ceg = await cegDaEquipe(ctx, params["id"]);
-  const { arquivos } = await lerImagens(request, MAX_IMAGENS_CEG);
+  const { arquivos } = await lerImagens(request, IMAGENS_POR_ENVIO);
   if (arquivos.length === 0) throw new ErroHttp(400, "escolha pelo menos uma imagem.");
   const novas = arquivos.map((arquivo) => {
     const id = novoId("cgi");
@@ -452,23 +455,15 @@ async function incluirImagens(ctx: Ctx) {
   });
   const agora = agoraIso();
   await comArquivos(env, novas, () =>
-    transacao(
-      db,
-      {
-        sql: `(SELECT COUNT(*) FROM ceg_imagens WHERE ceg_id = ?) + ? <= ${MAX_IMAGENS_CEG}`,
-        binds: [ceg.id, novas.length],
-      },
-      `cada CEG tem até ${MAX_IMAGENS_CEG} imagens.`,
-      [
-        ...novas.map((n) =>
-          db
-            .prepare(`INSERT INTO ceg_imagens (id, ceg_id, r2_key, por_id, em) VALUES (?,?,?,?,?)`)
-            .bind(n.id, ceg.id, n.chave, user.id, agora),
-        ),
-        assinarCeg(db, user, ceg.id),
-        auditar(db, user, "CEG", `incluiu ${novas.length} imagem(ns) na CEG ${ceg.nome}`, ceg.id),
-      ],
-    ),
+    db.batch([
+      ...novas.map((n) =>
+        db
+          .prepare(`INSERT INTO ceg_imagens (id, ceg_id, r2_key, por_id, em) VALUES (?,?,?,?,?)`)
+          .bind(n.id, ceg.id, n.chave, user.id, agora),
+      ),
+      assinarCeg(db, user, ceg.id),
+      auditar(db, user, "CEG", `incluiu ${novas.length} imagem(ns) na CEG ${ceg.nome}`, ceg.id),
+    ]),
   );
   return json({ ok: true }, 201);
 }

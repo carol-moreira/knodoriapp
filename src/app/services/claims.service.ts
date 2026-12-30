@@ -39,6 +39,8 @@ export interface NovoItem {
   codigo: string;
   nome: string;
   valor: number;
+  /** % sobre o `valor`; 0 tira. */
+  desconto?: number;
   /** null tira a categoria; ausente, ela fica como está. */
   categoria?: ItemKey | null;
   /** Ausentes, ficam como estão. */
@@ -286,7 +288,8 @@ export class ClaimsService {
     return this.api.post(`/api/cegs/${cegId}/encerrar-claims`);
   }
 
-  adicionarItem(cegId: string, novo: NovoItem): Promise<void> {
+  /** `bancoId`: o item no banco, dono das fotos. */
+  adicionarItem(cegId: string, novo: NovoItem): Promise<{ bancoId: string }> {
     return this.api.post(`/api/cegs/${cegId}/itens`, novo);
   }
 

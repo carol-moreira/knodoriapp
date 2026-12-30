@@ -32,6 +32,15 @@
       </button>
       <button
         type="button"
+        (click)="editar('DESCONTO')"
+        [disabled]="itens().length === 0 || salvando()"
+        [class]="BOTAO_CLS"
+      >
+        <svg appIconeSolido="percentage" class="h-3.5 w-3.5"></svg>
+        desconto
+      </button>
+      <button
+        type="button"
         (click)="editar('CATEGORIA')"
         [disabled]="itens().length === 0 || salvando()"
         [class]="BOTAO_CLS"
@@ -112,16 +121,34 @@
           <p class="text-[11px] text-muted-foreground">
             {{
               cegId()
-                ? "muda o valor nesta CEG, inclusive a cobrança de quem ainda não pagou."
-                : "muda o valor base do banco. o valor nas CEGs continua o mesmo."
+                ? "tira o desconto, se houver, e muda o valor nesta CEG, inclusive a cobrança de quem ainda não pagou."
+                : "tira o desconto, se houver, e muda o valor base do banco. o valor nas CEGs continua o mesmo."
             }}
           </p>
-          @if (travados()) {
-            <p class="text-[11px] text-amber-700">
-              {{ qtd(travados()) }} {{ travados() === 1 ? "fica" : "ficam" }} de fora:
-              {{ cegId() ? "já foi pago." : "tem claim na vitrine." }}
-            </p>
-          }
+        }
+        @case ("DESCONTO") {
+          <label class="block space-y-1.5">
+            <span class="text-xs font-semibold">desconto em cada item (%)</span>
+            <input
+              type="number"
+              min="0"
+              [max]="MAX_DESCONTO"
+              step="1"
+              placeholder="0"
+              [appNumberValue]="desconto()"
+              (input)="desconto.set(+val($event))"
+              [class]="INPUT_CLS"
+            />
+          </label>
+          <p class="text-[11px] text-muted-foreground">
+            conta sobre o valor sem desconto. os itens aparecem primeiro na vitrine, em SALE. com 0,
+            o desconto sai.
+            {{
+              cegId()
+                ? "vale para esta CEG, inclusive a cobrança de quem ainda não pagou."
+                : "vale para o banco. o valor nas CEGs continua o mesmo."
+            }}
+          </p>
         }
         @case ("CATEGORIA") {
           <label class="block space-y-1.5">
@@ -144,6 +171,13 @@
             </span>
           </div>
         }
+      }
+
+      @if ((e === "VALOR" || e === "DESCONTO") && travados()) {
+        <p class="text-[11px] text-amber-700">
+          {{ qtd(travados()) }} {{ travados() === 1 ? "fica" : "ficam" }} de fora:
+          {{ cegId() ? "já foi pago." : "tem claim na vitrine." }}
+        </p>
       }
 
       @if (erro()) {

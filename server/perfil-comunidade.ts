@@ -7,7 +7,7 @@
 import { idadeDe } from "../src/app/lib/auth";
 import { resumoItens } from "../src/app/lib/mensagens-types";
 import type { AtividadePerfil, ItemPerfil, PerfilNaComunidade } from "../src/app/lib/perfil";
-import { urlDaFoto } from "./avulsos";
+import { fotosDe, fotosSql } from "./avulsos";
 import { COMUNIDADE_DO_COMPROVANTE } from "./comprovantes";
 
 const MAX_ITENS = 300;
@@ -140,14 +140,13 @@ interface ItemRow {
   valor_cents: number;
   pago: number;
   data: string;
-  banco_id: string | null;
-  foto_key: string | null;
+  fotos: string;
 }
 
 export interface Visao {
   /** Itens e atividades com valor, pagamento e o que ainda está em andamento. */
   completa: boolean;
-  /** A sessão tem acesso às fotos dos avulsos desta pessoa. */
+  /** A sessão tem acesso às fotos dos itens desta pessoa. */
   fotos: boolean;
   /** Contato e idade: só para a equipe. */
   contato: boolean;
@@ -165,14 +164,13 @@ export async function perfilNaComunidade(
   const [itens, totais, contato, ...listas] = await db.batch([
     db
       .prepare(
-        `SELECT v.id, v.origem, v.valor_cents, v.pago, v.data, c.nome AS ceg, i.banco_id,
+        `SELECT v.id, v.origem, v.valor_cents, v.pago, v.data, c.nome AS ceg, 
                 CASE v.origem WHEN 'CLAIM' THEN '#' || i.codigo || ' ' || i.nome
                   ELSE ${ITENS_DO_PEDIDO} END AS descricao,
-                CASE WHEN c.avulsos = 1 THEN b.foto_key END AS foto_key
+                ${fotosSql("i.banco_id")} AS fotos
            FROM vw_compras v
            LEFT JOIN cegs c ON c.id = v.ceg_id
            LEFT JOIN ceg_items i ON v.origem = 'CLAIM' AND i.id = v.id
-           LEFT JOIN itens_banco b ON b.id = i.banco_id
            LEFT JOIN pedidos_mercari p ON v.origem = 'MERCARI' AND p.id = v.id
           WHERE v.joiner_id = ?1 AND v.comunidade_id = ?2 ${visiveis}
           ORDER BY v.data DESC, v.id LIMIT ${MAX_ITENS}`,
@@ -215,9 +213,7 @@ export async function perfilNaComunidade(
       id: r.id,
       descricao: r.origem === "MERCARI" ? daMercari(r.descricao) : r.descricao,
       origem: r.origem === "MERCARI" ? "Mercari" : (r.ceg ?? ""),
-      ...(visao.fotos && r.banco_id && r.foto_key
-        ? { foto: urlDaFoto(r.banco_id, r.foto_key) }
-        : {}),
+      ...(visao.fotos ? { fotos: fotosDe(r.fotos) } : {}),
       ...(visao.completa ? { valorCents: r.valor_cents, pago: !!r.pago, data: r.data } : {}),
     })),
     atividades,

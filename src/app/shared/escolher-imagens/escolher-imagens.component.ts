@@ -18,7 +18,12 @@ export interface ImagemEscolhida {
 })
 export class EscolherImagensComponent {
   readonly imagens = model.required<ImagemEscolhida[]>();
-  readonly max = input.required<number>();
+  /** Sem ele, não há limite de quantidade. */
+  readonly max = input(Infinity);
+  /** Miniaturas pequenas em linha, para listas de itens. */
+  readonly compacto = input(false);
+  /** Texto do botão no modo compacto (leitor de tela). */
+  readonly rotulo = input("adicionar imagens");
   readonly desabilitado = input(false);
 
   private readonly confirm = inject(ConfirmService);

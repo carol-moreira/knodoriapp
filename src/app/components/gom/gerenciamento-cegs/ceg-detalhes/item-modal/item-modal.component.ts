@@ -1,3 +1,7 @@
+import { FotosDoItemComponent } from "@/components/gom/fotos-do-item/fotos-do-item.component";
+import { MAX_DESCONTO, comDesconto, descontoDe } from "@/lib/desconto";
+import { AvisosService } from "@/shared/avisos/avisos.service";
+import type { ImagemEscolhida } from "@/shared/escolher-imagens/escolher-imagens.component";
 import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
 import {
   Component,
@@ -32,6 +36,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 @Component({
   selector: "app-item-modal",
   imports: [
+    FotosDoItemComponent,
     CampoTagsComponent,
     LinkPerfilComponent,
     DialogComponent,
@@ -54,6 +59,7 @@ export class ItemModalComponent {
   private readonly banco = inject(BancoItensService);
   protected readonly categorias = CATEGORIAS;
   private readonly confirm = inject(ConfirmService);
+  private readonly avisos = inject(AvisosService);
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly ITEM_META = ITEM_STATUS_META;
   protected readonly CLAIM_META = CLAIM_STATUS_META;
@@ -62,7 +68,15 @@ export class ItemModalComponent {
 
   protected readonly codigo = signal("");
   protected readonly nome = signal("");
+  /** Sem o desconto. */
   protected readonly valor = signal(0);
+  protected readonly desconto = signal(0);
+  protected readonly MAX_DESCONTO = MAX_DESCONTO;
+  protected readonly valorFinal = computed(
+    () => comDesconto(Math.round(this.valor() * 100), this.desconto()) / 100,
+  );
+  /** Enviadas ao salvar. */
+  protected readonly fotosNovas = signal<ImagemEscolhida[]>([]);
   /** Categoria do item no banco: é a mesma, não fica gravada na CEG. */
   private readonly categoriaSalva = computed<ItemKey | "">(() => {
     const id = this.item()?.bancoId;
@@ -107,7 +121,9 @@ export class ItemModalComponent {
       );
       this.codigo.set(item?.codigo ?? "");
       this.nome.set(item?.nome ?? "");
-      this.valor.set(item?.valor ?? 0);
+      this.valor.set(item?.valorCheio ?? item?.valor ?? 0);
+      this.desconto.set(item ? descontoDe(item.valor, item.valorCheio) : 0);
+      this.fotosNovas.set([]);
       this.categoriaEscolhida.set(null);
       this.tagsEscolhidas.set(null);
       this.avaria.set(!!item?.avaria);
@@ -140,6 +156,7 @@ export class ItemModalComponent {
       codigo: this.codigo(),
       nome: this.nome(),
       valor: this.valor() || 0,
+      desconto: this.desconto() || 0,
       // Só vai quando a pessoa escolheu: assim não apaga a que está no banco
       categoria: this.categoriaParaEnviar(),
       tags: this.tagsEscolhidas() ?? undefined,
@@ -149,9 +166,20 @@ export class ItemModalComponent {
     };
     const id = this.itemId();
     this.salvando.set(true);
-    const erro = await erroDe(
-      id ? this.claims.atualizarItem(id, dados) : this.claims.adicionarItem(this.cegId(), dados),
-    );
+    let bancoId = this.item()?.bancoId;
+    const gravar = async () => {
+      if (id) await this.claims.atualizarItem(id, dados);
+      else ({ bancoId } = await this.claims.adicionarItem(this.cegId(), dados));
+    };
+    const erro = await erroDe(gravar());
+    const fotos = this.fotosNovas().map((f) => f.arquivo);
+    if (!erro && bancoId && fotos.length) {
+      // O item já está salvo: tentar de novo pelo formulário repetiria o cadastro
+      await this.banco
+        .incluirFotos(bancoId, fotos)
+        .catch((e: Error) => this.avisos.mostrar(`faltaram fotos do item: ${e.message}`));
+      this.fotosNovas.set([]);
+    }
     this.salvando.set(false);
     this.erro.set(erro ?? "");
     return !erro;

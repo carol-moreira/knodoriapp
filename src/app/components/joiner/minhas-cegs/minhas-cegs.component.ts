@@ -1,3 +1,5 @@
+import type { Imagem } from "@/lib/imagem-types";
+import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import { progresso } from "@/lib/ceg-status";
 import { Component, computed, inject } from "@angular/core";
 import { RouterLink } from "@angular/router";
@@ -20,6 +22,7 @@ import {
 } from "../../gom/gerenciamento-cegs/cegs.model";
 
 interface ItemDaJoiner {
+  fotos?: Imagem[];
   id: string;
   descricao: string;
   valor: number;
@@ -37,7 +40,13 @@ interface CegDaJoiner {
 /** CEGs em que a joiner logada tem itens: seus itens, status da CEG e novidades da GOM. */
 @Component({
   selector: "app-minhas-cegs",
-  imports: [EstadoListaComponent, GaleriaImagensComponent, IconeSolidoDirective, RouterLink],
+  imports: [
+    EstadoListaComponent,
+    FotoItemComponent,
+    GaleriaImagensComponent,
+    IconeSolidoDirective,
+    RouterLink,
+  ],
   templateUrl: "./minhas-cegs.component.html",
   styleUrl: "./minhas-cegs.component.scss",
 })
@@ -77,6 +86,7 @@ export class MinhasCegsComponent {
       add(c.cegId, {
         id: item.id,
         descricao: `#${item.codigo} ${item.nome}`,
+        fotos: item.fotos,
         valor: item.valor,
         etapa: pago ? "pago" : "aguardando pagamento",
         badge: pago

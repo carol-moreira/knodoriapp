@@ -1,0 +1,20 @@
+<div class="space-y-1.5">
+  <p class="text-xs font-semibold">fotos do item <span class="font-normal">(opcional)</span></p>
+  @if (salvas().length) {
+    <app-galeria-imagens
+      [imagens]="salvas()"
+      [nome]="nome()"
+      [editavel]="true"
+      (excluir)="excluir($event)"
+    />
+  }
+  <app-escolher-imagens
+    [(imagens)]="novas"
+    [compacto]="true"
+    [desabilitado]="desabilitado()"
+    rotulo="adicionar fotos do item"
+  />
+  <p class="text-[11px] text-muted-foreground">
+    são o proof para joiners, na vitrine, e acompanham o item em uma CEG ou fora dela.
+  </p>
+</div>

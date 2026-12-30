@@ -21,10 +21,13 @@ export async function lerImagens(request: Request, max: number) {
 
 /** Apaga do R2 fotos que o banco já não usa. Uma falha fica no log, para apagar à mão. */
 export const apagarFotos = async (env: WorkerEnv, chaves: string[]) => {
-  if (chaves.length === 0) return;
-  await env.ARQUIVOS.delete(chaves).catch((e) =>
-    console.error("imagem: fotos que sobraram no R2", chaves, e),
-  );
+  // O R2 apaga até 1000 por chamada
+  for (let i = 0; i < chaves.length; i += 1000) {
+    const parte = chaves.slice(i, i + 1000);
+    await env.ARQUIVOS.delete(parte).catch((e) =>
+      console.error("imagem: fotos que sobraram no R2", parte, e),
+    );
+  }
 };
 
 const ilegivel = () => new ErroHttp(400, "não deu para ler a imagem. tente outra.");

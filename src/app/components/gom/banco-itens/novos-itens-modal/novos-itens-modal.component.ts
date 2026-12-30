@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, output, signal } from "@angular/core";
+import { Component, computed, inject, output, signal } from "@angular/core";
 import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
 import { INPUT_CLS, brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import {
@@ -8,12 +8,14 @@ import {
 import { CEG_STATUS_META, STATUS_AVULSO, type AvulsoStatus } from "@/lib/ceg-status";
 import { CATEGORIAS, MAX_ITENS_POR_VEZ } from "@/lib/colar-lista";
 import type { ItemKey } from "@/lib/gom-types";
-import { prepararImagem } from "@/lib/imagem";
-import { TIPOS_IMAGEM } from "@/lib/mensagens-types";
 import { BancoItensService } from "@/services/banco-itens.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { DialogComponent } from "@/shared/dialog.component";
+import {
+  EscolherImagensComponent,
+  type ImagemEscolhida,
+} from "@/shared/escolher-imagens/escolher-imagens.component";
 import { inputValue } from "@/shared/dom";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
@@ -25,7 +27,7 @@ interface LinhaItem {
   categoria: ItemKey | "";
   tags: string[];
   notas: string;
-  foto?: { arquivo: File; url: string };
+  fotos: ImagemEscolhida[];
 }
 
 const linhaVazia = (key: number): LinhaItem => ({
@@ -35,10 +37,18 @@ const linhaVazia = (key: number): LinhaItem => ({
   categoria: "",
   tags: [],
   notas: "",
+  fotos: [],
 });
 
 const preenchida = (i: LinhaItem) =>
-  !!(i.nome.trim() || i.valor > 0 || i.notas.trim() || i.tags.length || i.categoria || i.foto);
+  !!(
+    i.nome.trim() ||
+    i.valor > 0 ||
+    i.notas.trim() ||
+    i.tags.length ||
+    i.categoria ||
+    i.fotos.length
+  );
 
 /**
  * Cadastro no banco de um ou mais itens de uma vez, com a mesma lista da "nova CEG". O status e a
@@ -50,6 +60,7 @@ const preenchida = (i: LinhaItem) =>
     CampoTagsComponent,
     ColarListaModalComponent,
     DialogComponent,
+    EscolherImagensComponent,
     IconeSolidoDirective,
     NumberValueDirective,
   ],
@@ -62,7 +73,6 @@ export class NovosItensModalComponent {
   private readonly banco = inject(BancoItensService);
   private readonly confirm = inject(ConfirmService);
   private readonly avisos = inject(AvisosService);
-  protected readonly ACEITA = TIPOS_IMAGEM.join(",");
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly STATUS_META = CEG_STATUS_META;
   protected readonly STATUS = STATUS_AVULSO;
@@ -76,7 +86,6 @@ export class NovosItensModalComponent {
   protected readonly naVitrine = signal(true);
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
-  private readonly urls = new Set<string>();
 
   /** As linhas totalmente vazias são ignoradas. */
   private readonly preenchidos = computed(() => this.itens().filter(preenchida));
@@ -86,10 +95,6 @@ export class NovosItensModalComponent {
     qtd: this.preenchidos().length,
     total: this.preenchidos().reduce((s, i) => s + (i.valor || 0), 0),
   }));
-
-  constructor() {
-    inject(DestroyRef).onDestroy(() => this.urls.forEach((u) => URL.revokeObjectURL(u)));
-  }
 
   protected adicionarLinha(): void {
     this.itens.update((prev) => [...prev, linhaVazia(this.proximaKey++)]);
@@ -124,27 +129,6 @@ export class NovosItensModalComponent {
       const resto = prev.filter((i) => i.key !== linha.key);
       return resto.length > 0 ? resto : [linhaVazia(this.proximaKey++)];
     });
-  }
-
-  protected async escolherFoto(key: number, e: Event): Promise<void> {
-    const campo = e.target as HTMLInputElement;
-    const original = campo.files?.[0];
-    campo.value = "";
-    if (!original) return;
-    this.erro.set("");
-    try {
-      const arquivo = await prepararImagem(original);
-      const url = URL.createObjectURL(arquivo);
-      this.urls.add(url);
-      this.atualizarLinha(key, { foto: { arquivo, url } });
-    } catch (err) {
-      this.erro.set((err as Error).message);
-    }
-  }
-
-  protected async tirarFoto(key: number): Promise<void> {
-    if (!(await this.confirm.confirmar({ titulo: "excluir a foto?" }))) return;
-    this.atualizarLinha(key, { foto: undefined });
   }
 
   private validar(): string | null {
@@ -183,15 +167,18 @@ export class NovosItensModalComponent {
       );
       // Os itens já existem: repetir o cadastro criaria outros
       const semFoto: string[] = [];
-      for (const [n, { foto }] of itens.entries()) {
-        if (!foto) continue;
+      for (const [n, { fotos }] of itens.entries()) {
+        if (!fotos.length) continue;
         await this.banco
-          .enviarFoto(criados[n].id, foto.arquivo)
+          .incluirFotos(
+            criados[n].id,
+            fotos.map((f) => f.arquivo),
+          )
           .catch(() => semFoto.push(criados[n].codigo));
       }
       if (semFoto.length) {
         this.avisos.mostrar(
-          `o cadastro deu certo, mas faltou a foto de ${semFoto.join(", ")}. inclua de novo em editar.`,
+          `o cadastro deu certo, mas faltaram fotos de ${semFoto.join(", ")}. inclua de novo em editar.`,
         );
       } else {
         this.avisos.sucesso({

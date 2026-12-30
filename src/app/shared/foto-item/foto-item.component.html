@@ -1,14 +1,23 @@
 <button
   type="button"
   (click)="aberta.set(true)"
-  [attr.aria-label]="'ampliar a foto de ' + nome()"
-  class="block h-14 w-14 overflow-hidden rounded-xl border border-border/60 bg-muted transition hover:border-primary/40"
+  [attr.aria-label]="
+    (fotos().length > 1 ? 'ampliar as ' + fotos().length + ' fotos de ' : 'ampliar a foto de ') +
+    nome()
+  "
+  class="relative block h-14 w-14 overflow-hidden rounded-xl border border-border/60 bg-muted transition hover:border-primary/40"
 >
-  <img [src]="src()" alt="" loading="lazy" class="h-full w-full object-cover" />
+  <img [src]="urls()[0]" alt="" loading="lazy" class="h-full w-full object-cover" />
+  @if (fotos().length > 1) {
+    <span
+      class="absolute bottom-0.5 right-0.5 rounded-pill bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white"
+      >{{ fotos().length }}</span
+    >
+  }
 </button>
 <app-image-lightbox
   [open]="aberta()"
-  [images]="[src()]"
+  [images]="urls()"
   [initialIndex]="0"
   (closed)="aberta.set(false)"
 />
