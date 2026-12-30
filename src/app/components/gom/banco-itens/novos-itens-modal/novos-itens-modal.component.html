@@ -1,0 +1,215 @@
+<app-dialog
+  [open]="true"
+  (openChange)="closed.emit()"
+  contentClass="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-3xl border-t border-border bg-card shadow-2xl animate-in slide-in-from-bottom duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-full sm:max-w-2xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:zoom-in-95 sm:fade-in"
+>
+  <!-- Cabeçalho -->
+  <div class="flex items-center justify-between border-b border-border/60 px-5 py-4 sm:px-6">
+    <div>
+      <h2 class="text-sm font-bold">novos itens no banco</h2>
+      <p class="text-[11px] text-muted-foreground">o código (ITM-…) é gerado ao salvar</p>
+    </div>
+    <button
+      type="button"
+      (click)="closed.emit()"
+      aria-label="fechar"
+      class="grid h-9 w-9 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted"
+    >
+      <svg appIconeSolido="error" class="h-4 w-4"></svg>
+    </button>
+  </div>
+
+  <form
+    tabindex="-1"
+    data-foco-inicial
+    class="outline-none min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 no-scrollbar sm:px-6"
+    (submit)="$event.preventDefault(); salvar()"
+    id="form-novos-itens"
+  >
+    <section class="space-y-3">
+      <div class="flex items-baseline justify-between gap-2">
+        <h3 class="text-xs font-semibold">itens ({{ resumo().qtd }})</h3>
+        @if (resumo().qtd > 0) {
+          <span class="text-[11px] text-muted-foreground">total {{ brl(resumo().total) }}</span>
+        }
+      </div>
+
+      <ul class="space-y-2">
+        @for (i of itens(); track i.key; let n = $index) {
+          <li
+            class="grid grid-cols-[4.5rem_1fr_auto] gap-2 rounded-2xl border border-border/60 bg-muted/20 p-2.5 sm:grid-cols-[4.5rem_1fr_6rem_8.5rem_auto]"
+          >
+            <label class="block min-w-0 space-y-1">
+              <span class="block px-1 text-[10px] text-muted-foreground">foto</span>
+              <span
+                class="grid h-10 cursor-pointer place-items-center overflow-hidden rounded-2xl border border-dashed border-border bg-card text-muted-foreground transition hover:border-primary/40 hover:text-primary has-focus-visible:ring-2 has-focus-visible:ring-primary"
+              >
+                @if (i.foto; as foto) {
+                  <img [src]="foto.url" alt="" class="h-10 w-full object-cover" />
+                } @else {
+                  <svg appIconeSolido="add-pic" class="h-4 w-4"></svg>
+                }
+                <input
+                  type="file"
+                  class="sr-only"
+                  [accept]="ACEITA"
+                  [attr.aria-label]="
+                    (i.foto ? 'trocar a foto do item ' : 'foto do item ') + (n + 1)
+                  "
+                  (change)="escolherFoto(i.key, $event)"
+                />
+              </span>
+            </label>
+            <label class="block min-w-0 space-y-1">
+              <span class="block px-1 text-[10px] text-muted-foreground">nome / descrição</span>
+              <input
+                [value]="i.nome"
+                (input)="atualizarLinha(i.key, { nome: val($event) })"
+                placeholder="ex: pc karina"
+                [attr.aria-label]="'nome do item ' + (n + 1)"
+                [class]="INPUT_CLS"
+              />
+            </label>
+            <label class="block min-w-0 space-y-1">
+              <span class="block px-1 text-[10px] text-muted-foreground">valor (R$)</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                [appNumberValue]="i.valor"
+                (input)="atualizarLinha(i.key, { valor: +val($event) })"
+                placeholder="0,00"
+                [attr.aria-label]="'valor do item ' + (n + 1)"
+                [class]="INPUT_CLS"
+              />
+            </label>
+            <label class="block min-w-0 space-y-1 col-span-2 sm:col-span-1">
+              <span class="block px-1 text-[10px] text-muted-foreground">categoria</span>
+              <select
+                (change)="atualizarLinha(i.key, { categoria: $any(val($event)) })"
+                [attr.aria-label]="'categoria do item ' + (n + 1)"
+                [class]="INPUT_CLS"
+              >
+                <option value="" [selected]="!i.categoria">sem categoria</option>
+                @for (c of categorias; track c[0]) {
+                  <option [value]="c[0]" [selected]="i.categoria === c[0]">{{ c[1].label }}</option>
+                }
+              </select>
+            </label>
+            <button
+              type="button"
+              (click)="removerLinha(i)"
+              [attr.aria-label]="'excluir item ' + (n + 1)"
+              class="row-start-1 col-start-3 grid h-10 w-10 place-items-center self-end rounded-xl text-muted-foreground transition hover:bg-muted hover:text-destructive sm:col-start-5"
+            >
+              <svg appIconeSolido="delete" class="h-4 w-4"></svg>
+            </button>
+            <div class="col-span-full space-y-1">
+              <span class="block px-1 text-[10px] text-muted-foreground">tags (opcional)</span>
+              <app-campo-tags
+                [tags]="i.tags"
+                (tagsChange)="atualizarLinha(i.key, { tags: $event })"
+                [rotulo]="'tags do item ' + (n + 1)"
+              />
+            </div>
+            <label class="col-span-full block space-y-1">
+              <span class="block px-1 text-[10px] text-muted-foreground">notas (opcional)</span>
+              <input
+                [value]="i.notas"
+                (input)="atualizarLinha(i.key, { notas: val($event) })"
+                placeholder="estado, versão, de onde veio…"
+                [attr.aria-label]="'notas do item ' + (n + 1)"
+                [class]="INPUT_CLS"
+              />
+            </label>
+            @if (i.foto) {
+              <button
+                type="button"
+                (click)="tirarFoto(i.key)"
+                [attr.aria-label]="'excluir a foto do item ' + (n + 1)"
+                class="col-span-full h-8 justify-self-start rounded-lg px-1 text-[11px] text-muted-foreground underline underline-offset-4 transition hover:text-destructive"
+              >
+                excluir a foto
+              </button>
+            }
+          </li>
+        }
+      </ul>
+      <button
+        type="button"
+        (click)="adicionarLinha()"
+        class="flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+      >
+        <svg appIconeSolido="add-one" class="h-3.5 w-3.5"></svg>
+        adicionar item
+      </button>
+      <p class="text-[11px] text-muted-foreground">
+        a foto é o proof para joiners, na vitrine. vale só para item avulso: em uma CEG, não
+        aparece.
+      </p>
+    </section>
+
+    <section class="space-y-4">
+      <h3 class="text-xs font-semibold">
+        {{ itens().length > 1 ? "para todos os itens da lista" : "venda" }}
+      </h3>
+      <label class="block space-y-1.5">
+        <span class="text-[11px] font-medium text-muted-foreground">status do item avulso</span>
+        <select (change)="etapa.set($any(val($event)))" [class]="INPUT_CLS">
+          @for (s of STATUS; track s) {
+            <option [value]="s" [selected]="s === etapa()">{{ STATUS_META[s].label }}</option>
+          }
+        </select>
+        <span class="block text-[11px] text-muted-foreground">
+          @if (etapa() === "FINALIZADA") {
+            neste status o item não aparece na vitrine.
+          } @else if (etapa() === "RESERVADO") {
+            aparece na vitrine como reservado, sem aceitar claim.
+          } @else {
+            com um claim, passa para reservado. depois de pago, sai da vitrine.
+          }
+        </span>
+      </label>
+      <label class="flex items-start gap-2 text-xs">
+        <input
+          type="checkbox"
+          [checked]="naVitrine()"
+          (change)="naVitrine.set(!naVitrine())"
+          class="mt-0.5 h-4 w-4 accent-primary"
+        />
+        <span>
+          <span class="block font-semibold">mostrar na vitrine</span>
+          <span class="block text-[11px] text-muted-foreground">
+            enquanto estiver fora de uma CEG, o item fica à venda como item avulso.
+          </span>
+        </span>
+      </label>
+    </section>
+  </form>
+
+  <!-- Rodapé -->
+  <div
+    class="space-y-2 border-t border-border/60 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-4"
+  >
+    @if (erro()) {
+      <p class="text-[11px] font-medium text-destructive">{{ erro() }}</p>
+    }
+    <div class="flex gap-2">
+      <button
+        type="button"
+        (click)="closed.emit()"
+        class="h-11 flex-1 rounded-2xl border border-border text-sm font-medium text-muted-foreground transition hover:text-foreground"
+      >
+        cancelar
+      </button>
+      <button
+        type="submit"
+        [disabled]="salvando()"
+        form="form-novos-itens"
+        class="h-11 flex-1 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 active:scale-[0.98]"
+      >
+        {{ resumo().qtd > 1 ? "adicionar " + resumo().qtd + " itens" : "adicionar" }}
+      </button>
+    </div>
+  </div>
+</app-dialog>
