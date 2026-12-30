@@ -2238,12 +2238,136 @@ async function acesso() {
   });
   await passo("feedbacks saem na cópia dos dados e somem com a conta", async () => {
     c.j1 = await entrar(c.j1.email, SENHA);
-    const { feedbacks } = await c.j1.get("/api/auth/dados");
+    const { feedbacks, anuncios } = await c.j1.get("/api/auth/dados");
+    igual(anuncios.length, 1, "anúncios na cópia dos dados");
+    igual(anuncios[0].itens.length, 2, "itens do anúncio na cópia");
+    await c.j1.get(anuncios[0].imagens[0]);
     igual(feedbacks.length, 2, "feedbacks na cópia dos dados");
     await c.j1.get(feedbacks.find((x) => x.foto).foto);
     await excluirDeVez(c.j1);
     igual((await c.gom.get("/api/feedbacks")).resumo.total, 0, "feedbacks depois da exclusão");
     await c.gom.get(`/api/feedbacks/${f.fb}/foto`, 404);
+    igual((await c.gom.get("/api/anuncios")).length, 0, "anúncios depois da exclusão");
+    await c.gom.get(anuncios[0].imagens[0], 404);
+  });
+}
+
+async function joinerShopping() {
+  const url = "/api/anuncios";
+  const base = { titulo: "photocards", descricao: "", whatsapp: false, contato: "insta @a" };
+  const unit = {
+    ...base,
+    tipo: "UNITARIO",
+    itens: [
+      { nome: "pc karina", valor: 20.5 },
+      { nome: "pc winter", valor: 15 },
+    ],
+  };
+  const set = {
+    ...base,
+    tipo: "SET",
+    titulo: "set",
+    valor: 50,
+    itens: [{ nome: "a" }, { nome: "b" }],
+  };
+  const ver = async (conta, id) => (await conta.get(url)).find((a) => a.id === id);
+  await passo("anúncio por unidade e em set, com as regras conferidas", async () => {
+    await c.gom.post(url, unit, 403);
+    for (const ruim of [
+      { ...unit, titulo: " " },
+      { ...unit, itens: [] },
+      { ...unit, itens: [{ nome: "sem valor" }] },
+      { ...unit, contato: "" },
+      { ...set, valor: undefined },
+      { ...set, itens: [{ nome: "um só" }] },
+    ]) {
+      await c.j1.post(url, ruim, 400);
+    }
+    f.anu = (await c.j1.post(url, unit, 201)).id;
+    f.set = (await c.j1.post(url, { ...set, whatsapp: true }, 201)).id;
+    const visto = await ver(c.j2, f.anu);
+    igual(visto.itens.map((i) => i.valor).join(), "20.5,15", "valores por item");
+    igual(visto.meu, false, "de outra pessoa");
+    exigir(!visto.whatsapp && !JSON.stringify(visto).includes("98888"), "telefone sem permissão");
+    exigir(/98888/.test((await ver(c.j2, f.set)).whatsapp), "telefone de quem escolheu mostrar");
+    exigir(!!(await ver(c.gom, f.anu)), "a equipe vê");
+  });
+  await passo("situação por item e do set inteiro; vendido sai da página", async () => {
+    const { itens } = await ver(c.j1, f.anu);
+    const mudar = (conta, id, corpo, esperado) =>
+      conta.post(`${url}/${id}/status`, corpo, esperado);
+    await mudar(c.j2, f.anu, { status: "VENDIDO", itemId: itens[0].id }, 404);
+    await mudar(c.j1, f.anu, { status: "VENDIDO" }, 409);
+    await mudar(c.j1, f.anu, { status: "VENDIDO", itemId: itens[0].id });
+    igual((await ver(c.j2, f.anu)).itens[0].status, "VENDIDO", "um vendido, o outro à venda");
+    const editado = {
+      ...unit,
+      itens: [
+        { ...itens[0], valor: 22 },
+        { nome: "novo", valor: 5 },
+      ],
+    };
+    await c.j2.api("PUT", `${url}/${f.anu}`, editado, 404);
+    await c.j1.api("PUT", `${url}/${f.anu}`, editado);
+    const depois = (await ver(c.j1, f.anu)).itens;
+    igual(
+      depois.map((i) => `${i.nome}/${i.valor}/${i.status}`).join(),
+      "pc karina/22/VENDIDO,novo/5/DISPONIVEL",
+      "a edição mantém a situação",
+    );
+    await mudar(c.j1, f.set, { status: "VENDIDO" });
+    igual(await ver(c.j2, f.set), undefined, "set vendido sai para os outros");
+    igual(await ver(c.gom, f.set), undefined, "e para a equipe");
+    igual((await ver(c.j1, f.set)).itens.map((i) => i.status).join(), "VENDIDO,VENDIDO", "o set");
+    await mudar(c.j1, f.set, { status: "DISPONIVEL" });
+  });
+  await passo("fotos do anúncio: sem metadados, com limite e só para a comunidade", async () => {
+    const enviar = (conta, n, esperado) =>
+      conta.post(`${url}/${f.anu}/fotos`, formulario({}, n), esperado);
+    await enviar(c.j2, 1, 404);
+    await enviar(c.j1, 0, 400);
+    const gps = new FormData();
+    gps.append("arquivo", new Blob([JPEG_COM_GPS]), "f.jpg");
+    await c.j1.post(`${url}/${f.anu}/fotos`, gps, 201);
+    await enviar(c.j1, 5, 201);
+    await enviar(c.j1, 5, 409);
+    await enviar(c.j1, 4, 201);
+    await enviar(c.j1, 1, 409);
+    const { fotos } = await ver(c.j2, f.anu);
+    igual(fotos.length, 10, "fotos");
+    const lida = Buffer.from(await c.j2.get(fotos[0].url));
+    exigir(!lida.includes("SEGREDO"), "metadados na foto");
+    const fora = await entrar("sakura@exemplo.com", "knodori123");
+    await fora.get(fotos[0].url, 404);
+    igual(await ver(fora, f.anu), undefined, "outra comunidade não vê");
+    await fora.post(`${url}/${f.anu}/ocultar`, {}, 404);
+    await c.j2.api("DELETE", fotos[1].url, undefined, 404);
+    await c.j1.api("DELETE", fotos[1].url);
+    await c.j1.get(fotos[1].url, 404);
+  });
+  await passo("a equipe oculta e devolve; o perfil mostra os anúncios", async () => {
+    const noPerfil = async (conta) =>
+      (await conta.get(`/api/perfis/${c.j1.username.slice(1)}`)).comunidade.anuncios.length;
+    igual(await noPerfil(c.j2), 2, "anúncios no perfil");
+    const foto = (await ver(c.j2, f.anu)).fotos[0].url;
+    await c.j2.post(`${url}/${f.anu}/ocultar`, {}, 403);
+    await c.gom.post(`${url}/${f.anu}/ocultar`);
+    await c.gom.post(`${url}/${f.anu}/ocultar`, {}, 409);
+    igual(await ver(c.j2, f.anu), undefined, "oculto para os outros");
+    await c.j2.get(foto, 404);
+    await c.j1.get(foto);
+    igual(await noPerfil(c.j2), 1, "oculto também no perfil");
+    exigir((await ver(c.j1, f.anu)).oculto && (await ver(c.gom, f.anu)).oculto, "marcado");
+    const avisos = await c.j1.get("/api/notificacoes");
+    exigir(
+      avisos.some((n) => n.linkUrl === "/shopping"),
+      "quem anunciou não foi avisado",
+    );
+    await c.gom.post(`${url}/${f.anu}/mostrar`);
+    exigir(!!(await ver(c.j2, f.anu)), "voltou");
+    await c.j2.api("DELETE", `${url}/${f.set}`, undefined, 404);
+    await c.j1.api("DELETE", `${url}/${f.set}`);
+    await c.j1.api("DELETE", `${url}/${f.set}`, undefined, 404);
   });
 }
 
@@ -2360,6 +2484,7 @@ try {
       fluxo("mercari", mercari),
       fluxo("banco de itens", bancoDeItens),
       fluxo("mensagens", mensagens),
+      fluxo("joiner shopping", joinerShopping),
       leituras(rotas),
     ]);
     await fluxo("CEG e chat", cegEChat);

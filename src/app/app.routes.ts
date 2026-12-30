@@ -138,6 +138,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: "shopping",
+        title: "joiner shopping · KNODORI",
+        data: { seo: seo("itens pessoais à venda entre joiners da comunidade.") },
+        loadComponent: () =>
+          import("./components/shopping/joiner-shopping/joiner-shopping.component").then(
+            (m) => m.JoinerShoppingComponent,
+          ),
+      },
+      {
         path: "suporte",
         title: "suporte · KNODORI",
         data: { seo: seo("fale com a administração da KNODORI sobre a plataforma.") },
