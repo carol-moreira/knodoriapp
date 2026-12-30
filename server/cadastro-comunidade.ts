@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 import type { CadastroComunidade, MeuCadastroComunidade } from "../src/app/lib/comunidade-types";
-import type { AuthUser } from "../src/app/lib/auth";
+import { idadeDe, type AuthUser } from "../src/app/lib/auth";
 import { LIMITES, tentar } from "./auth/limite";
 import { continuarOndeEsta } from "./auth/usuario";
 import {
@@ -137,11 +137,12 @@ interface Row {
   username: string;
   email: string;
   email_verificado: number;
+  nascimento: string | null;
   avatar: string | null;
 }
 
 const SELECT = `SELECT s.id, s.user_id, s.nome, s.instagram, s.mensagem, s.criado_em,
-    u.nome AS gom_nome, u.username, u.email, u.email_verificado, ${avatarSql("u")} AS avatar
+    u.nome AS gom_nome, u.username, u.email, u.email_verificado, u.nascimento, ${avatarSql("u")} AS avatar
   FROM comunidade_cadastros s JOIN users u ON u.id = s.user_id`;
 
 async function pendentes({ db }: Ctx) {
@@ -162,6 +163,7 @@ async function pendentes({ db }: Ctx) {
         username: r.username,
         email: r.email,
         emailVerificado: !!r.email_verificado,
+        idade: idadeDe(r.nascimento) ?? undefined,
         avatarUrl: r.avatar ?? undefined,
       },
     })),

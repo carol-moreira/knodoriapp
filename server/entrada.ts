@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import type { MeuPedidoEntrada, PedidoEntrada } from "../src/app/lib/comunidade-types";
+import { avisarIdade, idadeDe } from "../src/app/lib/auth";
 import { LIMITES, tentar } from "./auth/limite";
 import { continuarOndeEsta } from "./auth/usuario";
 import {
@@ -65,7 +66,7 @@ const CodigoSchema = z.object({
 const MSG_COMPROU = (nome: string) =>
   `esta conta já compra na ${nome} como joiner e não pode entrar na equipe da mesma comunidade.`;
 
-async function pedir({ db, user, request }: Ctx) {
+async function pedir({ db, user, sessao, request }: Ctx) {
   const { codigo } = await corpo(request, CodigoSchema);
   // Contra adivinhação de códigos
   if (!(await tentar(db, `entrada:${user.id}`, LIMITES.entrada))) {
@@ -94,6 +95,8 @@ async function pedir({ db, user, request }: Ctx) {
   if (c.equipe && c.comprou) throw new ErroHttp(409, MSG_COMPROU(c.nome));
   if (!c.equipe && c.participa) throw new ErroHttp(409, `você já participa da ${c.nome}.`);
   const id = novoId("ent");
+  const idade = idadeDe(sessao.row.nascimento);
+  const nota = avisarIdade(idade) ? ` atenção: a pessoa informou ter ${idade} anos.` : "";
   try {
     await db.batch([
       db
@@ -116,7 +119,7 @@ async function pedir({ db, user, request }: Ctx) {
             {
               tipo: "MODERACAO",
               titulo: "pedido para entrar na equipe",
-              mensagem: `${user.username} usou o código da equipe e quer ser admin da ${c.nome}.`,
+              mensagem: `${user.username} usou o código da equipe e quer ser admin da ${c.nome}.${nota}`,
               link: "/membros",
               comunidadeId: c.id,
             },
@@ -125,7 +128,7 @@ async function pedir({ db, user, request }: Ctx) {
         : notificarEquipe(db, c.id, {
             tipo: "MODERACAO",
             titulo: "pedido para entrar na comunidade",
-            mensagem: `${user.username} usou o código e espera a sua aprovação.`,
+            mensagem: `${user.username} usou o código e espera a sua aprovação.${nota}`,
             link: "/membros",
           }),
     ]);
@@ -154,7 +157,7 @@ async function desistir({ db, user, params }: Ctx) {
 async function pendentes({ db, user }: Ctx) {
   const { results } = await db
     .prepare(
-      `SELECT p.id, p.papel, p.criado_em, u.nome, u.username, ${avatarSql("u")} AS avatar
+      `SELECT p.id, p.papel, p.criado_em, u.nascimento, u.nome, u.username, ${avatarSql("u")} AS avatar
          FROM comunidade_pedidos p JOIN users u ON u.id = p.joiner_id
         WHERE p.comunidade_id = ? AND p.status = 'PENDENTE' AND u.status = 'ATIVO'
           AND (p.papel = 'JOINER' OR ?)
@@ -164,6 +167,7 @@ async function pendentes({ db, user }: Ctx) {
     .all<{
       id: string;
       papel: PedidoEntrada["papel"];
+      nascimento: string | null;
       criado_em: string;
       nome: string;
       username: string;
@@ -173,6 +177,7 @@ async function pendentes({ db, user }: Ctx) {
     results.map((r): PedidoEntrada => ({
       id: r.id,
       papel: r.papel,
+      idade: idadeDe(r.nascimento) ?? undefined,
       nome: r.nome,
       username: r.username,
       avatarUrl: r.avatar ?? undefined,
