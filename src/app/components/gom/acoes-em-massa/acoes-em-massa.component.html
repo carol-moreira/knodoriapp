@@ -1,0 +1,170 @@
+<!-- Espaço da barra, para o fim da lista não ficar atrás dela -->
+<div class="h-44 sm:h-28" aria-hidden="true"></div>
+<div
+  role="region"
+  aria-label="ações para os itens marcados"
+  class="fixed inset-x-0 bottom-[calc(3.875rem+env(safe-area-inset-bottom))] z-20 border-t border-border/60 bg-card shadow-[0_-4px_16px_rgb(0_0_0/0.08)] lg:bottom-0"
+>
+  <div
+    class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2.5 sm:px-6 lg:flex-row lg:items-center lg:justify-between"
+  >
+    <div class="flex items-center justify-between gap-3">
+      <p class="text-sm font-bold" aria-live="polite">
+        {{ itens().length ? qtd(itens().length) + " na seleção" : "marque os itens na lista" }}
+      </p>
+      <button
+        type="button"
+        (click)="fechar.emit()"
+        class="h-8 rounded-lg px-2 text-xs font-medium text-muted-foreground transition hover:bg-muted"
+      >
+        encerrar
+      </button>
+    </div>
+    <div class="flex flex-wrap gap-1.5 *:grow sm:*:grow-0">
+      <button
+        type="button"
+        (click)="editar('VALOR')"
+        [disabled]="itens().length === 0 || salvando()"
+        [class]="BOTAO_CLS"
+      >
+        <svg appIconeSolido="write" class="h-3.5 w-3.5"></svg>
+        valor
+      </button>
+      <button
+        type="button"
+        (click)="editar('CATEGORIA')"
+        [disabled]="itens().length === 0 || salvando()"
+        [class]="BOTAO_CLS"
+      >
+        <svg appIconeSolido="all-application" class="h-3.5 w-3.5"></svg>
+        categoria
+      </button>
+      <button
+        type="button"
+        (click)="editar('TAGS')"
+        [disabled]="itens().length === 0 || salvando()"
+        [class]="BOTAO_CLS"
+      >
+        <svg appIconeSolido="add-one" class="h-3.5 w-3.5"></svg>
+        tags
+      </button>
+      @if (!cegId()) {
+        <button
+          type="button"
+          (click)="atrelarLivres()"
+          [disabled]="livres().length === 0 || !podeAtrelar() || salvando()"
+          [class]="BOTAO_CLS"
+        >
+          <svg appIconeSolido="copy-link" class="h-3.5 w-3.5"></svg>
+          atrelar à CEG
+        </button>
+      }
+      <button
+        type="button"
+        (click)="tirar()"
+        [disabled]="tiraveis().length === 0 || salvando()"
+        [class]="BOTAO_CLS"
+      >
+        <svg appIconeSolido="inbox-out" class="h-3.5 w-3.5"></svg>
+        tirar da CEG
+      </button>
+      <button
+        type="button"
+        (click)="excluir()"
+        [disabled]="excluiveis().length === 0 || salvando()"
+        [class]="BOTAO_CLS + ' text-destructive'"
+      >
+        <svg appIconeSolido="delete" class="h-3.5 w-3.5"></svg>
+        excluir
+      </button>
+    </div>
+  </div>
+</div>
+
+@if (edicao(); as e) {
+  <app-dialog
+    [open]="true"
+    (openChange)="edicao.set(null)"
+    contentClass="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 cozy-card shadow-2xl animate-in zoom-in-95 fade-in duration-150 max-h-[90dvh] overflow-y-auto no-scrollbar"
+  >
+    <form class="space-y-4 p-6" (submit)="$event.preventDefault(); salvar()">
+      <div>
+        <h2 class="text-sm font-bold">{{ TITULO[e] }}</h2>
+        <p class="text-[11px] text-muted-foreground">
+          vale para
+          {{ itens().length === 1 ? "o item marcado" : "os " + itens().length + " itens marcados" }}
+        </p>
+      </div>
+
+      @switch (e) {
+        @case ("VALOR") {
+          <label class="block space-y-1.5">
+            <span class="text-xs font-semibold">novo valor de cada item (R$)</span>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              [appNumberValue]="valor()"
+              (input)="valor.set(+val($event))"
+              [class]="INPUT_CLS"
+            />
+          </label>
+          <p class="text-[11px] text-muted-foreground">
+            {{
+              cegId()
+                ? "muda o valor nesta CEG, inclusive a cobrança de quem ainda não pagou."
+                : "muda o valor base do banco. o valor nas CEGs continua o mesmo."
+            }}
+          </p>
+          @if (travados()) {
+            <p class="text-[11px] text-amber-700">
+              {{ qtd(travados()) }} {{ travados() === 1 ? "fica" : "ficam" }} de fora:
+              {{ cegId() ? "já foi pago." : "tem claim na vitrine." }}
+            </p>
+          }
+        }
+        @case ("CATEGORIA") {
+          <label class="block space-y-1.5">
+            <span class="text-xs font-semibold">categoria</span>
+            <select (change)="categoria.set($any(val($event)))" [class]="INPUT_CLS">
+              <option value="-" disabled [selected]="categoria() === null">escolha…</option>
+              @for (c of categorias; track c[0]) {
+                <option [value]="c[0]" [selected]="categoria() === c[0]">{{ c[1].label }}</option>
+              }
+              <option value="" [selected]="categoria() === ''">sem categoria</option>
+            </select>
+          </label>
+        }
+        @case ("TAGS") {
+          <div class="space-y-1.5">
+            <span class="text-xs font-semibold">tags</span>
+            <app-campo-tags [(tags)]="tags" rotulo="tags para incluir" />
+            <span class="block text-[11px] text-muted-foreground">
+              entram junto com as que cada item já tem.
+            </span>
+          </div>
+        }
+      }
+
+      @if (erro()) {
+        <p role="alert" class="text-[11px] font-medium text-destructive">{{ erro() }}</p>
+      }
+      <div class="flex gap-2">
+        <button
+          type="button"
+          (click)="edicao.set(null)"
+          class="h-11 flex-1 rounded-2xl border border-border text-sm font-medium text-muted-foreground transition hover:text-foreground"
+        >
+          cancelar
+        </button>
+        <button
+          type="submit"
+          [disabled]="salvando()"
+          class="h-11 flex-1 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+        >
+          salvar
+        </button>
+      </div>
+    </form>
+  </app-dialog>
+}

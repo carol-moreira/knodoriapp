@@ -765,6 +765,99 @@ async function envios() {
       await c.gom.api("PATCH", `/api/cegs/${id}`, { status: "FINALIZADA" });
     },
   );
+  await passo("vários itens de uma vez: valor, categoria, tags, tirar e excluir", async () => {
+    const { id } = await c.gom.post("/api/cegs", {
+      nome: "em massa",
+      origem: "NACIONAL",
+      prazo: "2099-12-31",
+      status: "ABERTA",
+      itens: ["M1", "M2", "M3", "M4"].map((codigo) => ({ codigo, nome: codigo, valor: 10 })),
+      agenda: { abreEm: new Date(Date.now() - 60_000).toISOString(), avisoMinutos: 0 },
+    });
+    const daCeg = async () =>
+      (await c.gom.get("/api/claims")).itens
+        .filter((i) => i.cegId === id)
+        .sort((a, b) => a.codigo.localeCompare(b.codigo));
+    const banco = async (b) => (await c.gom.get("/api/banco-itens")).find((x) => x.id === b);
+    const itens = await daCeg();
+    const [m1, m2, m3, m4] = itens.map((i) => i.bancoId);
+    const massa = (dados, esperado) => c.gom.post("/api/banco-itens/em-massa", dados, esperado);
+    const todos = { ids: [m1, m2, m3, m4], cegId: id };
+    await c.j2.post(`/api/cegs/${id}/claims`, { itemId: itens[0].id });
+
+    igual((await massa({ ...todos, acao: "VALOR", valor: 25.5 })).feitos, 4, "valores mudados");
+    igual((await daCeg()).map((i) => i.valor).join(), "25.5,25.5,25.5,25.5", "valor na CEG");
+    igual((await banco(m2)).valor, 10, "valor base depois de mudar na CEG");
+    await massa({ ids: [m2], acao: "VALOR", valor: 12 });
+    igual((await banco(m2)).valor, 12, "valor base");
+    igual((await daCeg())[1].valor, 25.5, "valor na CEG depois de mudar o base");
+    await massa({ ...todos, acao: "CATEGORIA", categoria: "album" });
+    igual((await banco(m3)).categoria, "album", "categoria");
+    await massa({ ids: [m3], acao: "CATEGORIA", categoria: null });
+    igual((await banco(m3)).categoria, undefined, "sem categoria");
+    await massa({ ids: [m3], acao: "TAGS", tags: ["ITZY"] });
+    await massa({ ...todos, acao: "TAGS", tags: ["itzy", "Yeji"] });
+    igual((await banco(m3)).tags.join(), "itzy,yeji", "tags somadas");
+    igual((await banco(m4)).tags.join(), "itzy,yeji", "tags novas");
+
+    // O item com claim fica de fora, e o resto muda
+    const tirou = await massa({ ids: [m1, m2], cegId: id, acao: "TIRAR" });
+    igual(tirou.feitos, 1, "itens tirados");
+    igual(tirou.ignorados.map((i) => i.codigo + i.motivo).join(), "#M1tem claim", "ignorados");
+    igual((await daCeg()).map((i) => i.codigo).join(), "M1,M3,M4", "itens que ficaram");
+    exigir(await banco(m2), "o item tirado sumiu do banco");
+    await massa({ ids: [m1], acao: "EXCLUIR" }, 409);
+    await massa({ ids: [m2], cegId: id, acao: "VALOR", valor: 5 }, 404); // não é mais desta CEG
+    igual((await massa({ ids: [m1, m2, m3], acao: "EXCLUIR" })).feitos, 2, "itens excluídos");
+    igual((await daCeg()).map((i) => i.codigo).join(), "M1,M4", "itens depois de excluir");
+    igual(await banco(m3), undefined, "item excluído no banco");
+
+    await massa({ ids: [], acao: "TIRAR" }, 400);
+    await massa({ ids: [m4], acao: "VALOR", valor: 0 }, 400);
+    await massa({ ids: [m4], acao: "PAGAR" }, 400);
+    await c.j1.post("/api/banco-itens/em-massa", { ids: [m4], acao: "EXCLUIR" }, 403);
+    const outra = await entrar("sakura@exemplo.com", "knodori123");
+    await outra.post("/api/banco-itens/em-massa", { ids: [m4], acao: "EXCLUIR" }, 404);
+    await outra.api("DELETE", `/api/cegs/${id}`, undefined, 404);
+    f.cegExcluir = { id, item: itens[0].id, m1, m4 };
+  });
+  await passo("excluir CEG: nunca com compra, fila avisada e destino dos itens", async () => {
+    const { id, item, m1, m4 } = f.cegExcluir;
+    const existe = async (ceg) => (await c.gom.get("/api/cegs")).some((x) => x.id === ceg);
+    const noBanco = async (b) => (await c.gom.get("/api/banco-itens")).some((x) => x.id === b);
+    await c.j1.api("DELETE", `/api/cegs/${id}`, undefined, 403);
+    // A fila é cancelada com aviso, e os itens voltam para o banco
+    await c.gom.api("DELETE", `/api/cegs/${id}?itens=BANCO`);
+    igual(await existe(id), false, "CEG excluída na lista");
+    igual((await noBanco(m1)) && (await noBanco(m4)), true, "itens de volta ao banco");
+    exigir(
+      (await c.j2.get("/api/notificacoes")).some((n) => /em massa foi cancelada/.test(n.title)),
+      "quem estava na fila não foi avisado",
+    );
+    igual(
+      (await c.j2.get("/api/claims")).itens.some((i) => i.id === item),
+      false,
+      "item na sala",
+    );
+
+    // Com claim confirmado, não; os itens podem ir junto quando ninguém comprou
+    const nova = await c.gom.post("/api/cegs", {
+      nome: "com compra",
+      origem: "NACIONAL",
+      prazo: "2099-12-31",
+      status: "ABERTA",
+      agenda: { abreEm: new Date(Date.now() - 60_000).toISOString(), avisoMinutos: 0 },
+      itens: [{ codigo: "X1", nome: "x", valor: 10 }],
+    });
+    const x = (await c.gom.get("/api/claims")).itens.find((i) => i.cegId === nova.id);
+    await c.gom.api("POST", `/api/itens/${x.id}/para-mim`);
+    await c.gom.api("DELETE", `/api/cegs/${nova.id}?itens=EXCLUIR`, undefined, 409);
+    await c.gom.api("DELETE", `/api/itens/${x.id}/para-mim`);
+    await c.gom.api("DELETE", `/api/cegs/${nova.id}?itens=EXCLUIR`);
+    igual(await existe(nova.id), false, "segunda CEG na lista");
+    igual(await noBanco(x.bancoId), false, "item excluído junto");
+    await c.gom.post("/api/banco-itens/em-massa", { ids: [m1, m4], acao: "EXCLUIR" });
+  });
   await passo("item avulso: do claim na vitrine ao feedback", async () => {
     const avulso = { nome: "Avulso", valor: 15 };
     const { id } = await c.gom.post("/api/banco-itens", avulso);

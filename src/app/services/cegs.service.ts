@@ -62,6 +62,11 @@ export class CegsService {
     return this.api.patch(`/api/cegs/${id}`, patch);
   }
 
+  /** Exclui a CEG. Os itens voltam para o banco ou são excluídos junto. */
+  excluir(id: string, itens: "BANCO" | "EXCLUIR"): Promise<void> {
+    return this.api.delete(`/api/cegs/${id}?itens=${itens}`);
+  }
+
   /** Imagens da CEG inteira, vistas pela comunidade. */
   incluirImagens(id: string, imagens: File[]): Promise<void> {
     return this.api.enviarArquivo(`/api/cegs/${id}/imagens`, imagens);

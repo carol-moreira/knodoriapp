@@ -353,6 +353,82 @@ async function editar(ctx: Ctx) {
   return json({ ok: true });
 }
 
+/**
+ * DELETE /api/cegs/:id?itens=BANCO|EXCLUIR. Só sem compra: claim confirmado, pedido mercari ou
+ * repasse são registros de outras pessoas. Claims na fila são cancelados, com aviso.
+ */
+async function excluir(ctx: Ctx) {
+  const { db, env, user, params, url } = ctx;
+  const ceg = await cegDaEquipe(ctx, params["id"]);
+  const comItens = url.searchParams.get("itens") === "EXCLUIR";
+  const { results } = await db
+    .prepare(
+      `SELECT r2_key AS chave FROM ceg_imagens WHERE ceg_id = ?1
+       UNION ALL
+       SELECT b.foto_key FROM itens_banco b JOIN ceg_items i ON i.banco_id = b.id
+        WHERE i.ceg_id = ?1 AND b.foto_key IS NOT NULL AND ?2 = 1`,
+    )
+    .bind(ceg.id, comItens ? 1 : 0)
+    .all<{ chave: string }>();
+  const doBanco = `id IN (SELECT value FROM json_each(?))`;
+  const ids = (
+    await db
+      .prepare(`SELECT banco_id FROM ceg_items WHERE ceg_id = ? AND banco_id IS NOT NULL`)
+      .bind(ceg.id)
+      .all<{ banco_id: string }>()
+  ).results.map((r) => r.banco_id);
+  await transacao(
+    db,
+    {
+      sql: `NOT EXISTS (SELECT 1 FROM ceg_items WHERE ceg_id = ?1 AND status = 'CONFIRMADO')
+        AND NOT EXISTS (SELECT 1 FROM pedidos_mercari WHERE ceg_id = ?1)
+        AND NOT EXISTS (SELECT 1 FROM repasses WHERE ceg_id = ?1)
+        AND (SELECT COUNT(*) FROM ceg_items WHERE ceg_id = ?1 AND banco_id IS NOT NULL) = ?2`,
+      binds: [ceg.id, ids.length],
+    },
+    "esta CEG tem compras ou repasses e não pode ser excluída.",
+    [
+      db
+        .prepare(
+          `INSERT INTO notifications (id, user_id, role, type, title, message, link_url, comunidade_id)
+           SELECT 'ntf_' || lower(hex(randomblob(16))), k.joiner_id, 'JOINER', 'CEG_STATUS', ?1, ?2,
+                  '/vitrine', c.comunidade_id
+             FROM claims k JOIN cegs c ON c.id = k.ceg_id
+            WHERE k.ceg_id = ?3 AND k.status = 'PENDENTE' GROUP BY k.joiner_id`,
+        )
+        .bind(
+          `${ceg.nome} foi cancelada`,
+          "a equipe excluiu a CEG, e seus claims na fila foram cancelados.",
+          ceg.id,
+        ),
+      // Fora da CEG, o item segue no ponto em que ela estava
+      ...(comItens || ceg.status === "ABERTA"
+        ? []
+        : [
+            db
+              .prepare(`UPDATE itens_banco SET etapa = ? WHERE ${doBanco}`)
+              .bind(ceg.status, JSON.stringify(ids)),
+          ]),
+      db.prepare(`DELETE FROM cegs WHERE id = ?`).bind(ceg.id),
+      ...(comItens
+        ? [db.prepare(`DELETE FROM itens_banco WHERE ${doBanco}`).bind(JSON.stringify(ids))]
+        : []),
+      auditar(
+        db,
+        user,
+        "CEG",
+        `excluiu a ${ceg.codigo} (${ceg.nome}); ${ids.length} item(ns) ${comItens ? "excluídos junto" : "de volta ao banco"}`,
+        ceg.id,
+      ),
+    ],
+  );
+  await apagarFotos(
+    env,
+    results.map((r) => r.chave),
+  );
+  return json({ ok: true });
+}
+
 // ── Imagens da CEG ──────────────────────────────────────────────────────────
 
 const assinarCeg = (db: D1Database, user: AuthUser, cegId: string) =>
@@ -553,6 +629,7 @@ export const rotasCegs = [
   rota("GET", "/api/cegs", TODAS, listar),
   rota("POST", "/api/cegs", ["GOM"], criar),
   rota("PATCH", "/api/cegs/:id", ["GOM"], editar),
+  rota("DELETE", "/api/cegs/:id", ["GOM"], excluir),
   rota("POST", "/api/cegs/:id/imagens", ["GOM"], incluirImagens),
   rota("GET", "/api/ceg-imagens/:id", TODAS, verImagem),
   rota("DELETE", "/api/ceg-imagens/:id", ["GOM"], excluirImagem),

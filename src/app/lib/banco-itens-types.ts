@@ -56,6 +56,20 @@ export interface NovoItemBanco {
   tags?: string[];
 }
 
+/** Uma ação sobre vários itens. Com `cegId`, o valor é o daquela CEG, e não o do banco. */
+export type AcaoEmMassa =
+  | { acao: "TIRAR" }
+  | { acao: "EXCLUIR" }
+  | { acao: "VALOR"; valor: number }
+  | { acao: "CATEGORIA"; categoria: ItemKey | null }
+  | { acao: "TAGS"; tags: string[] };
+
+export interface ResultadoEmMassa {
+  feitos: number;
+  /** Itens que ficaram como estavam, e por quê. */
+  ignorados: { codigo: string; motivo: string }[];
+}
+
 // ---------------------------------------------------------------------------
 // Helpers puros
 // ---------------------------------------------------------------------------

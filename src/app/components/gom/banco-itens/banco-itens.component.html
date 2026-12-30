@@ -17,6 +17,21 @@
     <div class="flex flex-wrap gap-2">
       <button
         type="button"
+        (click)="alternarSelecao()"
+        [attr.aria-pressed]="selecionando()"
+        [disabled]="contagem().total === 0"
+        [class]="
+          'flex h-10 items-center gap-2 rounded-2xl border px-4 text-sm font-medium transition disabled:opacity-40 ' +
+          (selecionando()
+            ? 'border-primary bg-primary/10 text-primary'
+            : 'border-border bg-card hover:bg-muted')
+        "
+      >
+        <svg appIconeSolido="list-success" class="h-4 w-4"></svg>
+        {{ selecionando() ? "encerrar seleção" : "selecionar vários" }}
+      </button>
+      <button
+        type="button"
         (click)="atrelarModal.set({ bancoIds: [] })"
         [disabled]="contagem().livres === 0 || !podeAtrelar()"
         [title]="!podeAtrelar() ? 'nenhuma CEG aberta para receber itens' : ''"
@@ -81,11 +96,32 @@
         </div>
       </div>
     } @else {
+      @if (selecionando()) {
+        <label class="mb-3 flex w-fit cursor-pointer items-center gap-2 px-1 text-xs font-medium">
+          <input
+            type="checkbox"
+            class="h-5 w-5 accent-primary"
+            [checked]="todosMarcados()"
+            (change)="marcarTodos()"
+          />
+          selecionar todos ({{ linhas().length }})
+        </label>
+      }
+
       <!-- Celular: cards -->
       <ul class="space-y-2 sm:hidden">
         @for (l of linhas(); track l.item.id) {
           <li class="cozy-card p-4 text-xs">
             <div class="flex items-start gap-2">
+              @if (selecionando()) {
+                <input
+                  type="checkbox"
+                  class="h-5 w-5 shrink-0 accent-primary"
+                  [checked]="marcado(l.item.id)"
+                  (change)="selecao.alternar(l.item.id)"
+                  [attr.aria-label]="'selecionar ' + l.item.codigo"
+                />
+              }
               @if (l.item.foto && (!l.cegItem || l.ceg?.avulsos)) {
                 <app-foto-item [src]="l.item.foto" [nome]="l.item.nome" />
               }
@@ -215,6 +251,9 @@
         <table class="w-full text-left text-xs">
           <thead class="border-b border-border/60 text-[11px] text-muted-foreground">
             <tr>
+              @if (selecionando()) {
+                <th class="py-3 pl-4"><span class="sr-only">seleção</span></th>
+              }
               <th class="px-4 py-3 font-semibold">código</th>
               <th class="px-4 py-3 font-semibold">item</th>
               <th class="px-4 py-3 text-right font-semibold">valor base</th>
@@ -225,6 +264,17 @@
           <tbody class="divide-y divide-border/60">
             @for (l of linhas(); track l.item.id) {
               <tr class="align-top">
+                @if (selecionando()) {
+                  <td class="py-3 pl-4">
+                    <input
+                      type="checkbox"
+                      class="h-5 w-5 shrink-0 accent-primary"
+                      [checked]="marcado(l.item.id)"
+                      (change)="selecao.alternar(l.item.id)"
+                      [attr.aria-label]="'selecionar ' + l.item.codigo"
+                    />
+                  </td>
+                }
                 <td class="whitespace-nowrap px-4 py-3 font-bold">{{ l.item.codigo }}</td>
                 <td class="px-4 py-3">
                   <div class="flex items-start gap-3">
@@ -388,6 +438,14 @@
           </tbody>
         </table>
       </div>
+      @if (selecionando()) {
+        <app-acoes-em-massa
+          [itens]="marcados()"
+          [podeAtrelar]="podeAtrelar()"
+          (atrelar)="atrelarModal.set({ bancoIds: $event })"
+          (fechar)="selecao.fechar('banco')"
+        />
+      }
     }
   </app-estado-lista>
 </div>

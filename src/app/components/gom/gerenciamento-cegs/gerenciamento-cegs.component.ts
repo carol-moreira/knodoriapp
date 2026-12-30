@@ -1,3 +1,4 @@
+import { ExcluirCegModalComponent } from "./excluir-ceg-modal/excluir-ceg-modal.component";
 import { ListaTagsComponent } from "@/shared/lista-tags/lista-tags.component";
 import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
 import { achou, tagsEmUso, temTags } from "@/lib/tags";
@@ -44,6 +45,7 @@ import { PagamentosModalComponent } from "./pagamentos-modal/pagamentos-modal.co
     NovidadesModalComponent,
     CegDetalhesComponent,
     EditarCegModalComponent,
+    ExcluirCegModalComponent,
   ],
   templateUrl: "./gerenciamento-cegs.component.html",
   styleUrl: "./gerenciamento-cegs.component.scss",
@@ -78,6 +80,7 @@ export class GerenciamentoCegsComponent {
   protected readonly joinerAberta = signal<{ cegId: string; joinerId: string } | null>(null);
   protected readonly novidadesCeg = signal<CegGOM | null>(null);
   protected readonly editarCeg = signal<CegGOM | null>(null);
+  protected readonly excluirCeg = signal<CegGOM | null>(null);
   protected readonly filaCeg = signal<FiltroRepasseCeg>("TODAS");
   /** CEGs com o painel de detalhes (itens + claims) aberto. */
   protected readonly expandidas = signal<ReadonlySet<string>>(new Set());
