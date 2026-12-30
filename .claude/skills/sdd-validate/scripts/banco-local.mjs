@@ -124,15 +124,7 @@ async function novaConta(apelido, extra = {}) {
   await c.api("PATCH", "/api/auth/onboarding", { ...semTelefone, telefone: "1234" }, 400);
   const comTelefone = { ...semTelefone, telefone: "(11) 98888-7777" };
   const anos = (n) => `${new Date().getFullYear() - n}-01-01`;
-  for (const nascimento of [
-    undefined,
-    "",
-    "2000-02-31",
-    "28/02/1999",
-    "1850-01-01",
-    anos(15),
-    anos(-1),
-  ]) {
+  for (const nascimento of [undefined, "", "2000-02-31", "28/02/1999", "1850-01-01", anos(-1)]) {
     await c.api("PATCH", "/api/auth/onboarding", { ...comTelefone, nascimento }, 400);
   }
   const { user } = await c.api("PATCH", "/api/auth/onboarding", {
@@ -1091,10 +1083,11 @@ async function contaPropria() {
 }
 
 async function idades() {
-  await passo("GOM é avisada de quem tem 16 anos", async () => {
+  await passo("GOM é avisada de quem tem 16 anos ou menos", async () => {
     const anos = (n) => `${new Date().getFullYear() - n}-01-01`;
     const { codigoEntrada: codigo } = (await c.gom.get("/api/comunidade")).comunidade;
     for (const [apelido, n, avisa] of [
+      ["id11", 11, true],
       ["id16", 16, true],
       ["id17", 17, false],
     ]) {
