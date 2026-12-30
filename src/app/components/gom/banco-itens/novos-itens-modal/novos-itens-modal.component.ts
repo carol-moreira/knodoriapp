@@ -1,6 +1,10 @@
 import { Component, DestroyRef, computed, inject, output, signal } from "@angular/core";
 import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
 import { INPUT_CLS, brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
+import {
+  ColarListaModalComponent,
+  type ItemColado,
+} from "@/components/gom/gerenciamento-cegs/colar-lista-modal/colar-lista-modal.component";
 import { CEG_STATUS_META, STATUS_AVULSO, type AvulsoStatus } from "@/lib/ceg-status";
 import { CATEGORIAS, MAX_ITENS_POR_VEZ } from "@/lib/colar-lista";
 import type { ItemKey } from "@/lib/gom-types";
@@ -42,7 +46,13 @@ const preenchida = (i: LinhaItem) =>
  */
 @Component({
   selector: "app-novos-itens-modal",
-  imports: [CampoTagsComponent, DialogComponent, IconeSolidoDirective, NumberValueDirective],
+  imports: [
+    CampoTagsComponent,
+    ColarListaModalComponent,
+    DialogComponent,
+    IconeSolidoDirective,
+    NumberValueDirective,
+  ],
   templateUrl: "./novos-itens-modal.component.html",
   styleUrl: "./novos-itens-modal.component.scss",
 })
@@ -70,6 +80,8 @@ export class NovosItensModalComponent {
 
   /** As linhas totalmente vazias são ignoradas. */
   private readonly preenchidos = computed(() => this.itens().filter(preenchida));
+  protected readonly colarOpen = signal(false);
+  protected readonly vagas = computed(() => MAX_ITENS_POR_VEZ - this.preenchidos().length);
   protected readonly resumo = computed(() => ({
     qtd: this.preenchidos().length,
     total: this.preenchidos().reduce((s, i) => s + (i.valor || 0), 0),
@@ -86,6 +98,22 @@ export class NovosItensModalComponent {
   protected atualizarLinha(key: number, patch: Partial<LinhaItem>): void {
     this.itens.update((prev) => prev.map((i) => (i.key === key ? { ...i, ...patch } : i)));
   }
+
+  /** A lista colada entra depois do que já foi preenchido; as linhas vazias dão lugar a ela. */
+  protected readonly incluirColados = async (novos: ItemColado[]): Promise<string | null> => {
+    this.itens.set([
+      ...this.preenchidos(),
+      ...novos.map(({ nome, valor, categoria, tags }) => ({
+        ...linhaVazia(this.proximaKey++),
+        nome,
+        valor,
+        categoria: categoria ?? ("" as const),
+        tags: tags ?? [],
+      })),
+    ]);
+    this.erro.set("");
+    return null;
+  };
 
   protected async removerLinha(linha: LinhaItem): Promise<void> {
     if (preenchida(linha)) {
