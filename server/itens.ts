@@ -567,6 +567,7 @@ async function editarItem(ctx: Ctx) {
         ...(item.joiner_id && avaria && !item.avaria
           ? [
               notificar(db, item.joiner_id, {
+                comunidadeId: comunidadeDaSessao(user),
                 tipo: "CLAIM_ITEM",
                 titulo: "item com avaria",
                 mensagem: `o ${d.codigo} (${d.nome}) chegou com avaria${d.avariaNota ? `: ${d.avariaNota}` : "."} fale com a equipe pelo chat.`,
@@ -646,6 +647,7 @@ async function liberarItem(ctx: Ctx) {
       ...(item.joiner_id
         ? [
             notificar(db, item.joiner_id, {
+              comunidadeId: comunidadeDaSessao(user),
               tipo: "CLAIM_ITEM",
               titulo: "item liberado",
               mensagem: `o ${item.codigo} (${item.nome}) foi marcado como abandonado e voltou para o estoque.`,
@@ -703,6 +705,7 @@ async function pagamentoDoItem(ctx: Ctx) {
       ...(pago && item.joiner_id
         ? [
             notificar(db, item.joiner_id, {
+              comunidadeId: comunidadeDaSessao(user),
               tipo: "PAGAMENTO_CONFIRMADO",
               titulo: "pagamento confirmado",
               mensagem: montar("pagamento_item", { item: `${item.codigo} (${item.nome})` }),

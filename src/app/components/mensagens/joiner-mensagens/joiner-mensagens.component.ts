@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, linkedSignal } from "@angular/core";
+import { Component, computed, inject, input } from "@angular/core";
 import type { NovaMensagem } from "@/lib/mensagens-types";
 import { MensagensService } from "@/services/mensagens.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
@@ -25,35 +25,16 @@ export class JoinerMensagensComponent {
   /** Query param `?pedido=` — já abre com o pedido vinculado (botão do card de compras). */
   readonly pedido = input<string | undefined>();
 
-  /** Query param `?com=` — comunidade da conversa (link das notificações). */
-  readonly com = input<string | undefined>();
-
   private readonly pedidosService = inject(PedidosMercariService);
   protected readonly mensagensService = inject(MensagensService);
 
-  protected readonly conversas = this.mensagensService.conversas;
-  protected readonly escolhidaId = linkedSignal<string | null>(() => this.com() ?? null);
-
-  /** A escolhida; senão a da comunidade do pedido; senão a mais recente. */
-  protected readonly conversa = computed(() => {
-    const lista = this.conversas();
-    const pedido = this.pedidosService.solicitacoes().find((s) => s.id === this.pedido());
-    return (
-      lista.find((c) => c.id === this.escolhidaId()) ??
-      lista.find((c) => c.id === pedido?.comunidadeId) ??
-      lista[0] ??
-      null
-    );
-  });
+  /** A da comunidade ativa: a única que o servidor manda. */
+  protected readonly conversa = computed(() => this.mensagensService.conversas()[0] ?? null);
 
   private readonly abertaId = computed(() => this.conversa()?.id ?? null);
   protected readonly aberta = this.mensagensService.acompanhar(this.abertaId);
 
-  /** Pedidos feitos na comunidade da conversa aberta. */
-  protected readonly meusPedidos = computed(() => {
-    const id = this.conversa()?.id;
-    return this.pedidosService.solicitacoes().filter((s) => s.comunidadeId === id);
-  });
+  protected readonly meusPedidos = this.pedidosService.solicitacoes;
 
   protected readonly pedidoInicial = computed(
     () => this.meusPedidos().find((s) => s.id === this.pedido())?.id ?? null,
@@ -61,17 +42,6 @@ export class JoinerMensagensComponent {
 
   protected enviar(nova: NovaMensagem): void {
     const c = this.conversa();
-    if (!c) return;
-    // Fixa a conversa: a ordem da lista muda quando chega mensagem
-    this.escolhidaId.set(c.id);
-    this.mensagensService.enviar(c.id, nova);
-  }
-
-  protected abaClass(ativa: boolean): string {
-    return `flex shrink-0 items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-medium transition ${
-      ativa
-        ? "bg-primary text-primary-foreground"
-        : "bg-muted text-muted-foreground hover:text-foreground"
-    }`;
+    if (c) this.mensagensService.enviar(c.id, nova);
   }
 }

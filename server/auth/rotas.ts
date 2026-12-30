@@ -10,7 +10,7 @@
  *   POST  /api/auth/contas/trocar    { id }                       → passa a usar outra conectada
  *   POST  /api/auth/comunidade       { id }                       → comunidade ativa da sessão
  *   GET   /api/auth/me                                            → { user, needsOnboarding } | 401
- *   PATCH /api/auth/onboarding       { nome, username, avatarUrl?, comunidade?, aceiteTermos, maiorDeIdade }
+ *   PATCH /api/auth/onboarding       { nome, username, avatarUrl?, comunidade?, aceiteTermos, nascimento }
  *   PATCH /api/auth/perfil           { nome?, username?, avatarUrl?, telefone?, faves?, wishlistUrl?, capaUrl? }
  *   POST  /api/auth/senha            { novaSenha, senhaAtual? }   → cria ou troca a senha
  *   POST  /api/auth/senha/esqueci   ·  POST /api/auth/senha/redefinir  (recuperacao.ts)
@@ -33,7 +33,7 @@ import {
   excluirConta,
   exportarDados,
   gravarAceite,
-  maiorDeIdade,
+  nascimento,
   situacaoExclusao,
   versaoAtual,
 } from "../privacidade";
@@ -54,6 +54,7 @@ import {
   type SessaoAtual,
 } from "./sessao";
 import {
+  comunidadesDaJoiner,
   COLUNAS_USER,
   buscarPorEmail,
   buscarPorId,
@@ -155,7 +156,7 @@ const OnboardingSchema = z.object({
   /** Quem é GOM já pede o cadastro da comunidade junto com o perfil. */
   comunidade: CadastroComunidadeSchema.optional(),
   aceiteTermos: versaoAtual("TERMOS"),
-  maiorDeIdade,
+  nascimento,
 });
 const PerfilSchema = z
   .object({
@@ -290,14 +291,14 @@ async function onboarding(request: Request, env: WorkerEnv, sessao: SessaoAtual)
 
   const corpo = await lerCorpo(request, OnboardingSchema);
   if (!corpo.ok) return corpo.resposta;
-  const { nome, username, telefone, avatarUrl, comunidade } = corpo.data;
+  const { nome, username, telefone, avatarUrl, comunidade, nascimento } = corpo.data;
   try {
     const [{ meta }] = await env.DB.batch([
       env.DB.prepare(
         `UPDATE users SET username = ?1, nome = ?3, avatar_url = COALESCE(?4, avatar_url),
-              telefone = ?6, onboarding_ok = 1, atualizado_em = ?5
+              telefone = ?6, nascimento = ?7, onboarding_ok = 1, atualizado_em = ?5
         WHERE id = ?2 AND onboarding_ok = 0 AND ${NAO_RESERVADO}`,
-      ).bind(username, sessao.user.id, nome, avatarUrl ?? null, agoraIso(), telefone),
+      ).bind(username, sessao.user.id, nome, avatarUrl ?? null, agoraIso(), telefone, nascimento),
       gravarAceite(env.DB, sessao.user.id, "TERMOS", true, {
         sql: `EXISTS (SELECT 1 FROM users WHERE id = ? AND onboarding_ok = 1)`,
         binds: [sessao.user.id],
@@ -469,22 +470,27 @@ async function salvarPerfil(request: Request, env: WorkerEnv, sessao: SessaoAtua
 }
 
 /**
- * Comunidade ativa da sessão. Só vale para uma equipe de que a conta faz parte agora; a cada
- * requisição isso é conferido de novo (`equipeSql`).
+ * Comunidade ativa da sessão: uma equipe de que a conta faz parte ou, para joiner, uma comunidade
+ * de que participa (ou que deixou com compras). A cada requisição isso é conferido de novo.
  */
 async function escolherComunidade(request: Request, env: WorkerEnv, sessao: SessaoAtual) {
   const corpo = await lerCorpo(request, IdSchema);
   if (!corpo.ok) return corpo.resposta;
-  const faz = `SELECT 1 FROM comunidade_membros m JOIN users u ON u.id = m.user_id
-    WHERE m.comunidade_id = ?1 AND m.user_id = ?2 AND m.status = 'ATIVO' AND u.role = 'GOM'`;
+  const joiner = sessao.user.role === "JOINER";
+  const faz = joiner
+    ? `SELECT 1 FROM users WHERE id = ?2 AND role = 'JOINER' AND ?1 IN (${comunidadesDaJoiner("?2")})`
+    : `SELECT 1 FROM comunidade_membros m JOIN users u ON u.id = m.user_id
+        WHERE m.comunidade_id = ?1 AND m.user_id = ?2 AND m.status = 'ATIVO' AND u.role = 'GOM'`;
   const [{ meta }] = await env.DB.batch([
     env.DB.prepare(
       `UPDATE sessoes SET comunidade_id = ?1 WHERE id = ?3 AND user_id = ?2 AND EXISTS (${faz})`,
     ).bind(corpo.data.id, sessao.user.id, sessao.sessaoId),
     // A próxima vez que a pessoa entrar começa por aqui
     env.DB.prepare(
-      `UPDATE comunidade_membros SET ultimo_acesso = ?3
-        WHERE comunidade_id = ?1 AND user_id = ?2 AND status = 'ATIVO'`,
+      joiner
+        ? `UPDATE comunidade_joiners SET ultimo_acesso = ?3 WHERE comunidade_id = ?1 AND joiner_id = ?2`
+        : `UPDATE comunidade_membros SET ultimo_acesso = ?3
+            WHERE comunidade_id = ?1 AND user_id = ?2 AND status = 'ATIVO'`,
     ).bind(corpo.data.id, sessao.user.id, agoraIso()),
   ]);
   if (!meta.changes) throw naoEncontrado();

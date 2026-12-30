@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from "@angular/core";
+import { Component, computed, inject, input, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { EntrarComunidadeComponent } from "@/components/joiner/entrar-comunidade/entrar-comunidade.component";
@@ -28,7 +28,7 @@ const FILTROS: { value: Filtro; label: string }[] = [
 ];
 
 /**
- * Rota "/vitrine" — CEGs abertas das comunidades da joiner e itens avulsos (livres no banco), com o
+ * Rota "/vitrine" — CEGs abertas da comunidade em que a joiner está e itens avulsos (livres no banco), com o
  * claim direto. Item com claim confirmado sai da vitrine.
  * O claim feito aqui vira uma mensagem na sala da rodada (mesmo fluxo do chat de claims).
  */
@@ -59,15 +59,17 @@ export class VitrineCegsComponent {
   protected readonly fmtDate = fmtDate;
 
   protected readonly filtro = signal<Filtro>("TODAS");
-  /** Retorno do último claim, por CEG (ou `avulsos:<comunidade>`). */
+  /** Retorno do último claim, por CEG (ou `avulsos`). */
   protected readonly feedback = signal<Partial<Record<string, { ok: boolean; texto: string }>>>({});
 
-  protected readonly comunidades = computed(() => {
-    const id = this.auth.user()?.id;
-    return id ? this.comunidade.minhas() : [];
-  });
+  /** Query param `?entrar=1` (menu da foto): já abre o campo do código. */
+  readonly entrar = input<string | undefined>();
 
-  /** CEGs abertas das comunidades da joiner: claims abertos primeiro, depois as agendadas. */
+  /** A comunidade ativa; undefined se a joiner não participa dela. */
+  protected readonly atual = this.comunidade.daJoiner;
+  protected readonly saiu = computed(() => !!this.auth.user()?.comunidadeId);
+
+  /** CEGs abertas da comunidade: claims abertos primeiro, depois as agendadas. */
   protected readonly vitrine = computed(() => {
     const ordem = { ABERTA: 0, AGENDADA: 1, SEM_AGENDA: 2, ENCERRADA: 3 };
     return this.claims
@@ -78,7 +80,6 @@ export class VitrineCegsComponent {
         estado: this.claims.estado(ceg.id),
         itens: this.claims.itensDa(ceg.id).filter((i) => i.status !== "CONFIRMADO"),
         temItens: this.claims.itensDa(ceg.id).length > 0,
-        comunidade: this.comunidades().find((c) => c.id === ceg.comunidadeId)?.nome ?? "",
       }))
       .filter((v) => {
         if (this.filtro() === "ABERTA") return v.estado === "ABERTA";
@@ -89,18 +90,14 @@ export class VitrineCegsComponent {
       .sort((a, b) => ordem[a.estado] - ordem[b.estado]);
   });
 
-  /** Itens avulsos por comunidade; não têm rodada, então ficam fora do filtro "em breve". */
-  protected readonly avulsos = computed(() => {
-    if (this.filtro() === "EM_BREVE") return [];
-    return this.comunidades()
-      .map((c) => ({
-        comunidade: c,
-        itens: this.claims.avulsos.valor().filter((i) => i.comunidadeId === c.id),
-        /** Sala dos avulsos: existe a partir do primeiro claim. */
-        sala: this.claims.cegsDaJoiner().find((s) => s.avulsos && s.comunidadeId === c.id)?.id,
-      }))
-      .filter((g) => g.itens.length > 0);
-  });
+  /** Itens avulsos; não têm rodada, então ficam fora do filtro "em breve". */
+  protected readonly avulsos = computed(() =>
+    this.filtro() === "EM_BREVE" ? [] : this.claims.avulsos.valor(),
+  );
+  /** Sala dos avulsos: existe a partir do primeiro claim. */
+  protected readonly salaAvulsos = computed(
+    () => this.claims.cegsDaJoiner().find((s) => s.avulsos)?.id,
+  );
 
   protected darClaim(ceg: CegGOM, item: CegItem): Promise<void> {
     return this.pedir(ceg.id, item, this.claims.filaDoItem(item.id).length, () =>
@@ -109,9 +106,7 @@ export class VitrineCegsComponent {
   }
 
   protected darClaimAvulso(item: ItemAvulso): Promise<void> {
-    return this.pedir(`avulsos:${item.comunidadeId}`, item, item.naFila, () =>
-      this.claims.darClaimAvulso(item.id),
-    );
+    return this.pedir("avulsos", item, item.naFila, () => this.claims.darClaimAvulso(item.id));
   }
 
   /** Confirma, envia o claim e mostra o retorno no cartão `chave`. */

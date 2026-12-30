@@ -24,7 +24,7 @@ import { comprovantesPorRef } from "./comprovantes";
 import { exigirJoiner, itensJson, resumoDosItens } from "./comunidade";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { mensagensDaEquipe } from "./mensagens-prontas";
-import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
+import { comunidadeAtiva, comunidadeDaSessao, rota, type Ctx } from "./rotas";
 import { enviarPagamentoLiberado, whatsappLigado } from "./whatsapp";
 
 type OrigemDebito = "MERCARI" | "CLAIM" | "CAIXA" | "ENVIO";
@@ -181,6 +181,7 @@ async function cobrar({ db, user, request }: Ctx) {
         .bind(id, JSON.stringify(ids)),
       auditar(db, user, "COBRANCA", `cobrou ${joiner?.username}: ${quanto} (${lista})`, id),
       notificar(db, d.joinerId, {
+        comunidadeId: comunidadeDaSessao(user),
         tipo: "COBRANCA",
         titulo: "pagamento pendente",
         mensagem: montar("aviso_cobranca", { total: quanto, itens: lista }),
@@ -270,6 +271,7 @@ async function disparar({ db, env, user, request }: Ctx) {
             .bind(id, JSON.stringify(dela.map((d) => d.id))),
           auditar(db, user, "COBRANCA", `avisou ${j.username}: ${quanto} liberado`, id),
           notificar(db, j.id, {
+            comunidadeId: comunidadeDaSessao(user),
             tipo: "COBRANCA",
             titulo: "pagamento liberado",
             mensagem: montar("aviso_liberado", { total: quanto }),
@@ -379,7 +381,9 @@ async function paraPendencias(db: D1Database, joinerId: string, rows: DebitoRow[
   return [...pendencias.values()];
 }
 
+/** Só o que é da comunidade ativa. */
 async function extrato({ db, user }: Ctx) {
+  const comunidade = comunidadeAtiva(user);
   const [compras, pendencias, fretes] = await Promise.all([
     db
       .prepare(
@@ -391,9 +395,10 @@ async function extrato({ db, user }: Ctx) {
            JOIN users g ON g.id = m.gom_id
            LEFT JOIN envio_itens i ON i.origem = v.origem AND i.ref_id = v.id
            LEFT JOIN envios e ON e.id = i.envio_id
-          WHERE v.joiner_id = ? AND v.pago ORDER BY v.data DESC LIMIT 1000`,
+          WHERE v.joiner_id = ? AND v.comunidade_id = ? AND v.pago
+          ORDER BY v.data DESC LIMIT 1000`,
       )
-      .bind(user.id)
+      .bind(user.id, comunidade)
       .all<{
         id: string;
         descricao: string | null;
@@ -406,20 +411,23 @@ async function extrato({ db, user }: Ctx) {
         rastreio: string | null;
         entregue: number;
       }>(),
-    db.prepare(`${DEBITOS} WHERE d.joiner_id = ? ORDER BY d.desde`).bind(user.id).all<DebitoRow>(),
+    db
+      .prepare(`${DEBITOS} WHERE d.joiner_id = ? AND d.comunidade_id = ? ORDER BY d.desde`)
+      .bind(user.id, comunidade)
+      .all<DebitoRow>(),
     db
       .prepare(
         `SELECT 'caixa:' || c.id AS id, 'frete internacional + taxas · ' || c.nome AS descricao,
                 j.valor_cents, b.data, j.pago_em IS NOT NULL AS pago
            FROM caixa_cobranca_joiners j JOIN caixa_cobrancas b ON b.ceg_id = j.ceg_id
-           JOIN cegs c ON c.id = j.ceg_id WHERE j.joiner_id = ?1
+           JOIN cegs c ON c.id = j.ceg_id WHERE j.joiner_id = ?1 AND c.comunidade_id = ?2
          UNION ALL
          SELECT 'envio:' || e.id, 'frete nacional' || COALESCE(' · ' || e.modalidade, ''),
                 e.frete_cents, e.criado_em, 1
-           FROM envios e WHERE e.joiner_id = ?1 AND ${FRETE_NACIONAL_PAGO}
+           FROM envios e WHERE e.joiner_id = ?1 AND e.comunidade_id = ?2 AND ${FRETE_NACIONAL_PAGO}
          ORDER BY data DESC`,
       )
-      .bind(user.id)
+      .bind(user.id, comunidade)
       .all<{
         id: string;
         descricao: string;

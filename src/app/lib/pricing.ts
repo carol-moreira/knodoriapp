@@ -15,7 +15,6 @@ export type { ItemKey };
 export interface PricingInput {
   valorJpy: number; // Iene — inteiro positivo
   itens?: Record<string, number>; // tipo de item → quantidade (keys: ItemKey, sem undefined values)
-  comunidadeId?: string; // joiner em mais de uma comunidade
 }
 
 // ---------------------------------------------------------------------------

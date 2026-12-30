@@ -11,7 +11,7 @@ export type DocumentoAceite = "TERMOS" | "GOM";
  * data: o app pede o aceite de novo a todo mundo.
  */
 export const VERSOES: Record<DocumentoAceite, string> = {
-  TERMOS: "2026-12-29",
+  TERMOS: "2026-12-30",
   GOM: "2026-12-28",
 };
 
@@ -38,5 +38,6 @@ export interface SituacaoExclusao {
 export interface DadosAceite {
   /** Versões que a pessoa viu e aceitou. */
   versoes: Partial<Record<DocumentoAceite, string>>;
-  maiorDeIdade: boolean;
+  /** Só de quem ainda não informou. */
+  nascimento?: string;
 }

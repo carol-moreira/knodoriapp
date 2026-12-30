@@ -1,0 +1,80 @@
+<div class="pointer-events-none fixed inset-0 z-40 overflow-hidden">
+  <section
+    aria-label="boas-vindas"
+    [inert]="fora()"
+    [style.transform]="posicaoCapa()"
+    [class]="
+      'capa pointer-events-auto absolute inset-0 grid touch-none place-items-center bg-black text-white select-none ' +
+      (boasVindas() ? 'boas-vindas ' : '') +
+      (fora() ? 'fora ' : '') +
+      (arraste() !== null ? 'arrastando' : '')
+    "
+    (pointerdown)="aoTocar($event)"
+    (pointermove)="aoMover($event)"
+    (pointerup)="aoSoltar($event)"
+    (pointercancel)="cancelarToque()"
+  >
+    <app-star-rain aria-hidden="true" class="estrelas" [count]="estrelas" />
+    <div aria-hidden="true" class="meteoros">
+      @for (m of meteoros; track $index) {
+        <span
+          class="meteoro"
+          [style.top.%]="m.top"
+          [style.left.%]="m.left"
+          [style.width.rem]="m.cauda"
+          [style.animation-duration.s]="m.ciclo"
+          [style.animation-delay.s]="m.espera"
+        ></span>
+      }
+    </div>
+
+    <div class="relative">
+      <img
+        src="/images/init/nome-branco.svg"
+        alt="KNODORI"
+        draggable="false"
+        class="nome w-(--largura-nome)"
+        (load)="iniciarAbertura()"
+        (error)="iniciarAbertura()"
+      />
+      <div aria-hidden="true" class="logo absolute bottom-full left-1/2">
+        <div class="flutua">
+          <div class="inclina relative">
+            <img
+              src="/images/init/gato-branco.webp"
+              alt=""
+              draggable="false"
+              class="w-full max-w-none"
+            />
+            <!-- Recortado na forma dos olhos: é a pálpebra que pisca -->
+            <div class="olhos absolute inset-0">
+              <span class="palpebra"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      [attr.aria-label]="rotulo()"
+      [disabled]="!boasVindas()"
+      (click)="avancar.emit()"
+      class="convite absolute bottom-[calc(min(2.5rem,3dvh)+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2"
+    >
+      <!-- Toque: dica do gesto (tocar também avança) -->
+      <span
+        class="hidden flex-col items-center gap-2 px-6 py-2 text-xs whitespace-nowrap text-neutral-400 pointer-coarse:flex"
+      >
+        <svg appIconeSolido="right-two" class="dica h-4 w-4 -rotate-90 text-white"></svg>
+        deslize para cima
+      </span>
+      <!-- Mouse: seta -->
+      <span
+        class="grid h-14 w-14 place-items-center rounded-2xl border border-neutral-600 bg-black transition hover:border-white hover:bg-white hover:text-black pointer-coarse:hidden"
+      >
+        <svg appIconeSolido="right-two" class="dica h-6 w-6"></svg>
+      </span>
+    </button>
+  </section>
+</div>

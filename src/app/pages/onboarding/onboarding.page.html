@@ -1,27 +1,37 @@
-@if (auth.status() === "loading" || !auth.user()) {
-  <app-spinner variant="screen" />
-} @else if (!auth.user()?.username) {
-  <app-onboarding-screen />
-} @else if (!auth.user()?.temSenha) {
-  <!-- Contas que só entraram com o Google: a mesma conta passa a entrar por e-mail + senha -->
-  <div class="flex min-h-dvh items-center justify-center bg-background px-6 py-12">
-    <div class="w-full max-w-sm">
-      <div class="mb-8">
-        <h1 class="text-3xl font-bold tracking-tight">crie sua senha</h1>
-        <p class="mt-2 text-sm text-muted-foreground">
-          assim você entra pelo google ou com {{ auth.user()?.email }} e a senha.
-        </p>
+<main
+  #etapa
+  tabindex="-1"
+  [inert]="!etapaLiberada()"
+  [class]="'outline-none ' + (etapaLiberada() ? '' : 'h-dvh overflow-hidden')"
+>
+  @if (auth.status() === "loading" || !auth.user()) {
+    <app-spinner variant="screen" />
+  } @else if (!auth.user()?.username) {
+    <app-onboarding-screen />
+  } @else if (!auth.user()?.temSenha) {
+    <!-- Contas que só entraram com o Google: a mesma conta passa a entrar por e-mail + senha -->
+    <div class="flex min-h-dvh items-center justify-center bg-background px-6 py-12">
+      <div class="w-full max-w-sm">
+        <div class="mb-8">
+          <h1 class="text-3xl font-bold tracking-tight">crie sua senha</h1>
+          <p class="mt-2 text-sm text-muted-foreground">
+            assim você entra pelo google ou com {{ auth.user()?.email }} e a senha.
+          </p>
+        </div>
+        <app-senha-form />
+        <button
+          type="button"
+          (click)="sair()"
+          class="mt-4 w-full text-center text-xs text-muted-foreground hover:underline"
+        >
+          sair
+        </button>
       </div>
-      <app-senha-form />
-      <button
-        type="button"
-        (click)="sair()"
-        class="mt-4 w-full text-center text-xs text-muted-foreground hover:underline"
-      >
-        sair
-      </button>
     </div>
-  </div>
-} @else if (auth.user()?.aceitesPendentes?.length) {
-  <app-aceite-screen />
+  } @else if (auth.user()?.aceitesPendentes?.length) {
+    <app-aceite-screen />
+  }
+</main>
+@if (comCapa) {
+  <app-capa-abertura [fora]="etapaLiberada()" (avancar)="abrirEtapa()" />
 }

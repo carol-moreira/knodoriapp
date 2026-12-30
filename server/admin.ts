@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import type { ChaveApi, DbStatus, GlobalUser, PontoMetrica } from "../src/app/lib/admin-types";
+import { idadeDe } from "../src/app/lib/auth";
 import { conferirSenha } from "./auth/cripto";
 import { LIMITES, tentar, zerar } from "./auth/limite";
 import { criarComunidade } from "./cadastro-comunidade";
@@ -9,7 +10,7 @@ import { auditar, avatarSql, novoId } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { rota, type Ctx } from "./rotas";
 
-const SELECT_USUARIO = `SELECT u.id, u.username, u.nome, u.email, u.role, u.status,
+const SELECT_USUARIO = `SELECT u.id, u.username, u.nome, u.email, u.role, u.status, u.nascimento,
     ${avatarSql("u")} AS avatarUrl, u.criado_em AS cadastro,
     COALESCE(u.ultima_atividade, u.criado_em) AS ultimaAtividade,
     (SELECT COUNT(*) FROM comunidade_membros m JOIN cegs c ON c.comunidade_id = m.comunidade_id
@@ -22,8 +23,11 @@ async function listarUsuarios({ db }: Ctx) {
     .prepare(
       `${SELECT_USUARIO} WHERE u.onboarding_ok = 1 AND u.excluida_em IS NULL ORDER BY u.criado_em DESC, u.id`,
     )
-    .all<GlobalUser>();
-  return json(results);
+    .all<Omit<GlobalUser, "idade"> & { nascimento: string | null }>();
+  // Só a idade sai do servidor
+  return json(
+    results.map(({ nascimento, ...u }): GlobalUser => ({ ...u, idade: idadeDe(nascimento) })),
+  );
 }
 
 const buscarUsuario = async (db: D1Database, id: string) => {

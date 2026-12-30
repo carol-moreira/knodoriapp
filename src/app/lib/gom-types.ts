@@ -124,6 +124,8 @@ export interface JoinerResumo {
   avatarUrl?: string;
   /** WhatsApp da joiner, com DDD (usado nas cobranças). */
   telefone?: string;
+  /** Vazia em contas antigas, até o próximo aceite dos termos. */
+  idade?: number;
   pedidosTotais: number;
   pedidosAtivos: number;
   valorTotalComprado: number;

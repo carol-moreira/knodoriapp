@@ -9,7 +9,7 @@
 import type { ItemAvulso } from "../src/app/lib/claims-types";
 import { novoId } from "./comum";
 import { json } from "./http";
-import { rota, type Ctx } from "./rotas";
+import { comunidadeAtiva, rota, type Ctx } from "./rotas";
 
 /** `v` muda junto com a foto, para o navegador não mostrar a antiga. */
 export const urlDaFoto = (bancoId: string, chave: string | null) =>
@@ -64,7 +64,7 @@ export const A_VENDA = `FROM itens_banco b
    AND (i.id IS NULL OR (c.avulsos = 1 AND i.status <> 'CONFIRMADO'))`;
 
 /**
- * GET /api/vitrine/avulsos: os das comunidades de que a conta participa. Só dados do item, o
+ * GET /api/vitrine/avulsos: os da comunidade ativa, se a conta participa dela. Só dados do item, o
  * tamanho da fila e o lugar da própria conta: nada de notas, autoria ou outras pessoas.
  */
 async function listar({ db, user }: Ctx) {
@@ -76,11 +76,11 @@ async function listar({ db, user }: Ctx) {
                               AND x.status = 'PENDENTE' AND x.seq < k.seq)
                  FROM claims k WHERE k.item_id = i.id AND k.joiner_id = ?1
                   AND k.status = 'PENDENTE') AS posicao
-         ${A_VENDA} AND b.comunidade_id IN
+         ${A_VENDA} AND b.comunidade_id = ?2 AND b.comunidade_id IN
               (SELECT comunidade_id FROM comunidade_joiners WHERE joiner_id = ?1)
         ORDER BY b.criado_em DESC, b.codigo DESC`,
     )
-    .bind(user.id)
+    .bind(user.id, comunidadeAtiva(user))
     .all<{
       id: string;
       comunidade_id: string;

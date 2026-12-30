@@ -20,6 +20,8 @@ export interface AuthUser {
   role: UserRole;
   /** False para quem só entrou com o Google e ainda não criou a senha. */
   temSenha: boolean;
+  /** Já informou a data de nascimento (contas antigas informam no próximo aceite). */
+  temNascimento: boolean;
   /** Documentos em vigor que a conta ainda não aceitou; enquanto houver, a API não libera dados. */
   aceitesPendentes: DocumentoAceite[];
   /** Tutorial do role atual; ausente se ele ainda não abriu para a conta. */
@@ -70,7 +72,8 @@ export interface OnboardingData {
   comunidade?: DadosCadastroComunidade;
   /** Versão dos termos (e da política) aceita. */
   aceiteTermos: string;
-  maiorDeIdade: boolean;
+  /** AAAA-MM-DD. Só a idade aparece, e só para a equipe da comunidade e a administração. */
+  nascimento: string;
 }
 
 // Estados possíveis da sessão
@@ -82,6 +85,31 @@ export const ROTA_INICIO = "/inicio";
 /** WhatsApp com DDD, celular ou fixo, com ou sem o 55. Obrigatório ao criar a conta. */
 export const telefoneValido = (s: string) =>
   /^(55)?[1-9]{2}(9\d{8}|[2-8]\d{7})$/.test(s.replace(/\D/g, ""));
+
+export const IDADE_MINIMA = 18;
+
+/** Hoje no Brasil, AAAA-MM-DD. */
+export const dataDeHoje = (): string =>
+  new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+/** Anos completos hoje; null se a data não existe ou não faz sentido. */
+export function idadeDe(nascimento: string | null | undefined): number | null {
+  if (!nascimento || !/^\d{4}-\d{2}-\d{2}$/.test(nascimento)) return null;
+  const data = new Date(`${nascimento}T00:00:00Z`);
+  // "2000-02-31" viraria outro dia
+  if (Number.isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== nascimento) return null;
+  const hoje = dataDeHoje();
+  const fezAniversario = hoje.slice(5) >= nascimento.slice(5);
+  const idade = +hoje.slice(0, 4) - +nascimento.slice(0, 4) - (fezAniversario ? 0 : 1);
+  return idade >= 0 && idade <= 120 ? idade : null;
+}
+
+/** O que está errado na data informada; null se está certa. */
+export function erroNascimento(nascimento: string): string | null {
+  const idade = idadeDe(nascimento);
+  if (idade === null) return "informe a sua data de nascimento.";
+  return idade < IDADE_MINIMA ? `a KNODORI é só para maiores de ${IDADE_MINIMA} anos.` : null;
+}
 
 /** "@ana.k", "ana.k" ou um e-mail. O @ de usuário só pode estar no começo. */
 export const pareceEmail = (s: string) => s.trim().indexOf("@") > 0;

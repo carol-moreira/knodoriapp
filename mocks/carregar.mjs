@@ -38,6 +38,9 @@ try {
         (doc) =>
           `INSERT OR IGNORE INTO aceites (user_id, documento, versao, maior_idade) SELECT id, '${doc}', '${versao(doc)}', 1 FROM users WHERE onboarding_ok = 1${doc === "GOM" ? " AND role = 'GOM'" : ""}`,
       )
+      .concat(
+        "UPDATE users SET nascimento = '2000-05-10' WHERE onboarding_ok = 1 AND nascimento IS NULL",
+      )
       .join("; "),
   ]);
   console.log("\npronto. rode: npm run dev\n");

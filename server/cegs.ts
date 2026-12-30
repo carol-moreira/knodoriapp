@@ -23,11 +23,11 @@ import { auditar, autoria, novoId, transacao, type Aviso } from "./comum";
 import { comArquivos, comprovantesPorRef, servirArquivo } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { apagarFotos, lerImagens } from "./imagem";
-import { TODAS, comunidadeDaSessao, rota, type Ctx } from "./rotas";
+import { comunidadeAtiva, TODAS, comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 /**
  * CEGs que a sessão pode ver, como subconsulta de ids:
- *   GOM → as da comunidade · JOINER → as das comunidades dela + as em que tem itens · ADMIN → todas.
+ *   GOM → as da comunidade · JOINER → na comunidade ativa, todas se participa; senão, as em que tem itens · ADMIN → todas.
  */
 export function cegsVisiveis(user: AuthUser): { sql: string; binds: unknown[] } {
   if (user.role === "ADMIN") return { sql: `SELECT id FROM cegs`, binds: [] };
@@ -38,10 +38,10 @@ export function cegsVisiveis(user: AuthUser): { sql: string; binds: unknown[] } 
     };
   }
   return {
-    sql: `SELECT id FROM cegs WHERE comunidade_id IN
+    sql: `SELECT id FROM cegs WHERE comunidade_id = ? AND (comunidade_id IN
             (SELECT comunidade_id FROM comunidade_joiners WHERE joiner_id = ?)
-          UNION SELECT ceg_id FROM vw_joiners_da_ceg WHERE joiner_id = ?`,
-    binds: [user.id, user.id],
+          OR id IN (SELECT ceg_id FROM vw_joiners_da_ceg WHERE joiner_id = ?))`,
+    binds: [comunidadeAtiva(user), user.id, user.id],
   };
 }
 
@@ -179,9 +179,9 @@ export async function cegDaEquipe({ db, user }: Ctx, id: string) {
 export const notificarJoinersDaCeg = (db: D1Database, cegId: string, a: Aviso) =>
   db
     .prepare(
-      `INSERT INTO notifications (id, user_id, role, type, title, message, link_url)
-       SELECT 'ntf_' || lower(hex(randomblob(16))), joiner_id, 'JOINER', ?, ?, ?, ?
-         FROM vw_joiners_da_ceg WHERE ceg_id = ?`,
+      `INSERT INTO notifications (id, user_id, role, type, title, message, link_url, comunidade_id)
+       SELECT 'ntf_' || lower(hex(randomblob(16))), j.joiner_id, 'JOINER', ?, ?, ?, ?, c.comunidade_id
+         FROM vw_joiners_da_ceg j JOIN cegs c ON c.id = j.ceg_id WHERE j.ceg_id = ?`,
     )
     .bind(a.tipo, a.titulo, a.mensagem, a.link ?? null, cegId);
 
@@ -408,10 +408,11 @@ async function novidades({ db, user }: Ctx) {
         WHERE p.ceg_id IN (${
           daGom
             ? `SELECT id FROM cegs WHERE comunidade_id = ?`
-            : `SELECT ceg_id FROM vw_joiners_da_ceg WHERE joiner_id = ?`
+            : `SELECT id FROM cegs WHERE comunidade_id = ?
+                  AND id IN (SELECT ceg_id FROM vw_joiners_da_ceg WHERE joiner_id = ?)`
         }) ORDER BY p.data DESC LIMIT 500`,
     )
-    .bind(daGom ? comunidadeDaSessao(user) : user.id)
+    .bind(...(daGom ? [comunidadeDaSessao(user)] : [comunidadeAtiva(user), user.id]))
     .all<Record<string, string | null>>();
   return json(
     results.map((p) => ({

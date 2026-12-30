@@ -31,7 +31,7 @@ import { itensJson, resumoDosItens } from "./comunidade";
 import { ESPERA_FEEDBACK } from "./feedbacks";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { mensagensDaEquipe } from "./mensagens-prontas";
-import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
+import { comunidadeAtiva, comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 // ── Leitura ─────────────────────────────────────────────────────────────────
 
@@ -39,7 +39,10 @@ import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 const visiveis = (user: AuthUser): { sql: string; binds: unknown[] } =>
   user.role === "GOM"
     ? { sql: `SELECT id FROM envios WHERE comunidade_id = ?`, binds: [comunidadeDaSessao(user)] }
-    : { sql: `SELECT id FROM envios WHERE joiner_id = ?`, binds: [user.id] };
+    : {
+        sql: `SELECT id FROM envios WHERE joiner_id = ? AND comunidade_id = ?`,
+        binds: [user.id, comunidadeAtiva(user)],
+      };
 
 /**
  * Itens de uma joiner (?1) prontos para envio: pedidos mercari com envio liberado e claims pagos
@@ -69,16 +72,20 @@ interface ProntoRow {
   ceg_nome: string;
 }
 
-const prontosDa = async (db: D1Database, joinerId: string) =>
-  (await db.prepare(`${PRONTOS} ORDER BY desde`).bind(joinerId).all<ProntoRow>()).results.map(
-    (r) => ({
-      origem: r.origem,
-      refId: r.ref_id,
-      descricao: r.descricao ?? resumoDosItens(r.itens),
-      cegNome: r.ceg_nome,
-      comunidadeId: r.comunidade_id,
-    }),
-  );
+/** Os da comunidade ativa: um envio leva itens de uma só. */
+const prontosDa = async (db: D1Database, user: AuthUser) =>
+  (
+    await db
+      .prepare(`SELECT * FROM (${PRONTOS}) WHERE comunidade_id = ?2 ORDER BY desde`)
+      .bind(user.id, comunidadeAtiva(user))
+      .all<ProntoRow>()
+  ).results.map((r) => ({
+    origem: r.origem,
+    refId: r.ref_id,
+    descricao: r.descricao ?? resumoDosItens(r.itens),
+    cegNome: r.ceg_nome,
+    comunidadeId: r.comunidade_id,
+  }));
 
 interface EnvioRow {
   id: string;
@@ -153,17 +160,18 @@ async function listar({ db, user }: Ctx) {
         WHERE f.tipo = 'ENVIO' AND f.envio_id IN (${v.sql})`,
     ),
     comprovantesPorRef(db, "ENVIO", v),
-    joiner ? prontosDa(db, user.id) : [],
+    joiner ? prontosDa(db, user) : [],
     joiner
       ? db
           .prepare(
             `SELECT COUNT(*) AS n FROM ceg_items i JOIN claims k ON k.id = i.claim_id
                JOIN cegs c ON c.id = i.ceg_id
-              WHERE k.joiner_id = ? AND i.status = 'CONFIRMADO' AND i.abandonado = 0
+              WHERE k.joiner_id = ? AND c.comunidade_id = ? AND i.status = 'CONFIRMADO'
+                AND i.abandonado = 0
                 AND (COALESCE(i.pagamento,'PENDENTE') <> 'PAGO'
                      OR c.status NOT IN ('CHEGOU_BR','FINALIZADA'))`,
           )
-          .bind(user.id)
+          .bind(user.id, comunidadeAtiva(user))
           .first<{ n: number }>()
       : null,
   ]);
@@ -253,7 +261,7 @@ const NovoEnvioSchema = z.object({
 async function solicitar({ db, user, request }: Ctx) {
   const n = await corpo(request, NovoEnvioSchema);
   const pedidos = new Set(n.itens.map((i) => `${i.origem}|${i.refId}`));
-  const itens = (await prontosDa(db, user.id)).filter((i) => pedidos.has(`${i.origem}|${i.refId}`));
+  const itens = (await prontosDa(db, user)).filter((i) => pedidos.has(`${i.origem}|${i.refId}`));
   const mudou = "algum item não está mais disponível. confira a lista e tente de novo.";
   if (itens.length !== pedidos.size) throw new ErroHttp(409, mudou);
   const comunidadeId = itens[0].comunidadeId;
@@ -373,7 +381,7 @@ const avisarOutroLado = (
   const aviso = { tipo, titulo, mensagem, link: "/envios" };
   return user.role === "JOINER"
     ? notificarEquipe(db, e.comunidade_id, aviso)
-    : notificar(db, e.joiner_id, aviso);
+    : notificar(db, e.joiner_id, { ...aviso, comunidadeId: e.comunidade_id });
 };
 
 interface Passo {

@@ -96,6 +96,9 @@ export function comunidadeDaSessao(user: AuthUser): string {
   return user.comunidadeId;
 }
 
+/** Comunidade em que a joiner está; "" (que não casa com nenhuma) se ela ainda não tem uma. */
+export const comunidadeAtiva = (user: AuthUser): string => user.comunidadeId ?? "";
+
 /** Id que o aparelho dá a cada mensagem enviada: repetir o envio não cria outra. */
 export const idDoEnvio = z.uuid().optional();
 
