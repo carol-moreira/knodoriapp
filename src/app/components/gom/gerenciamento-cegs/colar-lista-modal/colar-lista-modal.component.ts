@@ -1,3 +1,5 @@
+import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
+import { MAX_TAGS, juntarTags } from "@/lib/tags";
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
 import {
   CATEGORIAS,
@@ -20,6 +22,7 @@ export interface ItemColado {
   nome: string;
   valor: number;
   categoria?: ItemKey;
+  tags?: string[];
 }
 
 /**
@@ -28,7 +31,7 @@ export interface ItemColado {
  */
 @Component({
   selector: "app-colar-lista-modal",
-  imports: [DialogComponent, IconeSolidoDirective],
+  imports: [CampoTagsComponent, DialogComponent, IconeSolidoDirective],
   templateUrl: "./colar-lista-modal.component.html",
   styleUrl: "./colar-lista-modal.component.scss",
 })
@@ -50,6 +53,8 @@ export class ColarListaModalComponent {
   protected readonly texto = signal("");
   /** null = ainda no campo de colar. */
   protected readonly linhas = signal<(LinhaColada & { key: number })[] | null>(null);
+  /** Entram em todos os itens da lista, junto com as de cada linha. */
+  protected readonly tagsDeTodos = signal<string[]>([]);
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
 
@@ -65,6 +70,7 @@ export class ColarListaModalComponent {
       if (!this.open()) return;
       this.texto.set("");
       this.linhas.set(null);
+      this.tagsDeTodos.set([]);
       this.erro.set("");
     });
   }
@@ -121,6 +127,7 @@ export class ColarListaModalComponent {
         nome: l.nome.trim(),
         valor: lerValor(l.valor)!,
         categoria: l.categoria || undefined,
+        tags: juntarTags(l.tags, this.tagsDeTodos()).slice(0, MAX_TAGS),
       })),
     );
     this.salvando.set(false);

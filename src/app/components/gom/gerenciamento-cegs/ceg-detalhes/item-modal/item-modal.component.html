@@ -84,6 +84,16 @@
       </select>
     </label>
 
+    <div class="space-y-1.5">
+      <span class="text-xs font-semibold"
+        >tags do item <span class="font-normal">(opcional)</span></span
+      >
+      <app-campo-tags [tags]="tags()" (tagsChange)="mudarTags($event)" rotulo="tags do item" />
+      <span class="block text-[11px] text-muted-foreground"
+        >quem procura por elas encontra só os itens marcados.</span
+      >
+    </div>
+
     <!-- Avaria -->
     <div class="space-y-2">
       <button

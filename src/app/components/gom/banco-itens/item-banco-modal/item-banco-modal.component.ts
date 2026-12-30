@@ -1,3 +1,4 @@
+import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
 import {
   Component,
   computed,
@@ -30,7 +31,13 @@ import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
  */
 @Component({
   selector: "app-item-banco-modal",
-  imports: [DialogComponent, IconeSolidoDirective, NumberValueDirective, AssinaturaComponent],
+  imports: [
+    CampoTagsComponent,
+    DialogComponent,
+    IconeSolidoDirective,
+    NumberValueDirective,
+    AssinaturaComponent,
+  ],
   templateUrl: "./item-banco-modal.component.html",
   styleUrl: "./item-banco-modal.component.scss",
 })
@@ -57,6 +64,7 @@ export class ItemBancoModalComponent {
   protected readonly valor = signal(0);
   protected readonly categoria = signal<ItemKey | "">("");
   protected readonly notas = signal("");
+  protected readonly tags = signal<string[]>([]);
   protected readonly naVitrine = signal(true);
   protected readonly etapa = signal<CegStatus>("CHEGOU_GOM");
   protected readonly TODOS_STATUS = TODOS_STATUS;
@@ -110,6 +118,7 @@ export class ItemBancoModalComponent {
       this.valor.set(item?.valor ?? 0);
       this.categoria.set(item?.categoria ?? "");
       this.notas.set(item?.notas ?? "");
+      this.tags.set(item?.tags ?? []);
       this.naVitrine.set(item?.naVitrine ?? true);
       this.etapa.set(item?.etapa ?? "CHEGOU_GOM");
       this.erro.set("");
@@ -160,6 +169,7 @@ export class ItemBancoModalComponent {
       valor: this.valor() || 0,
       categoria: this.categoria() || undefined,
       notas: this.notas(),
+      tags: this.tags(),
       naVitrine: this.naVitrine(),
       ...(this.avulso() ? { etapa: this.etapa() } : {}),
     };
@@ -185,7 +195,7 @@ export class ItemBancoModalComponent {
       this.closed.emit();
       return;
     }
-    // Próximo item: mantém a categoria (costuma ser um lote do mesmo tipo)
+    // Próximo item: mantém a categoria e as tags (costuma ser um lote do mesmo tipo)
     this.cadastrado.set(`${novo.codigo} · ${novo.nome}`);
     this.nome.set("");
     this.valor.set(0);

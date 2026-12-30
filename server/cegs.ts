@@ -16,6 +16,7 @@ import type { CegPostTipo } from "../src/app/lib/ceg-posts-types";
 import {
   AgendaSchema,
   ItensNovosSchema,
+  TagsSchema,
   codigoRepetido,
   comandoAgenda,
   comandosItensNovos,
@@ -58,6 +59,7 @@ interface CegRow {
   status: CegStatus;
   moeda: CegGOM["moeda"];
   avulsos: number;
+  tags: string;
   qtd_itens: number;
   qtd_joiners: number;
   atualizado_por_id: string | null;
@@ -145,6 +147,7 @@ async function listar({ db, user }: Ctx) {
       prazo: r.prazo ?? "",
       status: r.status,
       moeda: r.moeda,
+      tags: JSON.parse(r.tags) as string[],
       qtdItens: r.qtd_itens,
       qtdJoiners: r.qtd_joiners,
       ...(r.avulsos ? { avulsos: true } : {}),
@@ -202,14 +205,15 @@ export const comandoCriarCeg = (
     pais?: Pais | null;
     prazo: string;
     status: CegStatus;
+    tags?: string[];
   },
 ) =>
   db
     .prepare(
       `INSERT INTO cegs (id, codigo, comunidade_id, tipo, nome, origem, pais, moeda, prazo, status,
-                         atualizado_por_id, atualizado_em)
+                         atualizado_por_id, atualizado_em, tags)
        SELECT ?1, 'CEG-' || printf('%03d', COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0) + 1),
-              ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
+              ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12
          FROM cegs WHERE comunidade_id = ?2`,
     )
     .bind(
@@ -224,6 +228,7 @@ export const comandoCriarCeg = (
       c.status,
       user.id,
       agoraIso(),
+      JSON.stringify(c.tags ?? []),
     );
 
 const DadosSchema = z.object({
@@ -232,6 +237,8 @@ const DadosSchema = z.object({
   pais: z.enum(["INA", "JP", "KR", "CH", "PH"], { error: "escolha o país de origem." }).optional(),
   prazo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "escolha o prazo de encerramento."),
   status: z.enum(TODOS_STATUS),
+  /** Ausente: na edição, ficam como estão. */
+  tags: TagsSchema.optional(),
 });
 
 /** Inter exige o país. A moeda sai da origem: a que vier no corpo é ignorada. */
@@ -308,6 +315,7 @@ async function editar(ctx: Ctx) {
         `UPDATE cegs SET nome = COALESCE(?1, nome), prazo = COALESCE(?2, prazo),
                 status = COALESCE(?3, status), origem = COALESCE(?4, origem),
                 pais = CASE WHEN ?4 IS NULL THEN pais ELSE ?5 END, moeda = COALESCE(?6, moeda),
+                tags = COALESCE(?10, tags),
                 atualizado_por_id = ?7, atualizado_em = ?8 WHERE id = ?9`,
       )
       .bind(
@@ -320,6 +328,7 @@ async function editar(ctx: Ctx) {
         user.id,
         agoraIso(),
         ceg.id,
+        dados.tags ? JSON.stringify(dados.tags) : null,
       ),
     auditar(
       db,

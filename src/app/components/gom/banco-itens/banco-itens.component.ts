@@ -1,3 +1,6 @@
+import { ListaTagsComponent } from "@/shared/lista-tags/lista-tags.component";
+import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
+import { achou, tagsEmUso, temTags } from "@/lib/tags";
 import { CEG_STATUS_META } from "@/lib/ceg-status";
 import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
@@ -36,6 +39,8 @@ interface Linha {
 @Component({
   selector: "app-banco-itens",
   imports: [
+    FiltroTagsComponent,
+    ListaTagsComponent,
     FotoItemComponent,
     IconeSolidoDirective,
     EstadoListaComponent,
@@ -70,6 +75,7 @@ export class BancoItensComponent {
   ];
   protected readonly filtro = signal<Filtro>("TODOS");
   protected readonly busca = signal("");
+  protected readonly tagsEscolhidas = signal<string[]>([]);
 
   /** Modal de cadastro/edição (id null = novo). */
   protected readonly itemModal = signal<{ id: string | null } | null>(null);
@@ -101,7 +107,7 @@ export class BancoItensComponent {
 
   protected readonly linhas = computed(() => {
     const filtro = this.filtro();
-    const q = this.busca().trim().toLowerCase();
+    const escolhidas = this.tagsEscolhidas();
     return this.todas()
       .filter((l) =>
         filtro === "LIVRES"
@@ -112,14 +118,23 @@ export class BancoItensComponent {
       )
       .filter(
         (l) =>
-          !q ||
-          l.item.codigo.toLowerCase().includes(q) ||
-          l.item.nome.toLowerCase().includes(q) ||
-          !!l.item.notas?.toLowerCase().includes(q) ||
-          !!l.ceg?.codigo.toLowerCase().includes(q) ||
-          !!l.ceg?.nome.toLowerCase().includes(q),
+          temTags(this.tagsDa(l), escolhidas) &&
+          achou(this.busca(), [
+            l.item.codigo,
+            l.item.nome,
+            l.item.notas,
+            ...(l.ceg?.avulsos ? [] : [l.ceg?.codigo, l.ceg?.nome]),
+            ...this.tagsDa(l),
+          ]),
       );
   });
+
+  protected readonly tags = computed(() => tagsEmUso(this.linhas().map((l) => this.tagsDa(l))));
+
+  /** As do item e as da CEG em que ele está. */
+  private tagsDa(l: Linha): string[] {
+    return [...l.item.tags, ...(l.ceg?.tags ?? [])];
+  }
 
   protected readonly podeAtrelar = computed(() => this.claims.cegsParaAtrelar().length > 0);
 

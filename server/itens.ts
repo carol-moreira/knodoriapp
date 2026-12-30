@@ -3,6 +3,7 @@
 import { z } from "zod";
 import type { AuthUser } from "../src/app/lib/auth";
 import { CEG_STATUS_META, TODOS_STATUS, type CegStatus } from "../src/app/lib/ceg-status";
+import { MAX_TAG, MAX_TAGS, juntarTags } from "../src/app/lib/tags";
 import type { ItemBanco } from "../src/app/lib/banco-itens-types";
 import {
   auditar,
@@ -45,6 +46,14 @@ const categoria = z.enum([
   "grande",
 ]);
 
+/** Tags da CEG ou do item, normalizadas e sem repetir. */
+export const TagsSchema = z
+  .array(z.string().max(200))
+  .max(100)
+  .transform((t) => juntarTags(t))
+  .refine((t) => t.length <= MAX_TAGS, `são até ${MAX_TAGS} tags.`)
+  .refine((t) => t.every((x) => x.length <= MAX_TAG), `cada tag tem até ${MAX_TAG} letras.`);
+
 // ── Banco de itens ──────────────────────────────────────────────────────────
 
 const BancoSchema = z.object({
@@ -55,6 +64,7 @@ const BancoSchema = z.object({
   naVitrine: z.boolean().default(true),
   /** Status como avulso. Ausente: novo item já está com a GOM; na edição, fica como está. */
   etapa: z.enum(TODOS_STATUS).optional(),
+  tags: TagsSchema.optional(),
 });
 
 async function listarBanco({ db, user }: Ctx) {
@@ -76,6 +86,7 @@ async function listarBanco({ db, user }: Ctx) {
       foto_key: string | null;
       na_vitrine: number;
       etapa: CegStatus;
+      tags: string;
       criado_em: string;
       atualizado_por_id: string | null;
       atualizado_em: string | null;
@@ -94,6 +105,7 @@ async function listarBanco({ db, user }: Ctx) {
       foto: urlDaFoto(r.id, r.foto_key),
       naVitrine: !!r.na_vitrine,
       etapa: r.etapa,
+      tags: JSON.parse(r.tags) as string[],
       criadoEm: r.criado_em,
       atualizadoPor: autoria(r.atualizado_por_id, r.u_nome, r.u_username, r.atualizado_em),
     })),
@@ -108,9 +120,9 @@ async function criarBanco({ db, user, request }: Ctx) {
     db
       .prepare(
         `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria, notas,
-                                  atualizado_por_id, atualizado_em, na_vitrine, etapa)
+                                  atualizado_por_id, atualizado_em, na_vitrine, etapa, tags)
          SELECT ?1, 'ITM-' || printf('%04d', COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0) + 1),
-                ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 FROM itens_banco WHERE comunidade_id = ?2`,
+                ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11 FROM itens_banco WHERE comunidade_id = ?2`,
       )
       .bind(
         id,
@@ -123,6 +135,7 @@ async function criarBanco({ db, user, request }: Ctx) {
         agoraIso(),
         d.naVitrine ? 1 : 0,
         d.etapa ?? "CHEGOU_GOM",
+        JSON.stringify(d.tags ?? []),
       ),
     db.prepare(`SELECT codigo FROM itens_banco WHERE id = ?`).bind(id),
     auditar(db, user, "ITEM", `cadastrou no banco ${d.nome} por ${brl(centavos(d.valor))}`, id),
@@ -198,7 +211,7 @@ async function editarBanco(ctx: Ctx) {
       db
         .prepare(
           `UPDATE itens_banco SET nome = ?, valor_cents = ?, categoria = ?, notas = ?,
-                  na_vitrine = ?, etapa = COALESCE(?, etapa), atualizado_por_id = ?, atualizado_em = ?
+                  na_vitrine = ?, etapa = COALESCE(?, etapa), tags = COALESCE(?, tags), atualizado_por_id = ?, atualizado_em = ?
             WHERE id = ?`,
         )
         .bind(
@@ -208,6 +221,7 @@ async function editarBanco(ctx: Ctx) {
           d.notas || null,
           d.naVitrine ? 1 : 0,
           d.etapa ?? null,
+          d.tags ? JSON.stringify(d.tags) : null,
           user.id,
           agoraIso(),
           item.id,
@@ -318,6 +332,8 @@ export const NovoItemSchema = z.object({
   valor: dinheiro,
   /** Fica só no item do banco (`itens_banco.categoria`). */
   categoria: categoria.optional(),
+  /** Também ficam no item do banco. */
+  tags: TagsSchema.optional(),
   avaria: z.boolean().optional(),
   avariaNota: z.string().trim().max(500).optional(),
 });
@@ -368,11 +384,11 @@ export function comandosItensNovos(
     db
       .prepare(
         `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, categoria,
-                                  atualizado_por_id, atualizado_em, etapa)
+                                  atualizado_por_id, atualizado_em, etapa, tags)
          SELECT value ->> 'id',
                 'ITM-' || printf('%04d', key + 1 + (SELECT COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0)
                                                       FROM itens_banco WHERE comunidade_id = ?1)),
-                ?1, value ->> 'nome', value ->> 'cents', value ->> 'categoria', ?2, ?3, 'ABERTA'
+                ?1, value ->> 'nome', value ->> 'cents', value ->> 'categoria', ?2, ?3, 'ABERTA', value ->> 'tags'
            FROM json_each(?4)`,
       )
       .bind(
@@ -385,6 +401,7 @@ export function comandosItensNovos(
             nome: i.nome,
             cents: centavos(i.valor),
             categoria: i.categoria ?? null,
+            tags: JSON.stringify(i.tags ?? []),
           })),
         ),
       ),
@@ -588,12 +605,12 @@ async function editarItem(ctx: Ctx) {
             agoraIso(),
             item.id,
           ),
-        // O nome é um só: vale também no banco, como a categoria. O valor é de cada CEG.
+        // O nome é um só: vale também no banco, como a categoria e as tags. O valor é de cada CEG.
         db
           .prepare(
             `UPDATE itens_banco SET nome = ?1, atualizado_por_id = ?2, atualizado_em = ?3,
-                    categoria = CASE WHEN ?5 = 1 THEN ?6 ELSE categoria END
-              WHERE id = ?4 AND (nome <> ?1 OR (?5 = 1 AND categoria IS NOT ?6))`,
+                    categoria = CASE WHEN ?5 = 1 THEN ?6 ELSE categoria END, tags = COALESCE(?7, tags)
+              WHERE id = ?4 AND (nome <> ?1 OR (?5 = 1 AND categoria IS NOT ?6) OR tags <> ?7)`,
           )
           .bind(
             d.nome,
@@ -602,6 +619,7 @@ async function editarItem(ctx: Ctx) {
             item.banco_id,
             d.categoria === undefined ? 0 : 1,
             d.categoria ?? null,
+            d.tags ? JSON.stringify(d.tags) : null,
           ),
         auditar(
           db,

@@ -1,3 +1,7 @@
+import { ListaTagsComponent } from "@/shared/lista-tags/lista-tags.component";
+import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
+import { achou, tagsEmUso, temTags } from "@/lib/tags";
+import { inputValue } from "@/shared/dom";
 import { CEG_STATUS_META } from "@/lib/ceg-status";
 import { Component, computed, inject, input, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
@@ -18,7 +22,12 @@ import { rotuloOrigem } from "@/lib/origem";
 import { GaleriaImagensComponent } from "@/shared/galeria-imagens/galeria-imagens.component";
 import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
-import { brl, fmtDate, type CegGOM } from "@/components/gom/gerenciamento-cegs/cegs.model";
+import {
+  INPUT_CLS,
+  brl,
+  fmtDate,
+  type CegGOM,
+} from "@/components/gom/gerenciamento-cegs/cegs.model";
 
 type Filtro = "TODAS" | "ABERTA" | "EM_BREVE";
 
@@ -36,6 +45,8 @@ const FILTROS: { value: Filtro; label: string }[] = [
 @Component({
   selector: "app-vitrine-cegs",
   imports: [
+    FiltroTagsComponent,
+    ListaTagsComponent,
     EntrarComunidadeComponent,
     FotoItemComponent,
     GaleriaImagensComponent,
@@ -61,6 +72,13 @@ export class VitrineCegsComponent {
   protected readonly fmtDate = fmtDate;
 
   protected readonly filtro = signal<Filtro>("TODAS");
+  protected readonly busca = signal("");
+  protected readonly tagsEscolhidas = signal<string[]>([]);
+  protected readonly INPUT_CLS = INPUT_CLS;
+  protected readonly val = inputValue;
+  private readonly procurando = computed(
+    () => !!this.busca().trim() || this.tagsEscolhidas().length > 0,
+  );
   /** Retorno do último claim, por CEG (ou `avulsos`). */
   protected readonly feedback = signal<Partial<Record<string, { ok: boolean; texto: string }>>>({});
 
@@ -77,10 +95,14 @@ export class VitrineCegsComponent {
       .map((ceg) => ({
         ceg,
         estado: this.claims.estado(ceg.id),
-        itens: this.claims.itensDa(ceg.id).filter((i) => i.status !== "CONFIRMADO"),
+        itens: this.claims
+          .itensDa(ceg.id)
+          .filter((i) => i.status !== "CONFIRMADO" && this.combina(i, ceg)),
         temItens: this.claims.itensDa(ceg.id).length > 0,
       }))
       .filter((v) => {
+        // Procurando, a CEG só fica se ela mesma ou algum item combina
+        if (this.procurando() && !v.itens.length && !this.combina(undefined, v.ceg)) return false;
         if (this.filtro() === "ABERTA") return v.estado === "ABERTA";
         if (this.filtro() === "EM_BREVE")
           return v.estado === "AGENDADA" || v.estado === "SEM_AGENDA";
@@ -91,8 +113,26 @@ export class VitrineCegsComponent {
 
   /** Itens avulsos; não têm rodada, então ficam fora do filtro "em breve". */
   protected readonly avulsos = computed(() =>
-    this.filtro() === "EM_BREVE" ? [] : this.claims.avulsos.valor(),
+    this.filtro() === "EM_BREVE" ? [] : this.claims.avulsos.valor().filter((i) => this.combina(i)),
   );
+
+  /** Tags do que está na tela, para refinar o filtro. */
+  protected readonly tags = computed(() =>
+    tagsEmUso([
+      ...this.vitrine().flatMap((v) => [v.ceg.tags, ...v.itens.map((i) => i.tags)]),
+      ...this.avulsos().map((i) => i.tags),
+    ]),
+  );
+
+  /** O item responde pelas próprias tags e pelas da CEG dele; sem item, só a CEG. */
+  private combina(item?: CegItem | ItemAvulso, ceg?: CegGOM): boolean {
+    const tags = [...(item?.tags ?? []), ...(ceg?.tags ?? [])];
+    return (
+      temTags(tags, this.tagsEscolhidas()) &&
+      achou(this.busca(), [item?.codigo, item?.nome, ceg?.codigo, ceg?.nome, ...tags])
+    );
+  }
+
   /** Sala dos avulsos: existe a partir do primeiro claim. */
   protected readonly salaAvulsos = computed(
     () => this.claims.cegsDaJoiner().find((s) => s.avulsos)?.id,

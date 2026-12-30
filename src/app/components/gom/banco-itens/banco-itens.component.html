@@ -54,12 +54,14 @@
       <input
         [value]="busca()"
         (input)="busca.set(val($event))"
-        placeholder="código, nome ou CEG"
+        placeholder="código, nome, CEG ou tag"
         aria-label="buscar no banco de itens"
         [class]="INPUT_CLS + ' pl-9'"
       />
     </div>
   </div>
+
+  <app-filtro-tags [opcoes]="tags()" [(escolhidas)]="tagsEscolhidas" />
 
   <app-estado-lista [de]="recursos">
     @if (linhas().length === 0) {
@@ -99,6 +101,7 @@
                     {{ ITEM_META[l.item.categoria].label }}
                   </p>
                 }
+                <app-lista-tags [tags]="l.item.tags" />
               </div>
               <span class="shrink-0 font-semibold tabular-nums">{{ brl(l.item.valor) }}</span>
             </div>
@@ -245,6 +248,7 @@
                           {{ l.item.notas }}
                         </p>
                       }
+                      <app-lista-tags [tags]="l.item.tags" />
                       @if (l.item.atualizadoPor; as por) {
                         <p class="mt-1 text-[10px] text-muted-foreground">
                           <app-assinatura [por]="por" acao="por" />
