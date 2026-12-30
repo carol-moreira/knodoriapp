@@ -89,8 +89,8 @@ export const ROTA_INICIO = "/inicio";
 export const telefoneValido = (s: string) =>
   /^(55)?[1-9]{2}(9\d{8}|[2-8]\d{7})$/.test(s.replace(/\D/g, ""));
 
-/** Abaixo disso a lei pede o consentimento dos pais, que o app não tem como recolher. */
-export const IDADE_MINIMA = 12;
+/** Idade mínima para criar a conta. */
+export const IDADE_MINIMA = 16;
 
 /** Até esta idade, a equipe da comunidade é avisada. */
 export const IDADE_AVISO = 16;

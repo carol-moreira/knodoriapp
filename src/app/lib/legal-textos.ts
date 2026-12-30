@@ -115,7 +115,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
             "Entrar com o Google: recebemos seu nome, e-mail e foto. Nunca a sua senha do Google.",
             "Perfil: capa, faves e link de wishlist, se você quiser preencher.",
             "Telefone: pedido ao criar a conta, para a equipe da sua comunidade falar com você sobre pedidos e envios. Avisos de pagamento no WhatsApp, só se você ativar.",
-            "Data de nascimento: pedida ao criar a conta, para confirmar a idade mínima e para a equipe da comunidade saber com quem está negociando. A equipe vê só a idade e recebe um aviso se você tem 16 anos ou menos.",
+            "Data de nascimento: pedida ao criar a conta, para confirmar a idade mínima e para a equipe da comunidade saber com quem está negociando. A equipe vê só a idade e recebe um aviso se você tem 16 anos.",
             "Endereço: usado no envio nacional dos seus itens.",
             "Compras: claims, pedidos, valores, comprovantes, repasses e fretes.",
             "Feedbacks: estrelas, comentário e foto que você publica sobre os itens que recebeu. Tiramos da foto os dados escondidos, como a localização.",
@@ -203,7 +203,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
       {
         titulo: "10. Menores de idade",
         blocos: [
-          `A KNODORI não aceita contas de menores de ${IDADE_MINIMA} anos. Entre ${IDADE_MINIMA} e 17 anos, o uso precisa da autorização de mãe, pai ou responsável legal, que pode pedir acesso aos dados ou a exclusão da conta em ${contato}. Se a pessoa tem ${IDADE_AVISO} anos ou menos, a equipe da comunidade é avisada.`,
+          `A KNODORI não aceita contas de menores de ${IDADE_MINIMA} anos. Entre ${IDADE_MINIMA} e 17 anos, o uso precisa da autorização de mãe, pai ou responsável legal, que pode pedir acesso aos dados ou a exclusão da conta em ${contato}. Se a pessoa tem ${IDADE_AVISO} anos, a equipe da comunidade é avisada.`,
         ],
       },
     ],

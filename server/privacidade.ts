@@ -78,7 +78,7 @@ export async function aceitar(request: Request, env: WorkerEnv, { user, row }: S
     ...comunidades.map((c) =>
       notificarEquipe(env.DB, c.id, {
         tipo: "MODERACAO",
-        titulo: "joiner com 16 anos ou menos",
+        titulo: `joiner com ${idade} anos`,
         mensagem: `${row.username} informou ter ${idade} anos.`,
         link: "/membros",
       }),
