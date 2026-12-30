@@ -54,7 +54,7 @@ const CONTA: AssuntoTutorial = {
       alvo: ["topo:perfil"],
       titulo: "sua conta",
       texto:
-        "na sua foto ficam as suas comunidades, para trocar de uma para outra, o perfil, as cores do app, as outras contas deste aparelho e a saída. pelo perfil você chega em preferências, com avisos, senha e este tutorial, para rever quando quiser.",
+        "na sua foto ficam as suas comunidades, para trocar de uma para outra, o perfil, as configurações, as cores do app, as outras contas deste aparelho e a saída. em preferências ficam avisos, senha e este tutorial, para rever quando quiser.",
     },
   ],
 };
@@ -202,10 +202,10 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
         {
           id: "ajustes",
           rota: "/ajustes",
-          alvo: ["ajustes"],
+          alvo: ["ajustes", "topo:perfil"],
           titulo: "ajustes da comunidade",
           texto:
-            "em comunidade está o código de entrada para passar a joiners e a lista da equipe. em mensagens você muda os textos prontos enviados a joiners. em taxas você define como as cotações são calculadas.",
+            "eles abrem pelo menu da sua foto. em comunidade está o código de entrada para passar a joiners e a lista da equipe. em mensagens você muda os textos prontos enviados a joiners. em taxas você define como as cotações são calculadas.",
         },
         {
           id: "membros",
@@ -336,9 +336,10 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
         {
           id: "configuracoes",
           rota: "/configuracoes",
-          alvo: ["nav:/configuracoes"],
+          alvo: ["topo:perfil"],
           titulo: "configurações",
-          texto: "a situação do banco de dados e dos serviços da plataforma.",
+          texto:
+            "abra pelo menu da sua foto: a situação do banco de dados e dos serviços da plataforma.",
         },
       ],
     },
