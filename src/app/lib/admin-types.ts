@@ -12,6 +12,8 @@ export interface GlobalUser {
   nome: string;
   email: string;
   avatarUrl: string | null;
+  /** null em contas antigas, até o próximo aceite dos termos. */
+  idade: number | null;
   role: UserRole;
   status: UserStatus;
   cadastro: string; // ISO date

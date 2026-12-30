@@ -65,7 +65,6 @@ export const PricingInputSchema = z.object({
     .max(9_999_999, "valorJpy excessivamente alto"),
   itens: z.record(z.string(), z.number().int().min(0).max(99)).optional().default({}),
   /** Só para joiner em mais de uma comunidade; a da GOM vem da sessão. */
-  comunidadeId: z.string().max(100).optional(),
 });
 
 export type PricingRequest = z.infer<typeof PricingInputSchema>;

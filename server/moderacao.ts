@@ -164,6 +164,7 @@ const decidir = (decisao: "APROVADA" | "RECUSADA") => async (ctx: Ctx) => {
     ...(aprovada && row.tipo === "REMOCAO"
       ? [
           notificar(db, row.joiner_id, {
+            comunidadeId: null,
             tipo: "MODERACAO",
             titulo: `você saiu da comunidade ${row.comunidade_nome}`,
             mensagem:

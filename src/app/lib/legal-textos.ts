@@ -39,7 +39,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
       {
         titulo: "2. Quem pode usar",
         blocos: [
-          "Só pessoas com 18 anos ou mais. Ao criar a conta, você declara que tem essa idade. Contas de menores de idade podem ser encerradas.",
+          "Só pessoas com 18 anos ou mais. Ao criar a conta, você informa a sua data de nascimento, que precisa ser verdadeira. Contas de menores de idade podem ser encerradas.",
           "A conta é pessoal. Mantenha seus dados corretos, não divida a senha e avise se perceber um acesso estranho.",
         ],
       },
@@ -114,12 +114,13 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
             "Entrar com o Google: recebemos seu nome, e-mail e foto. Nunca a sua senha do Google.",
             "Perfil: capa, faves e link de wishlist, se você quiser preencher.",
             "Telefone: pedido ao criar a conta, para a equipe da sua comunidade falar com você sobre pedidos e envios. Avisos de pagamento no WhatsApp, só se você ativar.",
+            "Data de nascimento: pedida ao criar a conta, para confirmar que você tem 18 anos ou mais e para a equipe da comunidade saber com quem está negociando.",
             "Endereço: usado no envio nacional dos seus itens.",
             "Compras: claims, pedidos, valores, comprovantes, repasses e fretes.",
             "Feedbacks: estrelas, comentário e foto que você publica sobre os itens que recebeu. Tiramos da foto os dados escondidos, como a localização.",
             "Mensagens: conversas com GOM e nas salas de claims.",
             "Segurança: endereço IP, navegador e data dos acessos, e um registro das ações que mudam dados.",
-            "Aceites: quando você aceitou os termos e a declaração de que tem 18 anos ou mais.",
+            "Aceites: quando você aceitou os termos e em que versão.",
           ],
           "Os comprovantes que você envia podem mostrar outros dados, como banco e parte do CPF. Se puder, cubra o que não for necessário.",
         ],
@@ -142,8 +143,8 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
           [
             "Quem entrou no app com a própria conta: nome, @, foto, capa, faves e wishlist do seu perfil.",
             "Participantes da comunidade: o que você escreve nas salas de claims, a sua posição na fila e os seus feedbacks, com nome, @, foto do perfil e o item avaliado. Isso inclui as avaliações de envio que você já tinha feito.",
-            "Equipe da comunidade: suas compras nela, telefone, endereço de envio, comprovantes e mensagens.",
-            "Administração da KNODORI: nome, @, e-mail e situação da conta, e o que for preciso para suporte, segurança e moderação.",
+            "Equipe da comunidade: suas compras nela, a sua idade, telefone, endereço de envio, comprovantes e mensagens.",
+            "Administração da KNODORI: nome, @, e-mail, idade e situação da conta, e o que for preciso para suporte, segurança e moderação.",
           ],
           "Uma comunidade não vê o que você compra em outra.",
         ],
@@ -177,7 +178,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
         blocos: [
           "Você pode confirmar se tratamos seus dados, acessar, corrigir, pedir a eliminação, retirar um consentimento e saber com quem os dados foram compartilhados. É gratuito.",
           [
-            "Corrigir: em editar perfil.",
+            "Corrigir: em editar perfil. A data de nascimento, pelo contato abaixo.",
             "Baixar uma cópia: em preferências, “baixar meus dados”.",
             "Excluir: em preferências, “excluir minha conta”.",
             `Outros pedidos: ${contato}. Se a resposta não resolver, você pode procurar a ANPD.`,
@@ -187,7 +188,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
       {
         titulo: "8. O que acontece quando você exclui a conta",
         blocos: [
-          "Apagamos nome, @, e-mail, telefone, endereços, foto, perfil, acessos, seus feedbacks com as fotos e o conteúdo das mensagens que você enviou. Não dá para desfazer.",
+          "Apagamos nome, @, e-mail, telefone, data de nascimento, endereços, foto, perfil, acessos, seus feedbacks com as fotos e o conteúdo das mensagens que você enviou. Não dá para desfazer.",
           "Continuam guardados, sem o seu nome na conta: valores, datas e itens das compras, e os comprovantes, que podem mostrar seus dados na própria imagem. Textos escritos por outras pessoas, como a resposta de GOM, e imagens incluídas pela equipe nos feedbacks podem citar você.",
         ],
       },

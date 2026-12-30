@@ -2,6 +2,7 @@ import { Injectable, computed, inject } from "@angular/core";
 import type {
   CadastroComunidade,
   Comunidade,
+  ComunidadeDaJoiner,
   DadosCadastroComunidade,
   EquipeDaConta,
   MembroComunidade,
@@ -20,7 +21,7 @@ export interface NovoAdmin {
 
 const VAZIA: Comunidade = { id: "", nome: "", gomId: "", criadaEm: "" };
 
-/** GOM: a própria comunidade, a equipe e as joiners. Joiner: as comunidades em que participa. */
+/** GOM: a própria comunidade, a equipe e as joiners. Joiner: as comunidades dela. */
 @Injectable({ providedIn: "root" })
 export class ComunidadeService {
   private readonly api = inject(ApiService);
@@ -38,7 +39,7 @@ export class ComunidadeService {
     roles: ["GOM"],
     intervaloMs: 60_000,
   }).valor;
-  readonly recursoMinhas = this.api.recurso<Comunidade[]>("/api/minhas-comunidades", [], {
+  readonly recursoMinhas = this.api.recurso<ComunidadeDaJoiner[]>("/api/minhas-comunidades", [], {
     roles: ["JOINER"],
     intervaloMs: 60_000,
   });
@@ -55,8 +56,10 @@ export class ComunidadeService {
   readonly comunidade = computed(() => this.recurso.valor().comunidade);
   /** Joiners da comunidade da GOM logada. */
   readonly joiners = this.recursoJoiners.valor;
-  /** Comunidades da joiner logada. */
-  readonly minhas = this.recursoMinhas.valor;
+  /** Comunidades de que a joiner logada participa. */
+  readonly minhas = computed(() => this.recursoMinhas.valor().filter((c) => c.participa));
+  /** A comunidade em que a joiner está; undefined se ela não participa (nunca entrou ou já saiu). */
+  readonly daJoiner = computed(() => this.minhas().find((c) => c.ativa));
 
   /** Dona primeiro, depois as admins em ordem alfabética. */
   readonly membros = computed(() =>

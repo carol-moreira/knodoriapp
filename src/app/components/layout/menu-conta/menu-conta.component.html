@@ -25,11 +25,11 @@
       <p class="truncate text-[10px] text-muted-foreground">{{ user().username }}</p>
     </div>
 
-    <!-- Comunidades da equipe: trocar recarrega o app na escolhida -->
-    @if (user().role === "GOM") {
+    <!-- Comunidades: trocar recarrega o app na escolhida -->
+    @if (user().role !== "ADMIN") {
       <div cdkMenuGroup aria-label="comunidades" class="mb-1 border-b border-border/60 pb-1">
         <p class="px-3 pb-1 pt-1 text-[11px] font-semibold text-muted-foreground">comunidades</p>
-        @for (e of equipes(); track e.id) {
+        @for (e of comunidades(); track e.id) {
           <button
             type="button"
             cdkMenuItem
@@ -44,9 +44,11 @@
             ></svg>
             <span class="min-w-0 flex-1">
               <span class="block truncate">{{ e.nome }}</span>
-              <span class="block text-[10px] font-normal text-muted-foreground">{{
-                PAPEL_META[e.papel].label
-              }}</span>
+              @if (e.detalhe) {
+                <span class="block text-[10px] font-normal text-muted-foreground">{{
+                  e.detalhe
+                }}</span>
+              }
             </span>
             @if (e.pendencias > 0) {
               <span
@@ -60,12 +62,19 @@
         }
         <a
           cdkMenuItem
-          routerLink="/ajustes"
-          fragment="outra-comunidade"
+          [routerLink]="user().role === 'GOM' ? '/ajustes' : '/vitrine'"
+          [queryParams]="user().role === 'GOM' ? {} : { entrar: 1 }"
+          [fragment]="user().role === 'GOM' ? 'outra-comunidade' : undefined"
           class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium outline-none transition hover:bg-muted focus-visible:bg-muted"
         >
           <svg appIconeSolido="add-one" class="h-4 w-4 text-muted-foreground"></svg>
-          cadastrar outra comunidade
+          {{
+            user().role === "GOM"
+              ? "cadastrar outra comunidade"
+              : comunidades().length
+                ? "entrar em outra comunidade"
+                : "entrar em uma comunidade"
+          }}
         </a>
       </div>
     }

@@ -19,6 +19,7 @@ export interface UserRow {
   status: "ATIVO" | "SUSPENSO";
   avatar_url: string | null;
   telefone: string | null;
+  nascimento: string | null;
   whatsapp_pagamentos_em: string | null;
   faves: string | null;
   wishlist_url: string | null;
@@ -39,7 +40,7 @@ const aceitou = (doc: DocumentoAceite) =>
      AND a.versao = '${VERSOES[doc]}')`;
 
 export const COLUNAS_USER =
-  "id, email, username, username_trocado_em, nome, role, status, avatar_url, telefone, whatsapp_pagamentos_em, faves, wishlist_url, " +
+  "id, email, username, username_trocado_em, nome, role, status, avatar_url, telefone, nascimento, whatsapp_pagamentos_em, faves, wishlist_url, " +
   `onboarding_ok, password_hash, google_sub, email_verificado, ${aceitou("TERMOS")} AS aceitou_termos, ` +
   `${aceitou("GOM")} AS aceitou_gom, ` +
   `(SELECT json_object('vistos', json(t.vistos), 'passo', t.passo) FROM tutoriais t
@@ -75,6 +76,8 @@ export interface EquipeRow {
   gom_id: string;
 }
 
+export type ComunidadeJoinerRow = Pick<EquipeRow, "comunidade_id" | "comunidade_nome">;
+
 export interface SessaoUsuaria {
   user: AuthUser;
   needsOnboarding: boolean;
@@ -101,14 +104,53 @@ export const equipeSql = (conta: string) =>
     LIMIT 1`;
 
 /**
+ * Comunidades que a joiner pode abrir: as de que participa e as que deixou com compras ou conversa.
+ * O D1 aceita no máximo 5 SELECTs por UNION.
+ */
+export const comunidadesDaJoiner = (conta: string) =>
+  `SELECT comunidade_id FROM comunidade_joiners WHERE joiner_id = ${conta}
+   UNION SELECT comunidade_id FROM pedidos_mercari WHERE joiner_id = ${conta}
+   UNION SELECT c.comunidade_id FROM claims k JOIN cegs c ON c.id = k.ceg_id
+          WHERE k.joiner_id = ${conta} AND k.status = 'CONFIRMADO'
+   UNION SELECT comunidade_id FROM envios WHERE joiner_id = ${conta}
+   UNION SELECT comunidade_id FROM conversas WHERE joiner_id = ${conta}`;
+
+/**
+ * O mesmo que `equipeSql`, para joiner: a escolhida na sessão (?1); senão, a última usada entre as
+ * de que participa; senão, uma que deixou. Roda a cada requisição: o histórico só é lido quando a
+ * joiner não participa da candidata.
+ */
+export const comunidadeJoinerSql = (conta: string) =>
+  `SELECT c.id AS comunidade_id, c.nome AS comunidade_nome
+     FROM comunidades c
+     LEFT JOIN comunidade_joiners p ON p.comunidade_id = c.id AND p.joiner_id = ${conta}
+    WHERE (c.id IN (SELECT comunidade_id FROM comunidade_joiners WHERE joiner_id = ${conta})
+           OR c.id = (SELECT comunidade_id FROM sessoes WHERE id = ?1)
+           OR c.id = (SELECT comunidade_id FROM pedidos_mercari WHERE joiner_id = ${conta} LIMIT 1)
+           OR c.id = (SELECT g.comunidade_id FROM claims k JOIN cegs g ON g.id = k.ceg_id
+                       WHERE k.joiner_id = ${conta} AND k.status = 'CONFIRMADO' LIMIT 1)
+           OR c.id = (SELECT comunidade_id FROM envios WHERE joiner_id = ${conta} LIMIT 1)
+           OR c.id = (SELECT comunidade_id FROM conversas WHERE joiner_id = ${conta} LIMIT 1))
+      AND (p.joiner_id IS NOT NULL OR c.id IN (${comunidadesDaJoiner(conta)}))
+    ORDER BY c.id = (SELECT comunidade_id FROM sessoes WHERE id = ?1) DESC,
+             p.joiner_id IS NOT NULL DESC, p.ultimo_acesso DESC, p.desde, c.id
+    LIMIT 1`;
+
+/** Comunidade ativa que veio com a sessão, conforme o role da conta. */
+export interface ComunidadeLida {
+  equipe: EquipeRow | null;
+  joiner: ComunidadeJoinerRow | null;
+}
+
+/**
  * Monta o AuthUser (com comunidade e papel, para GOM) a partir da linha de `users`. `lida` é a
- * equipe que já veio com a sessão; sem ela, a função busca a da sessão `sessaoId`.
+ * comunidade que já veio com a sessão; sem ela, a função busca a da sessão `sessaoId`.
  */
 export async function montarSessaoUsuaria(
   db: D1Database,
   row: UserRow,
   sessaoId: string | null,
-  lida?: EquipeRow | null,
+  lida?: ComunidadeLida,
 ): Promise<SessaoUsuaria> {
   const liberadoEm = usernameLiberadoEm(row);
   const aceitesPendentes: DocumentoAceite[] = [];
@@ -121,6 +163,7 @@ export async function montarSessaoUsuaria(
     nome: row.nome,
     role: row.role,
     temSenha: !!row.password_hash,
+    temNascimento: !!row.nascimento,
     aceitesPendentes,
     ...(row.tutorial ? { tutorial: JSON.parse(row.tutorial) as ProgressoTutorial } : {}),
     ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),
@@ -135,12 +178,24 @@ export async function montarSessaoUsuaria(
     const equipe =
       lida === undefined
         ? await db.prepare(equipeSql("?2")).bind(sessaoId, row.id).first<EquipeRow>()
-        : lida;
+        : lida.equipe;
     if (equipe) {
       user.gomId = equipe.gom_id;
       user.comunidadeId = equipe.comunidade_id;
       user.comunidadeNome = equipe.comunidade_nome;
       user.papel = equipe.papel;
+    }
+  } else if (row.role === "JOINER") {
+    const ativa =
+      lida === undefined
+        ? await db
+            .prepare(comunidadeJoinerSql("?2"))
+            .bind(sessaoId, row.id)
+            .first<ComunidadeJoinerRow>()
+        : lida.joiner;
+    if (ativa) {
+      user.comunidadeId = ativa.comunidade_id;
+      user.comunidadeNome = ativa.comunidade_nome;
     }
   }
 

@@ -13,11 +13,10 @@ export class AceiteCamposComponent {
   readonly aceitoChange = output<boolean>();
 
   protected readonly termos = signal(false);
-  protected readonly idade = signal(false);
   protected readonly gom = signal(false);
 
   private readonly aceito = computed(() =>
-    this.documentos().every((d) => (d === "GOM" ? this.gom() : this.termos() && this.idade())),
+    this.documentos().every((d) => (d === "GOM" ? this.gom() : this.termos())),
   );
 
   constructor() {

@@ -3,27 +3,6 @@
     <div
       class="cozy-card flex h-[calc(100dvh-var(--app-chrome))] min-h-104 flex-col overflow-hidden"
     >
-      @if (conversas().length > 1) {
-        <div class="flex gap-1.5 overflow-x-auto border-b border-border/60 px-4 py-2 no-scrollbar">
-          @for (x of conversas(); track x.id) {
-            <button
-              type="button"
-              [attr.aria-pressed]="x.id === c.id"
-              (click)="escolhidaId.set(x.id)"
-              [class]="abaClass(x.id === c.id)"
-            >
-              {{ x.nome }}
-              @if (x.naoLidas > 0) {
-                <span
-                  class="rounded-pill bg-primary px-1.5 text-[10px] font-bold text-primary-foreground"
-                >
-                  {{ x.naoLidas }}
-                </span>
-              }
-            </button>
-          }
-        </div>
-      }
       <!-- Cabeçalho -->
       <header class="flex items-center gap-3 border-b border-border/60 px-5 py-4">
         <app-avatar [src]="c.avatarUrl" [nome]="c.nome" class="h-10 w-10 rounded-2xl text-sm" />

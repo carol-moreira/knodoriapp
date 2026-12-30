@@ -16,14 +16,14 @@ import {
 import { autoria, avatarSql, novoId, transacao, violouUnique } from "./comum";
 import { comArquivos, lerArquivos, servirArquivo } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
-import { comunidadeDaSessao, desdeDe, idDoEnvio, rota, type Ctx } from "./rotas";
+import { comunidadeAtiva, comunidadeDaSessao, desdeDe, idDoEnvio, rota, type Ctx } from "./rotas";
 
 const EQUIPE_E_JOINER = ["GOM", "JOINER"] as const;
 
 const PARTICIPA = `EXISTS (SELECT 1 FROM comunidade_joiners p
   WHERE p.comunidade_id = m.id AND p.joiner_id = j.id)`;
 
-/** GET /api/conversas — a joiner também vê as comunidades com que ainda não conversou. */
+/** GET /api/conversas — joiner: só a da comunidade ativa, mesmo que ainda não tenha começado. */
 async function conversas({ db, user }: Ctx) {
   const joiner = user.role === "JOINER";
   const { results } = await db
@@ -39,10 +39,10 @@ async function conversas({ db, user }: Ctx) {
          JOIN users o ON o.id = ${joiner ? "m.gom_id" : "j.id"}
          LEFT JOIN mensagens u ON u.id = (SELECT id FROM mensagens WHERE conversa_id = c.id
               ORDER BY data DESC, rowid DESC LIMIT 1)
-        WHERE ${joiner ? `j.id = ? AND (c.id IS NOT NULL OR ${PARTICIPA})` : "m.id = ? AND c.id IS NOT NULL"}
+        WHERE ${joiner ? `j.id = ? AND m.id = ? AND (c.id IS NOT NULL OR ${PARTICIPA})` : "m.id = ? AND c.id IS NOT NULL"}
         ORDER BY u.data DESC, nome`,
     )
-    .bind(joiner ? user.id : comunidadeDaSessao(user))
+    .bind(...(joiner ? [user.id, comunidadeAtiva(user)] : [comunidadeDaSessao(user)]))
     .all<{
       id: string;
       nome: string;
@@ -239,8 +239,6 @@ async function enviar(ctx: Ctx) {
       : texto
     : `${n} ${n > 1 ? "imagens" : "imagem"}`;
   const link = `/mensagens?com=${encodeURIComponent(equipe ? p.comunidadeId : p.joinerId)}`;
-  // O aviso para a equipe leva a comunidade: a mesma pessoa pode estar em mais de uma
-  const daEquipe = equipe ? null : p.comunidadeId;
   // Quem recebe: a joiner ou cada pessoa da equipe
   const destino = equipe
     ? { sql: `SELECT ? AS id`, bind: p.joinerId }
@@ -289,9 +287,9 @@ async function enviar(ctx: Ctx) {
         db
           .prepare(
             `DELETE FROM notifications WHERE type = 'MENSAGEM' AND read_at IS NULL
-                AND link_url = ? AND comunidade_id IS ? AND user_id IN (${destino.sql})`,
+                AND link_url = ? AND comunidade_id = ? AND user_id IN (${destino.sql})`,
           )
-          .bind(link, daEquipe, destino.bind),
+          .bind(link, p.comunidadeId, destino.bind),
         db
           .prepare(
             `INSERT INTO notifications (id, user_id, role, type, title, message, link_url,
@@ -300,7 +298,7 @@ async function enviar(ctx: Ctx) {
                     'nova mensagem de ' || (SELECT username FROM users WHERE id = ?) || '', ?, ?, ?
                FROM (${destino.sql}) d`,
           )
-          .bind(equipe ? "JOINER" : "GOM", meuLado, resumo, link, daEquipe, destino.bind),
+          .bind(equipe ? "JOINER" : "GOM", meuLado, resumo, link, p.comunidadeId, destino.bind),
         gravada,
       ],
     );

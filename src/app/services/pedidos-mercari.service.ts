@@ -14,7 +14,6 @@ export interface NovoPedido {
   formaPagamento: "pix" | "cartao";
   parcelas: number;
   /** Só para quem participa de mais de uma comunidade. */
-  comunidadeId?: string;
 }
 
 /**

@@ -45,23 +45,24 @@ export interface Aviso {
   titulo: string;
   mensagem: string;
   link?: string;
-  /** Só em avisos para a equipe: de qual comunidade é. */
-  comunidadeId?: string;
 }
 
 const COLUNAS_NOTIF = "id, user_id, role, type, title, message, link_url, comunidade_id";
 const ID_NOTIF = "'ntf_' || lower(hex(randomblob(16)))";
 
-/** Notifica uma pessoa. */
+/**
+ * Notifica uma pessoa. `comunidadeId` diz de qual comunidade é o aviso: abri-lo troca para ela. Fica
+ * null quando a pessoa não faz parte da comunidade.
+ */
 export const notificar = (
   db: D1Database,
   userId: string,
-  a: Aviso,
+  a: Aviso & { comunidadeId: string | null },
   role: UserRole = "JOINER",
 ): D1PreparedStatement =>
   db
     .prepare(`INSERT INTO notifications (${COLUNAS_NOTIF}) SELECT ${ID_NOTIF}, ?, ?, ?, ?, ?, ?, ?`)
-    .bind(userId, role, a.tipo, a.titulo, a.mensagem, a.link ?? null, a.comunidadeId ?? null);
+    .bind(userId, role, a.tipo, a.titulo, a.mensagem, a.link ?? null, a.comunidadeId);
 
 /** Notifica cada pessoa da equipe (dona e admins ativas) de uma comunidade. */
 export const notificarEquipe = (

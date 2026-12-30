@@ -44,9 +44,7 @@ const ROTAS: Rota[] = [
   rota("POST", "/api/pricing", TODAS, async ({ request, db, user }) => {
     const dados = await corpo(request, PricingInputSchema);
     const comunidadeId =
-      user.role === "JOINER"
-        ? await comunidadeDaJoiner(db, user, dados.comunidadeId)
-        : (user.comunidadeId ?? null);
+      user.role === "JOINER" ? await comunidadeDaJoiner(db, user) : (user.comunidadeId ?? null);
     return json(calcularPreco(dados, await taxasDaComunidade(db, comunidadeId)));
   }),
   ...rotasCegs,

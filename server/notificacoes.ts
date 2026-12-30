@@ -8,6 +8,7 @@
 
 import { z } from "zod";
 import type { Notificacao } from "../src/app/lib/notificacoes-types";
+import { comunidadesDaJoiner } from "./auth/usuario";
 import { agoraIso, corpo, json, naoEncontrado } from "./http";
 import { TODAS, rota, type Ctx } from "./rotas";
 
@@ -15,13 +16,14 @@ const MAX_LISTA = 300;
 
 /**
  * Linhas que a conta enxerga: ?1 = conta, ?2 = role atual. As de tipo MENSAGEM existem só para o
- * push (push.ts): o chat tem o próprio contador. As da equipe somem para quem saiu dela.
+ * push (push.ts): o chat tem o próprio contador. As da equipe somem para quem saiu dela;
+ * as de joiner são sempre da própria conta.
  */
 const MINHAS = `FROM notifications n
   JOIN users u ON u.id = ?1
   LEFT JOIN notification_reads r ON r.notification_id = n.id AND r.user_id = ?1
   WHERE n.role = ?2 AND n.type <> 'MENSAGEM'
-    AND (n.comunidade_id IS NULL OR EXISTS (SELECT 1 FROM comunidade_membros m
+    AND (n.role = 'JOINER' OR n.comunidade_id IS NULL OR EXISTS (SELECT 1 FROM comunidade_membros m
           WHERE m.comunidade_id = n.comunidade_id AND m.user_id = ?1 AND m.status = 'ATIVO'))
     AND (n.user_id = ?1 OR
     (n.user_id IS NULL AND r.cleared_at IS NULL AND n.created_at >= u.criado_em))`;
@@ -31,7 +33,8 @@ async function listar({ db, user }: Ctx) {
     .prepare(
       `SELECT n.id, n.type, n.title, n.message, n.link_url, n.created_at,
               COALESCE(n.read_at, r.read_at) AS read_at, n.comunidade_id,
-              (SELECT nome FROM comunidades c WHERE c.id = n.comunidade_id) AS comunidade
+              (SELECT nome FROM comunidades c WHERE c.id = n.comunidade_id
+                  AND (n.role <> 'JOINER' OR c.id IN (${comunidadesDaJoiner("?1")}))) AS comunidade
          ${MINHAS} ORDER BY n.created_at DESC, n.rowid DESC LIMIT ${MAX_LISTA}`,
     )
     .bind(user.id, user.role)

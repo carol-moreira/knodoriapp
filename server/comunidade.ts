@@ -1,8 +1,13 @@
 /** Comunidade: dados, equipe, joiners e taxas da GOM logada; comunidades da joiner. */
 
 import { z } from "zod";
-import type { AuthUser } from "../src/app/lib/auth";
-import type { Comunidade, EquipeDaConta, MembroComunidade } from "../src/app/lib/comunidade-types";
+import { idadeDe, type AuthUser } from "../src/app/lib/auth";
+import type {
+  Comunidade,
+  ComunidadeDaJoiner,
+  EquipeDaConta,
+  MembroComunidade,
+} from "../src/app/lib/comunidade-types";
 import {
   ITEM_META,
   type ConfigTaxasGOM,
@@ -13,7 +18,8 @@ import {
 import { auditar, autoria, avatarSql, novoId } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { CONFIG_TAXAS_DEFAULT, MINIMO_PARA_SET } from "./pricing-engine";
-import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
+import { comunidadesDaJoiner } from "./auth/usuario";
+import { comunidadeAtiva, comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 /** Débito em aberto há mais que isso deixa a joiner "inadimplente". */
 const DIAS_INADIMPLENCIA = 15;
@@ -25,25 +31,15 @@ export function comunidadeDaDona(user: AuthUser): string {
   return id;
 }
 
-/**
- * Comunidade em que a joiner está agindo. Sem `pedida`, vale a única em que ela participa.
- * null se ela não participa de nenhuma.
- */
-export async function comunidadeDaJoiner(
-  db: D1Database,
-  user: AuthUser,
-  pedida?: string,
-): Promise<string | null> {
-  const { results } = await db
-    .prepare(`SELECT comunidade_id AS id FROM comunidade_joiners WHERE joiner_id = ?`)
-    .bind(user.id)
-    .all<{ id: string }>();
-  if (pedida) {
-    if (!results.some((r) => r.id === pedida)) throw naoEncontrado();
-    return pedida;
-  }
-  if (results.length > 1) throw new ErroHttp(400, "escolha a comunidade.");
-  return results[0]?.id ?? null;
+/** Comunidade ativa da joiner; null se ela não participa (nunca entrou ou já saiu). */
+export async function comunidadeDaJoiner(db: D1Database, user: AuthUser): Promise<string | null> {
+  const row = await db
+    .prepare(
+      `SELECT comunidade_id AS id FROM comunidade_joiners WHERE joiner_id = ? AND comunidade_id = ?`,
+    )
+    .bind(user.id, comunidadeAtiva(user))
+    .first<{ id: string }>();
+  return row?.id ?? null;
 }
 
 /** A joiner participa da comunidade? Senão, 404 (não revela se a conta existe). */
@@ -241,7 +237,7 @@ async function joiners({ db, user }: Ctx) {
   const limite = new Date(Date.now() - DIAS_INADIMPLENCIA * 86_400_000).toISOString();
   const { results } = await db
     .prepare(
-      `SELECT u.id, u.nome, u.username, u.telefone, ${avatarSql("u")} AS avatar,
+      `SELECT u.id, u.nome, u.username, u.telefone, u.nascimento, ${avatarSql("u")} AS avatar,
               COALESCE(c.total, 0) AS total, COALESCE(c.ativos, 0) AS ativos,
               COALESCE(c.pago, 0) AS pago, c.ultimo,
               COALESCE(d.fretes, 0) AS fretes, COALESCE(d.valor_fretes, 0) AS valor_fretes, d.desde
@@ -266,6 +262,7 @@ async function joiners({ db, user }: Ctx) {
       nome: string;
       username: string;
       telefone: string | null;
+      nascimento: string | null;
       avatar: string | null;
       total: number;
       ativos: number;
@@ -282,6 +279,7 @@ async function joiners({ db, user }: Ctx) {
       username: r.username,
       avatarUrl: r.avatar ?? undefined,
       telefone: r.telefone ?? undefined,
+      idade: idadeDe(r.nascimento) ?? undefined,
       pedidosTotais: r.total,
       pedidosAtivos: r.ativos,
       valorTotalComprado: r.pago / 100,
@@ -342,16 +340,34 @@ async function historico({ db, user, params }: Ctx) {
   );
 }
 
+/**
+ * GET /api/minhas-comunidades: as que a joiner pode abrir, com o que cada uma espera dela
+ * (pagamentos sem comprovante e mensagens não lidas).
+ */
 async function minhas({ db, user }: Ctx) {
   const { results } = await db
     .prepare(
-      `SELECT c.id, c.nome, c.instagram, c.gom_id AS gomId, c.criada_em AS criadaEm
-         FROM comunidades c JOIN comunidade_joiners p ON p.comunidade_id = c.id
-        WHERE p.joiner_id = ? ORDER BY c.nome COLLATE NOCASE`,
+      `SELECT c.id, c.nome, p.joiner_id IS NOT NULL AS participa,
+              (SELECT COUNT(DISTINCT d.origem || d.ref_id) FROM vw_debitos d
+                WHERE d.joiner_id = ?1 AND d.comunidade_id = c.id
+                  AND NOT EXISTS (SELECT 1 FROM comprovantes k
+                                   WHERE k.ref_id = d.ref_id AND k.joiner_id = ?1))
+            + (SELECT COUNT(*) FROM mensagens m JOIN conversas v ON v.id = m.conversa_id
+                WHERE v.comunidade_id = c.id AND v.joiner_id = ?1
+                  AND m.lida_em IS NULL AND m.autor_id <> ?1) AS pendencias
+         FROM comunidades c
+         LEFT JOIN comunidade_joiners p ON p.comunidade_id = c.id AND p.joiner_id = ?1
+        WHERE c.id IN (${comunidadesDaJoiner("?1")}) ORDER BY c.nome COLLATE NOCASE`,
     )
     .bind(user.id)
-    .all();
-  return json(results);
+    .all<{ id: string; nome: string; participa: number; pendencias: number }>();
+  return json(
+    results.map((r): ComunidadeDaJoiner => ({
+      ...r,
+      participa: !!r.participa,
+      ativa: r.id === user.comunidadeId,
+    })),
+  );
 }
 
 // ── Taxas ───────────────────────────────────────────────────────────────────

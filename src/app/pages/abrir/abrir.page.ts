@@ -7,7 +7,7 @@ import { SplashComponent } from "@/shared/splash/splash.component";
 
 /**
  * "/abrir?conta=&comunidade=&link=": destino do toque em um push. O aviso pode ser de outra conta
- * conectada neste aparelho ou de outra comunidade da equipe: troca antes de abrir a tela. Só troca
+ * conectada neste aparelho ou de outra comunidade: troca antes de abrir a tela. Só troca
  * para onde a pessoa já tem acesso (o servidor confere).
  */
 @Component({
@@ -39,8 +39,8 @@ export class AbrirPage implements OnInit {
     }
     const link = destinoInterno(this.link());
     const comunidade = this.comunidade();
-    if (comunidade && user.role === "GOM" && comunidade !== user.comunidadeId) {
-      // Quem saiu daquela equipe não tem mais o que abrir
+    if (comunidade && comunidade !== user.comunidadeId) {
+      // Quem saiu daquela comunidade não tem mais o que abrir
       return this.auth.trocarComunidade(comunidade, link).catch(() => this.ir(ROTA_INICIO));
     }
     this.ir(link);

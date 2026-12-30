@@ -503,12 +503,17 @@ async function confirmar(ctx: Ctx) {
     [
       db
         .prepare(
-          `INSERT INTO notifications (id, user_id, role, type, title, message, link_url)
+          `INSERT INTO notifications (id, user_id, role, type, title, message, link_url, comunidade_id)
            SELECT 'ntf_' || lower(hex(randomblob(16))), joiner_id, 'JOINER', 'CLAIM_DECIDIDO',
-                  'claim não confirmado', ?, '/claims'
+                  'claim não confirmado', ?, '/claims', ?
              FROM claims WHERE item_id = ? AND status = 'PENDENTE' AND id <> ?`,
         )
-        .bind(montar("claim_outra_pessoa", { item: c.rotulo }), c.item_id, c.id),
+        .bind(
+          montar("claim_outra_pessoa", { item: c.rotulo }),
+          comunidadeDaSessao(user),
+          c.item_id,
+          c.id,
+        ),
       db
         .prepare(
           `UPDATE claims SET status = 'REJEITADO', motivo = 'item confirmado para outra pessoa',
@@ -533,6 +538,7 @@ async function confirmar(ctx: Ctx) {
         `${c.joiner_username} · claim do ${c.rotulo} confirmado por ${user.username}`,
       ),
       notificar(db, c.joiner_id, {
+        comunidadeId: comunidadeDaSessao(user),
         tipo: "CLAIM_DECIDIDO",
         titulo: "claim confirmado",
         mensagem: montar("claim_confirmado", { item: c.rotulo }),
@@ -584,6 +590,7 @@ async function rejeitar(ctx: Ctx) {
         `${c.joiner_username} · claim do ${c.rotulo} rejeitado por ${user.username}`,
       ),
       notificar(db, c.joiner_id, {
+        comunidadeId: comunidadeDaSessao(user),
         tipo: "CLAIM_DECIDIDO",
         titulo: "claim rejeitado",
         mensagem:
@@ -678,8 +685,8 @@ export async function abrirRodadas(db: D1Database): Promise<void> {
             : []),
           db
             .prepare(
-              `INSERT INTO notifications (id, user_id, role, type, title, message, link_url)
-               SELECT 'ntf_' || lower(hex(randomblob(16))), joiner_id, 'JOINER', ?, ?, ?, ?
+              `INSERT INTO notifications (id, user_id, role, type, title, message, link_url, comunidade_id)
+               SELECT 'ntf_' || lower(hex(randomblob(16))), joiner_id, 'JOINER', ?, ?, ?, ?, comunidade_id
                  FROM comunidade_joiners WHERE comunidade_id = ?`,
             )
             .bind(tipo, titulo, mensagem, `/claims?ceg=${r.ceg_id}`, r.comunidade_id),

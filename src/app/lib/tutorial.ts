@@ -54,7 +54,7 @@ const CONTA: AssuntoTutorial = {
       alvo: ["topo:perfil"],
       titulo: "sua conta",
       texto:
-        "na sua foto ficam o perfil, as cores do app, as outras contas deste aparelho e a saída. pelo perfil você chega em preferências, com avisos, senha e este tutorial, para rever quando quiser.",
+        "na sua foto ficam as suas comunidades, para trocar de uma para outra, o perfil, as cores do app, as outras contas deste aparelho e a saída. pelo perfil você chega em preferências, com avisos, senha e este tutorial, para rever quando quiser.",
     },
   ],
 };
