@@ -53,7 +53,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
             "Valores em moeda estrangeira são convertidos com as taxas da comunidade. Frete, impostos e taxas podem ser cobrados depois, quando forem conhecidos.",
             "Prazos de compras internacionais dependem de lojas, transportadoras e alfândega.",
           ],
-          "O dori.club reúne o joiner shop e a tela social. Ele é da plataforma inteira, à parte das comunidades, e usa o mesmo login e o mesmo perfil. No joiner shop, as pessoas vendem itens pessoais entre si. Toda a comunicação é feita entre quem vende e quem compra. A KNODORI e quem é responsável por comunidades não participam da venda nem têm responsabilidade pelo processo de compra, como pagamento, entrega e estado do item.",
+          "O dori.club reúne o joiner shop e a tela social. Ele é da plataforma inteira, à parte das comunidades, e usa o mesmo login e o mesmo perfil. Ele também lista as comunidades: na que está aberta, qualquer conta entra na hora; na trancada, só com o código e a aprovação da equipe. No joiner shop, as pessoas vendem itens pessoais entre si e anunciam repasses de itens comprados em uma comunidade. O repasse só vale depois que a equipe dela confirma. Toda a comunicação é feita entre quem vende e quem compra. A KNODORI e quem é responsável por comunidades não participam da venda nem têm responsabilidade pelo processo de compra, como pagamento, entrega e estado do item.",
           "Dúvidas, trocas, cancelamentos e reembolsos são tratados primeiro com GOM. Nada nestes termos retira direitos que a lei garante a você como parte consumidora.",
         ],
       },
@@ -121,7 +121,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
             "Recebimento: se você é responsável por uma comunidade e quiser informar, a chave Pix, o nome, a cidade e o WhatsApp para receber pagamentos.",
             "Compras: claims, pedidos, valores, comprovantes, repasses e fretes.",
             "Feedbacks: estrelas, comentário e foto que você publica sobre os itens que recebeu. Tiramos da foto os dados escondidos, como a localização.",
-            "Anúncios: título, descrição, itens, valores, fotos e o contato que você quiser informar ao vender no joiner shop. Se você mostrar interesse em um anúncio, os itens e o contato que você deixar para quem vende. Tiramos das fotos os dados escondidos, como a localização.",
+            "Anúncios: título, descrição, itens, valores, fotos e o contato que você quiser informar ao vender no joiner shop. Se você mostrar interesse em um anúncio, os itens e o contato que você deixar para quem vende. Tiramos das fotos os dados escondidos, como a localização. No anúncio de um repasse, aparecem também o nome do item e o da comunidade.",
             "Mensagens: conversas com GOM, nas salas de claims e com a administração da KNODORI.",
             "Segurança: endereço IP, navegador e data dos acessos, e um registro das ações que mudam dados.",
             "Aceites: quando você aceitou os termos e em que versão.",
@@ -151,6 +151,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
             "Participantes da comunidade: o que você escreve nas salas de claims, a sua posição na fila e os seus feedbacks, com nome, @, foto do perfil e o item avaliado. Isso inclui as avaliações de envio que você já tinha feito.",
             "Quem entrou no app com a própria conta, de qualquer comunidade: os seus anúncios no joiner shop, com nome, @, foto do perfil e o contato que você informou. Eles ficam no joiner shop mesmo com o perfil privado.",
             "Quem entrou no app com a própria conta, de qualquer comunidade: o seu telefone, no perfil e nos anúncios, só se você deixar visível em preferências. Ele começa escondido.",
+            "Quem entrou no app com a própria conta: as comunidades da plataforma, com nome, logo, Instagram, total de joiners e o @ da pessoa responsável, se o perfil dela não for privado. Quem são os joiners não aparece.",
             "Quem anuncia no joiner shop: seu nome, @, foto e o contato que você deixar, se você mostrar interesse no anúncio.",
             "Joiners da comunidade, ao pagar: a chave Pix, o nome, a cidade e o WhatsApp que a pessoa responsável cadastrou para receber.",
             "Equipe da comunidade: suas compras e atividades nela, a sua idade, telefone, endereço de envio, comprovantes e mensagens.",
@@ -226,6 +227,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
       {
         titulo: "1. Sua responsabilidade",
         blocos: [
+          "A comunidade aparece para toda a plataforma, na tela de comunidades do dori.club, com nome, logo, Instagram, total de joiners e o seu @, se o seu perfil não for privado. Ela começa aberta, e qualquer conta entra na hora. Quem é responsável pode trancar, em ajustes da comunidade: aí só entra quem tem o código e a aprovação da equipe.",
           "A comunidade é sua. Você responde pelas CEGs que abre: anúncio, compra, preço, prazo, cobrança, entrega, troca e reembolso, além dos impostos e das regras de defesa do consumidor que se aplicarem à sua atividade.",
           `A KNODORI, sob responsabilidade de ${responsavel}, fornece a ferramenta e não participa das vendas.`,
         ],

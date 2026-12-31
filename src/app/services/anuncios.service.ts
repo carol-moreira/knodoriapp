@@ -1,5 +1,11 @@
 import { Injectable, inject } from "@angular/core";
-import type { Anuncio, DadosAnuncio, DadosInteresse, StatusAnuncio } from "@/lib/anuncios";
+import type {
+  Anuncio,
+  DadosAnuncio,
+  DadosInteresse,
+  DadosRepasseAnunciado,
+  StatusAnuncio,
+} from "@/lib/anuncios";
 import { ApiService } from "./api.service";
 
 /** Joiner shop, da plataforma inteira. A administração recebe também os ocultos. */
@@ -13,6 +19,11 @@ export class AnunciosService {
 
   criar(dados: DadosAnuncio): Promise<{ id: string }> {
     return this.api.post<{ id: string }>("/api/anuncios", dados, [this.recurso]);
+  }
+
+  /** Anuncia um item de minhas compras. */
+  criarRepasse(dados: DadosRepasseAnunciado): Promise<{ id: string }> {
+    return this.api.post<{ id: string }>("/api/anuncios/repasse", dados, [this.recurso]);
   }
 
   editar(id: string, dados: DadosAnuncio): Promise<void> {

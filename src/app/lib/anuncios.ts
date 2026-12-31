@@ -1,5 +1,7 @@
 /** Joiner shop: anúncios de venda entre pessoas da plataforma inteira (tela e servidor). */
 
+import type { AvulsoStatus, CegStatus } from "./ceg-status";
+import type { OrigemItem } from "./envios-types";
 import type { Imagem } from "./imagem-types";
 
 export type TipoAnuncio = "SET" | "UNITARIO";
@@ -22,6 +24,10 @@ export const MAX_FOTOS_ANUNCIO = 10;
 export const AVISO_VENDA =
   "toda a comunicação da venda é feita entre quem vende e quem compra. a KNODORI e quem é responsável por comunidades não têm responsabilidade pelo processo de compra, como pagamento, entrega e estado do item.";
 
+/** Aparece nos anúncios de repasse: a troca de dono passa pela comunidade do item. */
+export const AVISO_REPASSE =
+  "o item é de uma compra em grupo. ele só muda de conta quando a equipe da comunidade confirma o repasse, e as duas pessoas precisam participar dela.";
+
 /** Anúncios por pessoa. */
 export const MAX_ANUNCIOS = 50;
 
@@ -31,6 +37,22 @@ export interface ItemAnuncio {
   /** Reais; ausente em um set. */
   valor?: number;
   status: StatusAnuncio;
+}
+
+/** O anúncio é o repasse de um item comprado em uma comunidade. */
+export interface RepasseAnunciado {
+  comunidade: { id: string; nome: string; logoUrl?: string; trancada: boolean };
+  /** Quem olha está na comunidade, como joiner ou na equipe. */
+  participo: boolean;
+  /** Quem olha abre a comunidade como joiner. */
+  souJoiner: boolean;
+  /** Só para quem participa: de onde é o item e em que etapa está. */
+  origem?: string;
+  etapa?: CegStatus | AvulsoStatus;
+  /** Só para quem anunciou: o item em minhas compras. */
+  refId?: string;
+  /** Só para quem anunciou: saiu da página, porque o item não pode mais ser repassado. */
+  fora?: boolean;
 }
 
 export interface Anuncio {
@@ -52,6 +74,7 @@ export interface Anuncio {
   oculto: boolean;
   /** O interesse de quem está olhando: ids dos itens (vazio = o set). */
   meuInteresse?: { itens: string[] };
+  repasse?: RepasseAnunciado;
   /** Só para quem anunciou. */
   interesses?: Interesse[];
 }
@@ -82,6 +105,15 @@ export interface DadosAnuncio {
   descricao: string;
   valor?: number;
   itens: { id?: string; nome: string; valor?: number }[];
+  contato: string;
+}
+
+/** Anunciar um item de minhas compras. Ao editar, vale o mesmo formulário dos outros anúncios. */
+export interface DadosRepasseAnunciado {
+  origem: OrigemItem;
+  refId: string;
+  valor: number;
+  descricao: string;
   contato: string;
 }
 

@@ -9,6 +9,8 @@ export interface ConfirmOptions {
   cancelar?: string;
   /** Ícone do pop-up (padrão: lixeira). */
   icone?: IconeNome;
+  /** Não apaga nem tira nada: o pop-up usa a cor do app, e não a de exclusão. */
+  suave?: boolean;
 }
 
 interface PedidoConfirmacao extends Required<Omit<ConfirmOptions, "mensagem">> {
@@ -37,6 +39,7 @@ export class ConfirmService {
         confirmar: opcoes.confirmar ?? "excluir",
         cancelar: opcoes.cancelar ?? "cancelar",
         icone: opcoes.icone ?? "delete",
+        suave: opcoes.suave ?? false,
         resolver,
       });
     });

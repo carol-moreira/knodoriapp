@@ -22,6 +22,8 @@ import {
   situacaoDoPedido,
   toPedidoJoiner,
   type ItemClaimJoiner,
+  repasseDoClaim,
+  repasseDoPedido,
   type ItemRepasse,
   type OrigemCompra,
   type PedidoJoiner,
@@ -256,22 +258,10 @@ export class MinhasComprasComponent {
   }
 
   protected repassarPedido(p: PedidoJoiner): void {
-    this.repasse.set({
-      origem: "MERCARI",
-      refId: p.id,
-      descricao: resumoItens(p.itens),
-      cegNome: p.cegNome,
-      valor: p.valorBrl,
-    });
+    this.repasse.set(repasseDoPedido(p));
   }
 
   protected repassarItem(i: ItemClaimJoiner): void {
-    this.repasse.set({
-      origem: "CLAIM",
-      refId: i.id,
-      descricao: `#${i.codigo} ${i.nome}`,
-      cegNome: i.cegNome,
-      valor: i.valor,
-    });
+    this.repasse.set(repasseDoClaim(i));
   }
 }

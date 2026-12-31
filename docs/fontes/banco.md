@@ -46,7 +46,7 @@ Todas usam o mesmo banco. Cada CEG, pedido e envio guarda o `comunidade_id`, e o
 
 A mesma conta pode estar em várias comunidades, com um papel em cada uma: `comunidade_membros` diz quem é da equipe, e `comunidade_joiners`, quem é joiner. Cada equipe vê apenas as compras feitas na própria comunidade.
 
-A exceção é o **dori.club**. Anúncios e perfis públicos são da plataforma inteira e não têm `comunidade_id`.
+A exceção é o **dori.club**. Anúncios, perfis públicos e a lista de comunidades são da plataforma inteira. Um anúncio de repasse aponta para o item comprado na comunidade.
 
 ## 2. Mudar a estrutura (migrações)
 
@@ -54,7 +54,7 @@ As tabelas são criadas pelos arquivos da pasta `migrations`, em ordem numérica
 
 **Exemplo: criar um campo para o TikTok da comunidade**
 
-1. Crie o próximo arquivo, como `migrations/0046_tiktok_da_comunidade.sql`:
+1. Crie o próximo arquivo, como `migrations/0047_tiktok_da_comunidade.sql`:
 
    ```
    ALTER TABLE comunidades ADD COLUMN tiktok TEXT;
@@ -208,6 +208,7 @@ Dados de cartão não passam pelo app: o pagamento é feito por fora, e só o co
 | Mensagens | Atendimento e claims | Quem participa da conversa ou da comunidade |
 | Suporte | Problemas com a plataforma | A própria pessoa e a administração |
 | Anúncios | Venda no joiner shop | Qualquer conta da plataforma |
+| Comunidades | Lista do dori.club | Qualquer conta: nome, logo, Instagram, total de joiners e o @ de quem é responsável, se o perfil não for privado |
 | Contato deixado em “tenho interesse” | Combinar a venda | Quem deixou e quem anunciou |
 | Endereço de internet e navegador | Segurança da sessão | Só quem acessa o banco |
 

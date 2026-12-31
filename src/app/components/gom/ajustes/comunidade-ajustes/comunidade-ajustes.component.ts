@@ -108,6 +108,19 @@ export class ComunidadeAjustesComponent {
     this.copiado.set(ok ? codigo : "");
   }
 
+  protected async trancar(trancada: boolean): Promise<void> {
+    const ok = await this.confirm.confirmar({
+      titulo: trancada ? "trancar a comunidade?" : "abrir a comunidade?",
+      mensagem: trancada
+        ? "novas pessoas vão precisar do código e da aprovação da equipe. quem já participa continua."
+        : "qualquer pessoa da KNODORI vai poder entrar na hora, sem código nem aprovação.",
+      confirmar: trancada ? "trancar" : "abrir",
+      icone: trancada ? "lock" : "home",
+      suave: true,
+    });
+    if (ok) await this.avisos.tentar(this.comunidadeService.trancar(trancada));
+  }
+
   protected async gerarCodigo(equipe: boolean): Promise<void> {
     const ok = await this.confirm.confirmar({
       titulo: `gerar outro código ${equipe ? "da equipe" : "de entrada"}?`,

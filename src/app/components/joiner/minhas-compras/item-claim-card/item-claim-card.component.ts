@@ -14,11 +14,13 @@ import { EstrelasComponent } from "@/shared/estrelas/estrelas.component";
 import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
+import { AnunciarRepasseComponent } from "../anunciar-repasse/anunciar-repasse.component";
 import {
   ORIGEM_COMPRA,
   SITUACAO_META,
   brl,
   fmtDate,
+  repasseDoClaim,
   situacaoDoClaim,
   type ItemClaimJoiner,
 } from "../minhas-compras.model";
@@ -27,6 +29,7 @@ import {
 @Component({
   selector: "app-item-claim-card",
   imports: [
+    AnunciarRepasseComponent,
     ComprovanteChipComponent,
     EstrelasComponent,
     FotoItemComponent,
@@ -66,6 +69,7 @@ export class ItemClaimCardComponent {
   protected readonly pronto = computed(() =>
     this.envios.prontos().some((i) => i.refId === this.item().id),
   );
+  protected readonly itemRepasse = computed(() => repasseDoClaim(this.item()));
   protected readonly repasse = computed(() => this.repasses.pendentePorItem().get(this.item().id));
 
   protected cancelarRepasse(r: SolicitacaoRepasse): void {

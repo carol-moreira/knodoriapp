@@ -12,6 +12,7 @@ import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { EstrelasComponent } from "@/shared/estrelas/estrelas.component";
 import { ImageLightboxComponent } from "../image-lightbox/image-lightbox.component";
+import { AnunciarRepasseComponent } from "../anunciar-repasse/anunciar-repasse.component";
 import {
   BAR_COLOR,
   ITEM_LABELS,
@@ -22,6 +23,7 @@ import {
   brl,
   fmtDate,
   itensComQuantidade,
+  repasseDoPedido,
   resumoItens,
   type CobrancaDoPedido,
   type PedidoJoiner,
@@ -31,6 +33,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 @Component({
   selector: "app-pedido-card",
   imports: [
+    AnunciarRepasseComponent,
     IconeSolidoDirective,
     LinkPerfilComponent,
     ImageLightboxComponent,
@@ -105,6 +108,8 @@ export class PedidoCardComponent {
       !this.envioEtapa() &&
       !this.repassePendente(),
   );
+
+  protected readonly itemRepasse = computed(() => repasseDoPedido(this.pedido()));
 
   protected cancelarRepasse(r: SolicitacaoRepasse): void {
     void this.repasses.cancelar(r);

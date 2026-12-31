@@ -1,7 +1,12 @@
 import { DatePipe } from "@angular/common";
+import { Router, RouterLink } from "@angular/router";
 import { Component, computed, inject, input, linkedSignal, output, signal } from "@angular/core";
 import { ImageLightboxComponent } from "@/components/joiner/minhas-compras/image-lightbox/image-lightbox.component";
+import { CEG_STATUS_META } from "@/lib/ceg-status";
+import { ROTA_COMUNIDADES } from "@/lib/club";
+import { ClubService } from "@/services/club.service";
 import {
+  AVISO_REPASSE,
   STATUS_ANUNCIO,
   STATUS_ANUNCIO_META,
   statusDoAnuncio,
@@ -31,6 +36,7 @@ import { InteresseModalComponent } from "../interesse-modal/interesse-modal.comp
     ImageLightboxComponent,
     InteresseModalComponent,
     LinkPerfilComponent,
+    RouterLink,
   ],
   templateUrl: "./anuncio-card.component.html",
   styleUrl: "./anuncio-card.component.scss",
@@ -41,6 +47,8 @@ export class AnuncioCardComponent {
   readonly naPagina = input(false);
   /** A administração oculta e devolve, mas não compra. */
   readonly moderacao = input(false);
+  /** Na vitrine da comunidade: sem o convite para entrar e sem as ações de quem anunciou. */
+  readonly naVitrine = input(false);
   readonly editar = output<void>();
   readonly excluir = output<void>();
   readonly ocultar = output<void>();
@@ -54,7 +62,20 @@ export class AnuncioCardComponent {
   protected readonly ampliada = signal(false);
   protected readonly urls = computed(() => this.anuncio().fotos.map((f) => f.url));
   protected readonly situacao = computed(() => statusDoAnuncio(this.anuncio()));
-  protected readonly gerencia = computed(() => this.naPagina() && this.anuncio().meu);
+  protected readonly gerencia = computed(
+    () => this.naPagina() && !this.naVitrine() && this.anuncio().meu,
+  );
+  protected readonly AVISO_REPASSE = AVISO_REPASSE;
+  protected readonly ROTA_COMUNIDADES = ROTA_COMUNIDADES;
+  protected readonly etapa = computed(() => {
+    const e = this.anuncio().repasse?.etapa;
+    return e ? CEG_STATUS_META[e].label : null;
+  });
+  /** O repasse só acontece entre quem está na comunidade do item. */
+  protected readonly precisaEntrar = computed(() => {
+    const r = this.anuncio().repasse;
+    return !!r && !r.participo;
+  });
 
   protected readonly preco = computed(() => {
     const { tipo, valor, itens } = this.anuncio();
@@ -69,6 +90,22 @@ export class AnuncioCardComponent {
   private readonly avisos = inject(AvisosService);
   private readonly confirm = inject(ConfirmService);
   private readonly auth = inject(AuthService);
+  private readonly club = inject(ClubService);
+  private readonly router = inject(Router);
+
+  /** Abre o item na vitrine da comunidade dele; entra antes, se ainda não participa. */
+  protected async verNaComunidade(): Promise<void> {
+    const { repasse, id } = this.anuncio();
+    if (!repasse) return;
+    const destino = `/vitrine?repasse=${encodeURIComponent(id)}`;
+    const user = this.auth.user();
+    if (!repasse.participo) return this.club.entrar(repasse.comunidade, destino);
+    if (user?.role === "JOINER" && user.comunidadeId === repasse.comunidade.id) {
+      await this.router.navigateByUrl(destino);
+      return;
+    }
+    await this.avisos.tentar(this.club.abrir(repasse.comunidade.id, destino));
+  }
   protected readonly podeComprar = computed(() => this.auth.user()?.role !== "ADMIN");
   protected readonly interessando = signal(false);
   /** No perfil o anúncio não é recarregado: a marca muda aqui. */

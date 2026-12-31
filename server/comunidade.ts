@@ -97,6 +97,7 @@ async function ver({ db, user }: Ctx) {
     logoUrl: urlDaLogo(com["logo_key"]),
     gomId: com["gom_id"]!,
     codigoEntrada: com["codigo_entrada"] ?? undefined,
+    trancada: !!Number(com["trancada"]),
     // Só quem é responsável chama gente para a equipe
     codigoEquipe: user.papel === "DONA" ? (com["codigo_equipe"] ?? undefined) : undefined,
     criadaEm: com["criada_em"]!,

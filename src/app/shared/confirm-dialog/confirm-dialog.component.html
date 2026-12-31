@@ -8,7 +8,10 @@
     <div class="space-y-4 text-center" role="alertdialog" aria-labelledby="confirm-titulo">
       <app-icone-animado
         [nome]="p.icone"
-        class="mx-auto h-16 w-16 rounded-circulo bg-destructive/10 text-destructive"
+        [class]="
+          'mx-auto h-16 w-16 rounded-circulo ' +
+          (p.suave ? 'bg-primary/10 text-primary' : 'bg-destructive/10 text-destructive')
+        "
       />
       <div class="space-y-1">
         <h2 id="confirm-titulo" class="text-base font-bold">{{ p.titulo }}</h2>
@@ -27,7 +30,10 @@
         <button
           type="button"
           (click)="confirm.responder(true)"
-          class="h-11 flex-1 rounded-2xl bg-destructive text-sm font-semibold text-white transition hover:opacity-90 active:scale-[0.98]"
+          [class]="
+            'h-11 flex-1 rounded-2xl text-sm font-semibold transition hover:opacity-90 active:scale-[0.98] ' +
+            (p.suave ? 'bg-primary text-primary-foreground' : 'bg-destructive text-white')
+          "
         >
           {{ p.confirmar }}
         </button>

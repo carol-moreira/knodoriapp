@@ -116,13 +116,49 @@
       <div>
         <h3 class="flex items-center gap-1.5 text-sm font-semibold">
           <svg appIconeSolido="key" class="h-4 w-4 text-primary"></svg>
-          código de entrada
+          entrada na comunidade
         </h3>
         <p class="mt-0.5 text-xs text-muted-foreground">
-          passe para quem quer entrar como joiner. a pessoa digita no app e o pedido aparece em
-          joiners para você aprovar.
+          a comunidade aparece para a KNODORI inteira, em comunidades, no dori.club.
         </p>
       </div>
+      <div class="flex items-start gap-3 rounded-2xl bg-muted/40 p-4">
+        <svg
+          [appIconeSolido]="comunidade().trancada ? 'lock' : 'home'"
+          class="mt-0.5 h-4 w-4 shrink-0 text-primary"
+        ></svg>
+        <div class="min-w-0 flex-1">
+          <p id="tranca" class="text-xs font-semibold">comunidade trancada</p>
+          <p class="mt-0.5 text-[11px] text-muted-foreground">
+            {{
+              comunidade().trancada
+                ? "só entra quem tem o código, e a equipe aprova cada pedido em joiners."
+                : "qualquer pessoa entra na hora, sem código nem aprovação. a equipe recebe um aviso."
+            }}
+            {{ ehDona() ? "" : "só quem é responsável pela comunidade muda isso." }}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-labelledby="tranca"
+          [attr.aria-checked]="!!comunidade().trancada"
+          [disabled]="!ehDona()"
+          (click)="trancar(!comunidade().trancada)"
+          [class]="
+            'relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-60 ' +
+            (comunidade().trancada ? 'bg-primary' : 'bg-muted-foreground/30')
+          "
+        >
+          <span
+            [class]="
+              'absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ' +
+              (comunidade().trancada ? 'translate-x-5' : '')
+            "
+          ></span>
+        </button>
+      </div>
+      <p class="text-xs font-semibold">código de entrada</p>
       <div class="flex flex-wrap items-center gap-2">
         <code class="rounded-xl bg-muted px-4 py-2.5 text-base font-bold tracking-widest">{{
           comunidade().codigoEntrada
@@ -213,9 +249,8 @@
               código da equipe
             </p>
             <p class="mt-0.5 text-[11px] text-muted-foreground">
-              passe só para quem vai ser admin. a pessoa digita em “entrar em outra comunidade”, no
-              menu da foto, e o pedido aparece em joiners para você aprovar. quem já compra nesta
-              comunidade não pode ser admin dela com a mesma conta.
+              passe só para quem vai ser admin. a pessoa digita em “tenho um código”, na tela de
+              comunidades do dori.club, e o pedido aparece em joiners para você aprovar.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">

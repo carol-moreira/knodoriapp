@@ -1,0 +1,120 @@
+<div class="space-y-5">
+  <div>
+    <h1 class="sr-only text-2xl font-bold tracking-tight sm:not-sr-only">comunidades</h1>
+    <p class="text-sm text-muted-foreground">
+      todas as comunidades da KNODORI. entre em quantas quiser, com o mesmo login. as que estão com
+      cadeado precisam do código e da aprovação da equipe.
+    </p>
+  </div>
+
+  @if (!admin()) {
+    <app-entrar-comunidade [abrir]="codigoAberto()" [noClub]="true" />
+  }
+
+  <label class="relative block" data-tutorial="comunidades">
+    <svg
+      appIconeSolido="search"
+      class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+    ></svg>
+    <input
+      type="search"
+      [value]="busca()"
+      (input)="busca.set(val($event))"
+      aria-label="buscar comunidades"
+      placeholder="buscar comunidade"
+      class="h-11 w-full rounded-2xl border border-border bg-card pl-10 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+    />
+  </label>
+
+  <app-estado-lista [de]="service.comunidades">
+    <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      @for (c of naTela(); track c.id) {
+        <li
+          [class]="
+            'flex min-w-0 flex-col gap-3 rounded-3xl border bg-card p-4 shadow-sm ' +
+            (c.id === ver() ? 'border-primary' : 'border-border/60')
+          "
+          data-testid="comunidade"
+        >
+          <div class="flex items-center gap-3">
+            <span
+              class="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-muted"
+            >
+              @if (c.logoUrl) {
+                <img [src]="c.logoUrl" alt="" loading="lazy" class="h-full w-full object-contain" />
+              } @else {
+                <svg appIconeSolido="home" class="h-5 w-5 text-muted-foreground"></svg>
+              }
+            </span>
+            <div class="min-w-0 flex-1">
+              <h2 class="flex items-center gap-1.5 text-sm font-semibold">
+                <span class="min-w-0 wrap-anywhere">{{ c.nome }}</span>
+                @if (c.trancada) {
+                  <svg
+                    appIconeSolido="lock"
+                    class="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                  ></svg>
+                  <span class="sr-only">trancada</span>
+                }
+              </h2>
+              @if (c.responsavel) {
+                <p class="truncate text-xs text-muted-foreground">
+                  por <app-link-perfil [username]="c.responsavel" />
+                </p>
+              }
+              @if (c.instagram) {
+                <p class="truncate text-xs text-muted-foreground">instagram: {{ c.instagram }}</p>
+              }
+            </div>
+          </div>
+          <p class="text-xs text-muted-foreground">{{ numeros(c) }}</p>
+          <div class="mt-auto">
+            @if (c.papel) {
+              <button
+                type="button"
+                (click)="abrir(c)"
+                [disabled]="!!abrindo()"
+                class="h-11 w-full rounded-2xl border border-border text-sm font-semibold transition hover:bg-muted disabled:opacity-60"
+              >
+                {{ c.papel === "EQUIPE" ? "abrir (você é da equipe)" : "abrir (você participa)" }}
+              </button>
+            } @else if (c.pendente) {
+              <p
+                class="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-muted text-xs font-semibold text-muted-foreground"
+              >
+                <svg appIconeSolido="time" class="h-3.5 w-3.5"></svg>
+                esperando a aprovação
+              </p>
+            } @else if (!admin()) {
+              <button
+                type="button"
+                (click)="c.trancada ? usarCodigo() : entrar(c)"
+                [disabled]="!!abrindo()"
+                [attr.aria-label]="(c.trancada ? 'usar o código da ' : 'entrar na ') + c.nome"
+                [class]="
+                  'flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl text-sm font-semibold transition disabled:opacity-60 ' +
+                  (c.trancada
+                    ? 'border border-border hover:bg-muted'
+                    : 'bg-primary text-primary-foreground hover:opacity-90')
+                "
+              >
+                <svg [appIconeSolido]="c.trancada ? 'key' : 'home'" class="h-4 w-4"></svg>
+                {{ c.trancada ? "tenho o código" : "entrar" }}
+              </button>
+            }
+          </div>
+        </li>
+      } @empty {
+        <li
+          class="cozy-card px-4 py-12 text-center text-sm text-muted-foreground sm:col-span-2 lg:col-span-3"
+        >
+          {{
+            busca().trim()
+              ? "nenhuma comunidade com essa busca."
+              : "nenhuma comunidade por aqui ainda."
+          }}
+        </li>
+      }
+    </ul>
+  </app-estado-lista>
+</div>

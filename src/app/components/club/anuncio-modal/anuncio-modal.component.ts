@@ -1,6 +1,8 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from "@angular/core";
 import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
+import type { ItemRepasse } from "@/components/joiner/minhas-compras/minhas-compras.model";
 import {
+  AVISO_REPASSE,
   AVISO_VENDA,
   MAX_CONTATO,
   MAX_DESCRICAO_ANUNCIO,
@@ -12,6 +14,7 @@ import {
   type DadosAnuncio,
   type TipoAnuncio,
 } from "@/lib/anuncios";
+import { brl } from "@/lib/financeiro-types";
 import type { Imagem } from "@/lib/imagem-types";
 import { AuthService } from "@/services/auth.service";
 import { AnunciosService } from "@/services/anuncios.service";
@@ -49,7 +52,12 @@ interface Linha {
 })
 export class AnuncioModalComponent {
   readonly editar = input<Anuncio | null>(null);
+  /** Anuncia o repasse deste item de minhas compras. */
+  readonly repasse = input<ItemRepasse | null>(null);
   readonly closed = output<void>();
+  /** O item vem da comunidade: só valor, descrição, fotos e contato mudam. */
+  protected readonly ehRepasse = computed(() => !!this.repasse() || !!this.editar()?.repasse);
+  protected readonly AVISO_REPASSE = AVISO_REPASSE;
 
   private readonly service = inject(AnunciosService);
   private readonly confirm = inject(ConfirmService);
@@ -71,6 +79,7 @@ export class AnuncioModalComponent {
     { id: "SET", nome: "em set", ajuda: "um valor por tudo junto" },
   ];
   protected readonly val = inputValue;
+  protected readonly brl = brl;
 
   private proximaKey = 0;
   private readonly linha = (i?: { id?: string; nome: string; valor?: number }): Linha => ({
@@ -81,10 +90,14 @@ export class AnuncioModalComponent {
   });
 
   protected readonly tipo = linkedSignal<TipoAnuncio>(() => this.editar()?.tipo ?? "UNITARIO");
-  protected readonly titulo = linkedSignal(() => this.editar()?.titulo ?? "");
+  protected readonly titulo = linkedSignal(
+    () => this.repasse()?.descricao ?? this.editar()?.titulo ?? "",
+  );
   protected readonly descricao = linkedSignal(() => this.editar()?.descricao ?? "");
   protected readonly valor = linkedSignal(() => this.editar()?.valor ?? 0);
   protected readonly itens = linkedSignal<Linha[]>(() => {
+    const r = this.repasse();
+    if (r) return [this.linha({ nome: r.descricao, valor: r.valor })];
     const atuais = this.editar()?.itens;
     return atuais ? atuais.map(this.linha) : [this.linha()];
   });
@@ -161,6 +174,19 @@ export class AnuncioModalComponent {
     return null;
   }
 
+  private criar(d: DadosAnuncio): Promise<{ id: string }> {
+    const r = this.repasse();
+    return r
+      ? this.service.criarRepasse({
+          origem: r.origem,
+          refId: r.refId,
+          valor: d.itens[0].valor!,
+          descricao: d.descricao,
+          contato: d.contato,
+        })
+      : this.service.criar(d);
+  }
+
   protected async salvar(): Promise<void> {
     if (this.salvando()) return;
     const d = this.dados();
@@ -171,7 +197,7 @@ export class AnuncioModalComponent {
     try {
       const atual = this.editar();
       if (atual) await this.service.editar(atual.id, d);
-      const id = atual?.id ?? (await this.service.criar(d)).id;
+      const id = atual?.id ?? (await this.criar(d)).id;
       // O anúncio já existe: tentar de novo por causa de uma foto criaria outro
       const faltou =
         this.fotos().length > 0 &&
