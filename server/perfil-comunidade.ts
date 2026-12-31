@@ -147,6 +147,8 @@ export interface Visao {
   fotos: boolean;
   /** Contato e idade: só para a equipe. */
   contato: boolean;
+  /** O que a pessoa, sendo da equipe, pôs no próprio nome: joiners não veem. */
+  itensDaEquipe: boolean;
 }
 
 export async function perfilNaComunidade(
@@ -157,7 +159,13 @@ export async function perfilNaComunidade(
 ): Promise<PerfilNaComunidade> {
   const fontes = visao.completa ? FONTES : [];
   // Um pedido Mercari só conta como item da pessoa, para os outros, depois de pago
-  const visiveis = visao.completa ? "" : "AND (v.origem = 'CLAIM' OR v.pago)";
+  const visiveis = [
+    visao.completa ? "" : "AND (v.origem = 'CLAIM' OR v.pago)",
+    visao.itensDaEquipe
+      ? ""
+      : `AND NOT (v.origem = 'CLAIM' AND EXISTS (SELECT 1 FROM ceg_items x
+           JOIN claims k ON k.id = x.claim_id WHERE x.id = v.id AND k.da_equipe = 1))`,
+  ].join(" ");
   const [itens, totais, contato, ...listas] = await db.batch([
     db
       .prepare(

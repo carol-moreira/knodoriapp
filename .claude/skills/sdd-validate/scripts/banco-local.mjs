@@ -507,6 +507,35 @@ async function cegEChat() {
       await c.gom.post(`/api/claims/${meus[0].id}/rejeitar`, { motivo: "teste" });
     },
   );
+  await passo("leitura de uma sala ou só das abertas é igual à completa", async () => {
+    const da = (r, id) =>
+      JSON.stringify(
+        ["itens", "agendas", "claims"].map((k) =>
+          r[k].filter((x) => x.cegId === id).sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : 1)),
+        ),
+      );
+    for (const conta of [c.gom, c.j1, c.j2]) {
+      const tudo = await conta.get("/api/claims");
+      const sala = await conta.get(`/api/claims?ceg=${f.ceg}`);
+      igual(sala.cegs.join(), f.ceg, "CEGs da leitura de uma sala");
+      exigir(
+        sala.itens.length > 0 && sala.itens.every((i) => i.cegId === f.ceg),
+        "outra sala veio",
+      );
+      igual(da(sala, f.ceg), da(tudo, f.ceg), "sala diferente da leitura completa");
+      const abertas = await conta.get("/api/claims?abertas=1");
+      const status = new Map((await conta.get("/api/cegs")).map((x) => [x.id, x]));
+      for (const id of tudo.cegs) {
+        const x = status.get(id);
+        igual(abertas.cegs.includes(id), x.status === "ABERTA" || !!x.avulsos, `aberta: ${x.nome}`);
+      }
+      for (const id of abertas.cegs) igual(da(abertas, id), da(tudo, id), "aberta diferente");
+    }
+    await c.gom.get("/api/claims?ceg=nao_existe", 404);
+    // Os mocks têm uma CEG de outra comunidade: quem não participa dela não a lê
+    await c.j1.get("/api/claims?ceg=ceg_01", 404);
+    await c.gom.get("/api/claims?ceg=ceg_01", 404);
+  });
 }
 
 async function mercari() {
@@ -1940,7 +1969,7 @@ async function variasContas() {
     const LISTAS = ["cegs", "pedidos", "repasses", "vitrine/avulsos", "novidades"];
     const ver = async () => ({
       listas: await Promise.all(LISTAS.map((l) => c.j2.get(`/api/${l}`))),
-      claims: { ...(await c.j2.get("/api/claims")), agora: "" },
+      claims: { ...(await c.j2.get("/api/claims")), agora: "", lidoEm: "" },
       extrato: await c.j2.get("/api/extrato"),
       envios: await c.j2.get("/api/envios"),
       feedbacks: await c.j2.get("/api/feedbacks"),
@@ -2117,7 +2146,72 @@ async function variasContas() {
     const livre = dados.itens.find((i) => i.status === "DISPONIVEL" && cegs.has(i.cegId));
     await gom.post(`/api/itens/${livre.id}/para-mim`);
     await gom.post(`/api/itens/${livre.id}/para-mim`, {}, 409);
+
+    // Como o nome na planilha: a equipe vê de quem é; joiners, só que o item não está livre
+    const sala = `/api/cegs/${livre.cegId}/mensagens`;
+    const citado = async (x) => ({
+      claims: (await x.get(`/api/claims?ceg=${livre.cegId}`)).claims.filter(
+        (k) => k.itemId === livre.id,
+      ).length,
+      naCompleta: (await x.get("/api/claims")).claims.some((k) => k.itemId === livre.id),
+      chat: (await x.get(sala)).some((m) => m.texto.includes("fica comigo")),
+      item: (await x.get("/api/claims")).itens.find((i) => i.id === livre.id).status,
+    });
+    const ver = async (x) => JSON.stringify(Object.values(await citado(x)));
+    igual(await ver(gom), '[1,true,true,"CONFIRMADO"]', "item da responsável para a equipe");
+    igual(await ver(lia), '[1,true,true,"CONFIRMADO"]', "item da responsável para admin");
+    igual(await ver(bia), '[0,false,false,"CONFIRMADO"]', "item da responsável para joiner");
+
+    // Frete e taxas: a parte dela entra, fica só no painel e não é dívida nem recebido
+    const vence = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10);
+    const tipos = (await gom.get(`/api/cegs/${livre.cegId}/cobrancas/previa`)).find(
+      (p) => p.id === "usr_gom_01",
+    );
+    exigir(tipos, "a responsável não entrou na prévia da cobrança");
+    const valores = Object.fromEntries(
+      Object.keys(tipos.itens).map((t) => [t, { frete: 7, taxa: 3 }]),
+    );
+    const fin = async () => {
+      const x = await gom.get("/api/financeiro");
+      return x.recebidoFretes + "/" + x.aReceberFretes;
+    };
+    const nova = async () =>
+      (await gom.post(`/api/cegs/${livre.cegId}/cobrancas`, { valores, vence })).id;
+    const finAntes = await fin();
+    const avisosAntes = (await gom.get("/api/notificacoes")).length;
+    const cob = await nova();
+    const parte = async (x) =>
+      (await x.get("/api/cegs"))
+        .find((y) => y.id === livre.cegId)
+        .cobrancas.find((y) => y.id === cob)
+        ?.joiners.find((j) => j.joinerId === "usr_gom_01");
+    const minha = await parte(gom);
+    exigir(minha && minha.frete >= 7 && !minha.pago, "parte da responsável no painel");
+    igual(await parte(bia), undefined, "parte da responsável para joiner");
+    exigir(
+      !(await gom.get("/api/devedores")).some((d) => d.joinerId === "usr_gom_01"),
+      "a responsável virou devedora",
+    );
+    igual((await gom.get("/api/notificacoes")).length, avisosAntes, "aviso para si mesma");
+    const pago = `/api/ceg-cobrancas/${cob}/usr_gom_01/pago`;
+    await lia.post(pago, {}, 409); // só ela marca sem comprovante
+    await bia.post(pago, {}, 403);
+    await gom.post(pago);
+    await gom.post(pago, {}, 409);
+    igual((await parte(gom)).pago, true, "parte paga");
+    const outras = (await gom.get("/api/cegs"))
+      .find((y) => y.id === livre.cegId)
+      .cobrancas.find((y) => y.id === cob).joiners.length;
+    if (outras === 1) igual(await fin(), finAntes, "a parte dela contou no financeiro");
+    igual((await fin()).split("/")[0], finAntes.split("/")[0], "a parte dela contou como recebida");
+    // Paga só por ela, a cobrança ainda pode ser cancelada
+    await gom.api("DELETE", `/api/ceg-cobrancas/${cob}`);
+    igual(await fin(), finAntes, "financeiro depois de cancelar");
+
     await gom.api("DELETE", `/api/itens/${livre.id}/para-mim`);
+    const depois = (await bia.get(sala)).at(-1);
+    exigir(/está disponível/.test(depois.texto) && !depois.texto.includes("@"), "aviso com o nome");
+    igual(await ver(bia), '[0,false,false,"DISPONIVEL"]', "item devolvido para joiner");
 
     // Com claim de joiner na fila, a equipe não passa na frente
     const b = await novo("Card disputado", true);
@@ -2183,8 +2277,12 @@ async function variasContas() {
     );
     const daDona = await perfil(ana, uGom);
     exigir(
-      JSON.stringify(daDona.comunidades[0].itens).includes("Card da GOM"),
-      "itens da responsável",
+      !JSON.stringify(daDona.comunidades[0].itens).includes("Card da GOM"),
+      "joiner vê o item que a responsável pôs no próprio nome",
+    );
+    exigir(
+      JSON.stringify((await perfil(lia, uGom)).comunidades[0].itens).includes("Card da GOM"),
+      "itens da responsável para a equipe",
     );
 
     const { user } = await bia.api("PATCH", "/api/auth/perfil", { perfilPrivado: true });

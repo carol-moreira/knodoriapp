@@ -19,7 +19,7 @@ import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { mensagensDaEquipe } from "./mensagens-prontas";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
-/** Itens comprados na CEG ?1, por pessoa e tipo. Os de quem é responsável pela comunidade não contam. */
+/** Itens comprados na CEG ?1, por pessoa e tipo, com os da equipe. */
 const COMPRADOS = `
   SELECT x.joiner_id, x.tipo, SUM(x.qtd) AS qtd FROM (
     SELECT cl.joiner_id, COALESCE(b.categoria, 'sem_categoria') AS tipo, 1 AS qtd
@@ -30,8 +30,6 @@ const COMPRADOS = `
     SELECT p.joiner_id, q.item_key, q.quantidade
       FROM pedidos_mercari p JOIN pedido_mercari_itens q ON q.pedido_id = p.id WHERE p.ceg_id = ?1
   ) x
-  WHERE x.joiner_id <> (SELECT m.gom_id FROM cegs c JOIN comunidades m ON m.id = c.comunidade_id
-                         WHERE c.id = ?1)
   GROUP BY x.joiner_id, x.tipo HAVING SUM(x.qtd) > 0 ORDER BY x.joiner_id, x.tipo`;
 
 async function comprados(db: D1Database, cegId: string) {
@@ -134,22 +132,25 @@ async function cobrar(ctx: Ctx) {
             })),
           ),
         ),
-      ...partes.map((j) =>
-        notificar(db, j.id, {
-          comunidadeId: c.comunidade_id,
-          tipo: "COBRANCA",
-          titulo: "frete e taxas",
-          mensagem: montar("caixa_cobranca", {
-            caixa: c.nome,
-            total: brl(j.frete + j.taxa),
-            frete: brl(j.frete),
-            taxas: brl(j.taxa),
-            itens: resumoPorTipo(j.itens),
-            prazo: diaMes(d.vence),
+      // A parte de quem é responsável fica só no painel da CEG: é um pagamento para si
+      ...partes
+        .filter((j) => j.id !== user.gomId)
+        .map((j) =>
+          notificar(db, j.id, {
+            comunidadeId: c.comunidade_id,
+            tipo: "COBRANCA",
+            titulo: "frete e taxas",
+            mensagem: montar("caixa_cobranca", {
+              caixa: c.nome,
+              total: brl(j.frete + j.taxa),
+              frete: brl(j.frete),
+              taxas: brl(j.taxa),
+              itens: resumoPorTipo(j.itens),
+              prazo: diaMes(d.vence),
+            }),
+            link: "/financeiro",
           }),
-          link: "/financeiro",
-        }),
-      ),
+        ),
       auditar(
         db,
         user,
@@ -187,9 +188,10 @@ async function cancelar(ctx: Ctx) {
   await transacao(
     db,
     {
-      sql: `NOT EXISTS (SELECT 1 FROM ceg_cobranca_joiners WHERE cobranca_id = ?1 AND pago_em IS NOT NULL)
+      sql: `NOT EXISTS (SELECT 1 FROM ceg_cobranca_joiners WHERE cobranca_id = ?1 AND pago_em IS NOT NULL
+                          AND joiner_id <> ?2)
             AND NOT EXISTS (SELECT 1 FROM comprovantes WHERE contexto = 'COBRANCA_CAIXA' AND ref_id = ?1)`,
-      binds: [c.id],
+      binds: [c.id, user.gomId ?? ""],
     },
     "alguém já enviou o comprovante desta cobrança, então ela não pode ser cancelada.",
     [
@@ -197,22 +199,27 @@ async function cancelar(ctx: Ctx) {
         .prepare(`DELETE FROM multas_atraso WHERE contexto = 'COBRANCA_CAIXA' AND ref_id = ?`)
         .bind(c.id),
       db.prepare(`DELETE FROM ceg_cobrancas WHERE id = ?`).bind(c.id),
-      ...results.map((j) =>
-        notificar(db, j.joiner_id, {
-          comunidadeId: comunidadeDaSessao(user),
-          tipo: "COBRANCA",
-          titulo: "cobrança cancelada",
-          mensagem: montar("caixa_cobranca_cancelada", { caixa: c.nome }),
-          link: "/financeiro",
-        }),
-      ),
+      ...results
+        .filter((j) => j.joiner_id !== user.gomId)
+        .map((j) =>
+          notificar(db, j.joiner_id, {
+            comunidadeId: comunidadeDaSessao(user),
+            tipo: "COBRANCA",
+            titulo: "cobrança cancelada",
+            mensagem: montar("caixa_cobranca_cancelada", { caixa: c.nome }),
+            link: "/financeiro",
+          }),
+        ),
       auditar(db, user, "COBRANCA", `cancelou uma cobrança de frete e taxas da ${c.nome}`, c.id),
     ],
   );
   return json({ ok: true });
 }
 
-/** A equipe confere o pagamento de uma joiner. Exige um comprovante já anexado. */
+/**
+ * A equipe confere o pagamento de uma pessoa. Exige um comprovante já anexado, menos na parte de quem é
+ * responsável, que ela mesma marca.
+ */
 async function confirmar(ctx: Ctx) {
   const { db, user, params } = ctx;
   const c = await daEquipe(ctx);
@@ -224,15 +231,17 @@ async function confirmar(ctx: Ctx) {
     .bind(c.id, params["joiner"])
     .first<{ id: string; username: string }>();
   if (!joiner) throw naoEncontrado();
+  const daDona = joiner.id === user.gomId;
+  const semComprovante = daDona && user.id === joiner.id;
   const montar = await mensagensDaEquipe(db, user);
   await transacao(
     db,
     {
       sql: `EXISTS (SELECT 1 FROM ceg_cobranca_joiners
               WHERE cobranca_id = ?1 AND joiner_id = ?2 AND pago_em IS NULL)
-            AND EXISTS (SELECT 1 FROM comprovantes
-              WHERE contexto = 'COBRANCA_CAIXA' AND ref_id = ?1 AND joiner_id = ?2)`,
-      binds: [c.id, joiner.id],
+            AND (?3 OR EXISTS (SELECT 1 FROM comprovantes
+              WHERE contexto = 'COBRANCA_CAIXA' AND ref_id = ?1 AND joiner_id = ?2))`,
+      binds: [c.id, joiner.id, semComprovante ? 1 : 0],
     },
     "falta o comprovante, ou este pagamento já foi confirmado.",
     [
@@ -249,13 +258,17 @@ async function confirmar(ctx: Ctx) {
         `confirmou o frete e as taxas da ${c.nome} de ${joiner.username}`,
         c.id,
       ),
-      notificar(db, joiner.id, {
-        comunidadeId: comunidadeDaSessao(user),
-        tipo: "PAGAMENTO_CONFIRMADO",
-        titulo: "frete e taxas confirmados",
-        mensagem: montar("caixa_paga", { caixa: c.nome }),
-        link: "/financeiro",
-      }),
+      ...(daDona
+        ? []
+        : [
+            notificar(db, joiner.id, {
+              comunidadeId: comunidadeDaSessao(user),
+              tipo: "PAGAMENTO_CONFIRMADO",
+              titulo: "frete e taxas confirmados",
+              mensagem: montar("caixa_paga", { caixa: c.nome }),
+              link: "/financeiro",
+            }),
+          ]),
     ],
   );
   return json({ ok: true });

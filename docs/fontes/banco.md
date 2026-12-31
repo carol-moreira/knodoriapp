@@ -56,7 +56,7 @@ As tabelas são criadas pelos arquivos da pasta `migrations`, em ordem numérica
 
 **Exemplo: criar um campo para o TikTok da comunidade**
 
-1. Crie o próximo arquivo, como `migrations/0048_tiktok_da_comunidade.sql`:
+1. Crie o próximo arquivo, como `migrations/0051_tiktok_da_comunidade.sql`:
 
    ```
    ALTER TABLE comunidades ADD COLUMN tiktok TEXT;

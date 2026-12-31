@@ -143,7 +143,7 @@ O **banco de itens** guarda tudo, dentro ou fora de uma CEG. Ele abre em **dispo
 - Um avulso com claim na fila continua em disponíveis, com um selo. Até você decidir o claim, ele não pode ser excluído, mudar de valor nem ir para uma CEG.
 - Itens novos na vitrine e itens em SALE avisam joiners da comunidade, com um aviso só por ação. Cadastre juntos o que for do mesmo lote.
 - “selecionar vários” muda valor, desconto, categoria, tags ou grupo de todos de uma vez, ou exclui.
-- “atrelar a mim” deixa o item com você.
+- “atrelar a mim” deixa o item com você. É como pôr o seu nome na planilha: a equipe vê de quem é, e joiners só veem que o item não está disponível.
 
 Preencha a **categoria**: é por ela que o frete e as taxas são cobrados.
 
@@ -175,6 +175,8 @@ O pedido de envio só libera a partir de “envios joiner”. Para excluir uma C
 1. No cartão da CEG, toque em “cobrar frete e taxas”.
 2. Informe quanto ficou **por unidade de cada tipo de item** e a data para pagar.
 3. Toque em “cobrar e avisar”. O app calcula a parte de cada pessoa e envia a notificação.
+
+Os itens da equipe entram na conta. Admin paga a própria parte com comprovante, como joiner. A de quem é responsável aparece só no painel da CEG, com o botão “marcar como pago”, e não soma no financeiro. Joiners veem apenas a própria parte.
 
 Dá para fazer mais de uma cobrança na mesma CEG. Só é possível cancelar enquanto ninguém pagou nem enviou comprovante.
 

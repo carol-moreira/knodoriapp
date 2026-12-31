@@ -6,6 +6,7 @@ import {
   type CobrancaCeg,
   type CobrancaDaJoiner,
 } from "@/lib/cobranca-ceg";
+import { AuthService } from "@/services/auth.service";
 import { CegsService } from "@/services/cegs.service";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -31,6 +32,7 @@ import { brl, type CegGOM } from "../cegs.model";
 export class CobrancasCegComponent {
   readonly ceg = input.required<CegGOM>();
 
+  private readonly auth = inject(AuthService);
   private readonly cegs = inject(CegsService);
   private readonly avisos = inject(AvisosService);
   private readonly comprovantes = inject(ComprovanteService);
@@ -45,10 +47,22 @@ export class CobrancasCegComponent {
   }
 
   protected podeCancelar(c: CobrancaCeg): boolean {
-    return c.joiners.every((j) => !j.pago && j.comprovantes.length === 0);
+    return c.joiners.every(
+      (j) => j.comprovantes.length === 0 && (!j.pago || j.joinerId === this.auth.user()?.gomId),
+    );
+  }
+
+  /** Parte de quem é responsável, vista por ela: um pagamento para si, sem comprovante. */
+  protected minhaParte(j: CobrancaDaJoiner): boolean {
+    const user = this.auth.user();
+    return !!user && user.id === user.gomId && j.joinerId === user.id;
   }
 
   protected async confirmar(c: CobrancaCeg, j: CobrancaDaJoiner): Promise<void> {
+    if (this.minhaParte(j)) {
+      await this.avisos.tentar(this.cegs.confirmarCobranca(c.id, j.joinerId));
+      return;
+    }
     const r = await this.comprovantes.pedir({
       titulo: `frete e taxas de ${j.username}`,
       mensagem: j.comprovantes.length

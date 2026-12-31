@@ -57,7 +57,13 @@
                     : 'border border-border text-muted-foreground hover:text-foreground')
                 "
               >
-                {{ j.comprovantes.length ? "conferir comprovante" : "registrar pagamento" }}
+                {{
+                  minhaParte(j)
+                    ? "marcar como pago"
+                    : j.comprovantes.length
+                      ? "conferir comprovante"
+                      : "registrar pagamento"
+                }}
               </button>
             }
           </li>
