@@ -216,7 +216,7 @@ Fica no menu da foto e é da plataforma inteira, à parte das comunidades. O log
 
 ### 4.2 Social
 
-Lista os perfis públicos da plataforma, com busca por nome, @ ou fave. Itens e atividades de um perfil só aparecem para quem é da mesma comunidade.
+Lista os perfis públicos da plataforma, com busca por nome, @ ou fave. Itens e atividades de um perfil só aparecem para quem é da mesma comunidade. No seu próprio perfil, aparecem as de todas em que você está.
 
 | Em preferências | O que muda |
 | --- | --- |

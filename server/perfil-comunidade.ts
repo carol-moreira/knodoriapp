@@ -1,6 +1,6 @@
 /**
- * O que o perfil mostra da pessoa na comunidade aberta: os itens dela e as atividades. Tudo sai dos
- * registros, sempre de uma comunidade só. A visão pública não tem valor, pagamento, claim na fila,
+ * O que o perfil mostra da pessoa em uma comunidade: os itens dela e as atividades. Tudo sai dos
+ * registros, sempre de uma comunidade por vez. A visão pública não tem valor, pagamento, claim na fila,
  * comprovante, repasse nem envio: isso é só da própria pessoa e da equipe.
  */
 
@@ -157,7 +157,7 @@ export async function perfilNaComunidade(
   pessoaId: string,
   comunidade: { id: string; nome: string },
   visao: Visao,
-): Promise<Omit<PerfilNaComunidade, "anuncios">> {
+): Promise<PerfilNaComunidade> {
   const fontes = visao.completa ? [...PUBLICAS, ...SO_COMPLETAS] : PUBLICAS;
   // Um pedido Mercari só conta como item da pessoa, para os outros, depois de pago
   const visiveis = visao.completa ? "" : "AND (v.origem = 'CLAIM' OR v.pago)";
@@ -206,6 +206,7 @@ export async function perfilNaComunidade(
     .slice(0, MAX_ATIVIDADES);
 
   return {
+    id: comunidade.id,
     nome: comunidade.nome,
     completo: visao.completa,
     totalItens: total,

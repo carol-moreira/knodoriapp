@@ -1,12 +1,13 @@
 /**
  * Perfil de uma pessoa. Quem está logado vê o perfil público; se ele é privado, só nome, @, foto e
  * capa. O perfil, o telefone e os anúncios são os mesmos na plataforma inteira; itens e atividades são os
- * da comunidade aberta, para quem participa dela com a pessoa. A própria pessoa e a equipe da comunidade veem tudo, mesmo com o perfil privado.
+ * da comunidade aberta, para quem participa dela com a pessoa; no próprio perfil, os de todas em que
+ * a pessoa está. A própria pessoa e a equipe da comunidade veem tudo, mesmo com o perfil privado.
  */
 
 import type { PerfilPublico } from "../src/app/lib/perfil";
 import { anunciosVisiveis } from "./anuncios";
-import { equipesDaConta } from "./auth/usuario";
+import { comunidadesDaJoiner, equipesDaConta } from "./auth/usuario";
 import { perfilNaComunidade } from "./perfil-comunidade";
 import { json, naoEncontrado } from "./http";
 import { TODAS, rota, type Ctx } from "./rotas";
@@ -60,6 +61,19 @@ async function relacao({ db, user }: Ctx, pessoaId: string): Promise<Relacao | n
     .first<Relacao>();
 }
 
+/** Todas em que a conta está, como equipe ou joiner: a aberta, as de que é responsável e as outras. */
+async function minhasComunidades({ db, user }: Ctx) {
+  const { results } = await db
+    .prepare(
+      `SELECT c.id, c.nome FROM comunidades c
+        WHERE c.id IN (${equipesDaConta("?1")}) OR c.id IN (${comunidadesDaJoiner("?1")})
+        ORDER BY c.id = ?2 DESC, c.gom_id = ?1 DESC, c.nome COLLATE NOCASE, c.id`,
+    )
+    .bind(user.id, user.comunidadeId ?? "")
+    .all<{ id: string; nome: string }>();
+  return results;
+}
+
 /** GET /api/perfis/:username (sem o @). Um @ antigo devolve o perfil atual da dona. */
 async function ver(ctx: Ctx) {
   const { db, user, params } = ctx;
@@ -73,25 +87,26 @@ async function ver(ctx: Ctx) {
   if (!row) throw naoEncontrado();
 
   const meu = row.id === user.id;
-  const r = await relacao(ctx, row.id);
-  const daEquipe = !meu && !!r?.equipe && !!r.joiner;
+  const r = meu ? null : await relacao(ctx, row.id);
+  const daEquipe = !!r?.equipe && !!r.joiner;
   const privado = !!row.perfil_privado;
   const completa = meu || daEquipe;
   const restrito = privado && !completa;
   const juntas = !!r && (r.equipe || r.participo) && (r.joiner || r.da_equipe);
-  const naComunidade =
-    r && user.comunidadeId && (meu || (juntas && !restrito))
-      ? await perfilNaComunidade(
-          db,
-          row.id,
-          { id: user.comunidadeId, nome: r.nome },
-          {
-            completa,
-            fotos: meu || (daEquipe && user.role === "GOM"),
-            contato: daEquipe,
-          },
-        )
-      : undefined;
+  const mostrar = meu
+    ? await minhasComunidades(ctx)
+    : r && user.comunidadeId && juntas && !restrito
+      ? [{ id: user.comunidadeId, nome: r.nome }]
+      : [];
+  const comunidades = await Promise.all(
+    mostrar.map((c) =>
+      perfilNaComunidade(db, row.id, c, {
+        completa,
+        fotos: meu || (daEquipe && user.role === "GOM"),
+        contato: daEquipe,
+      }),
+    ),
+  );
 
   const perfil: PerfilPublico = {
     nome: row.nome,
@@ -107,7 +122,7 @@ async function ver(ctx: Ctx) {
     // A equipe já recebe o telefone em `contato`
     ...(row.telefone && !restrito && !daEquipe ? { telefone: row.telefone } : {}),
     anuncios: restrito ? [] : await anunciosVisiveis(db, user, row.id),
-    ...(naComunidade ? { comunidade: naComunidade } : {}),
+    comunidades,
   };
   return json(perfil);
 }

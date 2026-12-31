@@ -427,7 +427,7 @@ async function excluirFoto({ db, env, user, params }: Ctx) {
 }
 
 /**
- * GET /api/item-fotos/:id — a equipe da comunidade; joiner, de item em uma CEG que vê, de avulso na
+ * GET /api/item-fotos/:id — a equipe da comunidade, e os itens da própria conta em outras; joiner, de item em uma CEG que vê, de avulso na
  * vitrine da comunidade de que participa, ou de item que já é da própria conta.
  */
 async function verFoto({ db, env, user, params }: Ctx) {
@@ -438,7 +438,8 @@ async function verFoto({ db, env, user, params }: Ctx) {
       `SELECT f.r2_key, x.codigo FROM item_fotos f JOIN itens_banco x ON x.id = f.banco_id
         WHERE f.id = ?1 AND ${
           equipe
-            ? `x.comunidade_id = ?2`
+            ? `(x.comunidade_id = ?2 OR EXISTS (SELECT 1 FROM ceg_items i
+                 JOIN claims k ON k.id = i.claim_id WHERE i.banco_id = x.id AND k.joiner_id = ?3))`
             : `(x.id IN (SELECT b.id ${NA_VITRINE} AND b.comunidade_id IN
                     (SELECT comunidade_id FROM comunidade_joiners WHERE joiner_id = ?2))
                 OR EXISTS (SELECT 1 FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id
@@ -447,7 +448,7 @@ async function verFoto({ db, env, user, params }: Ctx) {
                        OR (c.avulsos = 0 AND c.id IN (${v.sql})))))`
         }`,
     )
-    .bind(params["id"], ...(equipe ? [comunidadeDaSessao(user)] : [user.id, ...v.binds]))
+    .bind(params["id"], ...(equipe ? [comunidadeDaSessao(user), user.id] : [user.id, ...v.binds]))
     .first<{ r2_key: string; codigo: string }>();
   if (!foto) throw naoEncontrado();
   return servirArquivo(env, foto.r2_key, { nome: foto.codigo });

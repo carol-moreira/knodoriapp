@@ -2134,12 +2134,18 @@ async function variasContas() {
     await bia.api("PATCH", "/api/auth/perfil", { faves: "jake" });
 
     const dela = await perfil(bia, uBia);
-    exigir(dela.comunidade.completo && dela.comunidade.itens.length > 0, "o próprio perfil");
-    exigir(!dela.comunidade.contato, "contato no próprio perfil");
-    exigir(JSON.stringify(dela.comunidade.atividades).includes("Card disputado"), "claim na fila");
+    exigir(
+      dela.comunidades[0].completo && dela.comunidades[0].itens.length > 0,
+      "o próprio perfil",
+    );
+    exigir(!dela.comunidades[0].contato, "contato no próprio perfil");
+    exigir(
+      JSON.stringify(dela.comunidades[0].atividades).includes("Card disputado"),
+      "claim na fila",
+    );
 
     const deJoiner = await perfil(ana, uBia);
-    exigir(deJoiner.comunidade.itens.length > 0, "joiner não vê os itens");
+    exigir(deJoiner.comunidades[0].itens.length > 0, "joiner não vê os itens");
     const texto = JSON.stringify(deJoiner);
     exigir(
       !/valorCents|"pago"|totalPago|contato|telefone|"idade"|comprovante|repasse|Card disputado/.test(
@@ -2148,32 +2154,46 @@ async function variasContas() {
       `dado restrito na visão de joiner: ${texto.slice(0, 300)}`,
     );
     const daEquipe = await perfil(gom, uBia);
-    exigir("telefone" in daEquipe.comunidade.contato, "contato para a equipe");
+    exigir("telefone" in daEquipe.comunidades[0].contato, "contato para a equipe");
     exigir(
-      daEquipe.comunidade.itens.every((i) => i.valorCents >= 0),
+      daEquipe.comunidades[0].itens.every((i) => i.valorCents >= 0),
       "valores para a equipe",
     );
     const daDona = await perfil(ana, uGom);
-    exigir(JSON.stringify(daDona.comunidade.itens).includes("Card da GOM"), "itens da responsável");
+    exigir(
+      JSON.stringify(daDona.comunidades[0].itens).includes("Card da GOM"),
+      "itens da responsável",
+    );
 
     const { user } = await bia.api("PATCH", "/api/auth/perfil", { perfilPrivado: true });
     igual(user.perfilPrivado, true, "perfil privado na sessão");
     const fechado = await perfil(ana, uBia);
     igual(
-      [fechado.restrito, fechado.faves, fechado.comunidade].join(),
+      [fechado.restrito, fechado.faves, fechado.comunidades].join(),
       "true,,",
       "perfil privado para joiner",
     );
     for (const x of [gom, lia]) {
       const p = await perfil(x, uBia);
-      exigir(p.privado && !p.restrito && p.comunidade.completo && p.faves, "privado para a equipe");
+      exigir(
+        p.privado && !p.restrito && p.comunidades[0].completo && p.faves,
+        "privado para a equipe",
+      );
     }
     igual((await perfil(bia, uBia)).restrito, false, "privado para a própria pessoa");
     // Outra comunidade aberta: nada da com_01
     const sakura = await entrar("sakura@exemplo.com", "knodori123");
     await sakura.post("/api/auth/comunidade", { id: "com_02" });
     await bia.api("PATCH", "/api/auth/perfil", { perfilPrivado: false });
-    igual((await perfil(sakura, uBia)).comunidade, undefined, "itens de outra comunidade");
+    igual((await perfil(sakura, uBia)).comunidades.length, 0, "itens de outra comunidade");
+    // No próprio perfil, todas em que a pessoa está; a aberta vem primeiro
+    const uSakura = (await sakura.get("/api/auth/me")).user.username;
+    const nomes = (x) => x.comunidades.map((y) => `${y.id}:${y.completo}`).join();
+    igual(nomes(await perfil(sakura, uSakura)), "com_02:true,com_01:true", "próprio, responsável");
+    await sakura.post("/api/auth/comunidade", { id: "com_01" });
+    igual(nomes(await perfil(sakura, uSakura)), "com_01:true,com_02:true", "próprio, joiner");
+    igual(nomes(await perfil(ana, uSakura)), "com_01:false", "só a comunidade em comum");
+    await sakura.post("/api/auth/comunidade", { id: "com_02" });
     igual((await bia.get("/api/auth/dados")).conta[0].perfil_privado, 0, "cópia dos dados");
   });
   await passo("admin em duas equipes: sair de uma não tira a outra", async () => {
