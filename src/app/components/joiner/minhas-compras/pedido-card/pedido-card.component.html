@@ -246,6 +246,7 @@
           <svg appIconeSolido="inbox-success-r" class="h-3.5 w-3.5"></svg>
           repassar
         </button>
+        <app-anunciar-repasse [item]="itemRepasse()" />
       }
 
       @if (pedido().envioLiberado && (envioEtapa() || !repassePendente())) {

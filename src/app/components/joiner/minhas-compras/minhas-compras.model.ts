@@ -138,6 +138,22 @@ export interface ItemRepasse {
   valor: number;
 }
 
+export const repasseDoPedido = (p: PedidoJoiner): ItemRepasse => ({
+  origem: "MERCARI",
+  refId: p.id,
+  descricao: resumoItens(p.itens),
+  cegNome: p.cegNome,
+  valor: p.valorBrl,
+});
+
+export const repasseDoClaim = (i: ItemClaimJoiner): ItemRepasse => ({
+  origem: "CLAIM",
+  refId: i.id,
+  descricao: `#${i.codigo} ${i.nome}`,
+  cegNome: i.cegNome,
+  valor: i.valor,
+});
+
 // ---------------------------------------------------------------------------
 // Steps e metadados de status (as 9 etapas da fila agrupadas em 6 passos)
 // ---------------------------------------------------------------------------

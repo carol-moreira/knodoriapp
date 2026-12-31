@@ -4,7 +4,10 @@ import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component"
 import { achou, tagsEmUso, temTags } from "@/lib/tags";
 import { inputValue } from "@/shared/dom";
 import { AVULSO_EM_VENDA, CEG_STATUS_META } from "@/lib/ceg-status";
-import { Component, computed, inject, input, signal } from "@angular/core";
+import { Component, computed, ElementRef, effect, inject, input, signal } from "@angular/core";
+import { AnuncioCardComponent } from "@/components/club/anuncio-card/anuncio-card.component";
+import { statusDoAnuncio } from "@/lib/anuncios";
+import { AnunciosService } from "@/services/anuncios.service";
 import { RouterLink } from "@angular/router";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { EntrarComunidadeComponent } from "@/components/joiner/entrar-comunidade/entrar-comunidade.component";
@@ -49,6 +52,7 @@ const FILTROS: { value: Filtro; label: string }[] = [
 @Component({
   selector: "app-vitrine-cegs",
   imports: [
+    AnuncioCardComponent,
     FiltroTagsComponent,
     ListaTagsComponent,
     EntrarComunidadeComponent,
@@ -69,6 +73,46 @@ export class VitrineCegsComponent {
   protected readonly claims = inject(ClaimsService);
   protected readonly rotuloOrigem = rotuloOrigem;
   protected readonly fmtDate = fmtDate;
+
+  private readonly anuncios = inject(AnunciosService);
+  /** `?repasse=<anúncio>`: quem veio do joiner shop vê o item em destaque. */
+  readonly repasse = input<string>();
+
+  /** Itens desta comunidade que joiners anunciaram para repasse; o que veio do joiner shop, antes. */
+  protected readonly repasses = computed(() => {
+    const atual = this.atual()?.id;
+    if (!atual || this.filtro() !== "TODAS" || this.tagsEscolhidas().length) return [];
+    return this.anuncios.recurso
+      .valor()
+      .filter(
+        (a) =>
+          a.repasse?.comunidade.id === atual &&
+          !a.meu &&
+          !a.oculto &&
+          statusDoAnuncio(a) !== "VENDIDO" &&
+          achou(this.busca(), [a.titulo, a.descricao, a.repasse.origem, a.autor.username]),
+      )
+      .sort((a, b) => Number(b.id === this.repasse()) - Number(a.id === this.repasse()));
+  });
+  private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
+  private rolou = false;
+  private readonly _rolar = effect(() => {
+    const id = this.repasse();
+    if (this.rolou || !id || !this.repasses().some((a) => a.id === id)) return;
+    this.rolou = true;
+    setTimeout(() =>
+      this.el.nativeElement
+        .querySelector("[data-testid=repasses]")
+        ?.scrollIntoView({ block: "start" }),
+    );
+  });
+  /** O anúncio do link saiu da página (vendido, em envio ou excluído). */
+  protected readonly repasseSumiu = computed(
+    () =>
+      !!this.repasse() &&
+      this.anuncios.recurso.estado() === "pronto" &&
+      !this.anuncios.recurso.valor().some((a) => a.id === this.repasse()),
+  );
 
   protected readonly filtro = signal<Filtro>("TODAS");
   protected readonly busca = signal("");

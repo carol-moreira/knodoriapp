@@ -38,6 +38,8 @@ export interface Comunidade {
   criadaEm: string; // ISO
   /** Código que a GOM passa para quem quer entrar (só a equipe recebe). */
   codigoEntrada?: string;
+  /** false: qualquer conta entra na hora. true: só com o código e a aprovação da equipe. */
+  trancada?: boolean;
   /** Código para entrar na equipe como admin (só a dona recebe). */
   codigoEquipe?: string;
   atualizadoPor?: Autoria;

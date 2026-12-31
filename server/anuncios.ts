@@ -1,6 +1,7 @@
 /**
  * Joiner shop, no dori.club: qualquer pessoa da plataforma anuncia itens pessoais, em set ou por
- * unidade, para a plataforma inteira. Nada aqui é de uma comunidade. A venda é combinada direto entre as
+ * unidade, para a plataforma inteira. O item também pode ser um repasse: algo que a pessoa comprou em uma
+ * comunidade e quer passar adiante (a troca de dono é em repasses.ts). A venda é combinada direto entre as
  * pessoas; a administração da KNODORI só pode tirar um anúncio da página. O telefone de quem anuncia só
  * sai do servidor se está visível na conta; o de quem mostra interesse, se a pessoa marcou, e só para
  * quem vende.
@@ -18,6 +19,7 @@ import {
   STATUS_ANUNCIO,
   type Anuncio,
   type Interesse,
+  type RepasseAnunciado,
   type StatusAnuncio,
   type TipoAnuncio,
 } from "../src/app/lib/anuncios";
@@ -25,11 +27,23 @@ import type { AuthUser } from "../src/app/lib/auth";
 import { ROTA_SHOP } from "../src/app/lib/club";
 import { IMAGENS_POR_ENVIO } from "../src/app/lib/imagem-types";
 import { LIMITES, tentar } from "./auth/limite";
-import { auditar, avatarSql, centavos, notificar, novoId, transacao, violouUnique } from "./comum";
+import {
+  auditar,
+  avatarSql,
+  centavos,
+  notificar,
+  novoId,
+  transacao,
+  urlDaLogo,
+  violouUnique,
+} from "./comum";
+import { ETAPA_AVULSO } from "./avulsos";
 import { comArquivos, servirArquivo } from "./comprovantes";
 import { chavesDe } from "./feedbacks";
+import { itensJson, resumoDosItens } from "./comunidade";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { apagarFotos, lerImagens } from "./imagem";
+import { PARTICIPANTES, PODE_REPASSAR } from "./repasses";
 import { TODAS, rota, type Ctx } from "./rotas";
 
 /** A administração só modera: não anuncia nem compra. */
@@ -38,8 +52,27 @@ const MAX_NA_PAGINA = 300;
 
 // ── Leitura ─────────────────────────────────────────────────────────────────
 
+/** SQL: a comunidade do repasse anunciado em `a`; nulo no item pessoal. */
+const COMUNIDADE_DO_REPASSE = `COALESCE(
+  (SELECT c.comunidade_id FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id WHERE i.id = a.ceg_item_id),
+  (SELECT comunidade_id FROM pedidos_mercari WHERE id = a.pedido_id))`;
+const participa = (comunidade: string) => (conta: string) =>
+  `EXISTS (SELECT 1 FROM ${PARTICIPANTES} q WHERE q.comunidade_id = ${comunidade} AND q.joiner_id = ${conta})`;
+/** Quem repassa é joiner na comunidade: é de lá que pede o repasse. */
+const ehJoiner = (conta: string) => (comunidade: string) =>
+  `EXISTS (SELECT 1 FROM comunidade_joiners q
+            WHERE q.comunidade_id = ${comunidade} AND q.joiner_id = ${conta})`;
+
+/** SQL: o repasse anunciado em `a` ainda pode acontecer. Vale para todo item pessoal. */
+const REPASSE_VALE = `(CASE
+  WHEN a.ceg_item_id IS NOT NULL
+    THEN ${PODE_REPASSAR.CLAIM("a.ceg_item_id", "a.autor_id", ehJoiner("a.autor_id"))}
+  WHEN a.pedido_id IS NOT NULL
+    THEN ${PODE_REPASSAR.MERCARI("a.pedido_id", "a.autor_id", ehJoiner("a.autor_id"))}
+  ELSE 1 END)`;
+
 /** SQL: o anúncio `a` está na página para todo mundo: sem ocultar e com algo ainda à venda. */
-export const A_VENDA_NO_SHOP = `(a.oculto_em IS NULL
+export const A_VENDA_NO_SHOP = `(a.oculto_em IS NULL AND ${REPASSE_VALE}
   AND EXISTS (SELECT 1 FROM anuncio_itens i WHERE i.anuncio_id = a.id AND i.status <> 'VENDIDO'))`;
 
 /**
@@ -69,6 +102,21 @@ interface AnuncioRow {
   fotos: string;
   meu_interesse: string | null;
   interesses: string | null;
+  ref_id: string | null;
+  comunidade: string | null;
+}
+
+/** O que a coluna `comunidade` traz, em JSON. */
+interface ComunidadeDoRepasse {
+  id: string;
+  nome: string;
+  logo: string | null;
+  trancada: number;
+  participo: number;
+  joiner: number;
+  origem: string | null;
+  etapa: RepasseAnunciado["etapa"] | null;
+  vale: number;
 }
 
 /** Os anúncios que a conta pode ver; com `autorId`, só os dessa pessoa. */
@@ -94,7 +142,18 @@ export async function anunciosVisiveis(
                                                    'status', status))
                  FROM (SELECT * FROM anuncio_itens WHERE anuncio_id = a.id ORDER BY ordem)) AS itens,
               (SELECT json_group_array(id) FROM
-                 (SELECT id FROM anuncio_fotos WHERE anuncio_id = a.id ORDER BY em, rowid)) AS fotos
+                 (SELECT id FROM anuncio_fotos WHERE anuncio_id = a.id ORDER BY em, rowid)) AS fotos,
+              COALESCE(a.ceg_item_id, a.pedido_id) AS ref_id,
+              (SELECT json_object('id', m.id, 'nome', m.nome, 'logo', m.logo_key,
+                  'trancada', m.trancada, 'participo', ${participa("m.id")("?1")},
+                  'joiner', ${ehJoiner("?1")("m.id")}, 'vale', ${REPASSE_VALE},
+                  'origem', CASE WHEN a.pedido_id IS NOT NULL THEN 'mercari'
+                    ELSE (SELECT CASE c.avulsos WHEN 1 THEN 'item avulso' ELSE c.nome END
+                            FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id WHERE i.id = a.ceg_item_id) END,
+                  'etapa', (SELECT CASE c.avulsos WHEN 1 THEN ${ETAPA_AVULSO} ELSE c.status END
+                              FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id
+                              LEFT JOIN itens_banco b ON b.id = i.banco_id WHERE i.id = a.ceg_item_id))
+                 FROM comunidades m WHERE m.id = ${COMUNIDADE_DO_REPASSE}) AS comunidade
          FROM anuncios a JOIN users u ON u.id = a.autor_id
         WHERE ${VISIVEL} AND (?3 IS NULL OR a.autor_id = ?3)
         ORDER BY a.criado_em DESC, a.id LIMIT ${MAX_NA_PAGINA}`,
@@ -126,7 +185,25 @@ export async function anunciosVisiveis(
     contato: r.contato ?? undefined,
     criadoEm: r.criado_em,
     oculto: !!r.oculto_em,
+    ...(r.comunidade ? { repasse: repasseDe(r, r.autor_id === user.id) } : {}),
   }));
+}
+
+function repasseDe(r: AnuncioRow, meu: boolean): RepasseAnunciado {
+  const c = JSON.parse(r.comunidade!) as ComunidadeDoRepasse;
+  return {
+    comunidade: {
+      id: c.id,
+      nome: c.nome,
+      logoUrl: urlDaLogo(c.logo),
+      trancada: !!c.trancada,
+    },
+    participo: !!c.participo,
+    souJoiner: !!c.joiner,
+    // De que CEG é o item só interessa, e só aparece, dentro da comunidade
+    ...(c.participo ? { origem: c.origem ?? undefined, etapa: c.etapa ?? undefined } : {}),
+    ...(meu ? { refId: r.ref_id ?? undefined, fora: !c.vale } : {}),
+  };
 }
 
 function interessesDe(r: AnuncioRow): Interesse[] {
@@ -304,14 +381,82 @@ async function criar(ctx: Ctx) {
   return json({ id }, 201);
 }
 
+const RepasseSchema = z.object({
+  origem: z.enum(["CLAIM", "MERCARI"]),
+  refId: z.string().min(1).max(100),
+  valor,
+  descricao: Schema.shape.descricao,
+  contato,
+});
+
+/** POST /api/anuncios/repasse: anuncia um item de minhas compras. O nome vem do registro. */
+async function criarRepasse(ctx: Ctx) {
+  const { db, user, request } = ctx;
+  const d = await corpo(request, RepasseSchema);
+  const coluna = d.origem === "CLAIM" ? "ceg_item_id" : "pedido_id";
+  const item = await db
+    .prepare(
+      d.origem === "CLAIM"
+        ? `SELECT i.nome, NULL AS itens FROM ceg_items i JOIN claims k ON k.id = i.claim_id
+            WHERE i.id = ? AND k.joiner_id = ? AND i.status = 'CONFIRMADO'`
+        : `SELECT NULL AS nome, ${itensJson("p.id")} AS itens FROM pedidos_mercari p
+            WHERE p.id = ? AND p.joiner_id = ?`,
+    )
+    .bind(d.refId, user.id)
+    .first<{ nome: string | null; itens: string | null }>();
+  if (!item) throw naoEncontrado();
+  const nome = (item.nome ?? resumoDosItens(item.itens)).slice(0, MAX_TITULO_ANUNCIO);
+  const id = novoId("anu");
+  await transacao(
+    db,
+    {
+      sql: `(SELECT COUNT(*) FROM anuncios WHERE autor_id = ?2) < ${MAX_ANUNCIOS}
+            AND ${PODE_REPASSAR[d.origem]("?1", "?2", ehJoiner("?2"))}
+            AND NOT EXISTS (SELECT 1 FROM repasses WHERE ${coluna} = ?1 AND status = 'PENDENTE')
+            AND NOT EXISTS (SELECT 1 FROM anuncios a JOIN anuncio_itens x ON x.anuncio_id = a.id
+                 WHERE a.${coluna} = ?1 AND a.autor_id = ?2 AND x.status <> 'VENDIDO')`,
+      binds: [d.refId, user.id],
+    },
+    `não dá para anunciar este repasse agora: o item precisa estar pago, fora de um envio, sem outro repasse em análise e sem anúncio. são ${MAX_ANUNCIOS} anúncios no máximo.`,
+    [
+      db
+        .prepare(
+          `INSERT INTO anuncios (id, autor_id, criado_em, tipo, titulo, descricao, contato, ${coluna})
+           VALUES (?,?,?,'UNITARIO',?,?,?,?)`,
+        )
+        .bind(id, user.id, agoraIso(), nome, d.descricao || null, d.contato || null, d.refId),
+      db
+        .prepare(
+          `INSERT INTO anuncio_itens (id, anuncio_id, ordem, nome, valor_cents) VALUES (?,?,0,?,?)`,
+        )
+        .bind(novoId("ani"), id, nome, centavos(d.valor)),
+      registrar(ctx, "anunciou um repasse no joiner shop", id),
+    ],
+  );
+  return json({ id }, 201);
+}
+
 async function editar(ctx: Ctx) {
   const { db, user, request } = ctx;
   const id = await meuAnuncio(ctx);
   const lido = await corpo(request, Schema);
   const { results } = await db
-    .prepare(`SELECT id, status FROM anuncio_itens WHERE anuncio_id = ?`)
+    .prepare(
+      `SELECT i.id, i.status, i.nome, a.titulo,
+              COALESCE(a.ceg_item_id, a.pedido_id) IS NOT NULL AS repasse
+         FROM anuncio_itens i JOIN anuncios a ON a.id = i.anuncio_id WHERE a.id = ?`,
+    )
     .bind(id)
-    .all<{ id: string; status: StatusAnuncio }>();
+    .all<{ id: string; status: StatusAnuncio; nome: string; titulo: string; repasse: number }>();
+  const [unico] = results;
+  if (unico?.repasse) {
+    // É o item da comunidade: só muda valor, descrição e contato
+    const novo = lido.itens[0].valor;
+    if (!novo) throw new ErroHttp(400, "informe o valor do item.");
+    lido.tipo = "UNITARIO";
+    lido.titulo = unico.titulo;
+    lido.itens = [{ id: unico.id, nome: unico.nome, valor: novo }];
+  }
   const antes = new Map(results.map((i) => [i.id, i.status]));
   // Id repetido ou de outro anúncio vira item novo
   const vistos = new Set<string>();
@@ -441,14 +586,24 @@ async function mostrarInteresse(ctx: Ctx) {
   const a = await db
     .prepare(
       `SELECT a.id, a.autor_id, a.tipo, a.titulo,
+              (${COMUNIDADE_DO_REPASSE} IS NULL
+                OR ${participa(COMUNIDADE_DO_REPASSE)("?1")}) AS pode,
               (SELECT json_group_array(json_object('id', id, 'nome', nome)) FROM anuncio_itens
                 WHERE anuncio_id = a.id AND status <> 'VENDIDO') AS itens
          FROM anuncios a WHERE a.id = ?3 AND ${VISIVEL}`,
     )
     .bind(user.id, 0, params["id"])
-    .first<{ id: string; autor_id: string; tipo: TipoAnuncio; titulo: string; itens: string }>();
+    .first<{
+      id: string;
+      autor_id: string;
+      tipo: TipoAnuncio;
+      titulo: string;
+      pode: number;
+      itens: string;
+    }>();
   if (!a) throw naoEncontrado();
   if (a.autor_id === user.id) throw new ErroHttp(409, "este anúncio é seu.");
+  if (!a.pode) throw new ErroHttp(409, "entre na comunidade deste item para ficar com o repasse.");
   const aVenda = JSON.parse(a.itens) as { id: string; nome: string }[];
   const escolhidos = a.tipo === "SET" ? [] : aVenda.filter((i) => d.itens.includes(i.id));
   if (a.tipo === "UNITARIO") {
@@ -557,6 +712,7 @@ const mudarVisibilidade = (ocultar: boolean) => async (ctx: Ctx) => {
 export const rotasAnuncios = [
   rota("GET", "/api/anuncios", TODAS, listar),
   rota("POST", "/api/anuncios", PESSOAS, criar),
+  rota("POST", "/api/anuncios/repasse", PESSOAS, criarRepasse),
   rota("PUT", "/api/anuncios/:id", PESSOAS, editar),
   rota("DELETE", "/api/anuncios/:id", PESSOAS, excluir),
   rota("POST", "/api/anuncios/:id/status", PESSOAS, mudarStatus),

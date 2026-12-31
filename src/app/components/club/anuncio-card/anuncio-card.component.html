@@ -31,11 +31,13 @@
     <div class="space-y-1.5">
       <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
         <span class="rounded-pill bg-primary/10 px-2 py-0.5 text-primary">{{
-          anuncio().tipo === "SET"
-            ? "set com " + anuncio().itens.length + " itens"
-            : anuncio().itens.length > 1
-              ? "venda por unidade"
-              : "unitário"
+          anuncio().repasse
+            ? "repasse"
+            : anuncio().tipo === "SET"
+              ? "set com " + anuncio().itens.length + " itens"
+              : anuncio().itens.length > 1
+                ? "venda por unidade"
+                : "unitário"
         }}</span>
         <span [class]="'rounded-pill px-2 py-0.5 ' + META[situacao()].badge">{{
           META[situacao()].label
@@ -52,6 +54,42 @@
       <h3 class="text-sm font-semibold wrap-anywhere">{{ anuncio().titulo }}</h3>
       <p class="text-lg font-bold leading-tight tabular-nums">{{ preco() }}</p>
     </div>
+
+    @if (anuncio().repasse; as r) {
+      <div class="space-y-1 rounded-2xl bg-primary/5 p-3 text-xs" data-testid="repasse">
+        <p class="flex items-center gap-1.5 font-semibold">
+          @if (r.comunidade.logoUrl) {
+            <img
+              [src]="r.comunidade.logoUrl"
+              alt=""
+              class="h-5 w-5 shrink-0 rounded-md object-contain"
+            />
+          } @else {
+            <svg appIconeSolido="home" class="h-3.5 w-3.5 shrink-0 text-primary"></svg>
+          }
+          <span class="min-w-0 wrap-anywhere">{{ r.comunidade.nome }}</span>
+          @if (r.comunidade.trancada) {
+            <svg appIconeSolido="lock" class="h-3 w-3 shrink-0 text-muted-foreground"></svg>
+            <span class="sr-only">trancada</span>
+          }
+        </p>
+        @if (r.origem) {
+          <p class="text-[11px] text-muted-foreground wrap-anywhere">
+            {{ r.origem }}{{ etapa() ? " · " + etapa() : "" }}
+          </p>
+        }
+        <p class="text-[11px] text-muted-foreground">
+          {{
+            r.fora
+              ? "fora da página: o item está em um envio ou não pode mais ser repassado."
+              : AVISO_REPASSE
+          }}
+        </p>
+        @if (gerencia() && !r.fora) {
+          <p class="text-[11px]">quando combinar, use “repassar” em minhas compras.</p>
+        }
+      </div>
+    }
 
     @if (anuncio().itens.length > 1 || gerencia()) {
       <ul class="divide-y divide-border/50 rounded-2xl border border-border/60 px-3 text-xs">
@@ -209,6 +247,28 @@
               tirar interesse
             </button>
           </div>
+        } @else if (precisaEntrar() && podeComprar()) {
+          @if (anuncio().repasse?.comunidade; as c) {
+            @if (c.trancada) {
+              <a
+                [routerLink]="ROTA_COMUNIDADES"
+                [queryParams]="{ ver: c.id }"
+                class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+              >
+                <svg appIconeSolido="key" class="h-4 w-4"></svg>
+                entrar com o código
+              </a>
+            } @else {
+              <button
+                type="button"
+                (click)="verNaComunidade()"
+                class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+              >
+                <svg appIconeSolido="home" class="h-4 w-4"></svg>
+                entrar e ver o item
+              </button>
+            }
+          }
         } @else if (situacao() !== "VENDIDO" && !anuncio().oculto && podeComprar()) {
           <button
             type="button"
@@ -217,6 +277,16 @@
           >
             <svg appIconeSolido="like" class="h-4 w-4"></svg>
             tenho interesse
+          </button>
+        }
+        @if (anuncio().repasse?.souJoiner && !naVitrine() && podeComprar()) {
+          <button
+            type="button"
+            (click)="verNaComunidade()"
+            class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl border border-border text-sm font-semibold transition hover:bg-muted"
+          >
+            <svg appIconeSolido="home" class="h-4 w-4"></svg>
+            ver na comunidade
           </button>
         }
         @if (whatsapp(); as link) {

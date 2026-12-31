@@ -1,7 +1,7 @@
 import type { Anuncio } from "./anuncios";
 import type { Imagem } from "./imagem-types";
 
-/** Item da pessoa na comunidade aberta. */
+/** Item da pessoa em uma comunidade. */
 export interface ItemPerfil {
   id: string;
   descricao: string;
@@ -21,8 +21,9 @@ export interface AtividadePerfil {
   em: string; // ISO
 }
 
-/** O que a pessoa tem e fez na comunidade aberta. */
+/** O que a pessoa tem e fez em uma comunidade. */
 export interface PerfilNaComunidade {
+  id: string;
   nome: string;
   /** Com valores, pagamentos e o que está em andamento (a própria pessoa e a equipe). */
   completo: boolean;
@@ -52,8 +53,11 @@ export interface PerfilPublico {
   telefone?: string;
   /** Do joiner shop; vazio com o perfil restrito. */
   anuncios: Anuncio[];
-  /** Ausente sem comunidade em comum aberta, ou com o perfil restrito. */
-  comunidade?: PerfilNaComunidade;
+  /**
+   * No próprio perfil, todas em que a pessoa está, com a aberta primeiro. No de outra pessoa, só a
+   * aberta, se for em comum; vazio com o perfil restrito.
+   */
+  comunidades: PerfilNaComunidade[];
 }
 
 /** O servidor aceita imagens de até ~700 KB (guardadas no banco). */

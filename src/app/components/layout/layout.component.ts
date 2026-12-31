@@ -6,7 +6,7 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from "@angular/router
 import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 import { filter, map } from "rxjs";
 import type { UserRole } from "@/lib/auth";
-import { CLUB, ROTA_SHOP, ROTA_SOCIAL } from "@/lib/club";
+import { CLUB, ROTA_COMUNIDADES, ROTA_SHOP, ROTA_SOCIAL } from "@/lib/club";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { ThemeService } from "@/services/theme.service";
@@ -86,6 +86,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
 const navClub = (username: string): NavItem[] => [
   { to: ROTA_SHOP, label: "joiner shop", icon: "shopping" },
   { to: ROTA_SOCIAL, label: "social", icon: "peoples" },
+  { to: ROTA_COMUNIDADES, label: "comunidades", icon: "home" },
   { to: rotaPerfil(username).join("/"), label: "meu perfil", curto: "perfil", icon: "people" },
   { to: "/inicio", label: "voltar ao app", curto: "voltar", icon: "left-two", exact: true },
 ];

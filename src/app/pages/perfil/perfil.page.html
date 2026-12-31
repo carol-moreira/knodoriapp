@@ -138,7 +138,7 @@
         @if (!p.restrito && (p.meu || p.anuncios.length)) {
           <app-perfil-anuncios [anuncios]="p.anuncios" [meu]="p.meu" />
         }
-        @if (p.comunidade; as c) {
+        @for (c of p.comunidades; track c.id) {
           <app-perfil-comunidade [dados]="c" [meu]="p.meu" />
         }
       </div>

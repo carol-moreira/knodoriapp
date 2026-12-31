@@ -100,7 +100,7 @@ export const routes: Routes = [
         canDeactivate: [(p: PerfilPage) => p.podeSair()],
         loadComponent: () => import("./pages/perfil/perfil.page").then((m) => m.PerfilPage),
       },
-      // dori.club: da plataforma inteira, sem relação com a comunidade aberta
+      // dori.club: da plataforma inteira, seja qual for a comunidade aberta
       {
         path: "club/shop",
         title: "joiner shop · dori.club",
@@ -116,6 +116,15 @@ export const routes: Routes = [
         data: { seo: seo("as pessoas da KNODORI e o que elas colecionam.") },
         loadComponent: () =>
           import("./components/club/social/social.component").then((m) => m.SocialComponent),
+      },
+      {
+        path: "club/comunidades",
+        title: "comunidades · dori.club",
+        data: { seo: seo("as comunidades da KNODORI, para entrar em quantas quiser.") },
+        loadComponent: () =>
+          import("./components/club/comunidades/comunidades.component").then(
+            (m) => m.ComunidadesComponent,
+          ),
       },
       {
         path: "preferencias",

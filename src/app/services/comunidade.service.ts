@@ -10,6 +10,7 @@ import type {
   MeuPedidoEntrada,
   PedidoEntrada,
 } from "@/lib/comunidade-types";
+import type { Entrada } from "@/lib/club";
 import type { HistoricoPedido, JoinerResumo } from "@/lib/gom-types";
 import { ApiService } from "./api.service";
 
@@ -96,8 +97,8 @@ export class ComunidadeService {
     return this.api.post(`/api/admin/comunidades/${encodeURIComponent(id)}/${acao}`, { resposta });
   }
 
-  pedirEntrada(codigo: string): Promise<void> {
-    return this.api.post("/api/entrada", { codigo });
+  pedirEntrada(codigo: string): Promise<Entrada> {
+    return this.api.post<Entrada>("/api/entrada", { codigo });
   }
 
   cancelarEntrada(id: string): Promise<void> {
@@ -107,6 +108,11 @@ export class ComunidadeService {
   responderEntrada(id: string, aprovar: boolean): Promise<void> {
     const acao = aprovar ? "aprovar" : "recusar";
     return this.api.post(`/api/comunidade/pedidos/${encodeURIComponent(id)}/${acao}`);
+  }
+
+  /** Trancada, só entra quem tem o código e a aprovação da equipe. */
+  trancar(trancada: boolean): Promise<void> {
+    return this.api.put("/api/comunidade/tranca", { trancada });
   }
 
   /** O código antigo para de funcionar. */

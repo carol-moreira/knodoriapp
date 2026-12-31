@@ -28,6 +28,8 @@ export const LIMITES = {
   interesse: { max: 30, janelaMin: 60 },
   /** Códigos de comunidade digitados pela mesma conta. */
   entrada: { max: 10, janelaMin: 60 },
+  /** Comunidades abertas em que a mesma conta entra: cada uma avisa a equipe. */
+  entrar: { max: 20, janelaMin: 60 },
 } satisfies Record<string, Regra>;
 
 const inicioJanela = (regra: Regra) =>
