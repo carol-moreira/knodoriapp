@@ -28,9 +28,10 @@
   }
 
   <div class="flex flex-1 flex-col gap-3 p-4">
-    <div class="space-y-1.5">
-      <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
-        <span class="rounded-pill bg-primary/10 px-2 py-0.5 text-primary">{{
+    <!-- Esquerda: o que é. Direita: situação e preço, sempre na mesma coluna -->
+    <div class="space-y-2">
+      <div [class]="'flex items-center justify-between gap-3 ' + (gerencia() ? 'min-h-9' : '')">
+        <span class="min-w-0 truncate text-[11px] font-semibold text-muted-foreground">{{
           anuncio().repasse
             ? "repasse"
             : anuncio().tipo === "SET"
@@ -39,20 +40,45 @@
                 ? "venda por unidade"
                 : "unitário"
         }}</span>
-        <span [class]="'rounded-pill px-2 py-0.5 ' + META[situacao()].badge">{{
-          META[situacao()].label
-        }}</span>
-        @if (anuncio().oculto) {
-          <span
-            class="flex items-center gap-1 rounded-pill bg-muted px-2 py-0.5 text-muted-foreground"
+        @if (gerencia() && situacaoUnica()) {
+          <select
+            (change)="mudar($event, situacao(), itemUnico())"
+            [attr.aria-label]="'situação de ' + anuncio().titulo"
+            [class]="SELECT_CLS"
           >
-            <svg appIconeSolido="preview-off" class="h-3 w-3"></svg>
-            {{ anuncio().meu ? "ocultado pela KNODORI" : "oculto" }}
-          </span>
+            @for (s of STATUS; track s) {
+              <option [value]="s" [selected]="s === situacao()">{{ META[s].label }}</option>
+            }
+          </select>
+        } @else {
+          <span
+            [class]="
+              'shrink-0 rounded-pill px-2 py-0.5 text-[11px] font-semibold ' +
+              META[situacao()].badge
+            "
+            >{{ META[situacao()].label }}</span
+          >
         }
       </div>
-      <h3 class="text-sm font-semibold wrap-anywhere">{{ anuncio().titulo }}</h3>
-      <p class="text-lg font-bold leading-tight tabular-nums">{{ preco() }}</p>
+      <div class="flex items-end justify-between gap-3">
+        <h3 class="min-w-0 flex-1 text-sm font-semibold leading-snug wrap-anywhere">
+          {{ anuncio().titulo }}
+        </h3>
+        <p class="shrink-0 text-right text-base font-bold leading-snug tabular-nums">
+          @if (preco().aPartir) {
+            <span class="block text-[10px] font-medium leading-tight text-muted-foreground"
+              >a partir de</span
+            >
+          }
+          {{ brl(preco().valor) }}
+        </p>
+      </div>
+      @if (anuncio().oculto) {
+        <p class="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+          <svg appIconeSolido="preview-off" class="h-3 w-3"></svg>
+          {{ anuncio().meu ? "ocultado pela KNODORI" : "oculto" }}
+        </p>
+      }
     </div>
 
     @if (anuncio().repasse; as r) {
@@ -91,37 +117,46 @@
       </div>
     }
 
-    @if (anuncio().itens.length > 1 || gerencia()) {
+    @if (anuncio().itens.length > 1) {
       <ul class="divide-y divide-border/50 rounded-2xl border border-border/60 px-3 text-xs">
         @for (i of anuncio().itens; track i.id) {
-          <li class="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
-            <span
-              [class]="
-                'min-w-0 flex-1 wrap-anywhere ' +
-                (i.status === 'VENDIDO' ? 'text-muted-foreground line-through' : '')
-              "
-              >{{ i.nome }}</span
-            >
+          <li class="flex items-center justify-between gap-3 py-2.5">
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <p
+                [class]="
+                  'leading-snug wrap-anywhere ' +
+                  (i.status === 'VENDIDO' ? 'text-muted-foreground line-through' : '')
+                "
+              >
+                {{ i.nome }}
+              </p>
+              @if (anuncio().tipo === "UNITARIO" && gerencia()) {
+                <p class="font-semibold tabular-nums">{{ brl(i.valor ?? 0) }}</p>
+              }
+            </div>
             @if (anuncio().tipo === "UNITARIO") {
-              <span class="shrink-0 font-semibold tabular-nums">{{ brl(i.valor ?? 0) }}</span>
               @if (gerencia()) {
                 <select
                   (change)="mudar($event, i.status, i)"
                   [attr.aria-label]="'situação de ' + i.nome"
-                  class="h-9 rounded-lg border border-border bg-card px-2 text-[11px] font-semibold"
+                  [class]="SELECT_CLS"
                 >
                   @for (s of STATUS; track s) {
                     <option [value]="s" [selected]="s === i.status">{{ META[s].label }}</option>
                   }
                 </select>
-              } @else if (i.status !== "DISPONIVEL") {
-                <span
-                  [class]="
-                    'shrink-0 rounded-pill px-2 py-0.5 text-[10px] font-semibold ' +
-                    META[i.status].badge
-                  "
-                  >{{ META[i.status].label }}</span
-                >
+              } @else {
+                <div class="flex shrink-0 flex-col items-end gap-1">
+                  <span class="font-semibold tabular-nums">{{ brl(i.valor ?? 0) }}</span>
+                  @if (i.status !== "DISPONIVEL") {
+                    <span
+                      [class]="
+                        'rounded-pill px-2 py-0.5 text-[10px] font-semibold ' + META[i.status].badge
+                      "
+                      >{{ META[i.status].label }}</span
+                    >
+                  }
+                </div>
               }
             }
           </li>
@@ -201,19 +236,6 @@
         </section>
       }
       @if (gerencia()) {
-        @if (anuncio().tipo === "SET") {
-          <label class="flex items-center justify-between gap-3 text-xs font-medium">
-            situação do set
-            <select
-              (change)="mudar($event, situacao())"
-              class="h-10 rounded-xl border border-border bg-card px-2.5 text-xs font-semibold"
-            >
-              @for (s of STATUS; track s) {
-                <option [value]="s" [selected]="s === situacao()">{{ META[s].label }}</option>
-              }
-            </select>
-          </label>
-        }
         <div class="flex gap-2">
           <button
             type="button"

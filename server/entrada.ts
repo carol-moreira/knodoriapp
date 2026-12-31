@@ -285,6 +285,80 @@ async function comunidades({ db, user }: Ctx) {
   );
 }
 
+/**
+ * POST /api/club/comunidades/:id/sair: deixa de ser joiner. Os claims na fila são retirados; compras,
+ * pagamentos, envios e a conversa continuam, e a comunidade segue aberta para consulta enquanto houver.
+ */
+async function sair(ctx: Ctx) {
+  const { db, user, params } = ctx;
+  const c = await db
+    .prepare(`SELECT ${ALVO} FROM comunidades c WHERE c.id = ?1`)
+    .bind(params["id"], user.id)
+    .first<Alvo>();
+  if (!c?.participa) throw naoEncontrado();
+  if (c.na_equipe) {
+    throw new ErroHttp(409, `sua conta é da equipe da ${c.nome}. saia da equipe primeiro.`);
+  }
+  const agora = agoraIso();
+  const NA_FILA = `joiner_id = ?1 AND status = 'PENDENTE'
+    AND ceg_id IN (SELECT id FROM cegs WHERE comunidade_id = ?2)`;
+  await transacao(
+    db,
+    {
+      sql: `EXISTS (SELECT 1 FROM comunidade_joiners WHERE comunidade_id = ?1 AND joiner_id = ?2)
+            AND NOT ${NA_EQUIPE("?1", "?2")}`,
+      binds: [c.id, user.id],
+    },
+    `você já saiu da ${c.nome}.`,
+    [
+      // As salas só recarregam a fila quando chega uma mensagem do sistema
+      db
+        .prepare(
+          `INSERT INTO claim_mensagens (id, ceg_id, autor_id, autor_username, texto, data, tipo)
+           SELECT 'cmsg_' || lower(hex(randomblob(16))), ceg_id, 'sistema', 'KNODORI', ?3, ?4, 'SISTEMA'
+             FROM claims WHERE ${NA_FILA} GROUP BY ceg_id`,
+        )
+        .bind(
+          user.id,
+          c.id,
+          `${user.username} saiu da comunidade, e os claims na fila foram retirados`,
+          agora,
+        ),
+      db
+        .prepare(
+          `UPDATE claims SET status = 'REJEITADO', motivo = 'saiu da comunidade', decidido_em = ?3,
+                  decidido_por_id = ?1 WHERE ${NA_FILA}`,
+        )
+        .bind(user.id, c.id, agora),
+      // Sem ninguém na fila, o item volta a ficar disponível
+      db
+        .prepare(
+          `UPDATE ceg_items SET status = 'DISPONIVEL' WHERE status = 'RESERVADO'
+              AND ceg_id IN (SELECT id FROM cegs WHERE comunidade_id = ?2)
+              AND id IN (SELECT item_id FROM claims WHERE joiner_id = ?1)
+              AND NOT EXISTS (SELECT 1 FROM claims k
+                               WHERE k.item_id = ceg_items.id AND k.status = 'PENDENTE')`,
+        )
+        .bind(user.id, c.id),
+      db
+        .prepare(`DELETE FROM comunidade_joiners WHERE joiner_id = ? AND comunidade_id = ?`)
+        .bind(user.id, c.id),
+      // As sessões abertas nela passam para outra comunidade em que a pessoa está
+      db
+        .prepare(`UPDATE sessoes SET comunidade_id = NULL WHERE user_id = ? AND comunidade_id = ?`)
+        .bind(user.id, c.id),
+      auditar(db, user, "COMUNIDADE", "saiu da comunidade", c.id, c.id),
+      notificarEquipe(db, c.id, {
+        tipo: "MODERACAO",
+        titulo: "uma pessoa saiu da comunidade",
+        mensagem: `${user.username} saiu da ${c.nome}. compras e pagamentos continuam registrados.`,
+        link: "/membros",
+      }),
+    ],
+  );
+  return json({ ok: true });
+}
+
 const TrancaSchema = z.object({ trancada: z.boolean() });
 
 /** PUT /api/comunidade/tranca: só quem é responsável abre ou tranca. */
@@ -486,6 +560,7 @@ async function novoCodigo({ db, user, request }: Ctx) {
 export const rotasEntrada = [
   rota("GET", "/api/club/comunidades", TODAS, comunidades),
   rota("POST", "/api/club/comunidades/:id/entrar", ["GOM", "JOINER"], entrar),
+  rota("POST", "/api/club/comunidades/:id/sair", ["GOM", "JOINER"], sair),
   rota("PUT", "/api/comunidade/tranca", ["GOM"], trancar),
   rota("GET", "/api/entrada", ["GOM", "JOINER"], meus),
   rota("POST", "/api/entrada", ["GOM", "JOINER"], pedir),

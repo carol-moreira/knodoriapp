@@ -73,6 +73,10 @@ export class ComunidadesComponent {
     return this.agir(() => this.service.entrar(c), c.id);
   }
 
+  protected sair(c: ComunidadeNoClub): Promise<void> {
+    return this.agir(() => this.service.sair(c), c.id);
+  }
+
   protected abrir(c: ComunidadeNoClub): Promise<void> {
     return this.agir(
       () =>

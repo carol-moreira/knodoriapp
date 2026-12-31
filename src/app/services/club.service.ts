@@ -1,5 +1,5 @@
 import { Injectable, inject } from "@angular/core";
-import type { ComunidadeNoClub, Entrada } from "@/lib/club";
+import { ROTA_COMUNIDADES, type ComunidadeNoClub, type Entrada } from "@/lib/club";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { ApiService } from "./api.service";
@@ -43,6 +43,21 @@ export class ClubService {
       mensagem: `agora é só esperar a equipe da ${r.comunidade} aprovar.`,
       icone: "time",
     });
+  }
+
+  /** Sai da comunidade, com confirmação; as compras continuam. */
+  async sair(c: ComunidadeNoClub): Promise<void> {
+    const ok = await this.confirm.confirmar({
+      titulo: `sair da ${c.nome}?`,
+      mensagem:
+        "seus claims na fila são retirados. suas compras, pagamentos e mensagens continuam, e o que estiver em aberto ainda precisa ser resolvido com a equipe. " +
+        (c.trancada
+          ? "para voltar, você vai precisar do código e da aprovação da equipe."
+          : "para voltar, é só entrar de novo."),
+      confirmar: "sair",
+      icone: "left-two",
+    });
+    if (ok) await this.auth.sairDaComunidade(c.id, ROTA_COMUNIDADES);
   }
 
   /** Abre a comunidade como joiner. */

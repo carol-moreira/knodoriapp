@@ -88,6 +88,7 @@ As tabelas são criadas pelos arquivos da pasta `migrations`, em ordem numérica
 | Aprovar uma comunidade | administração › contas |
 | Suspender uma conta ou mudar o acesso | administração › contas |
 | Tirar alguém da comunidade | a equipe pede em joiners, a administração aprova |
+| Sair de uma comunidade | a própria pessoa, em comunidades, no dori.club |
 | Corrigir status de pedido, claim ou envio | telas da equipe |
 | Mudar taxas, equipe, chave Pix ou mensagens | ajustes da comunidade |
 | Ocultar um anúncio | administração › dori.club › joiner shop |
@@ -199,7 +200,7 @@ Dados de cartão não passam pelo app: o pagamento é feito por fora, e só o co
 | --- | --- | --- |
 | Nome, @, foto e capa | Identificar a pessoa | Qualquer conta da plataforma, mesmo com o perfil privado |
 | Resto do perfil, como bio e faves | Apresentar a pessoa | Qualquer conta, inclusive pela tela social. Com o perfil privado, só a equipe das comunidades em que é joiner |
-| Itens e atividades | Mostrar o que a pessoa tem na comunidade | Quem é da mesma comunidade; valores e pagamentos, só a pessoa e a equipe |
+| Itens e atividades | Mostrar o que a pessoa tem na comunidade | Itens, quem é da mesma comunidade; atividades, valores e pagamentos, só a pessoa e a equipe |
 | E-mail | Entrar e recuperar a senha | A própria pessoa, a administração e, no caso da equipe, a comunidade |
 | Data de nascimento | Avisar a equipe sobre quem tem até 16 anos | A data, só a própria pessoa; a idade, a equipe da comunidade e a administração |
 | Telefone | Contato, frete e aviso no WhatsApp | A própria pessoa e a equipe. **Qualquer conta**, se a pessoa ligar “mostrar meu telefone” |
