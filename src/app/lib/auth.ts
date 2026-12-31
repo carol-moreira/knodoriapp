@@ -4,6 +4,7 @@
 // ---------------------------------------------------------------------------
 
 import type { DocumentoAceite } from "./legal";
+import type { GrupoPush } from "./notificacoes-types";
 import type { ProgressoTutorial } from "./tutorial";
 import type { DadosCadastroComunidade, PapelComunidade } from "./comunidade-types";
 
@@ -40,6 +41,8 @@ export interface AuthUser {
   perfilPrivado?: boolean;
   /** Mostra o telefone para a comunidade, no perfil e nos anúncios. */
   telefoneVisivel?: boolean;
+  /** Grupos de avisos que não chegam como push, em nenhum aparelho. */
+  pushDesligados: GrupoPush[];
   /** Data (ISO) em que a próxima troca de @ será liberada; ausente se já pode trocar. */
   usernameLiberadoEm?: string;
   /** Data (ISO) em que os dados serão apagados; só com um pedido de exclusão em andamento. */

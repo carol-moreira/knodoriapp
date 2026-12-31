@@ -1,4 +1,5 @@
 import { Injectable, effect, inject, signal, untracked } from "@angular/core";
+import type { GrupoPush } from "@/lib/notificacoes-types";
 import { ApiService } from "./api.service";
 import { AuthService } from "./auth.service";
 
@@ -30,6 +31,16 @@ export class PushService {
       const conta = this.auth.contaId();
       untracked(() => void this.verificar(conta));
     });
+  }
+
+  /** Liga ou desliga um grupo de avisos na conta, em todos os aparelhos. */
+  async mudarGrupo(grupo: GrupoPush, ligado: boolean): Promise<void> {
+    const r = await this.api.put<{ desligados: GrupoPush[] }>(
+      `/api/push/grupos/${grupo}`,
+      { ligado },
+      [],
+    );
+    this.auth.updateUser({ pushDesligados: r.desligados });
   }
 
   private async verificar(conta: string | null): Promise<void> {

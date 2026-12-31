@@ -4,6 +4,7 @@
  * normal, com pagamento e envio.
  */
 
+import { avisoDaVitrine } from "./avisos-vitrine";
 import { abrirAvulso, cegDeAvulsos, soltarAvulsos } from "./avulsos";
 import { auditar, novoId, transacao } from "./comum";
 import { ErroHttp, agoraIso, json, naoEncontrado } from "./http";
@@ -126,13 +127,22 @@ async function doBanco(ctx: Ctx) {
 async function devolver({ db, user, params }: Ctx) {
   const i = await db
     .prepare(
-      `SELECT i.id, i.codigo, i.nome, i.ceg_id, i.claim_id FROM ceg_items i
+      `SELECT i.id, i.codigo, i.nome, i.ceg_id, i.claim_id, i.banco_id FROM ceg_items i
          JOIN cegs c ON c.id = i.ceg_id JOIN claims k ON k.id = i.claim_id
         WHERE i.id = ? AND c.comunidade_id = ? AND k.joiner_id = ? AND i.status = 'CONFIRMADO'`,
     )
     .bind(params["id"], comunidadeDaSessao(user), user.id)
-    .first<{ id: string; codigo: string; nome: string; ceg_id: string; claim_id: string }>();
+    .first<{
+      id: string;
+      codigo: string;
+      nome: string;
+      ceg_id: string;
+      claim_id: string;
+      banco_id: string | null;
+    }>();
   if (!i) throw naoEncontrado();
+  // O avulso de quem é responsável já nasce pago, fora da vitrine: devolvido, ele aparece de novo
+  const avisar = await avisoDaVitrine(db, user, i.banco_id ? [i.banco_id] : []);
   const agora = agoraIso();
   const rotulo = `${i.codigo} (${i.nome})`;
   await transacao(
@@ -162,6 +172,7 @@ async function devolver({ db, user, params }: Ctx) {
         .bind(user.id, agora, i.id),
       mensagemSistema(db, i.ceg_id, `${user.username} devolveu o ${rotulo}. ele está disponível.`),
       auditar(db, user, "CLAIM", `devolveu o item ${rotulo}, que era seu`, i.claim_id),
+      ...avisar,
     ],
   );
   return json({ ok: true });

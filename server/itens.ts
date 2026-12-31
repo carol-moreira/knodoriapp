@@ -25,6 +25,7 @@ import {
   transacao,
   violouUnique,
 } from "./comum";
+import { avisoDaVitrine } from "./avisos-vitrine";
 import {
   ETAPA_AVULSO,
   NA_VITRINE,
@@ -174,6 +175,12 @@ async function listarBanco({ db, user }: Ctx) {
 async function cadastrarNoBanco({ db, user }: Ctx, novos: z.infer<typeof BancoSchema>[]) {
   const comunidadeId = comunidadeDaSessao(user);
   const itens = novos.map((d) => ({ ...d, id: novoId("bi") }));
+  const avisar = await avisoDaVitrine(
+    db,
+    user,
+    itens.map((i) => i.id),
+    { novos: true },
+  );
   const [, r] = await db.batch<{ id: string; codigo: string; nome: string }>([
     db
       .prepare(
@@ -216,6 +223,7 @@ async function cadastrarNoBanco({ db, user }: Ctx, novos: z.infer<typeof BancoSc
     ...itens.map((d) =>
       auditar(db, user, "ITEM", `cadastrou no banco ${d.nome} por ${brl(centavos(d.valor))}`, d.id),
     ),
+    ...avisar,
   ]);
   return r.results;
 }
@@ -301,6 +309,7 @@ async function editarBanco(ctx: Ctx) {
   if (etapa && item.pago && AVULSO_EM_VENDA.includes(etapa)) {
     throw new ErroHttp(409, "este item já está pago e não volta para a venda.");
   }
+  const avisar = await avisoDaVitrine(db, user, [item.id]);
   await transacao(
     db,
     {
@@ -342,6 +351,7 @@ async function editarBanco(ctx: Ctx) {
       ...(etapa && AVISO_AVULSO[etapa]
         ? [avisarDonaDoAvulso(db, item.id, `${d.nome} ${AVISO_AVULSO[etapa]}`, etapa)]
         : []),
+      ...avisar,
     ],
   );
   return json({ ok: true });
@@ -566,6 +576,7 @@ async function criarItem(ctx: Ctx) {
   const item = await corpo(request, NovoItemSchema);
   const ceg = await cegComItens(ctx);
   const novos = comIdDoBanco([item]);
+  const avisar = await avisoDaVitrine(db, user, [novos[0].bancoId], { novos: true });
   try {
     await db.batch([
       ...comandosItensNovos(db, user, { id: ceg.id, comunidadeId: ceg.comunidade_id }, novos),
@@ -576,6 +587,7 @@ async function criarItem(ctx: Ctx) {
         `cadastrou o item #${item.codigo} (${item.nome}) por ${brl(centavos(item.valor))} em ${ceg.codigo}`,
         ceg.id,
       ),
+      ...avisar,
     ]);
   } catch (e) {
     if (violouUnique(e)) {
@@ -597,14 +609,16 @@ async function criarItens(ctx: Ctx) {
   const ceg = await cegComItens(ctx);
   const repetido = codigoRepetido(itens.map((i) => i.codigo));
   if (repetido) throw new ErroHttp(400, `o código ${repetido} está repetido.`);
+  const novos = comIdDoBanco(itens);
+  const avisar = await avisoDaVitrine(
+    db,
+    user,
+    novos.map((i) => i.bancoId),
+    { novos: true },
+  );
   try {
     await db.batch([
-      ...comandosItensNovos(
-        db,
-        user,
-        { id: ceg.id, comunidadeId: ceg.comunidade_id },
-        comIdDoBanco(itens),
-      ),
+      ...comandosItensNovos(db, user, { id: ceg.id, comunidadeId: ceg.comunidade_id }, novos),
       auditar(
         db,
         user,
@@ -612,6 +626,7 @@ async function criarItens(ctx: Ctx) {
         `cadastrou ${itens.length} item(ns) em ${ceg.codigo}: ${itens.map((i) => `#${i.codigo}`).join(", ")}`,
         ceg.id,
       ),
+      ...avisar,
     ]);
   } catch (e) {
     if (violouUnique(e)) throw new ErroHttp(409, "um dos códigos já existe nesta CEG.");
@@ -642,6 +657,7 @@ async function atrelar(ctx: Ctx) {
   const banco = new Map(results.map((b) => [b.id, b]));
   if (vinculos.some((v) => !banco.has(v.bancoId))) throw naoEncontrado();
   const ids = vinculos.map((v) => v.bancoId);
+  const avisar = await avisoDaVitrine(db, user, ids);
   try {
     await transacao(
       db,
@@ -671,6 +687,7 @@ async function atrelar(ctx: Ctx) {
           `atrelou à ${ceg.codigo}: ${vinculos.map((v) => `${banco.get(v.bancoId)!.codigo} como #${v.codigo}`).join(", ")}`,
           ceg.id,
         ),
+        ...avisar,
       ],
     );
   } catch (e) {
@@ -731,6 +748,7 @@ async function editarItem(ctx: Ctx) {
   if (item.avulsos && (valor !== item.valor_cents || d.codigo !== item.codigo)) {
     throw new ErroHttp(409, "o código e o valor de um item avulso são os do banco de itens.");
   }
+  const avisar = await avisoDaVitrine(db, user, item.banco_id ? [item.banco_id] : []);
   const avaria = !!d.avaria;
   const abandonado = item.status === "CONFIRMADO" && !!d.abandonado;
   try {
@@ -798,6 +816,7 @@ async function editarItem(ctx: Ctx) {
               }),
             ]
           : []),
+        ...avisar,
       ],
     );
   } catch (e) {
@@ -807,10 +826,11 @@ async function editarItem(ctx: Ctx) {
   return json({ ok: true });
 }
 
-/** Só item sem claims ativos. Ele volta a ficar livre no banco. */
+/** Só item sem claims ativos. Ele volta a ficar disponível no banco. */
 async function excluirItem(ctx: Ctx) {
   const { db, user } = ctx;
   const item = await itemDaEquipe(ctx);
+  const avisar = await avisoDaVitrine(db, user, item.banco_id ? [item.banco_id] : []);
   await transacao(
     db,
     {
@@ -829,6 +849,7 @@ async function excluirItem(ctx: Ctx) {
         .bind(item.ceg_id, item.banco_id),
       db.prepare(`DELETE FROM ceg_items WHERE id = ?`).bind(item.id),
       auditar(db, user, "ITEM", `tirou da CEG o item #${item.codigo} (${item.nome})`, item.id),
+      ...avisar,
     ],
   );
   return json({ ok: true });

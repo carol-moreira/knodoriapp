@@ -643,7 +643,7 @@ async function mostrarInteresse(ctx: Ctx) {
           ),
         notificar(db, a.autor_id, {
           comunidadeId: null,
-          tipo: "PEDIDO_NOVO",
+          tipo: "ANUNCIO_INTERESSE",
           titulo: "interesse no seu anúncio",
           mensagem: `${user.username} quer comprar ${oQue}“${a.titulo}”. abra para ver o contato e combinar a venda.`,
           link: `${ROTA_SHOP}?ver=meus`,

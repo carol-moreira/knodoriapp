@@ -205,9 +205,15 @@ interface Alvo {
 
 /**
  * Pagamentos que recebem comprovante avulso: a consulta traz o registro (dono e comunidade) e
- * `aberto` diz se ele ainda espera pagamento. ?1 = id do registro, ?2 = joiner.
+ * `aberto` diz se ele ainda espera pagamento. ?1 = id do registro, ?2 = joiner. `daJoiner`: o que
+ * mais é preciso para ela mesma pagar.
  */
-const ALVOS: Partial<Record<ContextoComprovante, { sql: string; aberto: string; link: string }>> = {
+const ALVOS: Partial<
+  Record<
+    ContextoComprovante,
+    { sql: string; aberto: string; daJoiner?: { sql: string; erro: string }; link: string }
+  >
+> = {
   CEG_ITEM: {
     sql: `SELECT c.comunidade_id, cl.joiner_id, '#' || i.codigo || ' ' || i.nome || ' · ' || c.nome AS rotulo
             FROM ceg_items i JOIN cegs c ON c.id = i.ceg_id JOIN claims cl ON cl.id = i.claim_id
@@ -222,6 +228,10 @@ const ALVOS: Partial<Record<ContextoComprovante, { sql: string; aberto: string; 
            WHERE id = ?1 AND joiner_id = COALESCE(?2, joiner_id)`,
     aberto: `EXISTS (SELECT 1 FROM pedidos_mercari WHERE id = ?1 AND joiner_id = ?2
                 AND status IN ('PENDENTE','AGUARDANDO_PAGAMENTO'))`,
+    daJoiner: {
+      sql: `EXISTS (SELECT 1 FROM pedidos_mercari WHERE id = ?1 AND status <> 'PENDENTE')`,
+      erro: "a equipe ainda não confirmou este pedido. o pagamento é liberado depois disso.",
+    },
     link: "/fila",
   },
   COBRANCA_CAIXA: {
@@ -253,6 +263,11 @@ async function enviar(ctx: Ctx) {
   if (!alvo) throw naoEncontrado();
   if (user.role === "GOM" && alvo.comunidade_id !== comunidadeDaSessao(user)) throw naoEncontrado();
 
+  const daJoiner = user.role === "JOINER" ? alvoSql.daJoiner : undefined;
+  if (daJoiner && !(await db.prepare(`SELECT 1 WHERE ${daJoiner.sql}`).bind(refId).first())) {
+    throw new ErroHttp(409, daJoiner.erro);
+  }
+
   const { arquivos } = await lerArquivos(request);
   if (!arquivos[0]) throw new ErroHttp(400, "anexe o comprovante do pagamento.");
   const id = novoId("cmp");
@@ -262,7 +277,7 @@ async function enviar(ctx: Ctx) {
       db,
       {
         // ?1 e ?2 aparecem em `aberto`; os demais vêm depois
-        sql: `${alvoSql.aberto} AND (SELECT COUNT(*) FROM comprovantes
+        sql: `${alvoSql.aberto} ${daJoiner ? `AND ${daJoiner.sql}` : ""} AND (SELECT COUNT(*) FROM comprovantes
                 WHERE contexto = ?3 AND ref_id = ?1 AND joiner_id = ?2) < ${MAX_POR_PAGAMENTO}`,
         binds: [refId, alvo.joiner_id, contexto],
       },

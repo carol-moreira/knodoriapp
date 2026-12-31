@@ -41,6 +41,7 @@ export class GomFilaPage {
   /** Comprovante anexado ao pular o pagamento direto para "compra confirmada". */
   private comprovanteDaCompra: File | undefined;
   protected readonly enviando = signal(false);
+  protected readonly salvandoId = signal<string | null>(null);
 
   protected readonly confirmandoSol = computed(
     () => this.solicitacoes().find((s) => s.id === this.confirmandoId()) ?? null,
@@ -51,7 +52,7 @@ export class GomFilaPage {
 
   protected async handleStatusChange({ id, novoStatus }: StatusChange): Promise<void> {
     const atual = this.solicitacoes().find((s) => s.id === id);
-    if (!atual) return;
+    if (!atual || this.salvandoId() === id) return;
     // Passar por "pago" exige o comprovante (o da joiner, para conferir, ou um anexado agora)
     let comprovante: File | undefined;
     if (this.pedidos.cruzaPagamento(atual.status, novoStatus)) {
@@ -67,10 +68,12 @@ export class GomFilaPage {
     }
     // Voltar uma etapa é correção: não comemora
     const avancou = etapaMercari(novoStatus) > etapaMercari(atual.status);
+    this.salvandoId.set(id);
     await this.avisos.tentar(
       this.pedidos.alterarStatus(id, novoStatus, comprovante),
       avancou ? SUCESSO_PEDIDO[novoStatus] : undefined,
     );
+    this.salvandoId.set(null);
   }
 
   protected async handleConfirmarCompra({ id, proofs, cegId }: ConfirmarCompra): Promise<void> {

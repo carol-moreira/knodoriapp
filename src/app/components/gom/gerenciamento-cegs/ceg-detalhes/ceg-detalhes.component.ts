@@ -311,7 +311,7 @@ export class CegDetalhesComponent {
     const banco = this.codigoBanco(item);
     const ok = await this.confirm.confirmar({
       titulo: `tirar o #${item.codigo} da CEG?`,
-      mensagem: `${item.nome} sai do inventário da CEG e ${banco ?? "o item"} volta livre para o banco de itens.`,
+      mensagem: `${item.nome} sai do inventário da CEG e ${banco ?? "o item"} volta a ficar disponível no banco de itens.`,
       confirmar: "tirar da CEG",
     });
     if (ok) await this.avisos.tentar(this.claims.removerItem(item.id));

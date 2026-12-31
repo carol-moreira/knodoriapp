@@ -13,6 +13,7 @@ import type { AuthUser } from "../src/app/lib/auth";
 import { STATUS_DA_ORIGEM, TODOS_STATUS, statusNaOrigem } from "../src/app/lib/ceg-status";
 import { moedaDaOrigem, type Origem, type Pais } from "../src/app/lib/origem";
 import type { CegPostTipo } from "../src/app/lib/ceg-posts-types";
+import { avisoDaVitrine } from "./avisos-vitrine";
 import { etapaAoSair } from "./avulsos";
 import {
   AgendaSchema,
@@ -227,11 +228,18 @@ async function criar({ db, user, request }: Ctx) {
   if (repetido) throw new ErroHttp(400, `o código ${repetido} está repetido.`);
   const id = novoId("ceg");
   const novos = comIdDoBanco(itens);
+  const avisar = await avisoDaVitrine(
+    db,
+    user,
+    novos.map((i) => i.bancoId),
+    { novos: true },
+  );
   await db.batch([
     comandoCriarCeg(db, user, { id, comunidadeId, tipo: "CEG", ...dados }),
     ...comandosItensNovos(db, user, { id, comunidadeId }, novos),
     ...(agenda ? [comandoAgenda(db, user, id, agenda)] : []),
     auditar(db, user, "CEG", `criou a CEG ${dados.nome} com ${itens.length} item(ns)`, id),
+    ...avisar,
   ]);
   // Na ordem recebida, para a tela enviar as fotos de cada um
   return json({ id, itens: novos.map((i) => i.bancoId) }, 201);
@@ -249,6 +257,15 @@ const AVISO_STATUS: Partial<Record<CegStatus, string>> = {
   ENVIOS: "liberou os envios",
   FINALIZADA: "foi finalizada",
 };
+
+/** Ids, no banco, dos itens da CEG. */
+const itensDoBancoNa = async (db: D1Database, cegId: string) =>
+  (
+    await db
+      .prepare(`SELECT banco_id FROM ceg_items WHERE ceg_id = ? AND banco_id IS NOT NULL`)
+      .bind(cegId)
+      .all<{ banco_id: string }>()
+  ).results.map((r) => r.banco_id);
 
 async function editar(ctx: Ctx) {
   const { db, user, request, params } = ctx;
@@ -273,6 +290,11 @@ async function editar(ctx: Ctx) {
     throw new ErroHttp(409, "a caixa mercari é sempre inter, do Japão.");
   }
   const texto = mudou ? AVISO_STATUS[dados.status!] : undefined;
+  // Reaberta, a CEG volta para a vitrine com os itens dela
+  const avisar =
+    mudou && dados.status === "ABERTA"
+      ? await avisoDaVitrine(db, user, await itensDoBancoNa(db, ceg.id))
+      : [];
   await db.batch([
     db
       .prepare(
@@ -313,6 +335,7 @@ async function editar(ctx: Ctx) {
           }),
         ]
       : []),
+    ...avisar,
   ]);
   return json({ ok: true });
 }
@@ -335,12 +358,8 @@ async function excluir(ctx: Ctx) {
     .bind(ceg.id, comItens ? 1 : 0)
     .all<{ chave: string }>();
   const doBanco = `id IN (SELECT value FROM json_each(?))`;
-  const ids = (
-    await db
-      .prepare(`SELECT banco_id FROM ceg_items WHERE ceg_id = ? AND banco_id IS NOT NULL`)
-      .bind(ceg.id)
-      .all<{ banco_id: string }>()
-  ).results.map((r) => r.banco_id);
+  const ids = await itensDoBancoNa(db, ceg.id);
+  const avisar = comItens ? [] : await avisoDaVitrine(db, user, ids);
   await transacao(
     db,
     {
@@ -387,6 +406,7 @@ async function excluir(ctx: Ctx) {
         `excluiu a ${ceg.codigo} (${ceg.nome}); ${ids.length} item(ns) ${comItens ? "excluídos junto" : "de volta ao banco"}`,
         ceg.id,
       ),
+      ...avisar,
     ],
   );
   await apagarFotos(

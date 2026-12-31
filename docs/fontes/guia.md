@@ -55,7 +55,8 @@ Quem já é joiner em outra comunidade continua sendo.
 
 ### 1.5 Preferências
 
-- **Avisos:** “notificações push” e “pagamentos no meu WhatsApp”. Os dois começam desligados.
+- **Avisos:** “notificações push” liga os avisos neste aparelho, e “pagamentos no meu WhatsApp” libera mensagens no privado. Os dois começam desligados.
+- **O que chega como push:** um botão por assunto (mensagens, claims, vitrine, promoções, pagamentos e outros). Todos começam ligados e valem para a conta em todos os aparelhos. O que você desligar continua no sino.
 - **Quem vê você:** “perfil privado” e “mostrar meu telefone”. Valem para a plataforma inteira.
 - **Tutorial:** um passeio pelas telas, inteiro ou por assunto.
 - **Senha.**
@@ -70,6 +71,8 @@ Quem já é joiner em outra comunidade continua sendo.
 1. Abra a **vitrine**. Os itens com desconto aparecem antes, em **SALE**, e os que não são de nenhuma CEG ficam em **itens avulsos**. Use a busca e as tags para achar um grupo.
 2. Toque em “dar claim”. Se alguém chegou antes, o botão vira “entrar na fila”.
 3. Espere a confirmação da equipe. O aviso chega no sino.
+
+Quando a equipe põe itens novos na vitrine ou em SALE, joiners da comunidade recebem um aviso. Cada aviso mostra de qual comunidade ele é e, no push, também para qual conta.
 
 Também dá para dar claim pelo chat da CEG, em **claims**. Antes de a rodada abrir, separe os itens no **rascunho**. Quando abrir, envie tudo com um toque.
 
@@ -89,7 +92,7 @@ O **financeiro** mostra o que falta pagar, o que já foi pago e a taxa de atraso
 
 1. Abra a **calculadora**, cole o link do anúncio e informe o valor em iene e os tipos de item.
 2. Confira o total e envie a solicitação.
-3. Quando a equipe liberar, pague e anexe o comprovante em **minhas compras**.
+3. O pedido fica “aguardando confirmação da equipe”. Quando ela confirmar, você recebe um aviso com os itens e o valor: pague e anexe o comprovante em **minhas compras**.
 4. Acompanhe as etapas na mesma tela.
 
 ### 2.4 Receber em casa
@@ -132,11 +135,13 @@ Em **ajustes da comunidade**, no menu da foto:
 
 ### 3.2 Cadastrar itens
 
-O **banco de itens** guarda tudo, dentro ou fora de uma CEG.
+O **banco de itens** guarda tudo, dentro ou fora de uma CEG. Ele abre em **disponíveis**, com o que não tem dono nem está em uma CEG. Os outros filtros são **em CEG**, **com dono**, que mostra de quem é cada item, e **todos**.
 
 - “novo item” cadastra vários de uma vez, e “colar lista” lê uma lista pronta.
 - Cada item aceita fotos, categoria, tags, desconto e grupo de cor. Só nome e valor são obrigatórios.
 - Marque o item para venda, e ele aparece na vitrine como avulso, sem precisar de CEG.
+- Um avulso com claim na fila continua em disponíveis, com um selo. Até você decidir o claim, ele não pode ser excluído, mudar de valor nem ir para uma CEG.
+- Itens novos na vitrine e itens em SALE avisam joiners da comunidade, com um aviso só por ação. Cadastre juntos o que for do mesmo lote.
 - “selecionar vários” muda valor, desconto, categoria, tags ou grupo de todos de uma vez, ou exclui.
 - “atrelar a mim” deixa o item com você.
 
@@ -177,10 +182,11 @@ Dá para fazer mais de uma cobrança na mesma CEG. Só é possível cancelar enq
 
 ### 3.6 Cuidar da fila Mercari
 
-1. Mude o status de cada pedido conforme avança. Para marcar “pago”, é preciso ter um comprovante.
-2. Em “compra confirmada”, anexe as imagens da compra e escolha a caixa.
-3. Com todos os pedidos na warehouse, feche a caixa e use “cobrar fretes e taxas”.
-4. Quando ela chegar, marque “caixa chegou na comunidade” e depois “liberar envio nacional”.
+1. Toque em “confirmar pedido” em cada pedido novo. Isso libera o pagamento e avisa a pessoa com os itens e o valor. Antes disso ela não consegue pagar.
+2. Mude o status conforme o pedido avança. Para marcar “pago”, é preciso ter um comprovante.
+3. Em “compra confirmada”, anexe as imagens da compra e escolha a caixa.
+4. Com todos os pedidos na warehouse, feche a caixa e use “cobrar fretes e taxas”.
+5. Quando ela chegar, marque “caixa chegou na comunidade” e depois “liberar envio nacional”.
 
 ### 3.7 Lembrar os pagamentos
 
@@ -203,7 +209,7 @@ Se algo travar, use “marcar aguardando” e explique o motivo. Depois, “pend
 
 ### 3.9 Repasses, feedbacks e moderação
 
-- **Repasses:** confirme ou recuse na “fila de repasses”, dentro de CEGs. A recusa exige um motivo.
+- **Repasses:** o dashboard mostra os que esperam a equipe. Confirme ou recuse na “fila de repasses”, dentro de CEGs. A recusa exige um motivo.
 - **Feedbacks:** a equipe inclui imagens de elogios e pode ocultar um feedback, mas não muda o texto nem as estrelas.
 - **Remoção ou banimento:** peça em **joiners**, com o motivo. Quem decide é a administração da KNODORI.
 
@@ -329,8 +335,12 @@ Faça as ações da primeira coluna e confira o resultado.
 | Em ajustes › recebimento, cadastre uma chave Pix e, como Bia, pague dois itens juntos | O total soma os dois, e o código Pix já vem com o valor |
 | Cobre frete e taxas de uma CEG com itens confirmados | Cada joiner recebe só a própria parte |
 | Ligue a taxa de atraso | O que estava em aberto ganha o prazo inteiro a partir de hoje |
-| Dê um grupo de cor a um item livre e abra o claim dele | A confirmação avisa com qual cor ele sai |
-| Aplique um desconto em um item da vitrine | Ele aparece antes, em SALE |
+| Dê um grupo de cor a um item disponível e abra o claim dele | A confirmação avisa com qual cor ele sai |
+| Aplique um desconto em um item da vitrine | Ele aparece antes, em SALE, e joiners recebem um aviso |
+| Cadastre 3 itens de uma vez no banco | Cada joiner recebe um aviso só, “3 itens novos na vitrine” |
+| Abra o banco de itens | Ele abre em “disponíveis”; os itens com claim confirmado estão em “com dono” |
+| Como Bia, peça uma compra pela calculadora e abra minhas compras | O pedido mostra “aguardando confirmação da equipe”, sem botão de pagar |
+| Como GOM, toque em “confirmar pedido” na fila | A Bia recebe o aviso com os itens e o valor e já pode pagar |
 | Tente marcar um pedido Mercari como “pago” sem comprovante | O app não deixa |
 
 **Envios, repasses e avisos**
@@ -375,6 +385,11 @@ curl http://localhost:8787/cdn-cgi/handler/scheduled
 ```
 
 Para testar o push, rode `npm run vapid`, copie as linhas para o `.dev.vars`, some `VAPID_SUBJECT=mailto:teste@example.com` e reinicie. Ligue em preferências, em uma janela normal do Chrome.
+
+Confira também:
+
+- o push começa com o @ da conta e o nome da comunidade (ou dori.club, suporte ou KNODORI);
+- com “promoções” desligado em preferências, um item em SALE aparece no sino, mas não chega como push.
 
 ## 7. Publicar
 

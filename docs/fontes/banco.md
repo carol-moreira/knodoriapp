@@ -48,13 +48,15 @@ A mesma conta pode estar em várias comunidades, com um papel em cada uma: `comu
 
 A exceção é o **dori.club**. Anúncios, perfis públicos e a lista de comunidades são da plataforma inteira. Um anúncio de repasse aponta para o item comprado na comunidade.
 
+`users.push_desligados` guarda, em uma lista, os assuntos que a conta não quer receber como push. Vazia, ela recebe todos.
+
 ## 2. Mudar a estrutura (migrações)
 
 As tabelas são criadas pelos arquivos da pasta `migrations`, em ordem numérica. O banco anota em `d1_migrations` quais já rodaram, então repetir o comando é seguro.
 
 **Exemplo: criar um campo para o TikTok da comunidade**
 
-1. Crie o próximo arquivo, como `migrations/0047_tiktok_da_comunidade.sql`:
+1. Crie o próximo arquivo, como `migrations/0048_tiktok_da_comunidade.sql`:
 
    ```
    ALTER TABLE comunidades ADD COLUMN tiktok TEXT;

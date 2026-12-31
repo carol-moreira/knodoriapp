@@ -190,10 +190,11 @@
                     {{ n.message }}
                   </span>
                   <span class="mt-1 block text-[10px] text-muted-foreground/70">
-                    {{ quando(n) }}
-                    @if (n.comunidade; as c) {
-                      · <span class="font-semibold text-primary">{{ c.nome }}</span>
-                    }
+                    {{ quando(n) }} ·
+                    <!-- Em destaque quando abrir o aviso troca de comunidade -->
+                    <span [class]="n.comunidade ? 'font-semibold text-primary' : 'font-medium'">{{
+                      n.origem
+                    }}</span>
                   </span>
                 </span>
                 @if (!n.readAt) {
