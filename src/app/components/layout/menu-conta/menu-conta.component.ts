@@ -10,7 +10,7 @@ import {
   type UserRole,
 } from "@/lib/auth";
 import { PAPEL_LABEL, type ComunidadeDaConta } from "@/lib/comunidade-types";
-import { CLUB, ROTA_SHOP } from "@/lib/club";
+import { CLUB, ROTA_COMUNIDADES, ROTA_SHOP } from "@/lib/club";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
@@ -98,6 +98,7 @@ export class MenuContaComponent {
   protected readonly posicao = POSICAO;
   protected readonly CLUB = CLUB;
   protected readonly ROTA_SHOP = ROTA_SHOP;
+  protected readonly ROTA_COMUNIDADES = ROTA_COMUNIDADES;
   protected readonly modos: { valor: AppMode; label: string; icone: IconeNome }[] = [
     { valor: "light", label: "claro", icone: "sun-one" },
     { valor: "dark", label: "escuro", icone: "moon" },

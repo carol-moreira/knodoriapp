@@ -111,6 +111,15 @@ const formulario = (campos = {}, arquivos = 1) => {
 const legal = readFileSync("src/app/lib/legal.ts", "utf8");
 const versao = (doc) => new RegExp(`${doc}: "([\\d-]+)"`).exec(legal)[1];
 
+/** Pede para entrar com um código que espera aprovação; devolve o id do pedido. */
+async function pedirEntrada(conta, codigo) {
+  const r = await conta.post("/api/entrada", { codigo });
+  igual(r.entrou, false, "entrou sem aprovação");
+  return (await conta.get("/api/entrada")).find((p) => p.papel && p.id).id;
+}
+const trancar = (dona, trancada, esperado) =>
+  dona.api("PUT", "/api/comunidade/tranca", { trancada }, esperado);
+
 async function novaConta(apelido, extra = {}) {
   const c = new Conta(`${apelido}@teste.invalid`);
   await c.post("/api/auth/register", { email: c.email, password: SENHA });
@@ -232,6 +241,9 @@ async function contas() {
     const { comunidade } = await c.gom.get("/api/comunidade");
     c.comunidade = comunidade.id;
     exigir(comunidade.codigoEntrada, "a comunidade nasceu sem código de entrada");
+    igual(comunidade.trancada, false, "nasceu trancada");
+    // Trancada: os fluxos daqui em diante passam pela aprovação
+    await trancar(c.gom, true);
     for (const j of ["j1", "j2", "j3", "j4", "j5"]) {
       c[j] = await novaConta(j);
       await c[j].post("/api/entrada", { codigo: comunidade.codigoEntrada });
@@ -1747,7 +1759,7 @@ async function contaPropria() {
   });
   await passo("pedidos de entrada e de comunidade cancelados", async () => {
     const { comunidade } = await c.gom.get("/api/comunidade");
-    const { id } = await c.j3.post("/api/entrada", { codigo: comunidade.codigoEntrada });
+    const id = await pedirEntrada(c.j3, comunidade.codigoEntrada);
     await c.j3.api("DELETE", `/api/entrada/${id}`);
     const novo = { nome: "Outra", aceite: versao("GOM") };
     await c.j3.post("/api/cadastro-comunidade", novo);
@@ -1755,7 +1767,7 @@ async function contaPropria() {
     await c.j3.post("/api/cadastro-comunidade", novo);
     const pedido = (await c.admin.get("/api/admin/comunidades")).find((p) => p.nome === "Outra");
     await c.admin.post(`/api/admin/comunidades/${pedido.id}/recusar`, { resposta: "teste" });
-    const { id: outro } = await c.j3.post("/api/entrada", { codigo: comunidade.codigoEntrada });
+    const outro = await pedirEntrada(c.j3, comunidade.codigoEntrada);
     await c.gom.post(`/api/comunidade/pedidos/${outro}/recusar`);
   });
   await passo("cópia dos dados e exclusão da conta", async () => {
@@ -1890,6 +1902,7 @@ async function variasContas() {
 
     // A mesma joiner nas duas comunidades da mesma pessoa: duas conversas
     const { comunidade } = await c.gom.get("/api/comunidade");
+    await trancar(c.gom, true);
     await c.j2.post("/api/entrada", { codigo: comunidade.codigoEntrada });
     const [pedido] = await c.gom.get("/api/comunidade/pedidos");
     igual(
@@ -1974,7 +1987,7 @@ async function variasContas() {
     };
 
     // Admin por código: só a dona vê e aprova; quem pediu continua joiner até lá
-    const { id } = await ana.post("/api/entrada", { codigo: await codigoDe(sakura) });
+    const id = await pedirEntrada(ana, await codigoDe(sakura));
     await ana.post("/api/entrada", { codigo: await codigoDe(sakura) }, 409);
     igual((await ana.get("/api/entrada"))[0].papel, "ADMIN", "papel no pedido");
     igual(await eu(ana), "JOINER/-/com_01", "papel só com o pedido");
@@ -2037,8 +2050,8 @@ async function variasContas() {
     igual((await c.j2.get("/api/auth/me")).user.role, "JOINER", "papel na comunidade aberta");
 
     // Quem entra na equipe aceita o termo de GOM antes de ver os dados dela, e só ali
-    const daJ1 = await c.j1.post("/api/entrada", { codigo: await codigoDe(sakura) });
-    await sakura.post(`/api/comunidade/pedidos/${daJ1.id}/aprovar`);
+    const daJ1 = await pedirEntrada(c.j1, await codigoDe(sakura));
+    await sakura.post(`/api/comunidade/pedidos/${daJ1}/aprovar`);
     const naEquipe = await c.j1.post("/api/auth/comunidade", { id: "com_02" });
     igual(`${naEquipe.needsOnboarding}/${naEquipe.user.aceitesPendentes}`, "true/GOM", "termo");
     await c.j1.get("/api/devedores", 403);
@@ -2049,8 +2062,8 @@ async function variasContas() {
 
     // Joiner entra na equipe da mesma comunidade e continua com as compras
     const lara = await entrar("lara@exemplo.com", senha);
-    const dela = await lara.post("/api/entrada", { codigo: await codigoDe(gom) });
-    await gom.post(`/api/comunidade/pedidos/${dela.id}/aprovar`);
+    const dela = await pedirEntrada(lara, await codigoDe(gom));
+    await gom.post(`/api/comunidade/pedidos/${dela}/aprovar`);
     igual(await eu(lara), "JOINER/-/com_01", "Lara com a tela de antes");
     igual(await papeis(lara), "com_01:ADMIN,com_01:JOINER", "comunidades da Lara");
     await lara.post("/api/auth/comunidade", { id: "com_01", como: "EQUIPE" });
@@ -2134,12 +2147,18 @@ async function variasContas() {
     await bia.api("PATCH", "/api/auth/perfil", { faves: "jake" });
 
     const dela = await perfil(bia, uBia);
-    exigir(dela.comunidade.completo && dela.comunidade.itens.length > 0, "o próprio perfil");
-    exigir(!dela.comunidade.contato, "contato no próprio perfil");
-    exigir(JSON.stringify(dela.comunidade.atividades).includes("Card disputado"), "claim na fila");
+    exigir(
+      dela.comunidades[0].completo && dela.comunidades[0].itens.length > 0,
+      "o próprio perfil",
+    );
+    exigir(!dela.comunidades[0].contato, "contato no próprio perfil");
+    exigir(
+      JSON.stringify(dela.comunidades[0].atividades).includes("Card disputado"),
+      "claim na fila",
+    );
 
     const deJoiner = await perfil(ana, uBia);
-    exigir(deJoiner.comunidade.itens.length > 0, "joiner não vê os itens");
+    exigir(deJoiner.comunidades[0].itens.length > 0, "joiner não vê os itens");
     const texto = JSON.stringify(deJoiner);
     exigir(
       !/valorCents|"pago"|totalPago|contato|telefone|"idade"|comprovante|repasse|Card disputado/.test(
@@ -2148,32 +2167,46 @@ async function variasContas() {
       `dado restrito na visão de joiner: ${texto.slice(0, 300)}`,
     );
     const daEquipe = await perfil(gom, uBia);
-    exigir("telefone" in daEquipe.comunidade.contato, "contato para a equipe");
+    exigir("telefone" in daEquipe.comunidades[0].contato, "contato para a equipe");
     exigir(
-      daEquipe.comunidade.itens.every((i) => i.valorCents >= 0),
+      daEquipe.comunidades[0].itens.every((i) => i.valorCents >= 0),
       "valores para a equipe",
     );
     const daDona = await perfil(ana, uGom);
-    exigir(JSON.stringify(daDona.comunidade.itens).includes("Card da GOM"), "itens da responsável");
+    exigir(
+      JSON.stringify(daDona.comunidades[0].itens).includes("Card da GOM"),
+      "itens da responsável",
+    );
 
     const { user } = await bia.api("PATCH", "/api/auth/perfil", { perfilPrivado: true });
     igual(user.perfilPrivado, true, "perfil privado na sessão");
     const fechado = await perfil(ana, uBia);
     igual(
-      [fechado.restrito, fechado.faves, fechado.comunidade].join(),
+      [fechado.restrito, fechado.faves, fechado.comunidades].join(),
       "true,,",
       "perfil privado para joiner",
     );
     for (const x of [gom, lia]) {
       const p = await perfil(x, uBia);
-      exigir(p.privado && !p.restrito && p.comunidade.completo && p.faves, "privado para a equipe");
+      exigir(
+        p.privado && !p.restrito && p.comunidades[0].completo && p.faves,
+        "privado para a equipe",
+      );
     }
     igual((await perfil(bia, uBia)).restrito, false, "privado para a própria pessoa");
     // Outra comunidade aberta: nada da com_01
     const sakura = await entrar("sakura@exemplo.com", "knodori123");
     await sakura.post("/api/auth/comunidade", { id: "com_02" });
     await bia.api("PATCH", "/api/auth/perfil", { perfilPrivado: false });
-    igual((await perfil(sakura, uBia)).comunidade, undefined, "itens de outra comunidade");
+    igual((await perfil(sakura, uBia)).comunidades.length, 0, "itens de outra comunidade");
+    // No próprio perfil, todas em que a pessoa está; a aberta vem primeiro
+    const uSakura = (await sakura.get("/api/auth/me")).user.username;
+    const nomes = (x) => x.comunidades.map((y) => `${y.id}:${y.completo}`).join();
+    igual(nomes(await perfil(sakura, uSakura)), "com_02:true,com_01:true", "próprio, responsável");
+    await sakura.post("/api/auth/comunidade", { id: "com_01" });
+    igual(nomes(await perfil(sakura, uSakura)), "com_01:true,com_02:true", "próprio, joiner");
+    igual(nomes(await perfil(ana, uSakura)), "com_01:false", "só a comunidade em comum");
+    await sakura.post("/api/auth/comunidade", { id: "com_02" });
     igual((await bia.get("/api/auth/dados")).conta[0].perfil_privado, 0, "cópia dos dados");
   });
   await passo("admin em duas equipes: sair de uma não tira a outra", async () => {
@@ -2426,6 +2459,120 @@ async function joinerShop() {
     await c.j1.api("DELETE", `${url}/${f.set}`);
     await c.j1.api("DELETE", `${url}/${f.set}`, undefined, 404);
   });
+  await passo(
+    "repasse anunciado: só vale o que dá para repassar, e acompanha o pedido",
+    async () => {
+      const bia = await entrar("bia@exemplo.com", "knodori123");
+      const marina = await entrar("marina@exemplo.com", "knodori123");
+      const gom = await entrar("gom@knodori.app", "knodori123");
+      const fora = await entrar("anak@exemplo.com", "knodori123");
+      const refId = "it_av1";
+      const dados = { origem: "CLAIM", refId, valor: 30, descricao: "sem uso", contato: "" };
+      await marina.post(`${url}/repasse`, dados, 404); // não é dela
+      await bia.post(`${url}/repasse`, { ...dados, valor: 0 }, 400);
+      await bia.post(`${url}/repasse`, { ...dados, refId: "it_e42" }, 409); // já está em um envio
+      const { id } = await bia.post(`${url}/repasse`, dados, 201);
+      await bia.post(`${url}/repasse`, dados, 409); // um anúncio por item
+
+      // Quem é de fora vê o item e a comunidade, sem a etapa; o interesse só vale lá dentro
+      const deFora = await ver(fora, id);
+      igual(deFora.titulo, "photocard avulsa winter", "o nome vem do registro");
+      igual(deFora.repasse.comunidade.id, "com_01", "comunidade do item");
+      igual(deFora.repasse.participo, false, "participa");
+      exigir(!deFora.repasse.etapa && !deFora.repasse.refId, "dados de dentro para quem é de fora");
+      const interesse = { itens: [deFora.itens[0].id], contato: "@ana.k", telefone: false };
+      await fora.post(`${url}/${id}/interesse`, interesse, 409);
+      igual((await fora.post("/api/club/comunidades/com_01/entrar")).entrou, true, "entrou");
+      const deDentro = await ver(fora, id);
+      exigir(deDentro.repasse.participo && deDentro.repasse.etapa, "etapa para quem participa");
+      await fora.post(`${url}/${id}/interesse`, interesse);
+
+      const edicao = { ...unit, titulo: "outro", itens: [{ nome: "outro", valor: 28 }] };
+      await bia.api("PUT", `${url}/${id}`, edicao);
+      const editado = await ver(bia, id);
+      igual(
+        `${editado.titulo}/${editado.itens[0].nome}/${editado.itens[0].valor}`,
+        "photocard avulsa winter/photocard avulsa winter/28",
+        "só o valor muda",
+      );
+
+      // A situação segue o repasse de verdade
+      const situacao = async () => (await ver(bia, id)).itens[0].status;
+      const pedir = () =>
+        bia.post(
+          "/api/repasses",
+          formulario({ origem: "CLAIM", refId, destinatarioId: marina.id ?? "j3" }),
+        );
+      const pendente = async () =>
+        (await gom.get("/api/repasses")).find((r) => r.refId === refId && r.status === "PENDENTE")
+          .id;
+      const eu = (await marina.get("/api/auth/me")).user.id;
+      marina.id = eu;
+      await pedir();
+      igual(await situacao(), "RESERVADO", "com o pedido");
+      await bia.post(`/api/repasses/${await pendente()}/cancelar`);
+      igual(await situacao(), "DISPONIVEL", "cancelado");
+      await pedir();
+      await gom.post(`/api/repasses/${await pendente()}/confirmar`);
+      igual(await situacao(), "VENDIDO", "confirmado");
+      igual(await ver(fora, id), undefined, "vendido continua na página");
+      const copia = (await bia.get("/api/auth/dados")).anuncios.find((a) => a.repasse);
+      exigir(copia, "o repasse não está na cópia dos dados");
+      await bia.api("DELETE", `${url}/${id}`);
+    },
+  );
+  await passo(
+    "comunidades: aberta entra na hora; trancada, só com código e aprovação",
+    async () => {
+      const lista = "/api/club/comunidades";
+      const sakura = await entrar("sakura@exemplo.com", "knodori123");
+      const lia = await entrar("lia@knodori.app", "knodori123");
+      for (const x of [sakura, lia]) await x.post("/api/auth/comunidade", { id: "com_02" });
+      const uma = await entrar("marina@exemplo.com", "knodori123");
+      const outra = await entrar("lara@exemplo.com", "knodori123");
+      const daLista = async (conta) => (await conta.get(lista)).find((m) => m.id === "com_02");
+      const antes = await daLista(uma);
+      igual(antes.trancada, false, "começa aberta");
+      igual(antes.papel, undefined, "papel de quem é de fora");
+      exigir(
+        !/codigo|email|telefone|gom_id/i.test(JSON.stringify(antes)),
+        "dado que não é público",
+      );
+      await uma.post(`${lista}/com_02/entrar`);
+      await uma.post(`${lista}/com_02/entrar`, {}, 409);
+      await uma.post(`${lista}/nao-existe/entrar`, {}, 404);
+      const depois = await daLista(uma);
+      igual(`${depois.papel}/${depois.joiners - antes.joiners}`, "JOINER/1", "depois de entrar");
+      const { user } = await uma.post("/api/auth/comunidade", { id: "com_02", como: "JOINER" });
+      igual(user.comunidadeId, "com_02", "comunidade aberta");
+      exigir(
+        (await sakura.get("/api/notificacoes")).some(
+          (n) => n.title === "mais uma pessoa na comunidade",
+        ),
+        "a equipe não foi avisada",
+      );
+      await c.admin.post(`${lista}/com_02/entrar`, {}, 403);
+
+      await trancar(lia, true, 403); // só quem é responsável
+      await trancar(uma, true, 403);
+      await trancar(sakura, true);
+      igual((await daLista(outra)).trancada, true, "trancada");
+      await outra.post(`${lista}/com_02/entrar`, {}, 409);
+      const { codigoEntrada } = (await sakura.get("/api/comunidade")).comunidade;
+      const pedido = await pedirEntrada(outra, codigoEntrada);
+      igual((await daLista(outra)).pendente, true, "pendente");
+      await sakura.post(`/api/comunidade/pedidos/${pedido}/recusar`);
+      // Aberta de novo, quem teve o pedido recusado ainda passa pela equipe
+      await trancar(sakura, false);
+      igual((await outra.post(`${lista}/com_02/entrar`)).entrou, false, "recusada entrou direto");
+      const terceira = c.j4;
+      igual(
+        (await terceira.post("/api/entrada", { codigo: codigoEntrada })).entrou,
+        true,
+        "código",
+      );
+    },
+  );
   await passo(
     "social: perfis públicos da plataforma, com busca, sem privados nem admin",
     async () => {

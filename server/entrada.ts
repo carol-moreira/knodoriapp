@@ -1,6 +1,7 @@
 /**
- * Entrada na comunidade por código. Cada uma tem dois: o de entrada (joiner), aprovado por qualquer
- * pessoa da equipe, e o da equipe (admin), aprovado só por quem é responsável. A mesma conta pode
+ * Entrada na comunidade. A aberta recebe qualquer conta na hora, pela tela de comunidades do dori.club.
+ * A trancada precisa do código de entrada e da aprovação da equipe. Para ser admin, sempre com o código
+ * da equipe e a aprovação de quem é responsável. A mesma conta pode
  * ser joiner em umas e equipe em outras. Quem é da equipe atrela itens a si sem código
  * (ver itens-da-equipe.ts), e joiner que entra na equipe continua com as compras.
  */
@@ -8,8 +9,10 @@
 import { z } from "zod";
 import type { MeuPedidoEntrada, PedidoEntrada } from "../src/app/lib/comunidade-types";
 import { avisarIdade, idadeDe } from "../src/app/lib/auth";
+import type { ComunidadeNoClub, Entrada } from "../src/app/lib/club";
 import { LIMITES, tentar } from "./auth/limite";
 import { continuarOndeEsta } from "./auth/usuario";
+import { NA_VITRINE } from "./avulsos";
 import {
   auditar,
   avatarSql,
@@ -17,12 +20,13 @@ import {
   notificarEquipe,
   novoId,
   transacao,
+  urlDaLogo,
   violouUnique,
 } from "./comum";
 import { comunidadeDaDona } from "./comunidade";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { mensagensDaEquipe } from "./mensagens-prontas";
-import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
+import { TODAS, comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 // ── Quem pede ────────────────────────────────────────────────────────────────
 
@@ -56,30 +60,28 @@ const CodigoSchema = z.object({
     .refine((s) => s.length > 0, "digite o código da comunidade."),
 });
 
-async function pedir({ db, user, sessao, request }: Ctx) {
-  const { codigo } = await corpo(request, CodigoSchema);
-  // Contra adivinhação de códigos
-  if (!(await tentar(db, `entrada:${user.id}`, LIMITES.entrada))) {
-    throw new ErroHttp(429, "muitas tentativas. aguarde uma hora e tente de novo.");
-  }
-  const c = await db
-    .prepare(
-      `SELECT c.id, c.nome, c.gom_id, c.codigo_equipe = ?1 AS equipe,
-              ${NA_EQUIPE("c.id", "?2")} AS na_equipe,
-              EXISTS (SELECT 1 FROM comunidade_joiners j
-                WHERE j.comunidade_id = c.id AND j.joiner_id = ?2) AS participa
-         FROM comunidades c WHERE c.codigo_entrada = ?1 OR c.codigo_equipe = ?1`,
-    )
-    .bind(codigo, user.id)
-    .first<{
-      id: string;
-      nome: string;
-      gom_id: string;
-      equipe: number;
-      na_equipe: number;
-      participa: number;
-    }>();
-  if (!c) throw new ErroHttp(404, "código não encontrado. confira com a equipe da comunidade.");
+/** A comunidade e o que liga a conta (?2) a ela. */
+const ALVO = `c.id, c.nome, c.gom_id, c.trancada, ${NA_EQUIPE("c.id", "?2")} AS na_equipe,
+  EXISTS (SELECT 1 FROM comunidade_joiners j
+    WHERE j.comunidade_id = c.id AND j.joiner_id = ?2) AS participa,
+  (EXISTS (SELECT 1 FROM moderacao_solicitacoes m
+     WHERE m.comunidade_id = c.id AND m.joiner_id = ?2 AND m.status = 'APROVADA')
+   OR COALESCE((SELECT p.status FROM comunidade_pedidos p
+     WHERE p.comunidade_id = c.id AND p.joiner_id = ?2 AND p.papel = 'JOINER' AND p.status <> 'PENDENTE'
+     ORDER BY p.rowid DESC LIMIT 1), '') = 'RECUSADO') AS barrada`;
+
+interface Alvo {
+  id: string;
+  nome: string;
+  gom_id: string;
+  trancada: number;
+  na_equipe: number;
+  participa: number;
+  /** Já foi removida dali, ou a equipe recusou o último pedido: mesmo aberta, passa por aprovação. */
+  barrada: number;
+}
+
+function conferirVinculo({ sessao }: Ctx, c: Alvo, equipe: boolean): void {
   // O vínculo com a equipe fica guardado quando a administração tira o acesso de GOM da conta
   if (c.na_equipe && sessao.row.role !== "GOM") {
     throw new ErroHttp(
@@ -91,31 +93,75 @@ async function pedir({ db, user, sessao, request }: Ctx) {
     throw new ErroHttp(
       409,
       `você já faz parte da equipe da ${c.nome}.` +
-        (c.equipe
-          ? ""
-          : " para ficar com um item, use 'atrelar a mim' no banco de itens ou na CEG."),
+        (equipe ? "" : " para ficar com um item, use 'atrelar a mim' no banco de itens ou na CEG."),
     );
   }
-  if (!c.equipe && c.participa) throw new ErroHttp(409, `você já participa da ${c.nome}.`);
-  const id = novoId("ent");
+  if (!equipe && c.participa) throw new ErroHttp(409, `você já participa da ${c.nome}.`);
+}
+
+/** Só a idade de quem tem até 16 anos vai no aviso. */
+function notaDaIdade({ sessao }: Ctx): string {
   const idade = idadeDe(sessao.row.nascimento);
-  const nota = avisarIdade(idade) ? ` atenção: a pessoa informou ter ${idade} anos.` : "";
+  return avisarIdade(idade) ? ` atenção: a pessoa informou ter ${idade} anos.` : "";
+}
+
+/** Comunidade aberta: a pessoa vira joiner na hora, e a equipe fica sabendo. */
+async function entrarDireto(ctx: Ctx, c: Alvo) {
+  const { db, user } = ctx;
+  await transacao(
+    db,
+    {
+      sql: `EXISTS (SELECT 1 FROM comunidades WHERE id = ?1 AND trancada = 0)
+            AND NOT ${NA_EQUIPE("?1", "?2")}`,
+      binds: [c.id, user.id],
+    },
+    "a comunidade foi trancada agora. peça o código para a equipe.",
+    [
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO comunidade_joiners (comunidade_id, joiner_id) VALUES (?, ?)`,
+        )
+        .bind(c.id, user.id),
+      // Um pedido feito enquanto estava trancada não fica esperando à toa
+      db
+        .prepare(
+          `UPDATE comunidade_pedidos SET status = 'APROVADO', decidido_em = ?
+            WHERE comunidade_id = ? AND joiner_id = ? AND papel = 'JOINER' AND status = 'PENDENTE'`,
+        )
+        .bind(agoraIso(), c.id, user.id),
+      auditar(db, user, "COMUNIDADE", "entrou na comunidade", c.id, c.id),
+      notificarEquipe(db, c.id, {
+        tipo: "MODERACAO",
+        titulo: "mais uma pessoa na comunidade",
+        mensagem: `${user.username} entrou na ${c.nome}.${notaDaIdade(ctx)}`,
+        link: "/membros",
+      }),
+    ],
+  );
+  return json({ comunidadeId: c.id, comunidade: c.nome, entrou: true } satisfies Entrada, 201);
+}
+
+/** Fica esperando a aprovação da equipe ou, para ser admin, de quem é responsável. */
+async function enviarPedido(ctx: Ctx, c: Alvo, equipe: boolean) {
+  const { db, user } = ctx;
+  const id = novoId("ent");
+  const nota = notaDaIdade(ctx);
   try {
     await db.batch([
       db
         .prepare(
           `INSERT INTO comunidade_pedidos (id, comunidade_id, joiner_id, papel) VALUES (?, ?, ?, ?)`,
         )
-        .bind(id, c.id, user.id, c.equipe ? "ADMIN" : "JOINER"),
+        .bind(id, c.id, user.id, equipe ? "ADMIN" : "JOINER"),
       auditar(
         db,
         user,
         "COMUNIDADE",
-        `pediu para entrar na ${c.equipe ? "equipe da comunidade" : "comunidade"}`,
+        `pediu para entrar na ${equipe ? "equipe da comunidade" : "comunidade"}`,
         id,
         c.id,
       ),
-      c.equipe
+      equipe
         ? notificar(
             db,
             c.gom_id,
@@ -131,7 +177,9 @@ async function pedir({ db, user, sessao, request }: Ctx) {
         : notificarEquipe(db, c.id, {
             tipo: "MODERACAO",
             titulo: "pedido para entrar na comunidade",
-            mensagem: `${user.username} usou o código e espera a sua aprovação.${nota}`,
+            mensagem: `${user.username} quer entrar e espera a sua aprovação.${
+              c.barrada ? " a pessoa já saiu ou teve um pedido recusado antes." : ""
+            }${nota}`,
             link: "/membros",
           }),
     ]);
@@ -141,7 +189,125 @@ async function pedir({ db, user, sessao, request }: Ctx) {
     }
     throw e;
   }
-  return json({ id, comunidade: c.nome }, 201);
+  return json({ comunidadeId: c.id, comunidade: c.nome, entrou: false } satisfies Entrada, 201);
+}
+
+/** POST /api/entrada: com um código, de joiner ou da equipe. */
+async function pedir(ctx: Ctx) {
+  const { db, user, request } = ctx;
+  const { codigo } = await corpo(request, CodigoSchema);
+  // Contra adivinhação de códigos
+  if (!(await tentar(db, `entrada:${user.id}`, LIMITES.entrada))) {
+    throw new ErroHttp(429, "muitas tentativas. aguarde uma hora e tente de novo.");
+  }
+  const c = await db
+    .prepare(
+      `SELECT ${ALVO}, c.codigo_equipe = ?1 AS equipe
+         FROM comunidades c WHERE c.codigo_entrada = ?1 OR c.codigo_equipe = ?1`,
+    )
+    .bind(codigo, user.id)
+    .first<Alvo & { equipe: number }>();
+  if (!c) throw new ErroHttp(404, "código não encontrado. confira com a equipe da comunidade.");
+  const equipe = !!c.equipe;
+  conferirVinculo(ctx, c, equipe);
+  return equipe || c.trancada || c.barrada ? enviarPedido(ctx, c, equipe) : entrarDireto(ctx, c);
+}
+
+/** POST /api/club/comunidades/:id/entrar: sem código, só na que está aberta. */
+async function entrar(ctx: Ctx) {
+  const { db, user, params } = ctx;
+  const c = await db
+    .prepare(
+      `SELECT ${ALVO} FROM comunidades c JOIN users g ON g.id = c.gom_id
+        WHERE c.id = ?1 AND g.status = 'ATIVO'`,
+    )
+    .bind(params["id"], user.id)
+    .first<Alvo>();
+  if (!c) throw naoEncontrado();
+  conferirVinculo(ctx, c, false);
+  if (c.trancada) {
+    throw new ErroHttp(409, "esta comunidade está trancada. peça o código para a equipe.");
+  }
+  if (!(await tentar(db, `entrar:${user.id}`, LIMITES.entrar))) {
+    throw new ErroHttp(429, "você entrou em muitas comunidades. aguarde uma hora.");
+  }
+  return c.barrada ? enviarPedido(ctx, c, false) : entrarDireto(ctx, c);
+}
+
+/** GET /api/club/comunidades: todas da plataforma, só com o que é público. */
+async function comunidades({ db, user }: Ctx) {
+  const { results } = await db
+    .prepare(
+      `SELECT c.id, c.nome, c.instagram, c.logo_key, c.trancada,
+              CASE g.perfil_privado WHEN 0 THEN g.username END AS responsavel,
+              (SELECT COUNT(*) FROM comunidade_joiners j JOIN users u ON u.id = j.joiner_id
+                WHERE j.comunidade_id = c.id AND u.status = 'ATIVO') AS joiners,
+              (SELECT COUNT(*) FROM cegs x WHERE x.comunidade_id = c.id AND x.status = 'ABERTA'
+                  AND x.avulsos = 0 AND x.tipo <> 'CAIXA_MERCARI') AS cegs_abertas,
+              (SELECT COUNT(*) ${NA_VITRINE} AND b.comunidade_id = c.id) AS avulsos,
+              ${NA_EQUIPE("c.id", "?1")} AS na_equipe,
+              EXISTS (SELECT 1 FROM comunidade_joiners j
+                WHERE j.comunidade_id = c.id AND j.joiner_id = ?1) AS participa,
+              EXISTS (SELECT 1 FROM comunidade_pedidos p WHERE p.comunidade_id = c.id
+                AND p.joiner_id = ?1 AND p.status = 'PENDENTE') AS pendente
+         FROM comunidades c JOIN users g ON g.id = c.gom_id
+        WHERE g.status = 'ATIVO' ORDER BY c.nome COLLATE NOCASE, c.id LIMIT 500`,
+    )
+    .bind(user.id)
+    .all<{
+      id: string;
+      nome: string;
+      instagram: string | null;
+      logo_key: string | null;
+      trancada: number;
+      responsavel: string | null;
+      joiners: number;
+      cegs_abertas: number;
+      avulsos: number;
+      na_equipe: number;
+      participa: number;
+      pendente: number;
+    }>();
+  return json(
+    results.map((r): ComunidadeNoClub => ({
+      id: r.id,
+      nome: r.nome,
+      instagram: r.instagram ?? undefined,
+      logoUrl: urlDaLogo(r.logo_key),
+      responsavel: r.responsavel ?? undefined,
+      joiners: r.joiners,
+      cegsAbertas: r.cegs_abertas,
+      avulsos: r.avulsos,
+      trancada: !!r.trancada,
+      papel: r.na_equipe ? "EQUIPE" : r.participa ? "JOINER" : undefined,
+      pendente: !!r.pendente,
+    })),
+  );
+}
+
+const TrancaSchema = z.object({ trancada: z.boolean() });
+
+/** PUT /api/comunidade/tranca: só quem é responsável abre ou tranca. */
+async function trancar({ db, user, request }: Ctx) {
+  const id = comunidadeDaDona(user);
+  const { trancada } = await corpo(request, TrancaSchema);
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE comunidades SET trancada = ?, atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`,
+      )
+      .bind(trancada ? 1 : 0, user.id, agoraIso(), id),
+    auditar(
+      db,
+      user,
+      "COMUNIDADE",
+      trancada
+        ? "trancou a comunidade: só entra com o código"
+        : "abriu a comunidade para quem quiser entrar",
+      id,
+    ),
+  ]);
+  return json({ ok: true });
 }
 
 async function desistir({ db, user, params }: Ctx) {
@@ -318,6 +484,9 @@ async function novoCodigo({ db, user, request }: Ctx) {
 }
 
 export const rotasEntrada = [
+  rota("GET", "/api/club/comunidades", TODAS, comunidades),
+  rota("POST", "/api/club/comunidades/:id/entrar", ["GOM", "JOINER"], entrar),
+  rota("PUT", "/api/comunidade/tranca", ["GOM"], trancar),
   rota("GET", "/api/entrada", ["GOM", "JOINER"], meus),
   rota("POST", "/api/entrada", ["GOM", "JOINER"], pedir),
   rota("DELETE", "/api/entrada/:id", ["GOM", "JOINER"], desistir),

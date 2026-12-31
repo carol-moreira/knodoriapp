@@ -12,7 +12,7 @@ export type DocumentoAceite = "TERMOS" | "GOM";
  */
 export const VERSOES: Record<DocumentoAceite, string> = {
   TERMOS: "2027-01-02",
-  GOM: "2026-12-28",
+  GOM: "2026-12-30",
 };
 
 /**

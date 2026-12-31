@@ -1,0 +1,23 @@
+@if (anunciado()) {
+  <a
+    [routerLink]="ROTA_SHOP"
+    [queryParams]="{ ver: 'meus' }"
+    class="flex items-center gap-1.5 rounded-pill border border-border px-3 py-1.5 text-xs font-semibold text-foreground/80 transition hover:border-primary/40"
+  >
+    <svg appIconeSolido="check-one" class="h-3.5 w-3.5 text-lime-600"></svg>
+    anunciado no joiner shop
+  </a>
+} @else {
+  <button
+    type="button"
+    (click)="abrindo.set(true)"
+    [attr.aria-label]="'anunciar o repasse de ' + item().descricao"
+    class="flex items-center gap-1.5 rounded-pill border border-border px-3 py-1.5 text-xs font-semibold text-foreground/80 transition hover:border-primary/40"
+  >
+    <svg appIconeSolido="shopping" class="h-3.5 w-3.5"></svg>
+    anunciar repasse
+  </button>
+}
+@if (abrindo()) {
+  <app-anuncio-modal [repasse]="item()" (closed)="abrindo.set(false)" />
+}

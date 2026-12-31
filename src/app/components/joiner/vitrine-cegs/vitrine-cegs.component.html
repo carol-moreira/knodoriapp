@@ -34,7 +34,7 @@
         {{
           saiu()
             ? "suas compras continuam no app. para trocar de comunidade, toque na sua foto."
-            : "entre com o código da comunidade e as CEGs aparecem aqui."
+            : "escolha uma comunidade no dori.club e as CEGs aparecem aqui."
         }}
       </p>
     </div>
@@ -54,6 +54,37 @@
       />
     </div>
     <app-filtro-tags [opcoes]="tags()" [(escolhidas)]="tagsEscolhidas" />
+
+    @if (repasseSumiu()) {
+      <p role="status" class="rounded-2xl bg-muted px-4 py-3 text-xs">
+        este repasse não está mais disponível.
+      </p>
+    }
+    @if (repasses().length) {
+      <section
+        aria-labelledby="titulo-repasses"
+        class="scroll-mt-20 space-y-3"
+        data-testid="repasses"
+      >
+        <div>
+          <h2 id="titulo-repasses" class="text-[15px] font-bold leading-snug sm:text-sm">
+            repasses de joiners
+          </h2>
+          <p class="mt-0.5 text-[11px] text-muted-foreground">
+            itens que pessoas desta comunidade querem passar adiante
+          </p>
+        </div>
+        <ul class="grid gap-4 sm:grid-cols-2">
+          @for (a of repasses(); track a.id) {
+            <li
+              [class]="'min-w-0 rounded-3xl ' + (a.id === repasse() ? 'ring-2 ring-primary' : '')"
+            >
+              <app-anuncio-card [anuncio]="a" [naPagina]="true" [naVitrine]="true" class="h-full" />
+            </li>
+          }
+        </ul>
+      </section>
+    }
 
     @if (sale().length) {
       <section
@@ -209,7 +240,10 @@
       }
     }
 
-    @if (sale().length === 0 && (soSale() || (vitrine().length === 0 && avulsos().length === 0))) {
+    @if (
+      sale().length === 0 &&
+      (soSale() || (vitrine().length === 0 && avulsos().length === 0 && repasses().length === 0))
+    ) {
       <div class="cozy-card flex flex-col items-center gap-2 py-14 text-center">
         <svg appIconeSolido="shop" class="h-8 w-8 text-muted-foreground/40"></svg>
         <p class="text-sm font-semibold">nada por aqui ainda</p>

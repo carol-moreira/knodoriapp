@@ -11,9 +11,9 @@ import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directi
 import { AnuncioCardComponent } from "../anuncio-card/anuncio-card.component";
 import { AnuncioModalComponent } from "../anuncio-modal/anuncio-modal.component";
 
-type Filtro = "TODOS" | "SET" | "UNITARIO" | "MEUS" | "OCULTOS";
+type Filtro = "TODOS" | "SET" | "UNITARIO" | "REPASSE" | "MEUS" | "OCULTOS";
 
-/** Rota "/club/shop" (dori.club) — itens pessoais à venda na plataforma inteira. */
+/** Rota "/club/shop" (dori.club) — itens pessoais e repasses anunciados na plataforma inteira. */
 @Component({
   selector: "app-joiner-shop",
   imports: [
@@ -46,6 +46,7 @@ export class JoinerShopComponent {
     { id: "TODOS", nome: "todos" },
     { id: "SET", nome: "sets" },
     { id: "UNITARIO", nome: "por unidade" },
+    { id: "REPASSE", nome: "repasses" },
     this.admin() ? { id: "OCULTOS", nome: "ocultos" } : { id: "MEUS", nome: "meus anúncios" },
   ]);
   protected readonly naTela = computed(() => {
@@ -57,12 +58,15 @@ export class JoinerShopComponent {
           : f === "OCULTOS"
             ? a.oculto
             : // Vendidos e ocultos só aparecem no filtro próprio
-              !a.oculto && statusDoAnuncio(a) !== "VENDIDO" && (f === "TODOS" || a.tipo === f)) &&
+              !a.oculto &&
+              statusDoAnuncio(a) !== "VENDIDO" &&
+              (f === "TODOS" || (f === "REPASSE" ? !!a.repasse : a.tipo === f && !a.repasse))) &&
         achou(this.busca(), [
           a.titulo,
           a.descricao,
           a.autor.nome,
           a.autor.username,
+          a.repasse?.comunidade.nome,
           ...a.itens.map((i) => i.nome),
         ]),
     );

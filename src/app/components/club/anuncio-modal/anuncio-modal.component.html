@@ -4,7 +4,9 @@
   contentClass="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-3xl border-t border-border bg-card shadow-2xl animate-in slide-in-from-bottom duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:zoom-in-95 sm:fade-in"
 >
   <div class="flex items-center justify-between border-b border-border/60 px-5 py-4 sm:px-6">
-    <h2 class="text-sm font-bold">{{ editar() ? "editar anúncio" : "novo anúncio" }}</h2>
+    <h2 class="text-sm font-bold">
+      {{ editar() ? "editar anúncio" : ehRepasse() ? "anunciar repasse" : "novo anúncio" }}
+    </h2>
     <button
       type="button"
       (click)="closed.emit()"
@@ -22,95 +24,122 @@
     class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 outline-none no-scrollbar sm:px-6"
     (submit)="$event.preventDefault(); salvar()"
   >
-    <fieldset>
-      <legend class="pb-1.5 text-xs font-semibold">como você quer vender</legend>
-      <div class="grid grid-cols-2 gap-2">
-        @for (t of TIPOS; track t.id) {
-          <label
-            class="flex cursor-pointer items-start gap-2 rounded-2xl border border-border p-3 has-checked:border-primary has-checked:bg-primary/5"
-          >
-            <input
-              type="radio"
-              name="tipo-anuncio"
-              class="mt-0.5 h-4 w-4 shrink-0 accent-primary"
-              [checked]="tipo() === t.id"
-              (change)="escolherTipo(t.id)"
-            />
-            <span>
-              <span class="block text-xs font-semibold">{{ t.nome }}</span>
-              <span class="block text-[11px] text-muted-foreground">{{ t.ajuda }}</span>
-            </span>
-          </label>
+    @if (ehRepasse()) {
+      <div class="space-y-1.5">
+        <p class="text-sm font-semibold wrap-anywhere">{{ titulo() }}</p>
+        @if (repasse(); as r) {
+          <p class="text-xs text-muted-foreground">
+            {{ r.cegNome }} · você pagou {{ brl(r.valor) }}
+          </p>
         }
       </div>
-    </fieldset>
-
-    <label class="block space-y-1.5">
-      <span class="text-xs font-semibold">título</span>
-      <input
-        [value]="titulo()"
-        (input)="titulo.set(val($event))"
-        [attr.maxlength]="MAX.titulo"
-        placeholder="ex: photocards do aespa"
-        [class]="INPUT_CLS"
-      />
-    </label>
-
-    <section class="space-y-2">
-      <h3 class="text-xs font-semibold">
-        {{ tipo() === "SET" ? "o que vem no set" : "itens à venda" }}
-      </h3>
-      <ul class="space-y-2">
-        @for (i of itens(); track i.key; let n = $index) {
-          <li class="flex items-end gap-2">
-            <label class="block min-w-0 flex-1 space-y-1">
-              <span class="block px-1 text-[10px] text-muted-foreground">nome do item</span>
+      <label class="block space-y-1.5">
+        <span class="block text-xs font-semibold">valor do repasse (R$)</span>
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          inputmode="decimal"
+          [appNumberValue]="itens()[0].valor"
+          (input)="mudar(itens()[0].key, { valor: +val($event) })"
+          [class]="INPUT_CLS + ' max-w-40'"
+        />
+      </label>
+      <p class="flex items-start gap-1.5 rounded-2xl bg-primary/5 p-3 text-[11px]">
+        <svg appIconeSolido="transfer" class="mt-px h-3.5 w-3.5 shrink-0 text-primary"></svg>
+        {{ AVISO_REPASSE }} quando combinar, use “repassar” em minhas compras.
+      </p>
+    } @else {
+      <fieldset>
+        <legend class="pb-1.5 text-xs font-semibold">como você quer vender</legend>
+        <div class="grid grid-cols-2 gap-2">
+          @for (t of TIPOS; track t.id) {
+            <label
+              class="flex cursor-pointer items-start gap-2 rounded-2xl border border-border p-3 has-checked:border-primary has-checked:bg-primary/5"
+            >
               <input
-                [value]="i.nome"
-                (input)="mudar(i.key, { nome: val($event) })"
-                [attr.maxlength]="MAX.nome"
-                placeholder="ex: pc karina"
-                [attr.aria-label]="'nome do item ' + (n + 1)"
-                [class]="INPUT_CLS"
+                type="radio"
+                name="tipo-anuncio"
+                class="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                [checked]="tipo() === t.id"
+                (change)="escolherTipo(t.id)"
               />
+              <span>
+                <span class="block text-xs font-semibold">{{ t.nome }}</span>
+                <span class="block text-[11px] text-muted-foreground">{{ t.ajuda }}</span>
+              </span>
             </label>
-            @if (tipo() === "UNITARIO") {
-              <label class="block w-24 shrink-0 space-y-1">
-                <span class="block px-1 text-[10px] text-muted-foreground">valor (R$)</span>
+          }
+        </div>
+      </fieldset>
+
+      <label class="block space-y-1.5">
+        <span class="text-xs font-semibold">título</span>
+        <input
+          [value]="titulo()"
+          (input)="titulo.set(val($event))"
+          [attr.maxlength]="MAX.titulo"
+          placeholder="ex: photocards do aespa"
+          [class]="INPUT_CLS"
+        />
+      </label>
+
+      <section class="space-y-2">
+        <h3 class="text-xs font-semibold">
+          {{ tipo() === "SET" ? "o que vem no set" : "itens à venda" }}
+        </h3>
+        <ul class="space-y-2">
+          @for (i of itens(); track i.key; let n = $index) {
+            <li class="flex items-end gap-2">
+              <label class="block min-w-0 flex-1 space-y-1">
+                <span class="block px-1 text-[10px] text-muted-foreground">nome do item</span>
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  inputmode="decimal"
-                  [appNumberValue]="i.valor"
-                  (input)="mudar(i.key, { valor: +val($event) })"
-                  [attr.aria-label]="'valor do item ' + (n + 1)"
+                  [value]="i.nome"
+                  (input)="mudar(i.key, { nome: val($event) })"
+                  [attr.maxlength]="MAX.nome"
+                  placeholder="ex: pc karina"
+                  [attr.aria-label]="'nome do item ' + (n + 1)"
                   [class]="INPUT_CLS"
                 />
               </label>
-            }
-            <button
-              type="button"
-              (click)="tirar(i)"
-              [attr.aria-label]="'excluir item ' + (n + 1)"
-              class="grid h-10 w-9 shrink-0 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-destructive"
-            >
-              <svg appIconeSolido="delete" class="h-4 w-4"></svg>
-            </button>
-          </li>
+              @if (tipo() === "UNITARIO") {
+                <label class="block w-24 shrink-0 space-y-1">
+                  <span class="block px-1 text-[10px] text-muted-foreground">valor (R$)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputmode="decimal"
+                    [appNumberValue]="i.valor"
+                    (input)="mudar(i.key, { valor: +val($event) })"
+                    [attr.aria-label]="'valor do item ' + (n + 1)"
+                    [class]="INPUT_CLS"
+                  />
+                </label>
+              }
+              <button
+                type="button"
+                (click)="tirar(i)"
+                [attr.aria-label]="'excluir item ' + (n + 1)"
+                class="grid h-10 w-9 shrink-0 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-destructive"
+              >
+                <svg appIconeSolido="delete" class="h-4 w-4"></svg>
+              </button>
+            </li>
+          }
+        </ul>
+        @if (itens().length < MAX.itens) {
+          <button
+            type="button"
+            (click)="adicionar()"
+            class="flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+          >
+            <svg appIconeSolido="add-one" class="h-3.5 w-3.5"></svg>
+            adicionar item
+          </button>
         }
-      </ul>
-      @if (itens().length < MAX.itens) {
-        <button
-          type="button"
-          (click)="adicionar()"
-          class="flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary"
-        >
-          <svg appIconeSolido="add-one" class="h-3.5 w-3.5"></svg>
-          adicionar item
-        </button>
-      }
-    </section>
+      </section>
+    }
 
     @if (tipo() === "SET") {
       <label class="block space-y-1.5">

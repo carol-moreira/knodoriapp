@@ -18,7 +18,7 @@ const ICONE: Record<AtividadePerfil["tipo"], IconeNome> = {
   ENVIO: "transporter",
 };
 
-/** Itens e atividades da pessoa na comunidade aberta. O servidor já manda só o que se pode ver. */
+/** Itens e atividades da pessoa em uma comunidade. O servidor já manda só o que se pode ver. */
 @Component({
   selector: "app-perfil-comunidade",
   imports: [DatePipe, FotoItemComponent, IconeSolidoDirective],

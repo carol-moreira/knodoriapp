@@ -80,7 +80,7 @@ async function listar({ db, user }: Ctx) {
 }
 
 /** Quem pode ter itens na comunidade: joiners e a equipe, mesmo quem dela ainda não comprou. */
-const PARTICIPANTES = `(SELECT comunidade_id, joiner_id FROM comunidade_joiners
+export const PARTICIPANTES = `(SELECT comunidade_id, joiner_id FROM comunidade_joiners
   UNION SELECT m.comunidade_id, m.user_id FROM comunidade_membros m JOIN users e ON e.id = m.user_id
          WHERE m.status = 'ATIVO' AND e.role = 'GOM')`;
 
@@ -120,6 +120,41 @@ const destinoOk = (
 const foraDeEnvio = (origem: OrigemItem, id: string) =>
   `NOT EXISTS (SELECT 1 FROM envio_itens e WHERE e.origem = '${origem}' AND e.ref_id = ${id})`;
 
+const SEMPRE = () => "1";
+/**
+ * SQL: `dono` pode repassar o item `id`: pago, com a compra confirmada e fora de um envio. `mais`
+ * recebe a comunidade do item e acrescenta uma condição.
+ */
+export const PODE_REPASSAR: Record<
+  OrigemItem,
+  (id: string, dono: string, mais?: (comunidade: string) => string) => string
+> = {
+  MERCARI: (id, dono, mais = SEMPRE) => `EXISTS (SELECT 1 FROM pedidos_mercari p
+     WHERE p.id = ${id} AND p.joiner_id = ${dono}
+       AND p.ceg_id IS NOT NULL AND p.status NOT IN ('PENDENTE','AGUARDANDO_PAGAMENTO')
+       AND ${foraDeEnvio("MERCARI", "p.id")} AND ${mais("p.comunidade_id")})`,
+  CLAIM: (id, dono, mais = SEMPRE) => `EXISTS (SELECT 1 FROM ceg_items i
+      JOIN claims k ON k.id = i.claim_id JOIN cegs c ON c.id = i.ceg_id
+     WHERE i.id = ${id} AND k.joiner_id = ${dono}
+       AND i.status = 'CONFIRMADO' AND i.abandonado = 0 AND i.pagamento = 'PAGO'
+       AND ${foraDeEnvio("CLAIM", "i.id")} AND ${mais("c.comunidade_id")})`,
+};
+
+/** O anúncio deste repasse no joiner shop acompanha o pedido (?1 = item, ?2 = quem repassa). */
+const mudarAnuncio = (
+  db: D1Database,
+  coluna: "pedido_id" | "ceg_item_id",
+  refId: string | null,
+  donoId: string,
+  status: "DISPONIVEL" | "RESERVADO" | "VENDIDO",
+) =>
+  db
+    .prepare(
+      `UPDATE anuncio_itens SET status = ?3 WHERE status <> 'VENDIDO'
+          AND anuncio_id IN (SELECT id FROM anuncios WHERE ${coluna} = ?1 AND autor_id = ?2)`,
+    )
+    .bind(refId, donoId, status);
+
 /**
  * O que muda entre um pedido mercari e um item de CEG (ou avulso): onde ler, quando pode ser
  * repassado (?1 = item, ?2 = quem repassa, ?3 = quem recebe) e onde trocar o dono.
@@ -134,9 +169,7 @@ const ALVOS: Record<
                     NULL AS descricao, ${itensJson("p.id")} AS itens
                FROM pedidos_mercari p LEFT JOIN cegs c ON c.id = p.ceg_id
               WHERE p.id = ? AND p.joiner_id = ?`,
-    livre: `EXISTS (SELECT 1 FROM pedidos_mercari p WHERE p.id = ?1 AND p.joiner_id = ?2
-              AND p.ceg_id IS NOT NULL AND p.status NOT IN ('PENDENTE','AGUARDANDO_PAGAMENTO')
-              AND ${foraDeEnvio("MERCARI", "p.id")} AND ${destinoOk("p.comunidade_id")})`,
+    livre: PODE_REPASSAR.MERCARI("?1", "?2", destinoOk),
     trocarDono: [
       `UPDATE pedidos_mercari SET joiner_id = ?2, atualizado_por_id = ?3, atualizado_em = ?4
         WHERE id = ?1`,
@@ -148,10 +181,7 @@ const ALVOS: Record<
                     '#' || i.codigo || ' ' || i.nome AS descricao, NULL AS itens
                FROM ceg_items i JOIN claims k ON k.id = i.claim_id JOIN cegs c ON c.id = i.ceg_id
               WHERE i.id = ? AND k.joiner_id = ? AND i.status = 'CONFIRMADO'`,
-    livre: `EXISTS (SELECT 1 FROM ceg_items i JOIN claims k ON k.id = i.claim_id
-              JOIN cegs c ON c.id = i.ceg_id WHERE i.id = ?1 AND k.joiner_id = ?2
-              AND i.status = 'CONFIRMADO' AND i.abandonado = 0 AND i.pagamento = 'PAGO'
-              AND ${foraDeEnvio("CLAIM", "i.id")} AND ${destinoOk("c.comunidade_id")})`,
+    livre: PODE_REPASSAR.CLAIM("?1", "?2", destinoOk),
     // O claim confirmado é quem diz de quem é o item: passa com os dados do perfil novo
     trocarDono: [
       `UPDATE claims SET (joiner_id, joiner_nome, joiner_username, joiner_telefone) =
@@ -218,6 +248,7 @@ async function solicitar(ctx: Ctx) {
             observacao || null,
             agoraIso(),
           ),
+        mudarAnuncio(db, alvo.coluna, refId, user.id, "RESERVADO"),
         inserirComprovante(ctx, {
           id: cmpId,
           chave,
@@ -306,6 +337,7 @@ async function confirmar(ctx: Ctx) {
         const binds = [refId, r.destinatario_id, user.id, agora];
         return db.prepare(sql).bind(...(sql.includes("?4") ? binds : binds.slice(0, 2)));
       }),
+      mudarAnuncio(db, alvo.coluna, refId, r.remetente_id, "VENDIDO"),
       auditar(
         db,
         user,
@@ -355,6 +387,13 @@ async function encerrar(
             WHERE id = ?`,
         )
         .bind(status, motivo, agoraIso(), user.id, r.id),
+      mudarAnuncio(
+        db,
+        r.ceg_item_id ? "ceg_item_id" : "pedido_id",
+        r.ceg_item_id ?? r.pedido_id,
+        r.remetente_id,
+        "DISPONIVEL",
+      ),
       auditar(
         db,
         user,

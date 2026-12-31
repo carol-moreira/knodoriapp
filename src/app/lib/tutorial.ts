@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import type { UserRole } from "./auth";
-import { CLUB, ROTA_SHOP, ROTA_SOCIAL } from "./club";
+import { CLUB, ROTA_COMUNIDADES, ROTA_SHOP, ROTA_SOCIAL } from "./club";
 import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 
 export interface PassoTutorial {
@@ -55,7 +55,7 @@ const CLUBE: AssuntoTutorial = {
       alvo: ["novo-anuncio"],
       titulo: "joiner shop",
       texto:
-        "o dori.club é da KNODORI inteira, à parte das comunidades, e você entra nele pelo menu da sua foto, com o mesmo login. no joiner shop, anuncie itens da sua coleção e combine a venda direto com quem tocar em “tenho interesse”.",
+        "o dori.club é da KNODORI inteira, à parte das comunidades, e você entra nele pelo menu da sua foto, com o mesmo login. no joiner shop, anuncie itens da sua coleção, veja repasses de outras pessoas e combine a venda direto com quem tocar em “tenho interesse”.",
     },
     {
       id: "social",
@@ -64,6 +64,14 @@ const CLUBE: AssuntoTutorial = {
       titulo: "social",
       texto:
         "aqui ficam os perfis públicos de toda a plataforma. o seu também aparece, a não ser que você deixe o perfil privado em preferências.",
+    },
+    {
+      id: "comunidades",
+      rota: ROTA_COMUNIDADES,
+      alvo: ["comunidades"],
+      titulo: "comunidades",
+      texto:
+        "todas as comunidades da KNODORI estão aqui, e você entra em quantas quiser. as que têm cadeado pedem o código e a aprovação da equipe.",
     },
   ],
 };
@@ -120,7 +128,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["entrar-comunidade", "vitrine"],
           titulo: "comunidade e vitrine",
           texto:
-            "peça o código para a equipe da comunidade e digite nesta página. com a entrada aprovada, as CEGs abertas e os itens avulsos aparecem aqui.",
+            "entre em uma comunidade pela lista do dori.club. depois, as CEGs abertas, os itens avulsos e os repasses de joiners dela aparecem aqui.",
         },
         {
           id: "claims",
@@ -231,7 +239,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["ajustes", "topo:perfil"],
           titulo: "ajustes da comunidade",
           texto:
-            "eles abrem pelo menu da sua foto. em comunidade estão a logo, que aparece no topo do app e nas notificações, o código de entrada para passar a joiners, a equipe e o código para chamar admins. em recebimento, a chave Pix e o WhatsApp com que joiners pagam. em mensagens você muda os textos prontos enviados a joiners. em taxas você define como as cotações são calculadas.",
+            "eles abrem pelo menu da sua foto. em comunidade estão a logo, que aparece no topo do app e nas notificações, a opção de trancar a comunidade, o código de entrada, a equipe e o código para chamar admins. em recebimento, a chave Pix e o WhatsApp com que joiners pagam. em mensagens você muda os textos prontos enviados a joiners. em taxas você define como as cotações são calculadas.",
         },
         {
           id: "membros",
@@ -239,7 +247,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["pedidos-entrada"],
           titulo: "joiners",
           texto:
-            "aprove aqui quem pediu para entrar com o código. a página também mostra quem tem pagamento em aberto.",
+            "com a comunidade trancada, aprove aqui quem pediu para entrar com o código. a página também mostra quem tem pagamento em aberto.",
         },
       ],
     },

@@ -27,9 +27,11 @@ Depois, dá para entrar com o e-mail ou com o @. Não há idade mínima. A equip
 
 ### 1.2 Entrar em uma comunidade
 
-1. Peça o código para a equipe. Há um código para joiners e outro, que começa com `EQ`, para admins.
-2. Digite em “entrar em uma comunidade” e toque em “pedir entrada”.
-3. Espere a aprovação. Só depois dela a comunidade aparece.
+1. Toque na sua foto e em “entrar em outra comunidade”. A lista tem todas as comunidades da plataforma.
+2. Na que está aberta, toque em “entrar”. Você já entra como joiner.
+3. Na que tem cadeado, peça o código para a equipe e toque em “tenho o código”. Depois, espere a aprovação.
+
+Quem vai ser admin usa o código da equipe, que começa com `EQ`, e sempre espera a aprovação.
 
 ### 1.3 Abrir a sua comunidade
 
@@ -42,7 +44,7 @@ Quem já é joiner em outra comunidade continua sendo.
 ### 1.4 O menu da foto
 
 - **Comunidades:** toque em uma para trocar. Quem é admin e também compra na mesma comunidade tem duas entradas.
-- **dori.club:** joiner shop e social (parte 4).
+- **dori.club:** joiner shop, social e comunidades (parte 4).
 - **Meu perfil, preferências e suporte da KNODORI.**
 - **Aparência:** claro ou escuro e cores.
 - **Contas:** até 5 no mesmo aparelho. “sair” sai só da conta em uso; “sair de todas as contas” vale para o aparelho.
@@ -99,6 +101,8 @@ O **financeiro** mostra o que falta pagar, o que já foi pago e a taxa de atraso
 2. Digite o @ de quem vai ficar com ele e anexe o comprovante. As duas pessoas precisam ser da mesma comunidade.
 3. O item só muda de mãos depois que a equipe confirmar. Até lá, dá para cancelar.
 
+Ainda não sabe quem vai querer? Toque em “anunciar repasse”: o item vai para o joiner shop e para a vitrine da comunidade.
+
 ### 2.6 Acompanhar
 
 - **Minhas CEGs:** seus itens, a etapa de cada CEG e as novidades.
@@ -120,7 +124,7 @@ Em **ajustes da comunidade**, no menu da foto:
 | mensagens | Editar os textos prontos enviados a joiners | Toda a equipe |
 | taxas | Câmbio, markup e taxa de atraso | Toda a equipe |
 
-Os pedidos de entrada ficam no topo de **joiners**. Só quem é responsável aprova pedidos de admin.
+**Entrada:** a comunidade começa aberta, e qualquer pessoa da KNODORI entra na hora. Quem é responsável pode ligar “comunidade trancada”: aí só entra quem tem o código, e os pedidos ficam no topo de **joiners** para a equipe aprovar. Só quem é responsável aprova pedidos de admin.
 
 ### 3.2 Cadastrar itens
 
@@ -214,9 +218,11 @@ Fica no menu da foto e é da plataforma inteira, à parte das comunidades. O log
 
 > A venda acontece fora do app, entre quem vende e quem compra. A KNODORI e quem é responsável por comunidades não têm responsabilidade pelo processo de compra.
 
+**Repasses:** quem quer um item anunciado para repasse toca em “entrar e ver o item”. A pessoa entra na comunidade e vê o item na vitrine dela. Depois de combinar, quem anunciou usa “repassar” em minhas compras, e a equipe confirma.
+
 ### 4.2 Social
 
-Lista os perfis públicos da plataforma, com busca por nome, @ ou fave. Itens e atividades de um perfil só aparecem para quem é da mesma comunidade.
+Lista os perfis públicos da plataforma, com busca por nome, @ ou fave. Itens e atividades de um perfil só aparecem para quem é da mesma comunidade. No seu próprio perfil, aparecem as de todas em que você está.
 
 | Em preferências | O que muda |
 | --- | --- |
@@ -224,6 +230,10 @@ Lista os perfis públicos da plataforma, com busca por nome, @ ou fave. Itens e 
 | “mostrar meu telefone” ligado | O telefone aparece nos anúncios e, se o perfil não for privado, também nele |
 
 A equipe das comunidades de que a pessoa é joiner continua vendo o perfil completo e o telefone.
+
+### 4.3 Comunidades
+
+Lista todas as comunidades, com o total de joiners e de CEGs abertas. É por aqui que se entra em uma (1.2).
 
 ## 5. Para a administração da KNODORI
 
@@ -337,6 +347,9 @@ Faça as ações da primeira coluna e confira o resultado.
 | Toque em “tenho interesse” e deixe um contato | Ana recebe o aviso e vê o contato em “meus anúncios” |
 | Ligue “perfil privado” com a Ana | Ela sai da social, mas o anúncio continua |
 | Ligue “mostrar meu telefone” com a Ana | O telefone aparece nos anúncios dela |
+| Como Lara, entre na Sakura CEGs pela tela de comunidades | Entra na hora, e a equipe recebe um aviso |
+| Como Sakura, tranque a comunidade e tente entrar com a Ana | Só com o código, e a equipe precisa aprovar |
+| Como Bia, anuncie o repasse de um item pago e abra o joiner shop com `anak@exemplo.com` | “entrar e ver o item” abre a vitrine da Knodori no item |
 | Com a administração, oculte o anúncio | Ele some para todo mundo, e a Ana recebe um aviso |
 
 **Separação entre comunidades** (repita sempre que mexer nas telas da equipe)

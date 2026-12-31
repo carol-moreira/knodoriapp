@@ -170,7 +170,7 @@ const PARTES: Record<string, string> = {
              f.em, f.editado_em, f.oculto_em
              FROM feedbacks f JOIN comunidades c ON c.id = f.comunidade_id
             WHERE f.por_id = ?1 ORDER BY f.em`,
-  anuncios: `SELECT a.tipo, a.titulo, a.descricao, a.valor_cents AS valor_centavos,
+  anuncios: `SELECT a.tipo, COALESCE(a.ceg_item_id, a.pedido_id) IS NOT NULL AS repasse, a.titulo, a.descricao, a.valor_cents AS valor_centavos,
              a.contato, a.criado_em, a.editado_em, a.oculto_em,
              (SELECT json_group_array(json_object('nome', i.nome, 'valor_centavos', i.valor_cents,
                                                   'situacao', i.status))
