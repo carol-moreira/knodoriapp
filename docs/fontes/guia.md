@@ -27,11 +27,13 @@ Depois, dá para entrar com o e-mail ou com o @. Não há idade mínima. A equip
 
 ### 1.2 Entrar em uma comunidade
 
-1. Toque na sua foto e em “entrar em outra comunidade”. A lista tem todas as comunidades da plataforma.
+1. Toque na sua foto e em “entrar ou sair de comunidades”. A lista tem todas as comunidades da plataforma.
 2. Na que está aberta, toque em “entrar”. Você já entra como joiner.
 3. Na que tem cadeado, peça o código para a equipe e toque em “tenho o código”. Depois, espere a aprovação.
 
 Quem vai ser admin usa o código da equipe, que começa com `EQ`, e sempre espera a aprovação.
+
+**Para sair**, abra a mesma lista e toque em “sair da comunidade”. Os claims na fila são retirados; compras, pagamentos e mensagens continuam.
 
 ### 1.3 Abrir a sua comunidade
 
@@ -222,7 +224,7 @@ Fica no menu da foto e é da plataforma inteira, à parte das comunidades. O log
 
 ### 4.2 Social
 
-Lista os perfis públicos da plataforma, com busca por nome, @ ou fave. Itens e atividades de um perfil só aparecem para quem é da mesma comunidade. No seu próprio perfil, aparecem as de todas em que você está.
+Lista os perfis públicos da plataforma, com busca por nome, @ ou fave. Os itens de um perfil só aparecem para quem é da mesma comunidade. As atividades, só para a própria pessoa e a equipe. No seu próprio perfil, aparecem as de todas em que você está.
 
 | Em preferências | O que muda |
 | --- | --- |
@@ -348,6 +350,7 @@ Faça as ações da primeira coluna e confira o resultado.
 | Ligue “perfil privado” com a Ana | Ela sai da social, mas o anúncio continua |
 | Ligue “mostrar meu telefone” com a Ana | O telefone aparece nos anúncios dela |
 | Como Lara, entre na Sakura CEGs pela tela de comunidades | Entra na hora, e a equipe recebe um aviso |
+| Como Lara, toque em “sair da comunidade” na Sakura CEGs | Ela sai da lista de joiners, e a equipe recebe um aviso |
 | Como Sakura, tranque a comunidade e tente entrar com a Ana | Só com o código, e a equipe precisa aprovar |
 | Como Bia, anuncie o repasse de um item pago e abra o joiner shop com `anak@exemplo.com` | “entrar e ver o item” abre a vitrine da Knodori no item |
 | Com a administração, oculte o anúncio | Ele some para todo mundo, e a Ana recebe um aviso |

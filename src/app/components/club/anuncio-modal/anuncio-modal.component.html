@@ -92,7 +92,7 @@
           @for (i of itens(); track i.key; let n = $index) {
             <li class="flex items-end gap-2">
               <label class="block min-w-0 flex-1 space-y-1">
-                <span class="block px-1 text-[10px] text-muted-foreground">nome do item</span>
+                <span class="block text-[10px] text-muted-foreground">nome do item</span>
                 <input
                   [value]="i.nome"
                   (input)="mudar(i.key, { nome: val($event) })"
@@ -104,7 +104,7 @@
               </label>
               @if (tipo() === "UNITARIO") {
                 <label class="block w-24 shrink-0 space-y-1">
-                  <span class="block px-1 text-[10px] text-muted-foreground">valor (R$)</span>
+                  <span class="block text-[10px] text-muted-foreground">valor (R$)</span>
                   <input
                     type="number"
                     min="0"

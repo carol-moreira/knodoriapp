@@ -162,6 +162,12 @@ export class AuthService {
     await recomecar(destino);
   }
 
+  /** Deixa de ser joiner na comunidade. O app recomeça: a que estava aberta pode ser outra agora. */
+  async sairDaComunidade(id: string, destino: string): Promise<void> {
+    await this.enviar(`/api/club/comunidades/${encodeURIComponent(id)}/sair`, {});
+    await recomecar(destino);
+  }
+
   /** Sai de todas as contas conectadas neste aparelho. */
   async sairDeTodas(): Promise<void> {
     await this.enviar("/api/auth/logout/todas", {});
