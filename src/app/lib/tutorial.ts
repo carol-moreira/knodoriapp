@@ -247,7 +247,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["pedidos-entrada"],
           titulo: "joiners",
           texto:
-            "com a comunidade trancada, aprove aqui quem pediu para entrar com o código. a página também mostra quem tem pagamento em aberto.",
+            "com a comunidade trancada, aprove aqui quem pediu para entrar com o código. a página também mostra as compras e a situação de cada joiner.",
         },
       ],
     },
@@ -300,7 +300,8 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           rota: "/financeiro",
           alvo: ["financeiro"],
           titulo: "financeiro",
-          texto: "quanto já entrou, quanto falta receber e quais pagamentos esperam conferência.",
+          texto:
+            "quanto já entrou, quem tem pagamento em aberto e quais pagamentos esperam conferência. cobre uma pessoa ou avise várias de uma vez.",
         },
       ],
     },

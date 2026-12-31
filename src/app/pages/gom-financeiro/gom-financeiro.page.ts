@@ -4,6 +4,7 @@ import {
   ComunicadoModalComponent,
   type ComunicadoConfirm,
 } from "@/components/gom/comunicado-modal/comunicado-modal.component";
+import { DevedoresComponent } from "@/components/gom/devedores/devedores.component";
 import { ResumoFinanceiroComponent } from "@/components/gom/resumo-financeiro/resumo-financeiro.component";
 import { CobrancasService } from "@/services/cobrancas.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
@@ -13,7 +14,12 @@ import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.compone
 /** Rota "/financeiro". */
 @Component({
   selector: "app-gom-financeiro-page",
-  imports: [EstadoListaComponent, ResumoFinanceiroComponent, ComunicadoModalComponent],
+  imports: [
+    EstadoListaComponent,
+    DevedoresComponent,
+    ResumoFinanceiroComponent,
+    ComunicadoModalComponent,
+  ],
   templateUrl: "./gom-financeiro.page.html",
   styleUrl: "./gom-financeiro.page.scss",
 })

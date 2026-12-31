@@ -120,7 +120,7 @@ Ainda não sabe quem vai querer? Toque em “anunciar repasse”: o item vai par
 
 ### 3.1 Preparar a comunidade
 
-[[gom-ajustes: Ajustes da comunidade | gom-membros: Joiners e pagamentos | gom-itens: Banco de itens]]
+[[gom-ajustes: Ajustes da comunidade | gom-membros: Joiners | gom-itens: Banco de itens]]
 
 Em **ajustes da comunidade**, no menu da foto:
 
@@ -178,7 +178,7 @@ O pedido de envio só libera a partir de “envios joiner”. Para excluir uma C
 
 Dá para fazer mais de uma cobrança na mesma CEG. Só é possível cancelar enquanto ninguém pagou nem enviou comprovante.
 
-**Taxa de atraso:** começa desligada. Em ajustes › taxas, escolha o valor, o prazo e se a cobrança é por dia, por item ou por CEG. Ela para de contar quando o comprovante é enviado, e a equipe pode dispensar em **joiners**.
+**Taxa de atraso:** começa desligada. Em ajustes › taxas, escolha o valor, o prazo e se a cobrança é por dia, por item ou por CEG. Ela para de contar quando o comprovante é enviado, e a equipe pode dispensar no **financeiro**.
 
 ### 3.6 Cuidar da fila Mercari
 
@@ -190,7 +190,7 @@ Dá para fazer mais de uma cobrança na mesma CEG. Só é possível cancelar enq
 
 ### 3.7 Lembrar os pagamentos
 
-Em **joiners**:
+No **financeiro**, em “pagamentos pendentes”:
 
 - **Uma pessoa:** “cobrar”, e escolha o que está em aberto.
 - **Várias:** “avisar joiners”. Todo mundo recebe no app, e só quem aceitou recebe no privado do WhatsApp.
@@ -350,7 +350,7 @@ Faça as ações da primeira coluna e confira o resultado.
 | Como Bia, peça um envio e siga as etapas dos dois lados | Cada etapa avisa a outra pessoa |
 | Cancele um envio antes da postagem | Os itens voltam a ficar prontos |
 | Como Bia, repasse um item pago para `@larakim` | Depois da confirmação, o item aparece para a Lara |
-| Como GOM, use “avisar joiners” | Só quem aceitou aparece na lista do WhatsApp |
+| Como GOM, use “avisar joiners” no financeiro | Só quem aceitou aparece na lista do WhatsApp |
 
 > Os telefones dos exemplos são inventados, mas podem existir. Não envie mensagens para eles.
 

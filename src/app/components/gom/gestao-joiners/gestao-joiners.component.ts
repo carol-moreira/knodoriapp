@@ -17,7 +17,6 @@ import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.compone
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ModeracaoModalComponent } from "./moderacao-modal/moderacao-modal.component";
 import { PedidosEntradaComponent } from "./pedidos-entrada/pedidos-entrada.component";
-import { DevedoresComponent } from "./devedores/devedores.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
 // ---------------------------------------------------------------------------
@@ -56,7 +55,6 @@ const PEDIDO_LABEL: Record<string, string> = Object.fromEntries(
     EstadoListaComponent,
     LinkPerfilComponent,
     IconeSolidoDirective,
-    DevedoresComponent,
     PedidosEntradaComponent,
     AssinaturaComponent,
     ModeracaoModalComponent,
