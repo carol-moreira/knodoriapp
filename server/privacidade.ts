@@ -170,18 +170,17 @@ const PARTES: Record<string, string> = {
              f.em, f.editado_em, f.oculto_em
              FROM feedbacks f JOIN comunidades c ON c.id = f.comunidade_id
             WHERE f.por_id = ?1 ORDER BY f.em`,
-  anuncios: `SELECT c.nome AS comunidade, a.tipo, a.titulo, a.descricao, a.valor_cents AS valor_centavos,
+  anuncios: `SELECT a.tipo, a.titulo, a.descricao, a.valor_cents AS valor_centavos,
              a.contato, a.criado_em, a.editado_em, a.oculto_em,
              (SELECT json_group_array(json_object('nome', i.nome, 'valor_centavos', i.valor_cents,
                                                   'situacao', i.status))
                 FROM anuncio_itens i WHERE i.anuncio_id = a.id) AS itens,
              (SELECT json_group_array('/api/anuncio-fotos/' || f.id) FROM anuncio_fotos f
                WHERE f.anuncio_id = a.id) AS imagens
-             FROM anuncios a JOIN comunidades c ON c.id = a.comunidade_id
+             FROM anuncios a
             WHERE a.autor_id = ?1 ORDER BY a.criado_em`,
-  interesses_em_anuncios: `SELECT c.nome AS comunidade, x.telefone AS mostra_o_telefone, x.contato, x.em
-             FROM anuncio_interesses x JOIN anuncios a ON a.id = x.anuncio_id
-             JOIN comunidades c ON c.id = a.comunidade_id WHERE x.interessado_id = ?1 ORDER BY x.em`,
+  interesses_em_anuncios: `SELECT x.telefone AS mostra_o_telefone, x.contato, x.em
+             FROM anuncio_interesses x WHERE x.interessado_id = ?1 ORDER BY x.em`,
   mensagens_diretas_enviadas: `SELECT m.texto, m.data,
              (SELECT json_group_array('/api/mensagens/imagens/' || i.id) FROM mensagem_imagens i
                WHERE i.mensagem_id = m.id) AS imagens

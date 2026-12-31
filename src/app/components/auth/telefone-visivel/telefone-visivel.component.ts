@@ -3,7 +3,7 @@ import { AuthService } from "@/services/auth.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
-/** Mostrar ou esconder o telefone da comunidade: em preferências, no próprio perfil e ao anunciar. */
+/** Mostrar ou esconder o telefone na plataforma. Fica só em preferências. */
 @Component({
   selector: "app-telefone-visivel",
   imports: [IconeSolidoDirective],

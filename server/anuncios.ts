@@ -1,8 +1,9 @@
 /**
- * Joiner shopping: joiners anunciam itens pessoais, em set ou por unidade, para a própria comunidade.
- * A venda é combinada direto entre as pessoas. A equipe só pode tirar um anúncio da página. O telefone
- * de quem anuncia só sai do servidor se está visível na conta; o de quem mostra interesse, se a pessoa
- * marcou, e só para quem vende.
+ * Joiner shop, no dori.club: qualquer pessoa da plataforma anuncia itens pessoais, em set ou por
+ * unidade, para a plataforma inteira. Nada aqui é de uma comunidade. A venda é combinada direto entre as
+ * pessoas; a administração da KNODORI só pode tirar um anúncio da página. O telefone de quem anuncia só
+ * sai do servidor se está visível na conta; o de quem mostra interesse, se a pessoa marcou, e só para
+ * quem vende.
  */
 
 import { z } from "zod";
@@ -21,31 +22,34 @@ import {
   type TipoAnuncio,
 } from "../src/app/lib/anuncios";
 import type { AuthUser } from "../src/app/lib/auth";
+import { ROTA_SHOP } from "../src/app/lib/club";
 import { IMAGENS_POR_ENVIO } from "../src/app/lib/imagem-types";
 import { LIMITES, tentar } from "./auth/limite";
 import { auditar, avatarSql, centavos, notificar, novoId, transacao, violouUnique } from "./comum";
 import { comArquivos, servirArquivo } from "./comprovantes";
-import { comunidadeDaJoiner } from "./comunidade";
 import { chavesDe } from "./feedbacks";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { apagarFotos, lerImagens } from "./imagem";
-import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
+import { TODAS, rota, type Ctx } from "./rotas";
 
-const EQUIPE_E_JOINER = ["GOM", "JOINER"] as const;
+/** A administração só modera: não anuncia nem compra. */
+const PESSOAS = ["GOM", "JOINER"] as const;
 const MAX_NA_PAGINA = 300;
 
 // ── Leitura ─────────────────────────────────────────────────────────────────
 
+/** SQL: o anúncio `a` está na página para todo mundo: sem ocultar e com algo ainda à venda. */
+export const A_VENDA_NO_SHOP = `(a.oculto_em IS NULL
+  AND EXISTS (SELECT 1 FROM anuncio_itens i WHERE i.anuncio_id = a.id AND i.status <> 'VENDIDO'))`;
+
 /**
- * SQL: quem vê o anúncio `a` (?1 = conta, ?2 = comunidade aberta, ?3 = 1 na equipe). O que foi todo
- * vendido só aparece para quem anunciou; o de quem saiu da comunidade ou foi suspenso, para ninguém.
+ * SQL: quem vê o anúncio `a` (?1 = conta, ?2 = 1 na administração). O que foi todo vendido só aparece
+ * para quem anunciou; o oculto, também para a administração; o de quem foi suspenso, para ninguém.
  */
-const VISIVEL = `(a.comunidade_id = ?2
-  AND EXISTS (SELECT 1 FROM comunidade_joiners p JOIN users s ON s.id = p.joiner_id
-               WHERE p.comunidade_id = a.comunidade_id AND p.joiner_id = a.autor_id
-                 AND s.status = 'ATIVO')
-  AND (a.autor_id = ?1 OR ((?3 = 1 OR a.oculto_em IS NULL)
-    AND EXISTS (SELECT 1 FROM anuncio_itens i WHERE i.anuncio_id = a.id AND i.status <> 'VENDIDO'))))`;
+const VISIVEL = `(EXISTS (SELECT 1 FROM users s WHERE s.id = a.autor_id AND s.status = 'ATIVO')
+  AND (a.autor_id = ?1 OR ${A_VENDA_NO_SHOP} OR (?2 = 1 AND a.oculto_em IS NOT NULL)))`;
+
+const ehAdmin = (user: AuthUser) => (user.role === "ADMIN" ? 1 : 0);
 
 interface AnuncioRow {
   id: string;
@@ -67,11 +71,10 @@ interface AnuncioRow {
   interesses: string | null;
 }
 
-/** Os anúncios que a conta pode ver em uma comunidade; com `autorId`, só os dessa pessoa. */
+/** Os anúncios que a conta pode ver; com `autorId`, só os dessa pessoa. */
 export async function anunciosVisiveis(
   db: D1Database,
   user: AuthUser,
-  comunidadeId: string,
   autorId: string | null = null,
 ): Promise<Anuncio[]> {
   const { results } = await db
@@ -93,10 +96,10 @@ export async function anunciosVisiveis(
               (SELECT json_group_array(id) FROM
                  (SELECT id FROM anuncio_fotos WHERE anuncio_id = a.id ORDER BY em, rowid)) AS fotos
          FROM anuncios a JOIN users u ON u.id = a.autor_id
-        WHERE ${VISIVEL} AND (?4 IS NULL OR a.autor_id = ?4)
+        WHERE ${VISIVEL} AND (?3 IS NULL OR a.autor_id = ?3)
         ORDER BY a.criado_em DESC, a.id LIMIT ${MAX_NA_PAGINA}`,
     )
-    .bind(user.id, comunidadeId, user.role === "GOM" ? 1 : 0, autorId)
+    .bind(user.id, ehAdmin(user), autorId)
     .all<AnuncioRow>();
   return results.map((r) => ({
     ...(r.meu_interesse
@@ -153,20 +156,16 @@ function interessesDe(r: AnuncioRow): Interesse[] {
     .sort((a, b) => b.em.localeCompare(a.em));
 }
 
-async function listar({ db, user }: Ctx) {
-  const id = user.role === "GOM" ? comunidadeDaSessao(user) : await comunidadeDaJoiner(db, user);
-  return json(id ? await anunciosVisiveis(db, user, id) : []);
-}
+const listar = async ({ db, user }: Ctx) => json(await anunciosVisiveis(db, user));
 
 /** Quem anunciou vê sempre as próprias fotos (a cópia dos dados aponta para elas). */
 async function verFoto({ db, env, user, params }: Ctx) {
-  const id = user.role === "GOM" ? comunidadeDaSessao(user) : await comunidadeDaJoiner(db, user);
   const f = await db
     .prepare(
       `SELECT f.r2_key FROM anuncio_fotos f JOIN anuncios a ON a.id = f.anuncio_id
-        WHERE f.id = ?4 AND (a.autor_id = ?1 OR ${VISIVEL})`,
+        WHERE f.id = ?3 AND (a.autor_id = ?1 OR ${VISIVEL})`,
     )
-    .bind(user.id, id ?? "", user.role === "GOM" ? 1 : 0, params["id"])
+    .bind(user.id, ehAdmin(user), params["id"])
     .first<{ r2_key: string }>();
   if (!f) throw naoEncontrado();
   return servirArquivo(env, f.r2_key, { nome: "anuncio" });
@@ -218,23 +217,19 @@ const Schema = z
   });
 type Dados = z.infer<typeof Schema>;
 
-/** A comunidade em que a pessoa pode anunciar. */
-async function minhaComunidade({ db, user }: Ctx): Promise<string> {
-  const id = await comunidadeDaJoiner(db, user);
-  if (!id) throw new ErroHttp(403, "você não participa mais desta comunidade.");
-  return id;
-}
-
-/** O anúncio da própria pessoa, na comunidade aberta. */
-async function meuAnuncio(ctx: Ctx): Promise<{ id: string; comunidadeId: string }> {
-  const comunidadeId = await minhaComunidade(ctx);
-  const row = await ctx.db
-    .prepare(`SELECT id FROM anuncios WHERE id = ? AND autor_id = ? AND comunidade_id = ?`)
-    .bind(ctx.params["id"], ctx.user.id, comunidadeId)
+/** O id do anúncio, se é da própria pessoa. */
+async function meuAnuncio({ db, user, params }: Ctx): Promise<string> {
+  const row = await db
+    .prepare(`SELECT id FROM anuncios WHERE id = ? AND autor_id = ?`)
+    .bind(params["id"], user.id)
     .first<{ id: string }>();
   if (!row) throw naoEncontrado();
-  return { id: row.id, comunidadeId };
+  return row.id;
 }
+
+/** O joiner shop não é de nenhuma comunidade: a ação também não. */
+const registrar = ({ db, user }: Ctx, texto: string, id: string) =>
+  auditar(db, user, "COMUNIDADE", texto, id, null);
 
 const EXISTE = `EXISTS (SELECT 1 FROM anuncios WHERE id = ? AND autor_id = ?)`;
 const JA_EXCLUIDO = "este anúncio já foi excluído.";
@@ -285,26 +280,25 @@ async function criar(ctx: Ctx) {
   const { db, user, request } = ctx;
   const lido = await corpo(request, Schema);
   const d = { ...lido, itens: lido.itens.map((i) => ({ ...i, id: undefined })) };
-  const comunidadeId = await minhaComunidade(ctx);
   const id = novoId("anu");
   await transacao(
     db,
     {
-      sql: `(SELECT COUNT(*) FROM anuncios WHERE autor_id = ? AND comunidade_id = ?) < ${MAX_ANUNCIOS}`,
-      binds: [user.id, comunidadeId],
+      sql: `(SELECT COUNT(*) FROM anuncios WHERE autor_id = ?) < ${MAX_ANUNCIOS}`,
+      binds: [user.id],
     },
     `são ${MAX_ANUNCIOS} anúncios no máximo. exclua um antigo para criar outro.`,
     [
       db
         .prepare(
-          `INSERT INTO anuncios (id, comunidade_id, autor_id, criado_em, tipo, titulo, descricao,
+          `INSERT INTO anuncios (id, autor_id, criado_em, tipo, titulo, descricao,
                                  valor_cents, contato)
-           VALUES (?,?,?,?,?,?,?,?,?)`,
+           VALUES (?,?,?,?,?,?,?,?)`,
         )
-        .bind(id, comunidadeId, user.id, agoraIso(), ...colunas(d)),
+        .bind(id, user.id, agoraIso(), ...colunas(d)),
       inserirItens(db, id, d, () => "DISPONIVEL"),
       // Sem o título: a pessoa pode mudar ou excluir, e a cópia ficaria para trás
-      auditar(db, user, "COMUNIDADE", "criou um anúncio no joiner shopping", id, comunidadeId),
+      registrar(ctx, "criou um anúncio no joiner shop", id),
     ],
   );
   return json({ id }, 201);
@@ -312,7 +306,7 @@ async function criar(ctx: Ctx) {
 
 async function editar(ctx: Ctx) {
   const { db, user, request } = ctx;
-  const { id, comunidadeId } = await meuAnuncio(ctx);
+  const id = await meuAnuncio(ctx);
   const lido = await corpo(request, Schema);
   const { results } = await db
     .prepare(`SELECT id, status FROM anuncio_itens WHERE anuncio_id = ?`)
@@ -342,7 +336,7 @@ async function editar(ctx: Ctx) {
     inserirItens(db, id, d, (item) =>
       d.tipo === "SET" ? doSet : (antes.get(item ?? "") ?? "DISPONIVEL"),
     ),
-    auditar(db, user, "COMUNIDADE", "editou o próprio anúncio", id, comunidadeId),
+    registrar(ctx, "editou o próprio anúncio", id),
   ]);
   return json({ ok: true });
 }
@@ -354,8 +348,8 @@ const StatusSchema = z.object({
 });
 
 async function mudarStatus(ctx: Ctx) {
-  const { db, user, request } = ctx;
-  const { id, comunidadeId } = await meuAnuncio(ctx);
+  const { db, request } = ctx;
+  const id = await meuAnuncio(ctx);
   const { status, itemId } = await corpo(request, StatusSchema);
   await transacao(
     db,
@@ -372,7 +366,7 @@ async function mudarStatus(ctx: Ctx) {
               AND (id = ?3 OR EXISTS (SELECT 1 FROM anuncios WHERE id = ?2 AND tipo = 'SET'))`,
         )
         .bind(status, id, itemId ?? null),
-      auditar(db, user, "COMUNIDADE", "mudou a situação do próprio anúncio", id, comunidadeId),
+      registrar(ctx, "mudou a situação do próprio anúncio", id),
     ],
   );
   return json({ ok: true });
@@ -380,11 +374,11 @@ async function mudarStatus(ctx: Ctx) {
 
 async function excluir(ctx: Ctx) {
   const { db, env, user } = ctx;
-  const { id, comunidadeId } = await meuAnuncio(ctx);
+  const id = await meuAnuncio(ctx);
   const [fotos] = await transacao(db, { sql: EXISTE, binds: [id, user.id] }, JA_EXCLUIDO, [
     db.prepare(`DELETE FROM anuncio_fotos WHERE anuncio_id = ? RETURNING r2_key`).bind(id),
     db.prepare(`DELETE FROM anuncios WHERE id = ?`).bind(id),
-    auditar(db, user, "COMUNIDADE", "excluiu o próprio anúncio", id, comunidadeId),
+    registrar(ctx, "excluiu o próprio anúncio", id),
   ]);
   await apagarFotos(env, chavesDe(fotos));
   return json({ ok: true });
@@ -392,12 +386,12 @@ async function excluir(ctx: Ctx) {
 
 async function incluirFotos(ctx: Ctx) {
   const { db, env, user, request } = ctx;
-  const { id, comunidadeId } = await meuAnuncio(ctx);
+  const id = await meuAnuncio(ctx);
   const { arquivos } = await lerImagens(request, IMAGENS_POR_ENVIO);
   if (arquivos.length === 0) throw new ErroHttp(400, "escolha pelo menos uma imagem.");
   const novas = arquivos.map((arquivo) => {
     const foto = novoId("anf");
-    return { id: foto, chave: `anuncios/${comunidadeId}/${foto}`, arquivo };
+    return { id: foto, chave: `anuncios/${id}/${foto}`, arquivo };
   });
   const agora = agoraIso();
   await comArquivos(env, novas, () =>
@@ -444,16 +438,14 @@ const InteresseSchema = z.object({
 async function mostrarInteresse(ctx: Ctx) {
   const { db, user, params, request } = ctx;
   const d = await corpo(request, InteresseSchema);
-  const comunidadeId =
-    user.role === "GOM" ? comunidadeDaSessao(user) : await comunidadeDaJoiner(db, user);
   const a = await db
     .prepare(
       `SELECT a.id, a.autor_id, a.tipo, a.titulo,
               (SELECT json_group_array(json_object('id', id, 'nome', nome)) FROM anuncio_itens
                 WHERE anuncio_id = a.id AND status <> 'VENDIDO') AS itens
-         FROM anuncios a WHERE a.id = ?4 AND a.oculto_em IS NULL AND ${VISIVEL}`,
+         FROM anuncios a WHERE a.id = ?3 AND ${VISIVEL}`,
     )
-    .bind(user.id, comunidadeId ?? "", user.role === "GOM" ? 1 : 0, params["id"])
+    .bind(user.id, 0, params["id"])
     .first<{ id: string; autor_id: string; tipo: TipoAnuncio; titulo: string; itens: string }>();
   if (!a) throw naoEncontrado();
   if (a.autor_id === user.id) throw new ErroHttp(409, "este anúncio é seu.");
@@ -475,8 +467,7 @@ async function mostrarInteresse(ctx: Ctx) {
     await transacao(
       db,
       {
-        sql: `EXISTS (SELECT 1 FROM anuncios a JOIN anuncio_itens i ON i.anuncio_id = a.id
-                       WHERE a.id = ? AND a.oculto_em IS NULL AND i.status <> 'VENDIDO')`,
+        sql: `EXISTS (SELECT 1 FROM anuncios a WHERE a.id = ? AND ${A_VENDA_NO_SHOP})`,
         binds: [a.id],
       },
       "este anúncio não está mais à venda.",
@@ -496,20 +487,13 @@ async function mostrarInteresse(ctx: Ctx) {
             agoraIso(),
           ),
         notificar(db, a.autor_id, {
-          comunidadeId,
+          comunidadeId: null,
           tipo: "PEDIDO_NOVO",
           titulo: "interesse no seu anúncio",
           mensagem: `${user.username} quer comprar ${oQue}“${a.titulo}”. abra para ver o contato e combinar a venda.`,
-          link: "/shopping?ver=meus",
+          link: `${ROTA_SHOP}?ver=meus`,
         }),
-        auditar(
-          db,
-          user,
-          "COMUNIDADE",
-          "mostrou interesse em um anúncio",
-          a.id,
-          comunidadeId ?? undefined,
-        ),
+        registrar(ctx, "mostrou interesse em um anúncio", a.id),
       ],
     );
   } catch (e) {
@@ -520,24 +504,24 @@ async function mostrarInteresse(ctx: Ctx) {
 }
 
 /** DELETE /api/anuncios/:id/interesse: tira o próprio interesse, com o contato. */
-async function tirarInteresse({ db, user, params }: Ctx) {
+async function tirarInteresse(ctx: Ctx) {
+  const { db, user, params } = ctx;
   const { meta } = await db
     .prepare(`DELETE FROM anuncio_interesses WHERE anuncio_id = ? AND interessado_id = ?`)
     .bind(params["id"], user.id)
     .run();
   if (!meta.changes) throw naoEncontrado();
-  await auditar(db, user, "COMUNIDADE", "tirou o interesse em um anúncio", params["id"]).run();
+  await registrar(ctx, "tirou o interesse em um anúncio", params["id"]).run();
   return json({ ok: true });
 }
 
-// ── Equipe ──────────────────────────────────────────────────────────────────
+// ── Administração ──────────────────────────────────────────────────────────
 
 const mudarVisibilidade = (ocultar: boolean) => async (ctx: Ctx) => {
   const { db, user, params } = ctx;
-  const comunidadeId = comunidadeDaSessao(user);
   const a = await db
-    .prepare(`SELECT id, autor_id, titulo FROM anuncios WHERE id = ? AND comunidade_id = ?`)
-    .bind(params["id"], comunidadeId)
+    .prepare(`SELECT id, autor_id, titulo FROM anuncios WHERE id = ?`)
+    .bind(params["id"])
     .first<{ id: string; autor_id: string; titulo: string }>();
   if (!a) throw naoEncontrado();
   await transacao(
@@ -551,23 +535,19 @@ const mudarVisibilidade = (ocultar: boolean) => async (ctx: Ctx) => {
       db
         .prepare(`UPDATE anuncios SET oculto_em = ?, oculto_por_id = ? WHERE id = ?`)
         .bind(ocultar ? agoraIso() : null, ocultar ? user.id : null, a.id),
-      auditar(
-        db,
-        user,
-        "COMUNIDADE",
-        ocultar
-          ? "ocultou um anúncio do joiner shopping"
-          : "devolveu um anúncio ao joiner shopping",
+      registrar(
+        ctx,
+        ocultar ? "ocultou um anúncio do joiner shop" : "devolveu um anúncio ao joiner shop",
         a.id,
       ),
       notificar(db, a.autor_id, {
-        comunidadeId,
+        comunidadeId: null,
         tipo: "MODERACAO",
         titulo: ocultar ? "seu anúncio foi ocultado" : "seu anúncio voltou",
         mensagem: ocultar
-          ? `a equipe tirou “${a.titulo}” do joiner shopping. fale com ela pelo chat para saber o motivo.`
-          : `“${a.titulo}” aparece de novo no joiner shopping.`,
-        link: "/shopping",
+          ? `a administração da KNODORI tirou “${a.titulo}” do joiner shop. fale com o suporte, no menu da sua foto, para saber o motivo.`
+          : `“${a.titulo}” aparece de novo no joiner shop.`,
+        link: `${ROTA_SHOP}?ver=meus`,
       }),
     ],
   );
@@ -575,16 +555,16 @@ const mudarVisibilidade = (ocultar: boolean) => async (ctx: Ctx) => {
 };
 
 export const rotasAnuncios = [
-  rota("GET", "/api/anuncios", EQUIPE_E_JOINER, listar),
-  rota("POST", "/api/anuncios", ["JOINER"], criar),
-  rota("PUT", "/api/anuncios/:id", ["JOINER"], editar),
-  rota("DELETE", "/api/anuncios/:id", ["JOINER"], excluir),
-  rota("POST", "/api/anuncios/:id/status", ["JOINER"], mudarStatus),
-  rota("POST", "/api/anuncios/:id/fotos", ["JOINER"], incluirFotos),
-  rota("POST", "/api/anuncios/:id/interesse", EQUIPE_E_JOINER, mostrarInteresse),
-  rota("DELETE", "/api/anuncios/:id/interesse", EQUIPE_E_JOINER, tirarInteresse),
-  rota("GET", "/api/anuncio-fotos/:id", EQUIPE_E_JOINER, verFoto),
-  rota("DELETE", "/api/anuncio-fotos/:id", ["JOINER"], excluirFoto),
-  rota("POST", "/api/anuncios/:id/ocultar", ["GOM"], mudarVisibilidade(true)),
-  rota("POST", "/api/anuncios/:id/mostrar", ["GOM"], mudarVisibilidade(false)),
+  rota("GET", "/api/anuncios", TODAS, listar),
+  rota("POST", "/api/anuncios", PESSOAS, criar),
+  rota("PUT", "/api/anuncios/:id", PESSOAS, editar),
+  rota("DELETE", "/api/anuncios/:id", PESSOAS, excluir),
+  rota("POST", "/api/anuncios/:id/status", PESSOAS, mudarStatus),
+  rota("POST", "/api/anuncios/:id/fotos", PESSOAS, incluirFotos),
+  rota("POST", "/api/anuncios/:id/interesse", PESSOAS, mostrarInteresse),
+  rota("DELETE", "/api/anuncios/:id/interesse", PESSOAS, tirarInteresse),
+  rota("GET", "/api/anuncio-fotos/:id", TODAS, verFoto),
+  rota("DELETE", "/api/anuncio-fotos/:id", PESSOAS, excluirFoto),
+  rota("POST", "/api/anuncios/:id/ocultar", ["ADMIN"], mudarVisibilidade(true)),
+  rota("POST", "/api/anuncios/:id/mostrar", ["ADMIN"], mudarVisibilidade(false)),
 ];

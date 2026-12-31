@@ -163,11 +163,15 @@
       <div>
         <h3 class="text-xs font-semibold">como falam com você</h3>
         <p class="text-[11px] text-muted-foreground">
-          quem tiver interesse envia um aviso pelo app, com um contato para você responder. se
-          quiser, mostre também o seu.
+          quem tiver interesse envia um aviso pelo app, com um contato para você responder.
+          @if (telefoneVisivel()) {
+            o seu telefone também aparece nos anúncios. para esconder, abra as preferências da
+            conta.
+          } @else {
+            o seu telefone está escondido. para mostrar, abra as preferências da conta.
+          }
         </p>
       </div>
-      <app-telefone-visivel />
       <label class="block space-y-1.5">
         <span class="block text-xs font-semibold">outro contato (opcional)</span>
         <input

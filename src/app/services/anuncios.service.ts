@@ -2,12 +2,14 @@ import { Injectable, inject } from "@angular/core";
 import type { Anuncio, DadosAnuncio, DadosInteresse, StatusAnuncio } from "@/lib/anuncios";
 import { ApiService } from "./api.service";
 
-/** Joiner shopping da comunidade aberta. A equipe recebe também os ocultos. */
+/** Joiner shop, da plataforma inteira. A administração recebe também os ocultos. */
 @Injectable({ providedIn: "root" })
 export class AnunciosService {
   private readonly api = inject(ApiService);
 
-  readonly recurso = this.api.recurso<Anuncio[]>("/api/anuncios", [], { roles: ["GOM", "JOINER"] });
+  readonly recurso = this.api.recurso<Anuncio[]>("/api/anuncios", [], {
+    roles: ["ADMIN", "GOM", "JOINER"],
+  });
 
   criar(dados: DadosAnuncio): Promise<{ id: string }> {
     return this.api.post<{ id: string }>("/api/anuncios", dados, [this.recurso]);

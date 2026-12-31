@@ -1,4 +1,4 @@
-/** Joiner shopping: anúncios de venda entre joiners da comunidade (tela e servidor). */
+/** Joiner shop: anúncios de venda entre pessoas da plataforma inteira (tela e servidor). */
 
 import type { Imagem } from "./imagem-types";
 
@@ -20,9 +20,9 @@ export const MAX_ITENS_ANUNCIO = 30;
 export const MAX_FOTOS_ANUNCIO = 10;
 /** Responsabilidade pela venda: aparece na página, ao anunciar e ao mostrar interesse. */
 export const AVISO_VENDA =
-  "toda a comunicação da venda é feita entre quem vende e quem compra. a KNODORI e quem é responsável pela comunidade não têm responsabilidade pelo processo de compra, como pagamento, entrega e estado do item.";
+  "toda a comunicação da venda é feita entre quem vende e quem compra. a KNODORI e quem é responsável por comunidades não têm responsabilidade pelo processo de compra, como pagamento, entrega e estado do item.";
 
-/** Anúncios por pessoa em cada comunidade. */
+/** Anúncios por pessoa. */
 export const MAX_ANUNCIOS = 50;
 
 export interface ItemAnuncio {

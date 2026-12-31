@@ -1,7 +1,7 @@
 /**
  * Perfil de uma pessoa. Quem está logado vê o perfil público; se ele é privado, só nome, @, foto e
- * capa. Itens, anúncios e atividades são os da comunidade aberta, para quem participa dela com a pessoa. A
- * própria pessoa e a equipe da comunidade veem tudo, mesmo com o perfil privado.
+ * capa. O perfil, o telefone e os anúncios são os mesmos na plataforma inteira; itens e atividades são os
+ * da comunidade aberta, para quem participa dela com a pessoa. A própria pessoa e a equipe da comunidade veem tudo, mesmo com o perfil privado.
  */
 
 import type { PerfilPublico } from "../src/app/lib/perfil";
@@ -93,13 +93,6 @@ async function ver(ctx: Ctx) {
         )
       : undefined;
 
-  const comunidade = naComunidade && {
-    ...naComunidade,
-    // A equipe já recebe o telefone em `contato`
-    ...(row.telefone && !meu && !daEquipe ? { telefone: row.telefone } : {}),
-    anuncios: await anunciosVisiveis(db, user, user.comunidadeId!, row.id),
-  };
-
   const perfil: PerfilPublico = {
     nome: row.nome,
     username: row.username,
@@ -111,7 +104,10 @@ async function ver(ctx: Ctx) {
     meu,
     privado,
     restrito,
-    ...(comunidade ? { comunidade } : {}),
+    // A equipe já recebe o telefone em `contato`
+    ...(row.telefone && !restrito && !daEquipe ? { telefone: row.telefone } : {}),
+    anuncios: restrito ? [] : await anunciosVisiveis(db, user, row.id),
+    ...(naComunidade ? { comunidade: naComunidade } : {}),
   };
   return json(perfil);
 }
