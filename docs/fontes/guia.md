@@ -443,7 +443,7 @@ O anexo A explica as três últimas linhas.
 Não há tela para criar a primeira conta de administração. Crie a conta pelo site e rode, com o e-mail em minúsculas:
 
 ```
-npx wrangler d1 execute knodori-db --remote --command "UPDATE users SET role = 'ADMIN' WHERE email = 'seu-email'"
+npx wrangler d1 execute knodori-db --remote --command "UPDATE users SET role='ADMIN' WHERE email='seu-email'"
 ```
 
 ## 8. Problemas comuns
