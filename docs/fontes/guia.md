@@ -23,6 +23,8 @@ O mesmo login pode ter um papel diferente em cada comunidade: joiner em uma, adm
 4. Escolha **“sou joiner”** ou **“sou GOM”** e aceite os termos.
 5. Quem entrou pelo Google cria também uma senha, para poder entrar das duas formas.
 
+**Ao abrir o app**, a tela “onde você quer entrar?” vem antes do dashboard, para todas as contas. Escolha a comunidade (com o seu papel em cada uma), a administração, o dori.club ou outra conta conectada no aparelho. Os avisos continuam abrindo direto na tela deles.
+
 Depois, dá para entrar com o e-mail ou com o @. Não há idade mínima. A equipe da comunidade vê a idade e recebe um aviso quando a pessoa tem 16 anos ou menos.
 
 ### 1.2 Entrar em uma comunidade

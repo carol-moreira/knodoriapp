@@ -92,6 +92,8 @@ export type AuthStatus = "loading" | "unauthenticated" | "authenticated";
 
 /** Página inicial de quem entrou. O caminho é o mesmo para todos; o role escolhe a tela. */
 export const ROTA_INICIO = "/inicio";
+/** Ao abrir o app: a pessoa escolhe a comunidade, o papel ou a conta antes do dashboard. */
+export const ROTA_ACESSO = "/acesso";
 
 /** WhatsApp com DDD, celular ou fixo, com ou sem o 55. Obrigatório ao criar a conta. */
 export const telefoneValido = (s: string) =>

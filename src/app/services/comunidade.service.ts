@@ -1,4 +1,5 @@
 import { Injectable, computed, inject } from "@angular/core";
+import { PAPEL_LABEL, type AcessoComunidade } from "@/lib/comunidade-types";
 import type {
   CadastroComunidade,
   Comunidade,
@@ -33,6 +34,23 @@ export class ComunidadeService {
   readonly recursoMinhas = this.api.recurso<ComunidadeDaConta[]>("/api/minhas-comunidades", [], {
     roles: ["GOM", "JOINER"],
     intervaloMs: 60_000,
+  });
+  /**
+   * O que a conta pode abrir, com o papel em cada uma. Quem é da equipe e também compra na mesma
+   * comunidade tem duas entradas.
+   */
+  readonly acessos = computed(() => {
+    const lista = this.recursoMinhas.valor();
+    const daEquipe = new Set(lista.filter((c) => c.papel !== "JOINER").map((c) => c.id));
+    return lista.map((c): AcessoComunidade => ({
+      ...c,
+      como: c.papel === "JOINER" ? "JOINER" : "EQUIPE",
+      detalhe: !c.participa
+        ? "você saiu · suas compras continuam aqui"
+        : c.papel === "JOINER" && daEquipe.has(c.id)
+          ? "joiner · suas compras"
+          : PAPEL_LABEL[c.papel],
+    }));
   });
   /** Pedidos de entrada: os que a equipe precisa responder e os que a própria conta fez. */
   readonly pedidosEntrada = this.api.recurso<PedidoEntrada[]>("/api/comunidade/pedidos", [], {
