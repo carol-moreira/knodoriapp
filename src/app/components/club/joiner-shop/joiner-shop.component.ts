@@ -5,6 +5,7 @@ import { AnunciosService } from "@/services/anuncios.service";
 import { AuthService } from "@/services/auth.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
+import { DialogComponent } from "@/shared/dialog.component";
 import { inputValue } from "@/shared/dom";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
@@ -19,6 +20,7 @@ type Filtro = "TODOS" | "SET" | "UNITARIO" | "REPASSE" | "MEUS" | "OCULTOS";
   imports: [
     AnuncioCardComponent,
     AnuncioModalComponent,
+    DialogComponent,
     EstadoListaComponent,
     IconeSolidoDirective,
   ],
@@ -71,6 +73,15 @@ export class JoinerShopComponent {
         ]),
     );
   });
+
+  /** O anúncio aberto por completo; some sozinho se sair da lista. */
+  private readonly abertoId = signal("");
+  protected readonly aberto = computed(() =>
+    this.service.recurso.valor().find((a) => a.id === this.abertoId()),
+  );
+  protected abrir(id: string): void {
+    this.abertoId.set(id);
+  }
 
   protected readonly criando = signal(false);
   protected readonly editando = signal<Anuncio | null>(null);

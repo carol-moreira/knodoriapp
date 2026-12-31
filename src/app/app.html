@@ -1,22 +1,22 @@
 @if (errors.error()) {
   <div class="flex min-h-screen items-center justify-center bg-background px-4">
     <div class="max-w-md text-center">
-      <h1 class="text-xl font-semibold tracking-tight text-foreground">this page didn't load</h1>
+      <h1 class="text-xl font-semibold tracking-tight text-foreground">esta página não carregou</h1>
       <p class="mt-2 text-sm text-muted-foreground">
-        something went wrong on our end. you can try refreshing or head back home.
+        algo deu errado do nosso lado. tente de novo ou volte ao início.
       </p>
       <div class="mt-6 flex flex-wrap justify-center gap-2">
         <button
           (click)="tryAgain()"
           class="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
         >
-          try again
+          tentar de novo
         </button>
         <a
           href="/"
           class="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
         >
-          go home
+          ir ao início
         </a>
       </div>
     </div>

@@ -214,9 +214,10 @@ Fica no menu da foto e é da plataforma inteira, à parte das comunidades. O log
 ### 4.1 Joiner shop
 
 1. Toque em “anunciar” e escolha **por unidade**, com um valor por item, ou **em set**, com um valor por tudo.
-2. Quem quiser comprar toca em “tenho interesse”, escolhe os itens e deixa um contato.
-3. Quem vende recebe o aviso, vê o contato em “meus anúncios” e chama a pessoa.
-4. Mude a situação para reservado ou vendido quando combinar. O interesse não reserva o item.
+2. A página mostra um resumo de cada anúncio. Toque nele para ver fotos, itens e descrição.
+3. Quem quiser comprar toca em “tenho interesse”, escolhe os itens e deixa um contato.
+4. Quem vende recebe o aviso, vê o contato em “meus anúncios” e chama a pessoa.
+5. Mude a situação para reservado ou vendido quando combinar. O interesse não reserva o item.
 
 > A venda acontece fora do app, entre quem vende e quem compra. A KNODORI e quem é responsável por comunidades não têm responsabilidade pelo processo de compra.
 
