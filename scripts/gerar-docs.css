@@ -1,0 +1,166 @@
+/* Aparência dos PDFs gerados por scripts/gerar-docs.mjs */
+@page {
+  size: A4;
+  margin: 18mm 16mm 18mm;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  font:
+    10.5pt/1.5 "Segoe UI",
+    "Segoe UI Emoji",
+    sans-serif;
+  color: #1c2730;
+  margin: 0;
+}
+h1 {
+  font-size: 26pt;
+  margin: 0 0 4pt;
+  color: #023850;
+}
+h2 {
+  font-size: 17pt;
+  color: #023850;
+  border-bottom: 1.5pt solid #b4c5d8;
+  padding-bottom: 4pt;
+  margin: 0 0 10pt;
+  break-before: page;
+  break-after: avoid;
+}
+h2.i {
+  break-before: auto;
+  font-size: 13pt;
+  margin-top: 16pt;
+}
+h3 {
+  font-size: 12.5pt;
+  color: #023850;
+  margin: 16pt 0 5pt;
+  break-after: avoid;
+}
+p,
+ul,
+ol {
+  margin: 0 0 7pt;
+}
+ul,
+ol {
+  padding-left: 18pt;
+}
+li {
+  margin: 0 0 4pt;
+  break-inside: avoid;
+}
+pre {
+  background: #eef2f6;
+  border-radius: 5pt;
+  padding: 7pt 9pt;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+  margin: 0 0 8pt;
+}
+code {
+  font:
+    9pt Consolas,
+    monospace;
+  background: #eef2f6;
+  border-radius: 3pt;
+  padding: 0.5pt 3pt;
+}
+pre code {
+  padding: 0;
+  background: none;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9.5pt;
+  margin: 0 0 9pt;
+}
+th {
+  text-align: left;
+  background: #e2e8f0;
+}
+th,
+td {
+  border: 0.6pt solid #c5d0dc;
+  padding: 4pt 6pt;
+  vertical-align: top;
+}
+tr {
+  break-inside: avoid;
+}
+thead {
+  display: table-header-group;
+}
+blockquote {
+  margin: 0 0 8pt;
+  padding: 6pt 10pt;
+  border-left: 3pt solid #d08a1d;
+  background: #fdf6ea;
+  break-inside: avoid;
+}
+blockquote p {
+  margin: 0;
+}
+a {
+  color: #0b5c86;
+  text-decoration: none;
+}
+nav {
+  columns: 2;
+  column-gap: 20pt;
+}
+nav h2 {
+  column-span: all;
+}
+nav a {
+  display: block;
+  break-inside: avoid;
+}
+.n2 {
+  font-weight: 600;
+  margin-top: 5pt;
+}
+.n3 {
+  padding-left: 10pt;
+  font-size: 9.5pt;
+}
+.fotos {
+  display: flex;
+  gap: 12pt;
+  margin: 6pt 0 12pt;
+  break-inside: avoid;
+}
+.fotos figure {
+  margin: 0;
+  width: 122pt;
+}
+.fotos img {
+  width: 100%;
+  border: 0.8pt solid #b4c5d8;
+  border-radius: 8pt;
+  display: block;
+}
+.fotos figcaption {
+  font-size: 8.5pt;
+  color: #4a5a68;
+  margin-top: 3pt;
+}
+h2 {
+  break-before: auto;
+  margin-top: 22pt;
+}
+h2.parte {
+  break-before: page;
+  margin-top: 0;
+}
+td:first-child {
+  min-width: 90pt;
+}
+p:has(+ table),
+p:has(+ pre) {
+  break-after: avoid;
+}

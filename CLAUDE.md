@@ -15,10 +15,11 @@ npm run deploy       # Build + wrangler deploy (Cloudflare Workers)
 npm run lint         # ESLint (typescript-eslint + angular-eslint, templates incluídos)
 npm run vapid        # Gera as chaves do push (uma vez só; ver docs/guia-de-uso-e-testes.pdf, anexo A)
 npm run icones       # Regenera os ícones do Dinkie Icons (lista em scripts/gerar-icones.mjs)
+npm run docs         # Gera os PDFs de docs/ (fora do Git) a partir de docs/fontes/; precisa do Chrome ou do Edge
 npm run format       # Prettier (write mode; templates .html usam o parser "angular")
 ```
 
-No test runner is configured. There are no unit or integration tests in the project. The user guide and manual test script (dev and prod) is [docs/guia-de-uso-e-testes.pdf](docs/guia-de-uso-e-testes.pdf); the database, backup, security and LGPD notes are in [docs/banco-de-dados.pdf](docs/banco-de-dados.pdf). Their texts are in [docs/fontes/](docs/fontes/) (Markdown): change them there and generate the PDFs again when a screen, table or rule they describe changes.
+No test runner is configured. There are no unit or integration tests in the project. The user guide and manual test script (dev and prod) is [docs/guia-de-uso-e-testes.pdf](docs/guia-de-uso-e-testes.pdf); the database, backup, security and LGPD notes are in [docs/banco-de-dados.pdf](docs/banco-de-dados.pdf). Their texts are in [docs/fontes/](docs/fontes/) (Markdown): change them there and run `npm run docs` (the PDFs are not in Git; screenshots are in `docs/fontes/fotos/`) when a screen, table or rule they describe changes.
 
 ## Architecture
 
