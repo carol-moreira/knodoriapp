@@ -21,7 +21,7 @@ import { inputValue } from "@/shared/dom";
 import { INPUT_CLS, brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 
 /**
- * Atrela itens livres do banco a uma CEG. Cada item escolhido ganha um código de claim (sugerido
+ * Atrela itens disponíveis do banco a uma CEG. Cada item escolhido ganha um código de claim (sugerido
  * na sequência da CEG, editável) e o valor naquela CEG (começa no valor base do banco).
  *
  * - Do banco de itens: `bancoIds` vem pré-selecionado e a GOM escolhe a CEG.
@@ -64,8 +64,8 @@ export class AtrelarItensModalComponent {
     return id ? this.cegs.porId(id) : undefined;
   });
 
-  /** Itens livres do banco (+ busca por código, nome ou notas). */
-  protected readonly livres = computed(() => {
+  /** Itens fora de CEG e sem claim (+ busca por código, nome ou notas). */
+  protected readonly disponiveis = computed(() => {
     const q = this.busca().trim().toLowerCase();
     return this.banco
       .itens()

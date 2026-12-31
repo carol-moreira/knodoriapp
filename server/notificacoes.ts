@@ -8,7 +8,7 @@
 
 import { z } from "zod";
 import type { UserRole } from "../src/app/lib/auth";
-import type { Notificacao } from "../src/app/lib/notificacoes-types";
+import { origemDoAviso, type Notificacao } from "../src/app/lib/notificacoes-types";
 import { comunidadesDaJoiner } from "./auth/usuario";
 import { urlDaLogo } from "./comum";
 import { agoraIso, corpo, json, naoEncontrado } from "./http";
@@ -38,6 +38,7 @@ async function listar({ db, user }: Ctx) {
               COALESCE(n.read_at, r.read_at) AS read_at, n.comunidade_id,
               (SELECT nome FROM comunidades c WHERE c.id = n.comunidade_id
                   AND (n.role <> 'JOINER' OR c.id IN (${comunidadesDaJoiner("?1")}))) AS comunidade,
+              (SELECT nome FROM comunidades c WHERE c.id = n.comunidade_id) AS origem,
               (SELECT logo_key FROM comunidades c WHERE c.id = n.comunidade_id) AS logo_key
          ${MINHAS} ORDER BY n.created_at DESC, n.rowid DESC LIMIT ${MAX_LISTA}`,
     )
@@ -52,7 +53,9 @@ async function listar({ db, user }: Ctx) {
       read_at: string | null;
       role: UserRole;
       comunidade_id: string | null;
+      /** Nulo se a pessoa não pode mais abrir a comunidade. */
       comunidade: string | null;
+      origem: string | null;
       logo_key: string | null;
     }>();
   return json(
@@ -62,6 +65,7 @@ async function listar({ db, user }: Ctx) {
       title: r.title,
       message: r.message,
       linkUrl: r.link_url ?? undefined,
+      origem: origemDoAviso({ type: r.type, link: r.link_url, comunidade: r.origem }),
       comunidade:
         // De outra comunidade, ou desta no outro jeito de abrir (equipe ou compras)
         r.comunidade_id &&

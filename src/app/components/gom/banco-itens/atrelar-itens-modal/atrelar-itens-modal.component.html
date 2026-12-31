@@ -54,10 +54,10 @@
       </label>
     }
 
-    <!-- Itens livres -->
+    <!-- Itens disponíveis -->
     <div class="space-y-2">
       <div class="flex items-baseline justify-between gap-2">
-        <span class="text-xs font-semibold">itens livres no banco</span>
+        <span class="text-xs font-semibold">itens disponíveis no banco</span>
         <span class="text-[11px] text-muted-foreground">
           {{ linhas().length }} escolhido{{ linhas().length !== 1 ? "s" : "" }} ·
           {{ brl(total()) }}
@@ -79,7 +79,7 @@
       </div>
 
       <ul class="space-y-2">
-        @for (i of livres(); track i.id) {
+        @for (i of disponiveis(); track i.id) {
           <li
             [class]="
               'rounded-2xl border p-3 transition ' +
@@ -141,9 +141,9 @@
             class="rounded-xl border border-dashed border-border py-6 text-center text-xs text-muted-foreground"
           >
             @if (busca()) {
-              nenhum item livre com “{{ busca() }}”.
+              nenhum item disponível com “{{ busca() }}”.
             } @else {
-              nenhum item livre no banco — cadastre itens em “banco de itens”.
+              nenhum item disponível no banco — cadastre itens em “banco de itens”.
             }
           </li>
         }

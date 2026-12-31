@@ -138,52 +138,70 @@
     </div>
   </app-dashboard-section>
 
-  <!-- ── 4. Repasses pendentes ─────────────────────────────────────────── -->
+  <!-- ── 4. Pagamentos pendentes ───────────────────────────────────────── -->
   <app-dashboard-section
-    title="repasses pendentes"
-    [count]="repassesPendentes().length"
+    title="pagamentos pendentes"
+    [count]="pagamentosPendentes().length"
     href="/membros"
     linkLabel="ver joiners"
-    emptyLabel="nenhum repasse ou frete pendente."
+    emptyLabel="nenhum joiner com pagamento em aberto."
     [alert]="algumInadimplente()"
   >
     <div class="divide-y divide-border/50">
-      @for (joiner of repassesPendentes(); track joiner.id) {
+      @for (d of pagamentosPendentes(); track d.joinerId) {
         <div class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
           <div class="min-w-0 flex-1 space-y-0.5">
             <div class="flex items-center gap-2">
-              <p class="text-sm font-semibold">{{ joiner.nome }}</p>
-              @if (joiner.statusConta === "INADIMPLENTE") {
+              <p class="truncate text-sm font-semibold">{{ d.nome }}</p>
+              @if (d.inadimplente) {
                 <svg appIconeSolido="attention" class="h-3.5 w-3.5 shrink-0 text-red-500"></svg>
               }
             </div>
             <p class="text-xs text-muted-foreground">
-              <app-link-perfil [username]="joiner.username" />
-              @if (joiner.fretesPendentes > 0) {
-                · {{ joiner.fretesPendentes }} frete{{
-                  joiner.fretesPendentes > 1 ? "s" : ""
-                }}
-                pendente{{ joiner.fretesPendentes > 1 ? "s" : "" }}
-              }
+              <app-link-perfil [username]="d.username" /> · {{ d.debitos.length }} pendência{{
+                d.debitos.length !== 1 ? "s" : ""
+              }}
             </p>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            @if (joiner.valorFretesPendentes > 0) {
-              <span class="text-sm font-bold text-amber-700">{{
-                brl(joiner.valorFretesPendentes)
-              }}</span>
-            }
+          <div class="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2">
+            <span class="text-sm font-bold">{{ textoTotal(d.debitos) }}</span>
             <span
               [class]="
                 'cozy-pill text-[10px] font-semibold ' +
-                (joiner.statusConta === 'INADIMPLENTE'
+                (d.inadimplente
                   ? 'bg-red-50 text-red-700 ring-1 ring-red-200'
                   : 'bg-amber-50 text-amber-700 ring-1 ring-amber-200')
               "
             >
-              {{ joiner.statusConta === "INADIMPLENTE" ? "inadimplente" : "pendente" }}
+              {{ d.inadimplente ? "inadimplente" : "pendente" }}
             </span>
           </div>
+        </div>
+      }
+    </div>
+  </app-dashboard-section>
+
+  <!-- ── 5. Repasses pendentes ─────────────────────────────────────────── -->
+  <app-dashboard-section
+    title="repasses pendentes"
+    [count]="repassesPendentes().length"
+    href="/cegs"
+    fragment="repasses"
+    linkLabel="ver repasses"
+    emptyLabel="nenhum repasse esperando a equipe."
+    [alert]="repassesPendentes().length > 0"
+  >
+    <div class="divide-y divide-border/50">
+      @for (r of repassesPendentes(); track r.id) {
+        <div class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <p class="text-sm font-semibold wrap-anywhere">{{ r.itemDescricao }}</p>
+            <p class="text-xs text-muted-foreground wrap-anywhere">
+              de <app-link-perfil [username]="r.remetente.username" /> para
+              <app-link-perfil [username]="r.destinatario.username" />
+            </p>
+          </div>
+          <span class="shrink-0 text-sm font-bold">{{ brl(r.valorBrl) }}</span>
         </div>
       }
     </div>

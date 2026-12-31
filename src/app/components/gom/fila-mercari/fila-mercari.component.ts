@@ -46,6 +46,8 @@ export class FilaMercariComponent {
   readonly solicitacoes = input.required<SolicitacaoGOM[]>();
   /** Pedido de mudança de etapa. "COMPRADO" deve abrir a confirmação de compra (proof + caixa). */
   readonly statusChange = output<StatusChange>();
+  /** Pedido cuja mudança está sendo salva. */
+  readonly salvandoId = input<string | null>(null);
   readonly verProof = output<SolicitacaoGOM>();
   protected readonly STATUS_META = MERCARI_STATUS_META;
   protected readonly etapasPedido = MERCARI_ETAPAS_PEDIDO;
@@ -118,6 +120,8 @@ export class FilaMercariComponent {
   /** Mesmas regras do PedidosMercariService: não volta para antes da compra, warehouse exige caixa. */
   protected opcaoBloqueada(s: SolicitacaoGOM, opcao: MercariStatus): boolean {
     if (opcao === s.status) return false;
+    // Da fila só se confirma: é o que libera o pagamento
+    if (s.status === "PENDENTE") return opcao !== "AGUARDANDO_PAGAMENTO";
     if (s.cegId && etapaMercari(opcao) < etapaMercari("COMPRADO")) return true;
     if (opcao === "COMPRADO" && s.cegId) return true;
     if (opcao === "NA_WAREHOUSE" && !s.cegId) return true;
@@ -130,6 +134,10 @@ export class FilaMercariComponent {
     // Controlado: a mudança só aparece quando o estado for atualizado (a compra pode ser cancelada)
     select.value = s.status;
     this.statusChange.emit({ id: s.id, novoStatus });
+  }
+
+  protected confirmar(s: SolicitacaoGOM): void {
+    this.statusChange.emit({ id: s.id, novoStatus: "AGUARDANDO_PAGAMENTO" });
   }
 
   protected toggle(id: string): void {

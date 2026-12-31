@@ -248,6 +248,9 @@ async function pedidoDaEquipe({ db, user, params }: Ctx) {
   return { ...row, resumo: resumoDosItens(row.itens) };
 }
 
+/** Da fila, o pedido só vai para "aguard. pgto": é a equipe que libera o pagamento. */
+const CONFIRME_ANTES = "confirme o pedido antes: o pagamento ainda não foi liberado.";
+
 const antesDePagar = (s: MercariStatus) => etapaMercari(s) < etapaMercari("PAGO");
 
 /** O pedido não mudou desde a leitura e, se vai passar por "pago", tem comprovante. */
@@ -287,6 +290,9 @@ async function mudarStatus(ctx: Ctx) {
   if (etapaMercari(p.status) > etapaMercari("NA_WAREHOUSE")) {
     throw new ErroHttp(409, "este pedido segue as etapas da caixa.");
   }
+  if (p.status === "PENDENTE" && status !== "AGUARDANDO_PAGAMENTO") {
+    throw new ErroHttp(409, CONFIRME_ANTES);
+  }
   if (p.ceg_id && etapaMercari(status) < etapaMercari("COMPRADO")) {
     throw new ErroHttp(409, "a compra já foi confirmada: o pedido não volta para antes disso.");
   }
@@ -315,6 +321,21 @@ async function mudarStatus(ctx: Ctx) {
         `mudou o pedido de ${p.j_username} (${p.resumo}) para “${MERCARI_STATUS_META[status].label}”`,
         p.id,
       ),
+      // Voltar para esta etapa é correção: não avisa
+      ...(avancou && status === "AGUARDANDO_PAGAMENTO"
+        ? [
+            notificar(db, p.joiner_id, {
+              comunidadeId: comunidadeDaSessao(user),
+              tipo: "PEDIDO_STATUS",
+              titulo: "pedido confirmado, pagamento liberado",
+              mensagem: montar("pedido_confirmado", {
+                itens: p.resumo,
+                valor: brl(p.valor_brl_cents),
+              }),
+              link: "/compras",
+            }),
+          ]
+        : []),
       ...(pagou ? [avisoPagamento(db, montar, p, mensagem)] : []),
       ...(avancou && status === "PEDIDO_FEITO"
         ? [
@@ -350,6 +371,7 @@ async function confirmarCompra(ctx: Ctx) {
   const { db, env, user, request } = ctx;
   const p = await pedidoDaEquipe(ctx);
   if (p.ceg_id) throw new ErroHttp(409, "a compra deste pedido já foi confirmada.");
+  if (p.status === "PENDENTE") throw new ErroHttp(409, CONFIRME_ANTES);
   const { arquivos, campos } = await lerArquivos(request, { max: MAX_PROOFS, soImagens: true });
   if (arquivos.length === 0) throw new ErroHttp(400, "anexe ao menos uma imagem de proof.");
 

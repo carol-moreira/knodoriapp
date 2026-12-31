@@ -70,7 +70,7 @@
         <button
           type="button"
           (click)="atrelarLivres()"
-          [disabled]="livres().length === 0 || !podeAtrelar() || salvando()"
+          [disabled]="atrelaveis().length === 0 || !podeAtrelar() || salvando()"
           [class]="BOTAO_CLS"
         >
           <svg appIconeSolido="copy-link" class="h-3.5 w-3.5"></svg>

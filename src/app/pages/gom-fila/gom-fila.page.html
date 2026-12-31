@@ -2,6 +2,7 @@
   <app-estado-lista [de]="pedidos.recurso">
     <app-fila-mercari
       [solicitacoes]="solicitacoes()"
+      [salvandoId]="salvandoId()"
       (statusChange)="handleStatusChange($event)"
       (verProof)="proofPedido.set($event)"
     />

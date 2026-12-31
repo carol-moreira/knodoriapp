@@ -6,8 +6,14 @@
 
 import { z } from "zod";
 import type { UserRole } from "../src/app/lib/auth";
+import {
+  GRUPO_DO_TIPO,
+  ehGrupoPush,
+  origemDoAviso,
+  type TipoNotificacao,
+} from "../src/app/lib/notificacoes-types";
 import { novoId, urlDaLogo } from "./comum";
-import { ErroHttp, agoraIso, corpo, json, type WorkerEnv } from "./http";
+import { ErroHttp, agoraIso, corpo, json, naoEncontrado, type WorkerEnv } from "./http";
 import { TODAS, rota, type Ctx } from "./rotas";
 import { assinarVapid, criptografar, type Inscricao, type Vapid } from "./webpush";
 
@@ -48,17 +54,19 @@ const vapidDe = (env: WorkerEnv): Vapid | null =>
       }
     : null;
 
-/** `conta`: o @ de quem recebe, quando o mesmo aparelho recebe avisos de mais de uma conta. */
-type Aparelho = Inscricao & { id: string; user_id: string; conta: string | null };
+/** `conta`: o @ de quem recebe. */
+type Aparelho = Inscricao & { id: string; user_id: string; conta: string };
 
 interface Pendente {
   id: string;
   user_id: string;
+  type: TipoNotificacao;
   title: string;
   message: string;
   link_url: string | null;
   role: UserRole;
   comunidade_id: string | null;
+  comunidade: string | null;
   /** Chave da logo da comunidade, para o ícone do aviso. */
   logo_key?: string | null;
 }
@@ -66,32 +74,34 @@ interface Pendente {
 /** Envia um lote; devolve true se talvez ainda haja mais. */
 async function lote(db: D1Database, vapid: Vapid): Promise<boolean> {
   const agora = agoraIso();
-  // Tira da fila o que não tem para onde ir (sem aparelho inscrito ou velho demais)
-  await db
-    .prepare(
-      `UPDATE notifications SET push_em = ?1 WHERE push_em IS NULL AND (created_at < ?2
-          OR user_id IS NULL OR user_id NOT IN (SELECT user_id FROM push_subscriptions))`,
-    )
-    .bind(agora, new Date(Date.now() - VALIDADE_MS).toISOString())
-    .run();
-  // Reserva antes de enviar: duas execuções simultâneas não mandam a mesma
-  const { results } = await db
-    .prepare(
-      `UPDATE notifications SET push_em = ?1 WHERE push_em IS NULL AND id IN
-         (SELECT id FROM notifications WHERE push_em IS NULL ORDER BY created_at LIMIT ${LOTE})
-       RETURNING id, user_id, role, title, message, link_url, comunidade_id,
-         (SELECT logo_key FROM comunidades c WHERE c.id = notifications.comunidade_id) AS logo_key`,
-    )
-    .bind(agora)
-    .all<Pendente>();
+  // Na mesma transação, para um aviso que chegue no meio não escapar do filtro
+  const [, { results }] = await db.batch<Pendente>([
+    // Tira da fila o que não tem para onde ir (sem aparelho inscrito ou velho demais) e o que a
+    // conta desligou em preferências
+    db
+      .prepare(
+        `UPDATE notifications SET push_em = ?1 WHERE push_em IS NULL AND (created_at < ?2
+            OR user_id IS NULL OR user_id NOT IN (SELECT user_id FROM push_subscriptions)
+            OR EXISTS (SELECT 1 FROM users u, json_each(u.push_desligados) d
+                        WHERE u.id = notifications.user_id AND d.value = ?3 ->> notifications.type))`,
+      )
+      .bind(agora, new Date(Date.now() - VALIDADE_MS).toISOString(), JSON.stringify(GRUPO_DO_TIPO)),
+    // Reserva antes de enviar: duas execuções simultâneas não mandam a mesma
+    db
+      .prepare(
+        `UPDATE notifications SET push_em = ?1 WHERE push_em IS NULL AND id IN
+           (SELECT id FROM notifications WHERE push_em IS NULL ORDER BY created_at LIMIT ${LOTE})
+         RETURNING id, user_id, role, type, title, message, link_url, comunidade_id,
+           (SELECT nome FROM comunidades c WHERE c.id = notifications.comunidade_id) AS comunidade,
+           (SELECT logo_key FROM comunidades c WHERE c.id = notifications.comunidade_id) AS logo_key`,
+      )
+      .bind(agora),
+  ]);
   if (results.length === 0) return false;
 
   const { results: aparelhos } = await db
     .prepare(
-      `SELECT p.id, p.user_id, p.endpoint, p.p256dh, p.auth,
-              CASE WHEN EXISTS (SELECT 1 FROM push_subscriptions o
-                    WHERE o.endpoint = p.endpoint AND o.user_id <> p.user_id)
-                THEN u.username END AS conta
+      `SELECT p.id, p.user_id, p.endpoint, p.p256dh, p.auth, u.username AS conta
          FROM push_subscriptions p
          JOIN sessoes s ON s.id = p.sessao_id AND s.expira_em > ?1
          JOIN users u ON u.id = p.user_id AND u.status = 'ATIVO'
@@ -129,9 +139,13 @@ async function lote(db: D1Database, vapid: Vapid): Promise<boolean> {
 const cortar = (s: string, n: number) =>
   [...s].length > n ? `${[...s].slice(0, n).join("")}…` : s;
 
+/** Para qual conta é e de onde vem, antes do texto: "@ana · Knodori". */
+const cabecalho = (conta: string, n: Pendente) =>
+  `${conta} · ${cortar(origemDoAviso({ type: n.type, link: n.link_url, comunidade: n.comunidade }), 60)}`;
+
 export async function enviarUm(
   vapid: Vapid,
-  a: Inscricao & { conta?: string | null },
+  a: Inscricao & { conta: string },
   n: Pendente,
 ): Promise<number> {
   if (!endpointPermitido(a.endpoint)) return 410;
@@ -149,7 +163,7 @@ export async function enviarUm(
       JSON.stringify({
         id: n.id,
         titulo: cortar(n.title, 120),
-        mensagem: (a.conta ? `${a.conta} · ` : "") + cortar(n.message, 300),
+        mensagem: `${cabecalho(a.conta, n)}\n${cortar(n.message, 300)}`,
         ...(n.logo_key ? { icone: urlDaLogo(n.logo_key) } : {}),
         // O aviso pode ser de outra conta ou comunidade: /abrir troca antes de mostrar a tela
         link: `/abrir?${new URLSearchParams({
@@ -228,8 +242,31 @@ async function cancelar({ db, user, request }: Ctx) {
   return json({ ok: true });
 }
 
+const GrupoSchema = z.object({ ligado: z.boolean() });
+
+/**
+ * PUT /api/push/grupos/:grupo { ligado }: vale para a conta, em todos os aparelhos. Muda um grupo por
+ * vez, no banco, para dois aparelhos abertos não desfazerem a escolha um do outro.
+ */
+async function mudarGrupo({ db, user, params, request }: Ctx) {
+  const grupo = params["grupo"];
+  if (!ehGrupoPush(grupo)) throw naoEncontrado();
+  const { ligado } = await corpo(request, GrupoSchema);
+  const r = await db
+    .prepare(
+      `UPDATE users SET push_desligados = (SELECT json_group_array(value) FROM (
+          SELECT value FROM json_each(users.push_desligados) WHERE value <> ?1
+          UNION ALL SELECT ?1 WHERE ?2 = 0))
+        WHERE id = ?3 RETURNING push_desligados`,
+    )
+    .bind(grupo, ligado ? 1 : 0, user.id)
+    .first<{ push_desligados: string }>();
+  return json({ desligados: JSON.parse(r!.push_desligados) as string[] });
+}
+
 export const rotasPush = [
   rota("GET", "/api/push/chave", TODAS, chave),
   rota("POST", "/api/push/inscricao", TODAS, inscrever),
   rota("POST", "/api/push/cancelar", TODAS, cancelar),
+  rota("PUT", "/api/push/grupos/:grupo", TODAS, mudarGrupo),
 ];

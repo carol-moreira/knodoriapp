@@ -10,6 +10,11 @@ export interface Sucesso {
 
 /** Etapas do pedido mercari que a GOM marca e a joiner recebe como aviso. */
 export const SUCESSO_PEDIDO: Partial<Record<MercariStatus, Sucesso>> = {
+  AGUARDANDO_PAGAMENTO: {
+    titulo: "pedido confirmado",
+    mensagem: "o aviso com o valor já foi enviado.",
+    icone: "check-one",
+  },
   PAGO: {
     titulo: "pagamento confirmado",
     mensagem: "o aviso já foi enviado.",

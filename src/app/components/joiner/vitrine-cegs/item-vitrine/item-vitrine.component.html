@@ -3,9 +3,11 @@
     <app-foto-item [fotos]="fotos" [nome]="item().nome" class="shrink-0" />
   }
   <div class="min-w-0 flex-1">
-    <p class="text-sm leading-snug wrap-anywhere">
-      <span class="font-bold">#{{ item().codigo }}</span>
+    <p class="text-sm font-semibold leading-snug wrap-anywhere">
       {{ item().nome }}
+      <span class="whitespace-nowrap text-[11px] font-normal text-muted-foreground"
+        >#{{ item().codigo }}</span
+      >
     </p>
     @if (mostrarOrigem()) {
       <p class="text-[11px] text-muted-foreground wrap-anywhere">{{ item().origem }}</p>

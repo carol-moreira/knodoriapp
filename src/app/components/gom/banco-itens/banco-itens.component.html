@@ -6,12 +6,9 @@
       <h1 class="sr-only text-2xl font-bold tracking-tight sm:not-sr-only">banco de itens</h1>
       <p class="mt-0.5 text-sm text-muted-foreground">
         {{ contagem().total }} ite{{ contagem().total !== 1 ? "ns" : "m" }} ·
-        {{ contagem().livres }} livre{{ contagem().livres !== 1 ? "s" : "" }} ({{
-          brl(contagem().valorLivre)
-        }}) · {{ contagem().emCeg }} em CEG
-        @if (contagem().avulsos > 0) {
-          · {{ contagem().avulsos }} avulso{{ contagem().avulsos !== 1 ? "s" : "" }} com claim
-        }
+        {{ contagem().disponiveis }} disponíve{{ contagem().disponiveis !== 1 ? "is" : "l" }} ({{
+          brl(contagem().valorDisponivel)
+        }}) · {{ contagem().emCeg }} em CEG · {{ contagem().comDono }} com dono
       </p>
     </div>
     <div class="flex flex-wrap gap-2">
@@ -33,7 +30,7 @@
       <button
         type="button"
         (click)="atrelarModal.set({ bancoIds: [] })"
-        [disabled]="contagem().livres === 0 || !podeAtrelar()"
+        [disabled]="contagem().atrelaveis === 0 || !podeAtrelar()"
         [title]="!podeAtrelar() ? 'nenhuma CEG aberta para receber itens' : ''"
         class="flex h-10 items-center gap-2 rounded-2xl border border-border bg-card px-4 text-sm font-medium transition hover:bg-muted disabled:opacity-40"
       >
@@ -69,7 +66,7 @@
       <input
         [value]="busca()"
         (input)="busca.set(val($event))"
-        placeholder="código, nome, CEG ou tag"
+        placeholder="código, nome, CEG, dono ou tag"
         aria-label="buscar no banco de itens"
         [class]="INPUT_CLS + ' pl-9'"
       />
@@ -84,11 +81,19 @@
         <svg appIconeSolido="cube-four" class="h-8 w-8 text-muted-foreground/40"></svg>
         <div>
           <p class="text-sm font-semibold">
-            {{ contagem().total === 0 ? "o banco está vazio" : "nenhum item encontrado" }}
+            @if (contagem().total === 0) {
+              o banco está vazio
+            } @else if (vazioNoFiltro() && filtro() === "DISPONIVEIS") {
+              nenhum item disponível agora
+            } @else {
+              nenhum item encontrado
+            }
           </p>
           <p class="mt-0.5 text-xs text-muted-foreground">
             @if (contagem().total === 0) {
               cadastre os itens um a um e depois atrele cada um a uma CEG.
+            } @else if (vazioNoFiltro() && filtro() === "DISPONIVEIS") {
+              há {{ semDisponiveis() }}: veja nos outros filtros.
             } @else {
               tente outro filtro ou outra busca.
             }
@@ -156,12 +161,25 @@
                 >
                   {{ l.ceg?.avulsos ? "item avulso" : l.ceg?.codigo + " · #" + ci.codigo }}
                 </a>
-                <span
-                  [class]="'cozy-pill text-[10px] font-semibold ' + ITEM_STATUS[ci.status].badge"
-                >
-                  {{ ITEM_STATUS[ci.status].label }}
-                </span>
-                @if (!l.ceg?.avulsos) {
+                @if (l.naFila) {
+                  <span
+                    class="cozy-pill text-[10px] font-semibold bg-amber-50 text-amber-700 ring-1 ring-amber-200"
+                  >
+                    {{ l.naFila === 1 ? "claim na fila" : l.naFila + " claims na fila" }}
+                  </span>
+                } @else {
+                  <span
+                    [class]="'cozy-pill text-[10px] font-semibold ' + ITEM_STATUS[ci.status].badge"
+                  >
+                    {{ ITEM_STATUS[ci.status].label }}
+                  </span>
+                }
+                @if (l.dono; as dono) {
+                  <span class="text-[11px] text-muted-foreground"
+                    >de <app-link-perfil [username]="dono.joinerUsername"
+                  /></span>
+                }
+                @if (l.naCeg) {
                   <span class="w-full truncate text-[11px] text-muted-foreground">
                     {{ l.ceg?.nome }}
                   </span>
@@ -170,10 +188,10 @@
                 <span
                   class="cozy-pill bg-lime-50 text-[10px] font-semibold text-lime-700 ring-1 ring-lime-200"
                 >
-                  {{ l.item.naVitrine ? "livre · na vitrine" : "livre no banco" }}
+                  {{ l.item.naVitrine ? "disponível · na vitrine" : "disponível no banco" }}
                 </span>
               }
-              @if (!l.cegItem || (l.ceg?.avulsos && l.item.etapa !== l.cegItem.status)) {
+              @if (mostrarEtapa(l)) {
                 <span
                   [class]="'cozy-pill text-[10px] font-semibold ' + STATUS_META[l.item.etapa].badge"
                   >{{ STATUS_META[l.item.etapa].label }}</span
@@ -330,15 +348,28 @@
                       >
                         {{ l.ceg?.avulsos ? "item avulso" : l.ceg?.codigo + " · #" + ci.codigo }}
                       </a>
-                      <span
-                        [class]="
-                          'cozy-pill text-[10px] font-semibold ' + ITEM_STATUS[ci.status].badge
-                        "
-                      >
-                        {{ ITEM_STATUS[ci.status].label }}
-                      </span>
+                      @if (l.naFila) {
+                        <span
+                          class="cozy-pill text-[10px] font-semibold bg-amber-50 text-amber-700 ring-1 ring-amber-200"
+                        >
+                          {{ l.naFila === 1 ? "claim na fila" : l.naFila + " claims na fila" }}
+                        </span>
+                      } @else {
+                        <span
+                          [class]="
+                            'cozy-pill text-[10px] font-semibold ' + ITEM_STATUS[ci.status].badge
+                          "
+                        >
+                          {{ ITEM_STATUS[ci.status].label }}
+                        </span>
+                      }
                     </div>
-                    @if (!l.ceg?.avulsos) {
+                    @if (l.dono; as dono) {
+                      <p class="mt-1 text-[11px] text-muted-foreground">
+                        de <app-link-perfil [username]="dono.joinerUsername" />
+                      </p>
+                    }
+                    @if (l.naCeg) {
                       <p class="mt-1 text-[11px] text-muted-foreground">
                         {{ l.ceg?.nome }}
                         @if (ci.valor !== l.item.valor) {
@@ -350,11 +381,11 @@
                     <span
                       class="cozy-pill bg-lime-50 text-[10px] font-semibold text-lime-700 ring-1 ring-lime-200"
                     >
-                      {{ l.item.naVitrine ? "livre · na vitrine" : "livre no banco" }}
+                      {{ l.item.naVitrine ? "disponível · na vitrine" : "disponível no banco" }}
                     </span>
                   }
                   <div class="mt-1.5 flex">
-                    @if (!l.cegItem || (l.ceg?.avulsos && l.item.etapa !== l.cegItem.status)) {
+                    @if (mostrarEtapa(l)) {
                       <span
                         [class]="
                           'cozy-pill text-[10px] font-semibold ' + STATUS_META[l.item.etapa].badge

@@ -92,7 +92,7 @@ export class ItemBancoModalComponent {
 
   /** Fotos escolhidas agora, enviadas ao salvar. */
   protected readonly fotosNovas = signal<ImagemEscolhida[]>([]);
-  /** Livre ou avulso: tem status próprio. Em uma CEG, vale o dela. */
+  /** Fora de CEG ou avulso: tem status próprio. Em uma CEG, vale o dela. */
   protected readonly avulso = computed(() => {
     const v = this.vinculo();
     return !v || !!v.ceg?.avulsos;
