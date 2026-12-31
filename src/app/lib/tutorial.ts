@@ -273,6 +273,14 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
             "guarde aqui os itens da comunidade. a página abre nos disponíveis, que podem entrar em uma CEG ou ficar à venda na vitrine, como avulsos. os filtros mostram também os que estão em CEG e os que já têm dono.",
         },
         {
+          id: "meus-itens",
+          rota: "/meus-itens",
+          alvo: ["meus-itens"],
+          titulo: "meus itens",
+          texto:
+            "quer ficar com um item? toque em “atrelar a mim” nele, no banco ou na CEG. tudo o que é seu aparece aqui, com o frete e as taxas a pagar. joiners não veem de quem é.",
+        },
+        {
           id: "claims",
           rota: "/claims",
           alvo: ["claims"],

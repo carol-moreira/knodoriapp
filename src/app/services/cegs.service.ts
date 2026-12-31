@@ -84,19 +84,15 @@ export class CegsService {
     return this.api.delete(`/api/ceg-cobrancas/${id}`);
   }
 
-  /** A joiner paga a parte dela. */
-  pagarCobranca(id: string, comprovante: File): Promise<void> {
-    return this.api.enviarArquivo(`/api/comprovantes/COBRANCA_CAIXA/${id}`, comprovante);
+  /** Envia o comprovante da própria parte. Pelo lado da equipe, `conta` diz de quem ela é. */
+  pagarCobranca(id: string, comprovante: File, conta?: string): Promise<void> {
+    const de = conta ? `?joiner=${encodeURIComponent(conta)}` : "";
+    return this.api.enviarArquivo(`/api/comprovantes/COBRANCA_CAIXA/${id}${de}`, comprovante);
   }
 
   /** A equipe confere, com o comprovante que já chegou ou um anexado agora. */
   async confirmarCobranca(id: string, joinerId: string, comprovante?: File): Promise<void> {
-    if (comprovante) {
-      await this.api.enviarArquivo(
-        `/api/comprovantes/COBRANCA_CAIXA/${id}?joiner=${encodeURIComponent(joinerId)}`,
-        comprovante,
-      );
-    }
+    if (comprovante) await this.pagarCobranca(id, comprovante, joinerId);
     await this.api.post(`/api/ceg-cobrancas/${id}/${joinerId}/pago`);
   }
 

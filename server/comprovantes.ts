@@ -323,7 +323,8 @@ async function enviar(ctx: Ctx) {
           refId,
           alvo.comunidade_id,
         ),
-        ...(user.role === "JOINER"
+        // Admin também envia o próprio pelo lado da equipe
+        ...(alvo.joiner_id === user.id
           ? [
               notificarEquipe(db, alvo.comunidade_id, {
                 tipo: "COMPROVANTE_ENVIADO",

@@ -1600,6 +1600,21 @@ async function mensagens() {
     igual((await c.gom.get("/api/conversas"))[0].naoLidas, 0, "não lidas após ler");
     await c.gom.post(`/api/conversas/${c.j1.id}/mensagens`, formulario({ texto: "oi!" }, 0));
     igual((await c.j1.get("/api/conversas"))[0].naoLidas, 1, "não lidas da joiner");
+    const resposta = (await c.j1.get(`/api/conversas/${c.comunidade}/mensagens`)).at(-1);
+    igual(resposta.enviadoPor?.id, c.gom.id, "quem respondeu aparece para a joiner");
+    // Quem escreveu descobre a leitura mesmo pedindo só o que é novo
+    const depois = "?desde=2999-01-01T00:00:00.000Z";
+    const doGom = `/api/conversas/${c.j1.id}/mensagens${depois}`;
+    igual((await c.gom.get(doGom)).length, 0, "nada lido ainda");
+    await c.j1.post(`/api/conversas/${c.comunidade}/lidas`, { ate: resposta.data });
+    const [lidaPelaJoiner] = await c.gom.get(doGom);
+    igual(
+      `${lidaPelaJoiner?.id} ${lidaPelaJoiner?.lida}`,
+      `${resposta.id} true`,
+      "lida pela joiner",
+    );
+    const daGom = (await c.gom.get(`/api/conversas/${c.j1.id}/mensagens`)).at(-1);
+    igual(daGom.enviadoPor, undefined, "a própria pessoa não se vê assinada");
   });
   await passo("suporte: cada conta fala com a administração, e só com ela", async () => {
     const daConta = (conta) => `/api/suporte/${conta.id}/mensagens`;
@@ -1633,6 +1648,12 @@ async function mensagens() {
     igual(lista[1].enviadoPor, undefined, "quem respondeu não aparece para a conta");
     await c.j1.post(`/api/suporte/${c.j1.id}/lidas`, { ate: lista[1].data });
     igual((await c.j1.get("/api/suporte"))[0].naoLidas, 0, "resposta lida");
+    const lidas = await c.admin.get(`${daConta(c.j1)}?desde=2999-01-01T00:00:00.000Z`);
+    igual(
+      lidas.map((m) => `${m.id} ${m.lida}`).join(),
+      `${lista[1].id} true`,
+      "leitura no suporte",
+    );
     igual(
       (await c.j1.get("/api/auth/dados")).mensagens_enviadas_ao_suporte.length,
       1,
@@ -1650,7 +1671,9 @@ async function mensagens() {
     igual(um.minha, true, "lado da mensagem devolvida");
     await c.gom.get(um.imagens[0]);
     const desde = await c.gom.get(`/api/conversas/${c.j1.id}/mensagens?desde=${um.data}`);
-    igual(desde.map((m) => m.id).join(), um.id, "mensagens novas");
+    igual(desde.at(-1).id, um.id, "mensagem nova");
+    // Além dela, só a última da equipe que a joiner já leu
+    exigir(desde.length <= 2 && desde.slice(0, -1).every((m) => m.minha && m.lida), "só o novo");
     await enviar(c.j4, conversa, 0).then(
       () => exigir(false, "o id de outra conta foi aceito"),
       (e) => exigir(e.message.includes("404"), `resposta inesperada: ${e.message}`),
@@ -2222,12 +2245,31 @@ async function variasContas() {
     const c1 = await novo("Card da Lia", true);
     await lia.post(`/api/banco-itens/${c1}/para-mim`);
     igual((await doBanco(c1)).pagamento, "PENDENTE", "item da admin");
+    // Pelo lado da equipe (/meus-itens), o comprovante próprio avisa a equipe
+    const c2 = await novo("Card pago pela equipe", true);
+    await lia.post(`/api/banco-itens/${c2}/para-mim`);
+    await lia.post(`/api/comprovantes/CEG_ITEM/${(await doBanco(c2)).id}`, formulario());
+    igual((await doBanco(c2)).comprovantes?.length, 1, "comprovante da admin pela equipe");
+    exigir(
+      (await gom.get("/api/notificacoes")).some(
+        (n) => n.type === "COMPROVANTE_ENVIADO" && n.message.includes("Card pago pela equipe"),
+      ),
+      "a equipe não soube do comprovante da admin",
+    );
     const { user } = await modo(lia, "JOINER");
     igual(user.role, "JOINER", "acesso de joiner da admin");
     exigir(JSON.stringify(await lia.get("/api/extrato")).includes("Card da Lia"), "extrato dela");
     await lia.post("/api/conversas/com_01/mensagens", formulario({ texto: "oi, sou a Lia" }));
     const conversa = (await gom.get("/api/conversas")).find((x) => x.id === "adm_lia");
     igual(conversa?.naoLidas, 1, "mensagem da admin para a equipe");
+    // Admin responde: joiner e o resto da equipe veem o @ de quem escreveu, não o da dona
+    await modo(lia, "EQUIPE");
+    const daBia = `/api/conversas/${bia.id}/mensagens`;
+    const enviada = await lia.post(daBia, formulario({ texto: "é a Lia" }, 0));
+    igual(enviada.enviadoPor, undefined, "a própria admin não se vê assinada");
+    igual((await gom.get(daBia)).at(-1).enviadoPor?.id, "adm_lia", "assinatura para a equipe");
+    const lida = (await bia.get("/api/conversas/com_01/mensagens")).at(-1);
+    igual(lida.enviadoPor?.id, "adm_lia", "assinatura para a joiner");
     const linha = (await gom.get("/api/comunidade/joiners")).find((j) => j.id === "adm_lia");
     igual(linha.daEquipe, true, "marca de equipe entre joiners");
     const motivo = "teste de remoção de alguém da equipe";

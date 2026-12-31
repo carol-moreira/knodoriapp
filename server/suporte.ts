@@ -22,7 +22,7 @@ import {
 import { exigirRitmo } from "./auth/limite";
 import { comArquivos, servirArquivo } from "./comprovantes";
 import { agoraIso, corpo, json, naoEncontrado } from "./http";
-import { lerEnvio } from "./mensagens";
+import { comUltimaLida, lerEnvio } from "./mensagens";
 import { TODAS, desdeDe, rota, type Ctx } from "./rotas";
 
 const LINK = "/suporte";
@@ -133,16 +133,31 @@ function lerMensagem(m: MensagemRow, { user }: Ctx): Mensagem {
   };
 }
 
-/** GET /api/suporte/:conta/mensagens — com `?desde=`, só as que chegaram desse instante em diante. */
+/** GET /api/suporte/:conta/mensagens — com `?desde=`, como nas diretas. */
 async function mensagens(ctx: Ctx) {
-  const { results } = await ctx.db
-    .prepare(
-      `${MENSAGEM_SQL} WHERE m.conta_id = ? AND m.data >= ?
-        ORDER BY m.data DESC, m.rowid DESC LIMIT ${MAX_MENSAGENS_LEITURA}`,
-    )
-    .bind(contaDe(ctx), desdeDe(ctx))
-    .all<MensagemRow>();
-  return json(results.reverse().map((m) => lerMensagem(m, ctx)));
+  const { db, user } = ctx;
+  const conta = contaDe(ctx);
+  const desde = desdeDe(ctx);
+  const [lista, lida] = await db.batch<MensagemRow>([
+    db
+      .prepare(
+        `${MENSAGEM_SQL} WHERE m.conta_id = ? AND m.data >= ?
+          ORDER BY m.data DESC, m.rowid DESC LIMIT ${MAX_MENSAGENS_LEITURA}`,
+      )
+      .bind(conta, desde),
+    ...(desde
+      ? [
+          db
+            .prepare(
+              `${MENSAGEM_SQL} WHERE m.id = (SELECT id FROM suporte_mensagens
+                 WHERE conta_id = ?1 AND autor_id ${user.role === "ADMIN" ? "<>" : "="} ?1
+                   AND lida_em IS NOT NULL ORDER BY data DESC LIMIT 1)`,
+            )
+            .bind(conta),
+        ]
+      : []),
+  ]);
+  return json(comUltimaLida(lista.results, lida?.results).map((m) => lerMensagem(m, ctx)));
 }
 
 /** POST /api/suporte/:conta/mensagens (multipart: envioId, texto, até 4 imagens). */

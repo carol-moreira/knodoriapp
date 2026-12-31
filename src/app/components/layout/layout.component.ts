@@ -72,6 +72,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { to: "/cegs", label: "CEGs", icon: "layers" },
     { to: "/fila", label: "fila mercari", icon: "shopping-bag", grupo: "pedidos e itens" },
     { to: "/itens", label: "banco de itens", icon: "cube-four", grupo: "pedidos e itens" },
+    { to: "/meus-itens", label: "meus itens", icon: "like", grupo: "pedidos e itens" },
     { to: "/envios", label: "envios", icon: "transporter", grupo: "entregas" },
     { to: "/feedbacks", label: "feedbacks", icon: "star", grupo: "entregas" },
     { to: "/membros", label: "joiners", icon: "peoples", grupo: "comunidade" },

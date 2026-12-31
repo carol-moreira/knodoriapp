@@ -114,7 +114,7 @@ Ainda não sabe quem vai querer? Toque em “anunciar repasse”: o item vai par
 
 - **Minhas CEGs:** seus itens, a etapa de cada CEG e as novidades.
 - **Feedbacks:** a galeria da comunidade e o que espera a sua avaliação.
-- **Mensagens:** conversa com a equipe, com até 4 imagens por mensagem.
+- **Mensagens:** conversa com a equipe, com até 4 imagens por mensagem. Cada resposta mostra o @ de quem escreveu, e as suas mostram se estão enviando, se foram entregues ou se já foram lidas.
 
 ## 3. Para a equipe da comunidade
 
@@ -144,6 +144,7 @@ O **banco de itens** guarda tudo, dentro ou fora de uma CEG. Ele abre em **dispo
 - Itens novos na vitrine e itens em SALE avisam joiners da comunidade, com um aviso só por ação. Cadastre juntos o que for do mesmo lote.
 - “selecionar vários” muda valor, desconto, categoria, tags ou grupo de todos de uma vez, ou exclui.
 - “atrelar a mim” deixa o item com você. É como pôr o seu nome na planilha: a equipe vê de quem é, e joiners só veem que o item não está disponível.
+- **Meus itens**, no menu, reúne tudo o que é seu na comunidade, por CEG, com o frete e as taxas a pagar. Quem é responsável marca a própria parte como paga; admin envia o comprovante. Dá para devolver um item ainda não pago.
 
 Preencha a **categoria**: é por ela que o frete e as taxas são cobrados.
 

@@ -65,6 +65,9 @@
                 "
               >
                 {{ fmtHora(linha.mensagem.data) }}
+                @if (linha.minha) {
+                  <app-estado-entrega [comTexto]="linha.ultimaMinha" />
+                }
               </p>
             }
           </div>

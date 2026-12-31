@@ -6,18 +6,11 @@ import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.compone
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { ChatThreadComponent } from "../chat-thread/chat-thread.component";
-import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
-/** Rota "/mensagens" — conversa da joiner com a GOM. */
+/** Rota "/mensagens" — conversa da joiner com a equipe da comunidade. */
 @Component({
   selector: "app-joiner-mensagens",
-  imports: [
-    EstadoListaComponent,
-    AvatarComponent,
-    LinkPerfilComponent,
-    IconeSolidoDirective,
-    ChatThreadComponent,
-  ],
+  imports: [EstadoListaComponent, AvatarComponent, IconeSolidoDirective, ChatThreadComponent],
   templateUrl: "./joiner-mensagens.component.html",
   styleUrl: "./joiner-mensagens.component.scss",
 })

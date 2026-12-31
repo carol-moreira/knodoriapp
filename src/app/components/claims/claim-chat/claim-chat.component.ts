@@ -23,6 +23,7 @@ import {
   type Claim,
 } from "@/lib/claims-types";
 import { ClaimsService, type ClaimMensagemNaTela } from "@/services/claims.service";
+import { EstadoEntregaComponent } from "@/shared/estado-entrega/estado-entrega.component";
 import { EstadoEnvioComponent } from "@/shared/estado-envio/estado-envio.component";
 import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
@@ -30,6 +31,8 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 interface LinhaChat {
   mensagem: ClaimMensagemNaTela;
   minha: boolean;
+  /** A última própria já entregue: é a que escreve o estado. */
+  ultimaMinha: boolean;
   claims: { claim: Claim; item: CegItem | undefined; posicao: number }[];
 }
 
@@ -46,6 +49,7 @@ interface LinhaChat {
     IconeSolidoDirective,
     LinkPerfilComponent,
     EstadoEnvioComponent,
+    EstadoEntregaComponent,
   ],
   templateUrl: "./claim-chat.component.html",
   styleUrl: "./claim-chat.component.scss",
@@ -118,9 +122,13 @@ export class ClaimChatComponent {
 
   protected readonly linhas = computed<LinhaChat[]>(() => {
     const itens = new Map(this.itens().map((i) => [i.id, i] as const));
-    return (this.mensagens() ?? []).map((m) => ({
+    const mensagens = this.mensagens() ?? [];
+    const minha = (m: ClaimMensagemNaTela) => m.autorId === this.meuId();
+    const ultimaMinha = mensagens.filter((m) => minha(m) && !m.envio).at(-1)?.id;
+    return mensagens.map((m) => ({
       mensagem: m,
-      minha: m.autorId === this.meuId(),
+      minha: minha(m),
+      ultimaMinha: m.id === ultimaMinha,
       claims: (m.claimIds ?? [])
         .map((id) => this.claimsService.claimPorId(id))
         .filter((c): c is Claim => !!c)

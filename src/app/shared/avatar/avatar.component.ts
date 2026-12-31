@@ -4,7 +4,7 @@ import { IconeSolidoDirective } from "../icone-solido/icone-solido.directive";
 
 /**
  * Avatar de uma pessoa: foto enviada (`data:`), foto do Google (`https:`), ícone pronto ou as
- * iniciais (também quando a foto não carrega). Decorativo: o nome vem do texto ao lado.
+ * iniciais (também quando a foto não carrega). Serve também para a logo de uma comunidade. Decorativo: o nome vem do texto ao lado.
  * Tamanho, raio e fonte vêm das classes de quem usa:
  *
  *   <app-avatar [src]="user.avatarUrl" [nome]="user.nome" class="h-8 w-8 rounded-xl text-xs" />
@@ -28,7 +28,9 @@ export class AvatarComponent {
 
   protected readonly foto = computed(() => {
     const src = this.src();
-    return src && /^(data:image\/|https:|\/api\/avatares\/)/.test(src) && src !== this.falhou()
+    return src &&
+      /^(data:image\/|https:|\/api\/(avatares|logos)\/)/.test(src) &&
+      src !== this.falhou()
       ? src
       : null;
   });
