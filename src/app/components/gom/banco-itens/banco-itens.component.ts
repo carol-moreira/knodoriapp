@@ -14,7 +14,7 @@ import { Component, DestroyRef, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { FotoItemComponent } from "@/shared/foto-item/foto-item.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
-import { ITEM_STATUS_META, type CegItem } from "@/lib/claims-types";
+import { ITEM_STATUS_META, type CegItem, type Claim } from "@/lib/claims-types";
 import type { ItemBanco } from "@/lib/banco-itens-types";
 import { ITEM_META } from "@/lib/gom-types";
 import { BancoItensService } from "@/services/banco-itens.service";
@@ -25,6 +25,7 @@ import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.compone
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { inputValue } from "@/shared/dom";
+import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 import { INPUT_CLS, brl, type CegGOM } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { ItemBancoModalComponent } from "./item-banco-modal/item-banco-modal.component";
 import { NovosItensModalComponent } from "./novos-itens-modal/novos-itens-modal.component";
@@ -32,13 +33,19 @@ import { AtrelarItensModalComponent } from "./atrelar-itens-modal/atrelar-itens-
 import { ClaimsJoinerModalComponent } from "@/components/gom/gerenciamento-cegs/ceg-detalhes/claims-joiner-modal/claims-joiner-modal.component";
 import { ItemModalComponent } from "@/components/gom/gerenciamento-cegs/ceg-detalhes/item-modal/item-modal.component";
 
-type Filtro = "TODOS" | "LIVRES" | "EM_CEG";
+type Filtro = "DISPONIVEIS" | "EM_CEG" | "COM_DONO" | "TODOS";
 
 interface Linha {
   item: ItemBanco;
-  /** CegItem criado a partir dele (undefined = livre no banco). */
+  /** CegItem criado a partir dele, em uma CEG ou avulso com claim. */
   cegItem?: CegItem;
   ceg?: CegGOM;
+  /** Está em uma CEG de verdade (os avulsos ficam em uma interna, que não aparece). */
+  naCeg: boolean;
+  /** Claim confirmado: de quem é o item. */
+  dono?: Claim;
+  /** Claims esperando a equipe, em um avulso ainda sem dono. */
+  naFila: number;
 }
 
 /**
@@ -48,6 +55,7 @@ interface Linha {
 @Component({
   selector: "app-banco-itens",
   imports: [
+    LinkPerfilComponent,
     SeloGrupoComponent,
     PrecoComponent,
     AcoesEmMassaComponent,
@@ -82,11 +90,12 @@ export class BancoItensComponent {
   protected readonly val = inputValue;
 
   protected readonly filtros: { label: string; value: Filtro }[] = [
-    { label: "todos", value: "TODOS" },
-    { label: "livres", value: "LIVRES" },
+    { label: "disponíveis", value: "DISPONIVEIS" },
     { label: "em CEG", value: "EM_CEG" },
+    { label: "com dono", value: "COM_DONO" },
+    { label: "todos", value: "TODOS" },
   ];
-  protected readonly filtro = signal<Filtro>("TODOS");
+  protected readonly filtro = signal<Filtro>("DISPONIVEIS");
   protected readonly busca = signal("");
   protected readonly tagsEscolhidas = signal<string[]>([]);
 
@@ -103,19 +112,38 @@ export class BancoItensComponent {
   private readonly todas = computed<Linha[]>(() =>
     this.banco.itens().map((item) => {
       const cegItem = this.claims.itemDoBanco(item.id);
-      return { item, cegItem, ceg: cegItem ? this.cegs.porId(cegItem.cegId) : undefined };
+      const ceg = cegItem ? this.cegs.porId(cegItem.cegId) : undefined;
+      const dono = cegItem?.status === "CONFIRMADO" ? this.claims.donoDo(cegItem) : undefined;
+      const naCeg = !!cegItem && !ceg?.avulsos;
+      const naFila = cegItem && !naCeg && !dono ? this.claims.filaDoItem(cegItem.id).length : 0;
+      return { item, cegItem, ceg, naCeg, dono, naFila };
     }),
   );
 
+  private noFiltro(l: Linha, filtro: Filtro): boolean {
+    switch (filtro) {
+      case "DISPONIVEIS":
+        return !l.naCeg && l.cegItem?.status !== "CONFIRMADO";
+      case "EM_CEG":
+        return l.naCeg;
+      case "COM_DONO":
+        return l.cegItem?.status === "CONFIRMADO";
+      case "TODOS":
+        return true;
+    }
+  }
+
   protected readonly contagem = computed(() => {
     const todas = this.todas();
-    const livres = todas.filter((l) => !l.cegItem);
+    const disponiveis = todas.filter((l) => this.noFiltro(l, "DISPONIVEIS"));
     return {
       total: todas.length,
-      livres: livres.length,
-      emCeg: todas.filter((l) => l.cegItem && !l.ceg?.avulsos).length,
-      avulsos: todas.filter((l) => l.ceg?.avulsos).length,
-      valorLivre: livres.reduce((s, l) => s + l.item.valor, 0),
+      disponiveis: disponiveis.length,
+      valorDisponivel: disponiveis.reduce((s, l) => s + l.item.valor, 0),
+      // Com claim na fila, o avulso não vai para uma CEG
+      atrelaveis: todas.filter((l) => !l.cegItem).length,
+      emCeg: todas.filter((l) => this.noFiltro(l, "EM_CEG")).length,
+      comDono: todas.filter((l) => this.noFiltro(l, "COM_DONO")).length,
     };
   });
 
@@ -123,13 +151,7 @@ export class BancoItensComponent {
     const filtro = this.filtro();
     const escolhidas = this.tagsEscolhidas();
     return this.todas()
-      .filter((l) =>
-        filtro === "LIVRES"
-          ? !l.cegItem
-          : filtro === "EM_CEG"
-            ? !!l.cegItem && !l.ceg?.avulsos
-            : true,
-      )
+      .filter((l) => this.noFiltro(l, filtro))
       .filter(
         (l) =>
           temTags(this.tagsDa(l), escolhidas) &&
@@ -138,6 +160,8 @@ export class BancoItensComponent {
             l.item.nome,
             l.item.notas,
             l.item.grupo && nomeDoGrupo(l.item.grupo),
+            l.dono?.joinerNome,
+            l.dono?.joinerUsername,
             ...(l.ceg?.avulsos ? [] : [l.ceg?.codigo, l.ceg?.nome]),
             ...this.tagsDa(l),
           ]),
@@ -145,6 +169,22 @@ export class BancoItensComponent {
   });
 
   protected readonly tags = computed(() => tagsEmUso(this.linhas().map((l) => this.tagsDa(l))));
+
+  /** O filtro não tem nada, mesmo sem busca nem tags, e há itens em outro. */
+  protected readonly vazioNoFiltro = computed(
+    () =>
+      !this.busca().trim() &&
+      this.tagsEscolhidas().length === 0 &&
+      this.linhas().length === 0 &&
+      this.contagem().total > 0,
+  );
+  protected readonly semDisponiveis = computed(() => {
+    const { emCeg, comDono } = this.contagem();
+    return [
+      ...(emCeg > 0 ? [`${emCeg} em CEG`] : []),
+      ...(comDono > 0 ? [`${comDono} com dono`] : []),
+    ].join(" e ");
+  });
 
   /** As do item e as da CEG em que ele está. */
   private tagsDa(l: Linha): string[] {
@@ -173,7 +213,7 @@ export class BancoItensComponent {
       .filter((l) => this.marcado(l.item.id))
       .map((l) => ({
         bancoId: l.item.id,
-        naCeg: !!l.cegItem && !l.ceg?.avulsos,
+        naCeg: l.naCeg,
         comClaim: !!l.cegItem && l.cegItem.status !== "DISPONIVEL",
         valorTravado: !!l.ceg?.avulsos,
       })),
@@ -196,6 +236,12 @@ export class BancoItensComponent {
     this.selecao.alternarTodos(this.linhas().map((l) => l.item.id));
   }
 
+  /** O status próprio do item, quando diz algo além dos outros selos. */
+  protected mostrarEtapa(l: Linha): boolean {
+    if (l.cegItem) return !l.naCeg && l.item.etapa !== l.cegItem.status;
+    return l.item.etapa !== "DISPONIVEL";
+  }
+
   protected abrirClaims(ci: CegItem): void {
     const claim = this.claims.donoDo(ci) ?? this.claims.filaDoItem(ci.id)[0];
     this.claimsModal.set({ cegId: ci.cegId, joinerId: claim?.joinerId ?? null });
@@ -210,7 +256,7 @@ export class BancoItensComponent {
     if (!l.cegItem || !this.podeDesatrelar(l)) return;
     const ok = await this.confirm.confirmar({
       titulo: `tirar ${l.item.codigo} da ${l.ceg?.codigo ?? "CEG"}?`,
-      mensagem: `o #${l.cegItem.codigo} sai do inventário de ${l.ceg?.nome ?? "CEG"} e o item volta livre para o banco${l.item.naVitrine ? " e para a vitrine, como item avulso" : ""}.`,
+      mensagem: `o #${l.cegItem.codigo} sai do inventário de ${l.ceg?.nome ?? "CEG"} e o item volta a ficar disponível no banco${l.item.naVitrine ? " e para a vitrine, como item avulso" : ""}.`,
       confirmar: "tirar da CEG",
       icone: "caution",
     });
@@ -228,7 +274,7 @@ export class BancoItensComponent {
     if (!l.cegItem) return;
     const ok = await this.confirm.confirmar({
       titulo: `devolver ${l.item.codigo}?`,
-      mensagem: `${l.item.nome} deixa de ser seu e volta a ficar livre.`,
+      mensagem: `${l.item.nome} deixa de ser seu e volta a ficar disponível.`,
       confirmar: "devolver",
       icone: "caution",
     });

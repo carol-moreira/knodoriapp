@@ -30,6 +30,44 @@
     }
   </div>
 
+  <!-- Por grupo: vale para a conta em todos os aparelhos, por isso aparece mesmo com o push desligado -->
+  <div class="space-y-1 border-t border-border/60 pt-4">
+    <h3 class="text-xs font-semibold">o que chega como push</h3>
+    <p class="text-xs text-muted-foreground">
+      vale para esta conta em todos os aparelhos. o que você desligar continua no sino do app, e as
+      mensagens, no chat.
+    </p>
+    <ul class="divide-y divide-border/50">
+      @for (g of grupos(); track g.value) {
+        <li class="flex items-center gap-3 py-3 last:pb-0">
+          <div class="min-w-0 flex-1">
+            <p [id]="'pref-grupo-' + g.value" class="text-sm font-medium">{{ g.titulo }}</p>
+            <p class="text-xs text-muted-foreground">{{ g.texto }}</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            [attr.aria-checked]="g.ligado"
+            [attr.aria-labelledby]="'pref-grupo-' + g.value"
+            [disabled]="salvando()"
+            (click)="alternarGrupo(g.value, !g.ligado)"
+            [class]="
+              'relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ' +
+              (g.ligado ? 'bg-primary' : 'bg-foreground/25')
+            "
+          >
+            <span
+              [class]="
+                'absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition ' +
+                (g.ligado ? 'translate-x-5' : '')
+              "
+            ></span>
+          </button>
+        </li>
+      }
+    </ul>
+  </div>
+
   @if (ehJoiner()) {
     <div class="flex items-center gap-3 border-t border-border/60 pt-4">
       <div class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10">

@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { ResultadoEmMassa } from "../src/app/lib/banco-itens-types";
 import { nomeDoGrupo } from "../src/app/lib/grupos";
 import { MAX_TAGS, juntarTags } from "../src/app/lib/tags";
+import { avisoDaVitrine } from "./avisos-vitrine";
 import { etapaAoSair } from "./avulsos";
 import { cegDaEquipe } from "./cegs";
 import { auditar, brl, centavos, transacao } from "./comum";
@@ -197,6 +198,14 @@ async function emMassa(ctx: Ctx) {
     throw new ErroHttp(409, `nenhum item pode mudar: ${ignorados[0].motivo}.`);
   }
 
+  // Só estas ações põem item na vitrine ou em SALE
+  const avisar = ["TIRAR", "DESCONTO"].includes(d.acao)
+    ? await avisoDaVitrine(
+        db,
+        user,
+        linhas.map((l) => l.id),
+      )
+    : [];
   await transacao(
     db,
     {
@@ -225,6 +234,7 @@ async function emMassa(ctx: Ctx) {
         `${descricao(d)} ${linhas.length} item(ns): ${linhas.map((l) => l.codigo).join(", ")}`,
         d.cegId ?? linhas[0].id,
       ),
+      ...avisar,
     ],
   );
   if (d.acao === "EXCLUIR") {

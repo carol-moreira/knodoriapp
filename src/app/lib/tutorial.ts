@@ -87,7 +87,7 @@ const CONTA: AssuntoTutorial = {
       alvo: ["topo:perfil"],
       titulo: "sua conta",
       texto:
-        "na sua foto ficam as suas comunidades, para trocar de uma para outra, o dori.club, o perfil, as configurações, as cores do app, as outras contas deste aparelho, o suporte da KNODORI, para relatar problemas no app, e a saída. em preferências ficam avisos, quem vê o seu perfil e o seu telefone, senha e este tutorial, para rever quando quiser.",
+        "na sua foto ficam as suas comunidades, para trocar de uma para outra, o dori.club, o perfil, as configurações, as cores do app, as outras contas deste aparelho, o suporte da KNODORI, para relatar problemas no app, e a saída. em preferências ficam os avisos, com um botão para cada assunto que chega como push, quem vê o seu perfil e o seu telefone, senha e este tutorial, para rever quando quiser.",
     },
   ],
 };
@@ -144,7 +144,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["calculadora"],
           titulo: "compras no Mercari",
           texto:
-            "achou algo no Mercari? cole o link, diga o que vem no anúncio e veja o valor em reais antes de pedir.",
+            "achou algo no Mercari? cole o link, diga o que vem no anúncio e veja o valor em reais antes de pedir. você paga depois que a equipe confirmar o pedido.",
         },
       ],
     },
@@ -270,7 +270,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["novo-item"],
           titulo: "banco de itens",
           texto:
-            "guarde aqui os itens da comunidade. os livres podem entrar em uma CEG ou ficar à venda na vitrine, como avulsos.",
+            "guarde aqui os itens da comunidade. a página abre nos disponíveis, que podem entrar em uma CEG ou ficar à venda na vitrine, como avulsos. os filtros mostram também os que estão em CEG e os que já têm dono.",
         },
         {
           id: "claims",
@@ -293,7 +293,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["fila"],
           titulo: "fila mercari",
           texto:
-            "os pedidos de compra chegam aqui. mude o status conforme avança, e cada joiner recebe o aviso. as caixas ficam no fim da página.",
+            "os pedidos de compra chegam aqui. confirme cada um para liberar o pagamento e depois mude o status conforme avança: joiners recebem o aviso. as caixas ficam no fim da página.",
         },
         {
           id: "financeiro",

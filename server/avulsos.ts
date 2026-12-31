@@ -107,12 +107,15 @@ export const PODE_ENVIAR = `(CASE WHEN c.avulsos = 1
   THEN (SELECT ${ETAPA_AVULSO} FROM itens_banco b WHERE b.id = i.banco_id) IN (${lista(AVULSO_ENVIA)})
   ELSE c.status IN (${lista(CEG_ENVIA)}) END)`;
 
+/** Condição SQL: o item `b` (com `i` e `c` do vínculo) está na vitrine como avulso, até ser pago. */
+export const APARECE_AVULSO = `b.na_vitrine = 1 AND b.valor_cents > 0 AND b.etapa <> 'FINALIZADA'
+   AND (i.id IS NULL OR (c.avulsos = 1
+        AND NOT (i.status = 'CONFIRMADO' AND COALESCE(i.pagamento, '') = 'PAGO')))`;
+
 /** Itens do banco na vitrine como avulsos: sem CEG, até alguém pagar por eles. */
 export const NA_VITRINE = `FROM itens_banco b
   LEFT JOIN ceg_items i ON i.banco_id = b.id LEFT JOIN cegs c ON c.id = i.ceg_id
- WHERE b.na_vitrine = 1 AND b.valor_cents > 0 AND b.etapa <> 'FINALIZADA'
-   AND (i.id IS NULL OR (c.avulsos = 1
-        AND NOT (i.status = 'CONFIRMADO' AND COALESCE(i.pagamento, '') = 'PAGO')))`;
+ WHERE ${APARECE_AVULSO}`;
 
 /** Reservado pela equipe ou com claim confirmado, aparece na vitrine mas não aceita claim. */
 const ACEITA_CLAIM = `(b.etapa <> 'RESERVADO' AND COALESCE(i.status, '') <> 'CONFIRMADO')`;

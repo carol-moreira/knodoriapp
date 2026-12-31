@@ -40,6 +40,8 @@ const COR_TIPO: Partial<Record<TipoNotificacao, string>> = {
   CONSOLIDACAO_PRAZO: COR_ALERTA,
   PRAZO_PAGAMENTO: COR_ALERTA,
   MENSAGEM: "bg-primary/10 text-primary",
+  VITRINE_NOVO: COR_CATEGORIA.CLAIMS,
+  VITRINE_SALE: COR_CATEGORIA.CLAIMS,
 };
 
 const ICONE_TIPO: Record<TipoNotificacao, IconeNome> = {
@@ -49,6 +51,9 @@ const ICONE_TIPO: Record<TipoNotificacao, IconeNome> = {
   CLAIM_DECIDIDO: "five-five",
   CLAIM_ITEM: "gift",
   REPASSE: "transfer",
+  VITRINE_NOVO: "shop",
+  VITRINE_SALE: "percentage",
+  ANUNCIO_INTERESSE: "like",
   PACOTE_NOVO: "box",
   PACOTE_STATUS: "transporter",
   PACOTE_AGUARDANDO: "caution",

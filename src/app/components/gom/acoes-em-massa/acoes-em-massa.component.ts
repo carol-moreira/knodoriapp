@@ -55,7 +55,7 @@ export class AcoesEmMassaComponent {
   /** CEG da lista; null no banco de itens. */
   readonly cegId = input<string | null>(null);
   readonly podeAtrelar = input(false);
-  /** Ids dos itens livres marcados, para escolher a CEG. */
+  /** Ids dos itens marcados que podem ir para uma CEG, para escolher a CEG. */
   readonly atrelar = output<string[]>();
   readonly fechar = output<void>();
 
@@ -70,7 +70,9 @@ export class AcoesEmMassaComponent {
   protected readonly BOTAO_CLS =
     "flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-medium transition hover:bg-muted disabled:opacity-40";
 
-  protected readonly livres = computed(() => this.itens().filter((i) => !i.naCeg && !i.comClaim));
+  protected readonly atrelaveis = computed(() =>
+    this.itens().filter((i) => !i.naCeg && !i.comClaim),
+  );
   protected readonly tiraveis = computed(() => this.itens().filter((i) => i.naCeg && !i.comClaim));
   protected readonly excluiveis = computed(() => this.itens().filter((i) => !i.comClaim));
 
@@ -96,14 +98,14 @@ export class AcoesEmMassaComponent {
   }
 
   protected atrelarLivres(): void {
-    this.atrelar.emit(this.livres().map((i) => i.bancoId));
+    this.atrelar.emit(this.atrelaveis().map((i) => i.bancoId));
   }
 
   protected async tirar(): Promise<void> {
     const n = this.tiraveis().length;
     const ok = await this.confirm.confirmar({
       titulo: `tirar ${qtd(n)} da CEG?`,
-      mensagem: `voltam livres para o banco, e os que têm "mostrar na vitrine" ficam à venda como avulsos.${this.sobra(n)}`,
+      mensagem: `voltam a ficar disponíveis no banco, e os que têm "mostrar na vitrine" ficam à venda como avulsos.${this.sobra(n)}`,
       confirmar: "tirar da CEG",
       icone: "caution",
     });

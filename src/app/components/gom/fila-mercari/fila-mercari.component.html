@@ -119,6 +119,18 @@
 
               <!-- Status (alterado aqui mesmo) -->
               <td class="px-3 py-4">
+                @if (req.status === "PENDENTE") {
+                  <button
+                    type="button"
+                    (click)="confirmar(req)"
+                    [disabled]="salvandoId() === req.id"
+                    [attr.aria-label]="'confirmar pedido de ' + req.joinerUsername"
+                    class="flex items-center justify-center gap-1.5 rounded-pill bg-primary font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50 mb-2 h-8 w-full px-2.5 text-[11px] whitespace-nowrap"
+                  >
+                    <svg appIconeSolido="check-one" class="h-3.5 w-3.5 shrink-0"></svg>
+                    confirmar pedido
+                  </button>
+                }
                 @if (gerenciadoPelaCaixa(req)) {
                   <span
                     [class]="
@@ -224,6 +236,19 @@
               ></svg>
             </div>
           </button>
+
+          @if (req.status === "PENDENTE") {
+            <button
+              type="button"
+              (click)="confirmar(req)"
+              [disabled]="salvandoId() === req.id"
+              [attr.aria-label]="'confirmar pedido de ' + req.joinerUsername"
+              class="flex items-center justify-center gap-1.5 rounded-pill bg-primary font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50 mx-5 mb-4 h-10 w-[calc(100%-2.5rem)] px-4 text-xs"
+            >
+              <svg appIconeSolido="check-one" class="h-3.5 w-3.5 shrink-0"></svg>
+              confirmar pedido
+            </button>
+          }
 
           <!-- Detalhes expandidos -->
           @if (expandedId() === req.id) {

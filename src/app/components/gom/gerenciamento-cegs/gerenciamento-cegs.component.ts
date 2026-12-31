@@ -4,7 +4,17 @@ import { ListaTagsComponent } from "@/shared/lista-tags/lista-tags.component";
 import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
 import { achou, tagsEmUso, temTags } from "@/lib/tags";
 import { STATUS_DA_ORIGEM, progresso } from "@/lib/ceg-status";
-import { Component, ElementRef, computed, inject, signal, viewChild } from "@angular/core";
+import {
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { ActivatedRoute } from "@angular/router";
 import { rotuloOrigem } from "@/lib/origem";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { CegPostsService } from "@/services/ceg-posts.service";
@@ -88,6 +98,20 @@ export class GerenciamentoCegsComponent {
   /** CEGs com o painel de detalhes (itens + claims) aberto. */
   protected readonly expandidas = signal<ReadonlySet<string>>(new Set());
   private readonly filaSection = viewChild.required("filaSection", { read: ElementRef });
+
+  /** "#repasses", do dashboard: a fila fica abaixo das CEGs, então espera as listas carregarem. */
+  private readonly fragmento = toSignal(inject(ActivatedRoute).fragment);
+  private rolou = false;
+
+  constructor() {
+    afterRenderEffect(() => {
+      if (this.fragmento() !== "repasses" || this.rolou) return;
+      const listas = [this.cegsService.recurso, this.claims.recurso, this.repasseService.recurso];
+      if (listas.some((r) => r.estado() === "carregando")) return;
+      this.rolou = true;
+      (this.filaSection().nativeElement as HTMLElement).scrollIntoView({ block: "start" });
+    });
+  }
 
   protected readonly filtradas = computed(() => {
     const filtro = this.filtro();

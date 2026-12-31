@@ -6,7 +6,8 @@
 
 import type { Autoria } from "./autoria";
 
-export type GrupoMensagem = "ENVIADAS" | "PAGAMENTOS" | "COMPRAS" | "CAIXAS" | "ENVIOS" | "ENTRADA";
+export type GrupoMensagem =
+  "ENVIADAS" | "PAGAMENTOS" | "COMPRAS" | "VITRINE" | "CAIXAS" | "ENVIOS" | "ENTRADA";
 
 interface Modelo {
   grupo: GrupoMensagem;
@@ -124,6 +125,15 @@ export const MODELOS = {
     variaveis: { item: "01 (photocard)" },
     padrao: "o {item} foi confirmado para outra pessoa da fila. :(",
   },
+  pedido_confirmado: {
+    grupo: "COMPRAS",
+    titulo: "pedido mercari confirmado",
+    quando: "quando a equipe confirma o pedido na fila e libera o pagamento.",
+    variaveis: { itens: "2× photocard", valor: "R$ 45,00" },
+    importantes: ["itens", "valor"],
+    padrao:
+      "a equipe confirmou seu pedido: {itens}, por {valor}. o pagamento está liberado em minhas compras.",
+  },
   pedido_feito: {
     grupo: "COMPRAS",
     titulo: "pedido mercari feito",
@@ -146,6 +156,21 @@ export const MODELOS = {
     quando: "quando o pedido passa para “na warehouse”.",
     variaveis: { itens: "2× photocard", caixa: "caixa mercari 3" },
     padrao: "{itens} chegou na warehouse e está aguardando o fechamento da {caixa}.",
+  },
+
+  vitrine_novos: {
+    grupo: "VITRINE",
+    titulo: "itens novos na vitrine",
+    quando: "quando itens passam a aparecer na vitrine, avulsos ou em uma CEG aberta.",
+    variaveis: { itens: "photocard karina, álbum armageddon e mais 10" },
+    padrao: "{itens}. veja na vitrine da {comunidade}.",
+  },
+  vitrine_sale: {
+    grupo: "VITRINE",
+    titulo: "itens em SALE",
+    quando: "quando itens da vitrine ganham desconto ou o desconto aumenta.",
+    variaveis: { itens: "photocard karina, álbum armageddon e mais 10", desconto: "até 30%" },
+    padrao: "{itens}, com {desconto} de desconto. veja na vitrine da {comunidade}.",
   },
 
   caixa_fechada: {
@@ -279,6 +304,11 @@ export const GRUPOS_MENSAGEM: { value: GrupoMensagem; titulo: string; texto: str
     value: "COMPRAS",
     titulo: "avisos de claims e pedidos",
     texto: "chegam sozinhos nas notificações do app.",
+  },
+  {
+    value: "VITRINE",
+    titulo: "avisos da vitrine",
+    texto: "vão para quem é joiner da comunidade, um por ação da equipe.",
   },
   {
     value: "CAIXAS",

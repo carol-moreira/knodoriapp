@@ -45,7 +45,7 @@ const FILTROS: { value: Filtro; label: string }[] = [
 ];
 
 /**
- * Rota "/vitrine" — CEGs abertas da comunidade em que a joiner está e itens avulsos (livres no banco), com o
+ * Rota "/vitrine" — CEGs abertas da comunidade em que a joiner está e itens avulsos (fora de CEG), com o
  * claim direto. Item de CEG com claim confirmado sai da vitrine. Os que têm desconto vêm antes, em SALE.
  * O claim feito aqui vira uma mensagem na sala da rodada (mesmo fluxo do chat de claims).
  */

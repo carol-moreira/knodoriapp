@@ -2,11 +2,14 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { SUCESSO_PEDIDO } from "@/lib/sucesso";
 import { rotuloOrigem } from "@/lib/origem";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
+import { textoTotal } from "@/lib/financeiro-types";
 import { etapaMercari } from "@/lib/gom-types";
 import { AuthService } from "@/services/auth.service";
 import { CegsService } from "@/services/cegs.service";
+import { CobrancasService } from "@/services/cobrancas.service";
 import { ComunidadeService } from "@/services/comunidade.service";
 import { PedidosMercariService } from "@/services/pedidos-mercari.service";
+import { RepassesService } from "@/services/repasses.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { CEG_STATUS_META } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { DashboardSectionComponent } from "./dashboard-section/dashboard-section.component";
@@ -81,14 +84,25 @@ export class GomDashboardComponent {
     this.solicitacoes().filter((s) => s.status === "AGUARDANDO_PAGAMENTO"),
   );
 
-  // Repasses pendentes: joiners com débito ou frete em aberto
+  // Pagamentos pendentes: o que cada joiner deve, com quem está em atraso primeiro
   private readonly comunidade = inject(ComunidadeService);
-  protected readonly repassesPendentes = computed(() =>
-    this.comunidade.joiners().filter((j) => j.statusConta !== "EM_DIA" || j.fretesPendentes > 0),
+  private readonly cobrancas = inject(CobrancasService);
+  protected readonly textoTotal = textoTotal;
+  protected readonly pagamentosPendentes = computed(() =>
+    this.cobrancas
+      .devedores()
+      .map((d) => ({
+        ...d,
+        inadimplente: this.comunidade.joiner(d.joinerId)?.statusConta === "INADIMPLENTE",
+      }))
+      .sort((a, b) => Number(b.inadimplente) - Number(a.inadimplente)),
   );
   protected readonly algumInadimplente = computed(() =>
-    this.repassesPendentes().some((j) => j.statusConta === "INADIMPLENTE"),
+    this.pagamentosPendentes().some((d) => d.inadimplente),
   );
+
+  // Repasses pendentes: itens que joiners pediram para passar a outra pessoa
+  protected readonly repassesPendentes = inject(RepassesService).pendentes;
 
   protected async handleConfirmarPagamento(id: string): Promise<void> {
     const s = this.solicitacoes().find((x) => x.id === id);

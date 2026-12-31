@@ -14,6 +14,8 @@ export class DashboardSectionComponent {
   readonly title = input.required<string>();
   readonly count = input.required<number>();
   readonly href = input.required<string>();
+  /** Parte da página que o link abre ("#..."). */
+  readonly fragment = input<string>();
   readonly linkLabel = input.required<string>();
   readonly emptyLabel = input<string>();
   readonly alert = input(false);
