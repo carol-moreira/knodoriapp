@@ -3,7 +3,7 @@ import { AuthService } from "@/services/auth.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 
-/** Perfil público ou privado, em preferências e no próprio perfil. */
+/** Perfil público ou privado. Fica só em preferências. */
 @Component({
   selector: "app-privacidade-perfil",
   imports: [IconeSolidoDirective],

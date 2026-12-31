@@ -3,7 +3,6 @@ import { AVISO_VENDA, statusDoAnuncio, type Anuncio, type StatusAnuncio } from "
 import { achou } from "@/lib/tags";
 import { AnunciosService } from "@/services/anuncios.service";
 import { AuthService } from "@/services/auth.service";
-import { ComunidadeService } from "@/services/comunidade.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { inputValue } from "@/shared/dom";
@@ -14,21 +13,20 @@ import { AnuncioModalComponent } from "../anuncio-modal/anuncio-modal.component"
 
 type Filtro = "TODOS" | "SET" | "UNITARIO" | "MEUS" | "OCULTOS";
 
-/** Rota "/shopping" (GOM e joiner) — itens pessoais à venda entre joiners da comunidade. */
+/** Rota "/club/shop" (dori.club) — itens pessoais à venda na plataforma inteira. */
 @Component({
-  selector: "app-joiner-shopping",
+  selector: "app-joiner-shop",
   imports: [
     AnuncioCardComponent,
     AnuncioModalComponent,
     EstadoListaComponent,
     IconeSolidoDirective,
   ],
-  templateUrl: "./joiner-shopping.component.html",
-  styleUrl: "./joiner-shopping.component.scss",
+  templateUrl: "./joiner-shop.component.html",
+  styleUrl: "./joiner-shop.component.scss",
 })
-export class JoinerShoppingComponent {
+export class JoinerShopComponent {
   private readonly auth = inject(AuthService);
-  private readonly comunidades = inject(ComunidadeService);
   private readonly confirm = inject(ConfirmService);
   private readonly avisos = inject(AvisosService);
   protected readonly service = inject(AnunciosService);
@@ -37,19 +35,18 @@ export class JoinerShoppingComponent {
   /** `?ver=meus`: o aviso de interesse abre já nos próprios anúncios. */
   readonly ver = input<string>();
 
-  protected readonly equipe = computed(() => this.auth.user()?.role === "GOM");
-  protected readonly recursoMinhas = this.comunidades.recursoMinhas;
-  protected readonly semComunidade = computed(() => !this.equipe() && !this.comunidades.daJoiner());
+  /** A administração da plataforma só modera. */
+  protected readonly admin = computed(() => this.auth.user()?.role === "ADMIN");
 
   protected readonly busca = signal("");
   protected readonly filtro = linkedSignal<Filtro>(() =>
-    this.ver() === "meus" && !this.equipe() ? "MEUS" : "TODOS",
+    this.ver() === "meus" && !this.admin() ? "MEUS" : "TODOS",
   );
   protected readonly filtros = computed<{ id: Filtro; nome: string }[]>(() => [
     { id: "TODOS", nome: "todos" },
     { id: "SET", nome: "sets" },
     { id: "UNITARIO", nome: "por unidade" },
-    this.equipe() ? { id: "OCULTOS", nome: "ocultos" } : { id: "MEUS", nome: "meus anúncios" },
+    this.admin() ? { id: "OCULTOS", nome: "ocultos" } : { id: "MEUS", nome: "meus anúncios" },
   ]);
   protected readonly naTela = computed(() => {
     const f = this.filtro();

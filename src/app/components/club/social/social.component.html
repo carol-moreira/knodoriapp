@@ -1,0 +1,132 @@
+<div class="space-y-5">
+  <div>
+    <h1 class="sr-only text-2xl font-bold tracking-tight sm:not-sr-only">social</h1>
+    <p class="text-sm text-muted-foreground">
+      as pessoas da KNODORI inteira, de qualquer comunidade. o perfil de cada uma é o mesmo na
+      plataforma toda.
+    </p>
+  </div>
+
+  @if (eu(); as u) {
+    <section class="cozy-card flex flex-wrap items-center gap-3 p-4" data-testid="meu-perfil">
+      <app-avatar
+        [src]="u.avatarUrl"
+        [nome]="u.nome"
+        class="h-11 w-11 shrink-0 rounded-2xl text-sm"
+      />
+      <div class="min-w-0 flex-1 basis-40">
+        <p class="truncate text-sm font-semibold">{{ u.nome }}</p>
+        <p class="flex items-start gap-1.5 text-xs text-muted-foreground">
+          <svg
+            [appIconeSolido]="u.perfilPrivado ? 'lock' : 'preview-open'"
+            class="mt-px h-3.5 w-3.5 shrink-0"
+          ></svg>
+          {{
+            u.perfilPrivado
+              ? "seu perfil é privado: você não aparece aqui."
+              : "seu perfil é público: outras pessoas encontram você aqui."
+          }}
+        </p>
+      </div>
+      <a
+        routerLink="/preferencias"
+        fragment="visibilidade"
+        class="flex h-10 items-center rounded-2xl border border-border px-4 text-xs font-semibold transition hover:bg-muted"
+        >mudar em preferências</a
+      >
+    </section>
+  }
+
+  <label class="relative block" data-tutorial="social">
+    <svg
+      appIconeSolido="search"
+      class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+    ></svg>
+    <input
+      type="search"
+      [value]="busca()"
+      (input)="busca.set(val($event))"
+      [attr.maxlength]="MAX_BUSCA"
+      aria-label="buscar pessoas"
+      placeholder="buscar nome, @ ou fave"
+      class="h-11 w-full rounded-2xl border border-border bg-card pl-10 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+    />
+  </label>
+
+  @switch (estado()) {
+    @case ("carregando") {
+      <div
+        class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        aria-busy="true"
+        aria-label="carregando"
+      >
+        @for (i of [1, 2, 3]; track i) {
+          <div class="h-20 animate-pulse rounded-3xl bg-muted"></div>
+        }
+      </div>
+    }
+    @case ("erro") {
+      <div class="cozy-card p-8 text-center" role="alert">
+        <p class="text-sm text-muted-foreground">não deu para carregar as pessoas.</p>
+        <button
+          type="button"
+          (click)="carregar()"
+          class="mt-4 h-11 rounded-2xl bg-primary px-5 text-sm font-semibold text-primary-foreground"
+        >
+          tentar de novo
+        </button>
+      </div>
+    }
+    @default {
+      @if (pessoas().length) {
+        <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          @for (p of pessoas(); track p.username) {
+            <li class="min-w-0">
+              <a
+                [routerLink]="rotaPerfil(p.username)"
+                class="cozy-card flex h-full items-center gap-3 p-4 transition hover:border-primary/40"
+              >
+                <app-avatar
+                  [src]="p.avatarUrl"
+                  [nome]="p.nome"
+                  class="h-12 w-12 shrink-0 rounded-2xl text-sm"
+                />
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-sm font-semibold">{{ p.nome }}</span>
+                  <span class="block truncate text-xs text-muted-foreground">{{ p.username }}</span>
+                  @if (p.faves) {
+                    <span class="mt-0.5 block truncate text-xs">{{ p.faves }}</span>
+                  }
+                </span>
+                @if (p.aVenda) {
+                  <span
+                    class="cozy-pill shrink-0 bg-primary/10 text-[11px] font-semibold text-primary"
+                    >{{ p.aVenda }} à venda</span
+                  >
+                }
+              </a>
+            </li>
+          }
+        </ul>
+        @if (temMais()) {
+          <button
+            type="button"
+            (click)="verMais()"
+            [disabled]="carregandoMais()"
+            class="h-11 w-full rounded-2xl border border-border text-sm font-semibold transition hover:bg-muted disabled:opacity-60"
+          >
+            {{ carregandoMais() ? "carregando…" : "ver mais" }}
+          </button>
+        }
+      } @else {
+        <p class="cozy-card px-4 py-12 text-center text-sm text-muted-foreground">
+          {{
+            busca().trim()
+              ? "ninguém por aqui com essa busca."
+              : "ninguém com perfil público por aqui ainda."
+          }}
+        </p>
+      }
+    }
+  }
+</div>

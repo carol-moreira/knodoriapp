@@ -1,11 +1,13 @@
 import { CdkMenu, CdkMenuGroup, CdkMenuItem, CdkMenuTrigger } from "@angular/cdk/menu";
 import type { ConnectedPosition } from "@angular/cdk/overlay";
-import { Component, computed, effect, inject, signal } from "@angular/core";
+import { Component, computed, effect, inject, linkedSignal, signal } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from "@angular/router";
 import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 import { filter, map } from "rxjs";
 import type { UserRole } from "@/lib/auth";
+import { CLUB, ROTA_SHOP, ROTA_SOCIAL } from "@/lib/club";
+import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { ThemeService } from "@/services/theme.service";
 import { ClaimsService } from "@/services/claims.service";
@@ -66,7 +68,6 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { to: "/envios", label: "envios", icon: "transporter", grupo: "entregas" },
     { to: "/feedbacks", label: "feedbacks", icon: "star", grupo: "entregas" },
     { to: "/membros", label: "joiners", icon: "peoples", grupo: "comunidade" },
-    { to: "/shopping", label: "joiner shopping", icon: "shopping", grupo: "comunidade" },
   ],
   JOINER: [
     { to: "/inicio", label: "dashboard", curto: "início", icon: "all-application", exact: true },
@@ -76,11 +77,18 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { to: "/vitrine", label: "vitrine", icon: "shop", grupo: "compras" },
     { to: "/compras", label: "minhas compras", icon: "shopping-bag", grupo: "compras" },
     { to: "/calculadora", label: "calculadora", icon: "calculator", grupo: "compras" },
-    { to: "/shopping", label: "joiner shopping", icon: "shopping", grupo: "compras" },
     { to: "/envios", label: "envios", icon: "transporter", grupo: "entregas" },
     { to: "/feedbacks", label: "feedbacks", icon: "star", grupo: "entregas" },
   ],
 };
+
+/** dori.club: a plataforma inteira, no lugar da navegação da comunidade. Só entra pelo menu da foto. */
+const navClub = (username: string): NavItem[] => [
+  { to: ROTA_SHOP, label: "joiner shop", icon: "shopping" },
+  { to: ROTA_SOCIAL, label: "social", icon: "peoples" },
+  { to: rotaPerfil(username).join("/"), label: "meu perfil", curto: "perfil", icon: "people" },
+  { to: "/inicio", label: "voltar ao app", curto: "voltar", icon: "left-two", exact: true },
+];
 
 /** Menu da nav do desktop, alinhado à esquerda do gatilho. */
 const MENU_POSITION: ConnectedPosition[] = [
@@ -129,7 +137,7 @@ export class LayoutComponent {
     this.logosComFalha.update((l) => [...l, src]);
   }
   protected readonly logo = computed(() =>
-    [this.auth.user()?.comunidadeLogo, "/images/init/logo.svg"].find(
+    [this.noClub() ? undefined : this.auth.user()?.comunidadeLogo, "/images/init/logo.svg"].find(
       (src) => src && !this.logosComFalha().includes(src),
     ),
   );
@@ -149,9 +157,17 @@ export class LayoutComponent {
     return FULL_PAGE_ROUTES.some((r) => path === r || path.startsWith(r + "/"));
   });
 
+  /** Um perfil aberto a partir do dori.club continua nele. */
+  protected readonly noClub = linkedSignal<string, boolean>({
+    source: this.path,
+    computation: (path, antes) =>
+      path.startsWith("/club/") || (path.startsWith("/perfil/") && !!antes?.value),
+  });
+
   protected readonly nav = computed(() => {
     const user = this.auth.user();
-    return user ? NAV_BY_ROLE[user.role] : [];
+    if (!user) return [];
+    return this.noClub() ? navClub(user.username) : NAV_BY_ROLE[user.role];
   });
 
   /** Itens em evidência: na barra do header (desktop) e na barra inferior (celular). */
@@ -194,11 +210,17 @@ export class LayoutComponent {
   }
 
   /** Ao lado da logo, no computador: a comunidade aberta; sem uma, a KNODORI. */
-  protected readonly nomeNoTopo = computed(() => this.auth.user()?.comunidadeNome || "KNODORI");
+  protected readonly nomeNoTopo = computed(() =>
+    this.noClub() ? CLUB : this.auth.user()?.comunidadeNome || "KNODORI",
+  );
 
-  /** Com mais de uma comunidade, o header do celular diz em qual a conta está. */
-  protected readonly comunidadeAtiva = computed(() =>
-    this.comunidade.recursoMinhas.valor().length > 1 ? this.auth.user()?.comunidadeNome : undefined,
+  /** No header do celular: o dori.club ou, com mais de uma comunidade, a que está aberta. */
+  protected readonly ondeEstou = computed(() =>
+    this.noClub()
+      ? CLUB
+      : this.comunidade.recursoMinhas.valor().length > 1
+        ? this.auth.user()?.comunidadeNome
+        : undefined,
   );
 
   /** Título da página no header do celular. */

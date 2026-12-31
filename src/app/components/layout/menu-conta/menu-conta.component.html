@@ -92,6 +92,19 @@
 
     <a
       cdkMenuItem
+      [routerLink]="ROTA_SHOP"
+      class="mb-1 flex cursor-pointer items-center gap-2.5 rounded-xl bg-primary/10 px-3 py-2 text-sm font-semibold outline-none transition hover:bg-primary/20 focus-visible:bg-primary/20"
+    >
+      <svg appIconeSolido="diamond-one" class="h-4 w-4 shrink-0 text-primary"></svg>
+      <span class="min-w-0 flex-1">
+        <span class="block">{{ CLUB }}</span>
+        <span class="block text-[10px] font-normal text-muted-foreground"
+          >joiner shop e social, para a KNODORI inteira</span
+        >
+      </span>
+    </a>
+    <a
+      cdkMenuItem
       [routerLink]="meuPerfil()"
       class="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium outline-none transition hover:bg-muted focus-visible:bg-muted"
     >

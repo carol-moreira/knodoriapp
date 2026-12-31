@@ -10,9 +10,18 @@
   </div>
 
   <app-avisos-settings />
-  <app-privacidade-perfil />
   @if (auth.user()?.role !== "ADMIN") {
-    <app-telefone-visivel />
+    <section #visibilidade class="scroll-mt-20 space-y-3" aria-labelledby="quem-ve">
+      <div>
+        <h2 id="quem-ve" class="text-sm font-semibold">quem vê você</h2>
+        <p class="text-xs text-muted-foreground">
+          vale para a plataforma inteira: o seu perfil é o mesmo em todas as comunidades e no
+          dori.club.
+        </p>
+      </div>
+      <app-privacidade-perfil />
+      <app-telefone-visivel />
+    </section>
   }
   <app-tutorial-settings />
   @if (auth.user()?.role !== "ADMIN") {

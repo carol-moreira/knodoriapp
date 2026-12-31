@@ -2,8 +2,15 @@ import { CdkMenu, CdkMenuGroup, CdkMenuItem, CdkMenuTrigger } from "@angular/cdk
 import type { ConnectedPosition } from "@angular/cdk/overlay";
 import { Component, computed, inject, input, signal } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
-import { MAX_CONTAS, type AuthUser, type ContaConectada, type UserRole } from "@/lib/auth";
+import {
+  MAX_CONTAS,
+  ROTA_INICIO,
+  type AuthUser,
+  type ContaConectada,
+  type UserRole,
+} from "@/lib/auth";
 import { PAPEL_LABEL, type ComunidadeDaConta } from "@/lib/comunidade-types";
+import { CLUB, ROTA_SHOP } from "@/lib/club";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { ComunidadeService } from "@/services/comunidade.service";
@@ -89,6 +96,8 @@ export class MenuContaComponent {
   protected readonly podeAdicionar = computed(() => this.contas().length < MAX_CONTAS);
 
   protected readonly posicao = POSICAO;
+  protected readonly CLUB = CLUB;
+  protected readonly ROTA_SHOP = ROTA_SHOP;
   protected readonly modos: { valor: AppMode; label: string; icone: IconeNome }[] = [
     { valor: "light", label: "claro", icone: "sun-one" },
     { valor: "dark", label: "escuro", icone: "moon" },
@@ -120,7 +129,9 @@ export class MenuContaComponent {
 
   protected trocarComunidade(c: ComunidadeDaConta): void {
     const como = c.papel === "JOINER" ? "JOINER" : "EQUIPE";
-    if (!c.ativa) void this.avisos.tentar(this.auth.trocarComunidade(c.id, undefined, como));
+    // Já aberta: só volta para ela (de dentro do dori.club, por exemplo)
+    if (c.ativa) void this.router.navigateByUrl(ROTA_INICIO);
+    else void this.avisos.tentar(this.auth.trocarComunidade(c.id, undefined, como));
   }
 
   protected sairDeTodas(): void {

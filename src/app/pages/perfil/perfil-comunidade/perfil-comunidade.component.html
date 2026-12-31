@@ -2,7 +2,7 @@
   <header class="space-y-3 p-5 pb-4">
     <h2 class="text-sm font-semibold wrap-anywhere">na comunidade {{ dados().nome }}</h2>
 
-    @if (dados().contato || whatsapp()) {
+    @if (dados().contato) {
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
         @if (whatsapp(); as link) {
           <a
@@ -12,7 +12,7 @@
             class="flex items-center gap-1.5 font-semibold text-primary hover:underline"
           >
             <svg appIconeSolido="message" class="h-3.5 w-3.5"></svg>
-            {{ telefone() }}
+            {{ dados().contato?.telefone }}
           </a>
         }
         @if (dados().contato; as c) {
@@ -39,7 +39,7 @@
       </p>
     }
 
-    <div class="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1" role="tablist">
+    <div class="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1" role="tablist">
       @for (a of ABAS; track a.id) {
         <button
           type="button"
@@ -97,25 +97,6 @@
           </li>
         }
       </ul>
-    } @else if (aba() === "anuncios") {
-      <div class="space-y-3 border-t border-border/60 p-4">
-        @for (a of anuncios(); track a.id) {
-          <app-anuncio-card [anuncio]="a" />
-        } @empty {
-          <p class="px-1 py-4 text-center text-sm text-muted-foreground">
-            {{ meu() ? "seus anúncios de venda aparecem aqui." : "nenhum item à venda agora." }}
-          </p>
-        }
-        @if (meu()) {
-          <a
-            routerLink="/shopping"
-            class="flex h-11 items-center justify-center rounded-2xl border border-border text-sm font-semibold transition hover:bg-muted"
-            >{{
-              dados().anuncios.length ? "gerenciar no joiner shopping" : "ir ao joiner shopping"
-            }}</a
-          >
-        }
-      </div>
     } @else {
       <ul class="divide-y divide-border/60 border-t border-border/60">
         @for (a of atividades(); track a.id) {

@@ -9,6 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import type { UserRole } from "./auth";
+import { CLUB, ROTA_SHOP, ROTA_SOCIAL } from "./club";
 import type { IconeNome } from "@/shared/icone-solido/icones.gerado";
 
 export interface PassoTutorial {
@@ -43,6 +44,30 @@ const AVISOS: PassoTutorial = {
     "tudo o que precisa da sua atenção chega no sino. toque em um aviso para abrir a tela dele.",
 };
 
+const CLUBE: AssuntoTutorial = {
+  id: "club",
+  titulo: CLUB,
+  icone: "diamond-one",
+  passos: [
+    {
+      id: "shop",
+      rota: ROTA_SHOP,
+      alvo: ["novo-anuncio"],
+      titulo: "joiner shop",
+      texto:
+        "o dori.club é da KNODORI inteira, à parte das comunidades, e você entra nele pelo menu da sua foto, com o mesmo login. no joiner shop, anuncie itens da sua coleção e combine a venda direto com quem tocar em “tenho interesse”.",
+    },
+    {
+      id: "social",
+      rota: ROTA_SOCIAL,
+      alvo: ["social"],
+      titulo: "social",
+      texto:
+        "aqui ficam os perfis públicos de toda a plataforma. o seu também aparece, a não ser que você deixe o perfil privado em preferências.",
+    },
+  ],
+};
+
 const CONTA: AssuntoTutorial = {
   id: "conta",
   titulo: "sua conta",
@@ -54,7 +79,7 @@ const CONTA: AssuntoTutorial = {
       alvo: ["topo:perfil"],
       titulo: "sua conta",
       texto:
-        "na sua foto ficam as suas comunidades, para trocar de uma para outra, o perfil, as configurações, as cores do app, as outras contas deste aparelho, o suporte da KNODORI, para relatar problemas no app, e a saída. em preferências ficam avisos, senha e este tutorial, para rever quando quiser.",
+        "na sua foto ficam as suas comunidades, para trocar de uma para outra, o dori.club, o perfil, as configurações, as cores do app, as outras contas deste aparelho, o suporte da KNODORI, para relatar problemas no app, e a saída. em preferências ficam avisos, quem vê o seu perfil e o seu telefone, senha e este tutorial, para rever quando quiser.",
     },
   ],
 };
@@ -113,14 +138,6 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           texto:
             "achou algo no Mercari? cole o link, diga o que vem no anúncio e veja o valor em reais antes de pedir.",
         },
-        {
-          id: "shopping",
-          rota: "/shopping",
-          alvo: ["novo-anuncio"],
-          titulo: "joiner shopping",
-          texto:
-            "quer passar algo da sua coleção adiante? anuncie aqui, em set ou por unidade, e combine a venda direto com quem tocar em “tenho interesse”.",
-        },
       ],
     },
     {
@@ -175,6 +192,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
         },
       ],
     },
+    CLUBE,
     CONTA,
   ],
 
@@ -301,6 +319,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
         },
       ],
     },
+    CLUBE,
     CONTA,
   ],
 
