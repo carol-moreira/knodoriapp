@@ -49,6 +49,9 @@ export class AnuncioCardComponent {
   readonly moderacao = input(false);
   /** Na vitrine da comunidade: sem o convite para entrar e sem as ações de quem anunciou. */
   readonly naVitrine = input(false);
+  /** Só o essencial, na lista do joiner shop; `abrir` mostra o anúncio completo. */
+  readonly resumido = input(false);
+  readonly abrir = output<void>();
   readonly editar = output<void>();
   readonly excluir = output<void>();
   readonly ocultar = output<void>();
@@ -77,6 +80,12 @@ export class AnuncioCardComponent {
     return !!r && !r.participo;
   });
 
+  protected readonly categoria = computed(() => {
+    const { repasse, tipo, itens } = this.anuncio();
+    if (repasse) return this.resumido() ? `repasse · ${repasse.comunidade.nome}` : "repasse";
+    if (tipo === "SET") return `set com ${itens.length} itens`;
+    return itens.length > 1 ? `por unidade · ${itens.length} itens` : "unitário";
+  });
   protected readonly preco = computed(() => {
     const { tipo, valor, itens } = this.anuncio();
     if (tipo === "SET") return { valor: valor ?? 0, aPartir: false };
@@ -122,6 +131,16 @@ export class AnuncioCardComponent {
   protected readonly interessando = signal(false);
   /** No perfil o anúncio não é recarregado: a marca muda aqui. */
   protected readonly interessada = linkedSignal(() => !!this.anuncio().meuInteresse);
+
+  protected readonly podeInteressar = computed(
+    () =>
+      !this.anuncio().meu &&
+      !this.anuncio().oculto &&
+      !this.interessada() &&
+      !this.precisaEntrar() &&
+      this.situacao() !== "VENDIDO" &&
+      this.podeComprar(),
+  );
 
   protected async tirarInteresse(): Promise<void> {
     const ok = await this.confirm.confirmar({

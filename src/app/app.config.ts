@@ -1,6 +1,7 @@
 import { provideHttpClient, withFetch, withInterceptors } from "@angular/common/http";
 import {
   ErrorHandler,
+  inject,
   provideZonelessChangeDetection,
   type ApplicationConfig,
 } from "@angular/core";
@@ -9,9 +10,10 @@ import {
   provideRouter,
   withComponentInputBinding,
   withInMemoryScrolling,
+  withNavigationErrorHandler,
 } from "@angular/router";
 import { routes } from "./app.routes";
-import { AppErrorHandler } from "./services/app-error.service";
+import { AppErrorHandler, AppErrorService } from "./services/app-error.service";
 import { SeoTitleStrategy } from "./services/seo-title.strategy";
 import { sessaoInterceptor } from "./services/sessao.interceptor";
 
@@ -27,6 +29,9 @@ export const appConfig: ApplicationConfig = {
       withInMemoryScrolling({
         scrollPositionRestoration: "enabled",
         anchorScrolling: "enabled",
+      }),
+      withNavigationErrorHandler((e) => {
+        inject(AppErrorService).destino = e.url;
       }),
     ),
     { provide: TitleStrategy, useClass: SeoTitleStrategy },
