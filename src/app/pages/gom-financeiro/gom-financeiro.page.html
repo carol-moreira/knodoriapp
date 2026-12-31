@@ -3,7 +3,8 @@
     [solicitacoes]="solicitacoes()"
     [totais]="financeiro.resumo()"
     (liberarPagamento)="comunicandoId.set($event)"
-/></app-estado-lista>
+    ><app-devedores /></app-resumo-financeiro
+></app-estado-lista>
 <app-comunicado-modal
   [open]="!!comunicandoId()"
   [solicitacao]="comunicandoSol()"

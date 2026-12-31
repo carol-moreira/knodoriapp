@@ -47,7 +47,7 @@ export const MODELOS = {
   grupo: {
     grupo: "ENVIADAS",
     titulo: "aviso para os grupos",
-    quando: "depois de avisar joiners em membros, para colar nos grupos do WhatsApp.",
+    quando: "depois de avisar joiners no financeiro, para colar nos grupos do WhatsApp.",
     variaveis: { link: "https://knodori.app/financeiro" },
     importantes: ["link"],
     padrao:

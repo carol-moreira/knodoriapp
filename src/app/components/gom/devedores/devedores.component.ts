@@ -13,12 +13,12 @@ import {
 import { CobrancasService } from "@/services/cobrancas.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
-import { CobrancaWhatsappModalComponent } from "../cobranca-whatsapp-modal/cobranca-whatsapp-modal.component";
-import { DisparoModalComponent } from "../disparo-modal/disparo-modal.component";
+import { CobrancaWhatsappModalComponent } from "./cobranca-whatsapp-modal/cobranca-whatsapp-modal.component";
+import { DisparoModalComponent } from "./disparo-modal/disparo-modal.component";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
-/** Joiners com pagamentos pendentes (itens, fretes e taxas) + cobrança pelo WhatsApp. */
+/** Joiners com pagamentos pendentes (itens, fretes e taxas) + cobrança pelo WhatsApp. Fica em /financeiro. */
 @Component({
   selector: "app-devedores",
   imports: [
