@@ -1,6 +1,7 @@
 <app-dialog
   [open]="true"
   (openChange)="closed.emit()"
+  overlayClass="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm animate-in fade-in duration-150"
   contentClass="fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col cozy-card shadow-2xl animate-in zoom-in-95 fade-in duration-150"
 >
   <div class="flex items-start justify-between gap-3 border-b border-border/60 px-5 py-4">

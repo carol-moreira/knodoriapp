@@ -1,343 +1,431 @@
 <article
   class="flex h-full flex-col overflow-hidden rounded-3xl border border-border/60 bg-card shadow-sm"
 >
-  @if (urls().length) {
-    <button
-      type="button"
-      (click)="ampliada.set(true)"
-      [attr.aria-label]="'ampliar as fotos de ' + anuncio().titulo"
-      class="relative block aspect-4/3 w-full overflow-hidden bg-muted"
-    >
-      <img
-        [src]="urls()[0]"
-        alt=""
-        loading="lazy"
-        [class]="
-          'h-full w-full object-cover ' + (situacao() === 'VENDIDO' ? 'opacity-50 grayscale' : '')
-        "
-      />
-      @if (urls().length > 1) {
-        <span
-          class="absolute bottom-2 right-2 flex items-center gap-1 rounded-pill bg-black/70 px-2 py-1 text-[11px] font-semibold leading-none text-white"
-        >
-          <svg appIconeSolido="pic" class="h-3 w-3"></svg>
-          {{ urls().length }}
-        </span>
-      }
-    </button>
-  }
-
-  <div class="flex flex-1 flex-col gap-3 p-4">
-    <!-- Esquerda: o que é. Direita: situação e preço, sempre na mesma coluna -->
-    <div class="space-y-2">
-      <div [class]="'flex items-center justify-between gap-3 ' + (gerencia() ? 'min-h-9' : '')">
-        <span class="min-w-0 truncate text-[11px] font-semibold text-muted-foreground">{{
-          anuncio().repasse
-            ? "repasse"
-            : anuncio().tipo === "SET"
-              ? "set com " + anuncio().itens.length + " itens"
-              : anuncio().itens.length > 1
-                ? "venda por unidade"
-                : "unitário"
-        }}</span>
-        @if (gerencia() && situacaoUnica()) {
-          <select
-            (change)="mudar($event, situacao(), itemUnico())"
-            [attr.aria-label]="'situação de ' + anuncio().titulo"
-            [class]="SELECT_CLS"
-          >
-            @for (s of STATUS; track s) {
-              <option [value]="s" [selected]="s === situacao()">{{ META[s].label }}</option>
-            }
-          </select>
-        } @else {
-          <span
+  @if (resumido()) {
+    <div class="flex flex-1 flex-col gap-3 p-4" data-testid="resumo">
+      <button
+        type="button"
+        (click)="abrir.emit()"
+        [attr.aria-label]="'abrir o anúncio ' + anuncio().titulo"
+        class="-m-2 flex items-start gap-3 rounded-2xl p-2 text-left transition hover:bg-muted/60"
+      >
+        @if (urls().length) {
+          <img
+            [src]="urls()[0]"
+            alt=""
+            loading="lazy"
             [class]="
-              'shrink-0 rounded-pill px-2 py-0.5 text-[11px] font-semibold ' +
-              META[situacao()].badge
+              'h-16 w-16 shrink-0 rounded-2xl bg-muted object-cover ' +
+              (situacao() === 'VENDIDO' ? 'opacity-50 grayscale' : '')
             "
-            >{{ META[situacao()].label }}</span
-          >
-        }
-      </div>
-      <div class="flex items-end justify-between gap-3">
-        <h3 class="min-w-0 flex-1 text-sm font-semibold leading-snug wrap-anywhere">
-          {{ anuncio().titulo }}
-        </h3>
-        <p class="shrink-0 text-right text-base font-bold leading-snug tabular-nums">
-          @if (preco().aPartir) {
-            <span class="block text-[10px] font-medium leading-tight text-muted-foreground"
-              >a partir de</span
-            >
-          }
-          {{ brl(preco().valor) }}
-        </p>
-      </div>
-      @if (anuncio().oculto) {
-        <p class="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
-          <svg appIconeSolido="preview-off" class="h-3 w-3"></svg>
-          {{ anuncio().meu ? "ocultado pela KNODORI" : "oculto" }}
-        </p>
-      }
-    </div>
-
-    @if (anuncio().repasse; as r) {
-      <div class="space-y-1 rounded-2xl bg-primary/5 p-3 text-xs" data-testid="repasse">
-        <p class="flex items-center gap-1.5 font-semibold">
-          @if (r.comunidade.logoUrl) {
-            <img
-              [src]="r.comunidade.logoUrl"
-              alt=""
-              class="h-5 w-5 shrink-0 rounded-md object-contain"
-            />
-          } @else {
-            <svg appIconeSolido="home" class="h-3.5 w-3.5 shrink-0 text-primary"></svg>
-          }
-          <span class="min-w-0 wrap-anywhere">{{ r.comunidade.nome }}</span>
-          @if (r.comunidade.trancada) {
-            <svg appIconeSolido="lock" class="h-3 w-3 shrink-0 text-muted-foreground"></svg>
-            <span class="sr-only">trancada</span>
-          }
-        </p>
-        @if (r.origem) {
-          <p class="text-[11px] text-muted-foreground wrap-anywhere">
-            {{ r.origem }}{{ etapa() ? " · " + etapa() : "" }}
-          </p>
-        }
-        <p class="text-[11px] text-muted-foreground">
-          {{
-            r.fora
-              ? "fora da página: o item está em um envio ou não pode mais ser repassado."
-              : AVISO_REPASSE
-          }}
-        </p>
-        @if (gerencia() && !r.fora) {
-          <p class="text-[11px]">quando combinar, use “repassar” em minhas compras.</p>
-        }
-      </div>
-    }
-
-    @if (anuncio().itens.length > 1) {
-      <ul class="divide-y divide-border/50 rounded-2xl border border-border/60 px-3 text-xs">
-        @for (i of anuncio().itens; track i.id) {
-          <li class="flex items-center justify-between gap-3 py-2.5">
-            <div class="min-w-0 flex-1 space-y-0.5">
-              <p
-                [class]="
-                  'leading-snug wrap-anywhere ' +
-                  (i.status === 'VENDIDO' ? 'text-muted-foreground line-through' : '')
-                "
-              >
-                {{ i.nome }}
-              </p>
-              @if (anuncio().tipo === "UNITARIO" && gerencia()) {
-                <p class="font-semibold tabular-nums">{{ brl(i.valor ?? 0) }}</p>
-              }
-            </div>
-            @if (anuncio().tipo === "UNITARIO") {
-              @if (gerencia()) {
-                <select
-                  (change)="mudar($event, i.status, i)"
-                  [attr.aria-label]="'situação de ' + i.nome"
-                  [class]="SELECT_CLS"
-                >
-                  @for (s of STATUS; track s) {
-                    <option [value]="s" [selected]="s === i.status">{{ META[s].label }}</option>
-                  }
-                </select>
-              } @else {
-                <div class="flex shrink-0 flex-col items-end gap-1">
-                  <span class="font-semibold tabular-nums">{{ brl(i.valor ?? 0) }}</span>
-                  @if (i.status !== "DISPONIVEL") {
-                    <span
-                      [class]="
-                        'rounded-pill px-2 py-0.5 text-[10px] font-semibold ' + META[i.status].badge
-                      "
-                      >{{ META[i.status].label }}</span
-                    >
-                  }
-                </div>
-              }
-            }
-          </li>
-        }
-      </ul>
-    }
-
-    @if (anuncio().descricao; as d) {
-      <p class="whitespace-pre-line text-xs text-muted-foreground wrap-anywhere">{{ d }}</p>
-    }
-
-    <div class="mt-auto space-y-3">
-      @if (naPagina()) {
-        <div class="flex items-center gap-2 text-xs">
-          <app-avatar
-            [src]="anuncio().autor.avatarUrl"
-            [nome]="anuncio().autor.nome"
-            class="h-8 w-8 rounded-xl text-[10px]"
           />
-          <div class="min-w-0">
-            <p class="truncate font-semibold">{{ anuncio().autor.nome }}</p>
-            <p class="text-[11px] text-muted-foreground">
-              <app-link-perfil [username]="anuncio().autor.username" />
-            </p>
-          </div>
-        </div>
-      }
-      @if (anuncio().contato; as c) {
-        <p class="flex items-start gap-1.5 text-xs">
-          <svg appIconeSolido="message" class="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground"></svg>
-          <span class="min-w-0 wrap-anywhere">{{ c }}</span>
-        </p>
-      }
-      @if (gerencia() && anuncio().interesses?.length) {
-        <section class="space-y-2 rounded-2xl bg-primary/5 p-3">
-          <h4 class="flex items-center gap-1.5 text-xs font-semibold">
-            <svg appIconeSolido="like" class="h-3.5 w-3.5 text-primary"></svg>
-            interesse ({{ anuncio().interesses!.length }})
-          </h4>
-          <ul class="divide-y divide-border/50">
-            @for (i of anuncio().interesses; track i.id) {
-              <li class="space-y-1.5 py-2 text-xs">
-                <div class="flex items-center gap-2">
-                  <app-avatar
-                    [src]="i.pessoa.avatarUrl"
-                    [nome]="i.pessoa.nome"
-                    class="h-7 w-7 rounded-lg text-[10px]"
-                  />
-                  <p class="min-w-0 flex-1 text-[11px] text-muted-foreground">
-                    <span class="block truncate text-xs font-semibold text-foreground">{{
-                      i.pessoa.nome
-                    }}</span>
-                    <app-link-perfil [username]="i.pessoa.username" />
-                    · {{ i.em | date: "dd/MM HH:mm" }}
-                  </p>
-                </div>
-                @if (i.itens.length) {
-                  <p class="wrap-anywhere">quer: {{ i.itens.join(", ") }}</p>
-                }
-                @if (i.contato) {
-                  <p class="wrap-anywhere">contato: {{ i.contato }}</p>
-                }
-                @if (linkDe(i); as link) {
-                  <a
-                    [href]="link"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-primary text-xs font-semibold text-primary-foreground transition hover:opacity-90"
-                  >
-                    <svg appIconeSolido="message" class="h-3.5 w-3.5"></svg>
-                    chamar no WhatsApp
-                  </a>
-                }
-              </li>
-            }
-          </ul>
-        </section>
-      }
-      @if (gerencia()) {
-        <div class="flex gap-2">
-          <button
-            type="button"
-            (click)="editar.emit()"
-            class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-border text-xs font-semibold transition hover:bg-muted"
-          >
-            <svg appIconeSolido="write" class="h-3.5 w-3.5"></svg>
-            editar
-          </button>
-          <button
-            type="button"
-            (click)="excluir.emit()"
-            [attr.aria-label]="'excluir o anúncio ' + anuncio().titulo"
-            class="grid h-10 w-10 place-items-center rounded-2xl border border-border text-muted-foreground transition hover:text-destructive"
-          >
-            <svg appIconeSolido="delete" class="h-4 w-4"></svg>
-          </button>
-        </div>
-      } @else if (!anuncio().meu) {
-        @if (interessada()) {
-          <div class="flex items-center justify-between gap-2 text-xs">
-            <span class="flex items-center gap-1.5 font-semibold text-lime-700">
-              <svg appIconeSolido="check-one" class="h-4 w-4"></svg>
-              interesse enviado
-            </span>
-            <button
-              type="button"
-              (click)="tirarInteresse()"
-              class="h-9 text-[11px] text-muted-foreground underline underline-offset-2 transition hover:text-foreground"
+        }
+        <span class="min-w-0 flex-1 space-y-1.5">
+          <span class="flex items-center justify-between gap-2">
+            <span class="min-w-0 truncate text-[11px] font-semibold text-muted-foreground">{{
+              categoria()
+            }}</span>
+            <span
+              [class]="
+                'shrink-0 rounded-pill px-2 py-0.5 text-[11px] font-semibold ' +
+                META[situacao()].badge
+              "
+              >{{ anuncio().oculto ? "oculto" : META[situacao()].label }}</span
             >
-              tirar interesse
-            </button>
-          </div>
-        } @else if (precisaEntrar() && podeComprar()) {
-          @if (anuncio().repasse?.comunidade; as c) {
-            @if (c.trancada) {
-              <a
-                [routerLink]="ROTA_COMUNIDADES"
-                [queryParams]="{ ver: c.id }"
-                class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-              >
-                <svg appIconeSolido="key" class="h-4 w-4"></svg>
-                entrar com o código
-              </a>
+          </span>
+          <span class="flex items-end justify-between gap-3">
+            <span
+              class="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-snug wrap-anywhere"
+              >{{ anuncio().titulo }}</span
+            >
+            <span class="shrink-0 text-right text-base font-bold leading-snug tabular-nums">
+              @if (preco().aPartir) {
+                <span class="block text-[10px] font-medium leading-tight text-muted-foreground"
+                  >a partir de</span
+                >
+              }
+              {{ brl(preco().valor) }}
+            </span>
+          </span>
+        </span>
+      </button>
+      <div class="mt-auto flex items-center gap-2 text-xs">
+        <app-avatar
+          [src]="anuncio().autor.avatarUrl"
+          [nome]="anuncio().autor.nome"
+          class="h-8 w-8 rounded-xl text-[10px]"
+        />
+        <div class="min-w-0 flex-1">
+          <p class="truncate font-semibold">{{ anuncio().autor.nome }}</p>
+          <p class="truncate text-[11px] text-muted-foreground">
+            <app-link-perfil [username]="anuncio().autor.username" />
+          </p>
+        </div>
+        @if (gerencia() || !podeInteressar()) {
+          <button
+            type="button"
+            (click)="abrir.emit()"
+            class="h-9 shrink-0 rounded-xl border border-border px-3 text-xs font-semibold transition hover:bg-muted"
+          >
+            @if (gerencia()) {
+              gerenciar{{
+                anuncio().interesses?.length
+                  ? " · " + anuncio().interesses!.length + " com interesse"
+                  : ""
+              }}
             } @else {
-              <button
-                type="button"
-                (click)="verNaComunidade()"
-                class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-              >
-                <svg appIconeSolido="home" class="h-4 w-4"></svg>
-                entrar e ver o item
-              </button>
+              {{ interessada() ? "interesse enviado" : "ver mais" }}
             }
-          }
-        } @else if (situacao() !== "VENDIDO" && !anuncio().oculto && podeComprar()) {
+          </button>
+        } @else {
           <button
             type="button"
             (click)="interessando.set(true)"
-            class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+            class="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
           >
-            <svg appIconeSolido="like" class="h-4 w-4"></svg>
+            <svg appIconeSolido="like" class="h-3.5 w-3.5"></svg>
             tenho interesse
           </button>
         }
-        @if (anuncio().repasse?.souJoiner && !naVitrine() && podeComprar()) {
+      </div>
+    </div>
+  } @else {
+    @if (urls().length) {
+      <button
+        type="button"
+        (click)="ampliada.set(true)"
+        [attr.aria-label]="'ampliar as fotos de ' + anuncio().titulo"
+        class="relative block aspect-4/3 w-full overflow-hidden bg-muted"
+      >
+        <img
+          [src]="urls()[0]"
+          alt=""
+          loading="lazy"
+          [class]="
+            'h-full w-full object-cover ' + (situacao() === 'VENDIDO' ? 'opacity-50 grayscale' : '')
+          "
+        />
+        @if (urls().length > 1) {
+          <span
+            class="absolute bottom-2 right-2 flex items-center gap-1 rounded-pill bg-black/70 px-2 py-1 text-[11px] font-semibold leading-none text-white"
+          >
+            <svg appIconeSolido="pic" class="h-3 w-3"></svg>
+            {{ urls().length }}
+          </span>
+        }
+      </button>
+    }
+
+    <div class="flex flex-1 flex-col gap-3 p-4">
+      <!-- Esquerda: o que é. Direita: situação e preço, sempre na mesma coluna -->
+      <div class="space-y-2">
+        <div [class]="'flex items-center justify-between gap-3 ' + (gerencia() ? 'min-h-9' : '')">
+          <span class="min-w-0 truncate text-[11px] font-semibold text-muted-foreground">{{
+            categoria()
+          }}</span>
+          @if (gerencia() && situacaoUnica()) {
+            <select
+              (change)="mudar($event, situacao(), itemUnico())"
+              [attr.aria-label]="'situação de ' + anuncio().titulo"
+              [class]="SELECT_CLS"
+            >
+              @for (s of STATUS; track s) {
+                <option [value]="s" [selected]="s === situacao()">{{ META[s].label }}</option>
+              }
+            </select>
+          } @else {
+            <span
+              [class]="
+                'shrink-0 rounded-pill px-2 py-0.5 text-[11px] font-semibold ' +
+                META[situacao()].badge
+              "
+              >{{ META[situacao()].label }}</span
+            >
+          }
+        </div>
+        <div class="flex items-end justify-between gap-3">
+          <h3 class="min-w-0 flex-1 text-sm font-semibold leading-snug wrap-anywhere">
+            {{ anuncio().titulo }}
+          </h3>
+          <p class="shrink-0 text-right text-base font-bold leading-snug tabular-nums">
+            @if (preco().aPartir) {
+              <span class="block text-[10px] font-medium leading-tight text-muted-foreground"
+                >a partir de</span
+              >
+            }
+            {{ brl(preco().valor) }}
+          </p>
+        </div>
+        @if (anuncio().oculto) {
+          <p class="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+            <svg appIconeSolido="preview-off" class="h-3 w-3"></svg>
+            {{ anuncio().meu ? "ocultado pela KNODORI" : "oculto" }}
+          </p>
+        }
+      </div>
+
+      @if (anuncio().repasse; as r) {
+        <div class="space-y-1 rounded-2xl bg-primary/5 p-3 text-xs" data-testid="repasse">
+          <p class="flex items-center gap-1.5 font-semibold">
+            @if (r.comunidade.logoUrl) {
+              <img
+                [src]="r.comunidade.logoUrl"
+                alt=""
+                class="h-5 w-5 shrink-0 rounded-md object-contain"
+              />
+            } @else {
+              <svg appIconeSolido="home" class="h-3.5 w-3.5 shrink-0 text-primary"></svg>
+            }
+            <span class="min-w-0 wrap-anywhere">{{ r.comunidade.nome }}</span>
+            @if (r.comunidade.trancada) {
+              <svg appIconeSolido="lock" class="h-3 w-3 shrink-0 text-muted-foreground"></svg>
+              <span class="sr-only">trancada</span>
+            }
+          </p>
+          @if (r.origem) {
+            <p class="text-[11px] text-muted-foreground wrap-anywhere">
+              {{ r.origem }}{{ etapa() ? " · " + etapa() : "" }}
+            </p>
+          }
+          <p class="text-[11px] text-muted-foreground">
+            {{
+              r.fora
+                ? "fora da página: o item está em um envio ou não pode mais ser repassado."
+                : AVISO_REPASSE
+            }}
+          </p>
+          @if (gerencia() && !r.fora) {
+            <p class="text-[11px]">quando combinar, use “repassar” em minhas compras.</p>
+          }
+        </div>
+      }
+
+      @if (anuncio().itens.length > 1) {
+        <ul class="divide-y divide-border/50 rounded-2xl border border-border/60 px-3 text-xs">
+          @for (i of anuncio().itens; track i.id) {
+            <li class="flex items-center justify-between gap-3 py-2.5">
+              <div class="min-w-0 flex-1 space-y-0.5">
+                <p
+                  [class]="
+                    'leading-snug wrap-anywhere ' +
+                    (i.status === 'VENDIDO' ? 'text-muted-foreground line-through' : '')
+                  "
+                >
+                  {{ i.nome }}
+                </p>
+                @if (anuncio().tipo === "UNITARIO" && gerencia()) {
+                  <p class="font-semibold tabular-nums">{{ brl(i.valor ?? 0) }}</p>
+                }
+              </div>
+              @if (anuncio().tipo === "UNITARIO") {
+                @if (gerencia()) {
+                  <select
+                    (change)="mudar($event, i.status, i)"
+                    [attr.aria-label]="'situação de ' + i.nome"
+                    [class]="SELECT_CLS"
+                  >
+                    @for (s of STATUS; track s) {
+                      <option [value]="s" [selected]="s === i.status">{{ META[s].label }}</option>
+                    }
+                  </select>
+                } @else {
+                  <div class="flex shrink-0 flex-col items-end gap-1">
+                    <span class="font-semibold tabular-nums">{{ brl(i.valor ?? 0) }}</span>
+                    @if (i.status !== "DISPONIVEL") {
+                      <span
+                        [class]="
+                          'rounded-pill px-2 py-0.5 text-[10px] font-semibold ' +
+                          META[i.status].badge
+                        "
+                        >{{ META[i.status].label }}</span
+                      >
+                    }
+                  </div>
+                }
+              }
+            </li>
+          }
+        </ul>
+      }
+
+      @if (anuncio().descricao; as d) {
+        <p class="whitespace-pre-line text-xs text-muted-foreground wrap-anywhere">{{ d }}</p>
+      }
+
+      <div class="mt-auto space-y-3">
+        @if (naPagina()) {
+          <div class="flex items-center gap-2 text-xs">
+            <app-avatar
+              [src]="anuncio().autor.avatarUrl"
+              [nome]="anuncio().autor.nome"
+              class="h-8 w-8 rounded-xl text-[10px]"
+            />
+            <div class="min-w-0">
+              <p class="truncate font-semibold">{{ anuncio().autor.nome }}</p>
+              <p class="text-[11px] text-muted-foreground">
+                <app-link-perfil [username]="anuncio().autor.username" />
+              </p>
+            </div>
+          </div>
+        }
+        @if (anuncio().contato; as c) {
+          <p class="flex items-start gap-1.5 text-xs">
+            <svg
+              appIconeSolido="message"
+              class="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground"
+            ></svg>
+            <span class="min-w-0 wrap-anywhere">{{ c }}</span>
+          </p>
+        }
+        @if (gerencia() && anuncio().interesses?.length) {
+          <section class="space-y-2 rounded-2xl bg-primary/5 p-3">
+            <h4 class="flex items-center gap-1.5 text-xs font-semibold">
+              <svg appIconeSolido="like" class="h-3.5 w-3.5 text-primary"></svg>
+              interesse ({{ anuncio().interesses!.length }})
+            </h4>
+            <ul class="divide-y divide-border/50">
+              @for (i of anuncio().interesses; track i.id) {
+                <li class="space-y-1.5 py-2 text-xs">
+                  <div class="flex items-center gap-2">
+                    <app-avatar
+                      [src]="i.pessoa.avatarUrl"
+                      [nome]="i.pessoa.nome"
+                      class="h-7 w-7 rounded-lg text-[10px]"
+                    />
+                    <p class="min-w-0 flex-1 text-[11px] text-muted-foreground">
+                      <span class="block truncate text-xs font-semibold text-foreground">{{
+                        i.pessoa.nome
+                      }}</span>
+                      <app-link-perfil [username]="i.pessoa.username" />
+                      · {{ i.em | date: "dd/MM HH:mm" }}
+                    </p>
+                  </div>
+                  @if (i.itens.length) {
+                    <p class="wrap-anywhere">quer: {{ i.itens.join(", ") }}</p>
+                  }
+                  @if (i.contato) {
+                    <p class="wrap-anywhere">contato: {{ i.contato }}</p>
+                  }
+                  @if (linkDe(i); as link) {
+                    <a
+                      [href]="link"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-primary text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+                    >
+                      <svg appIconeSolido="message" class="h-3.5 w-3.5"></svg>
+                      chamar no WhatsApp
+                    </a>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        }
+        @if (gerencia()) {
+          <div class="flex gap-2">
+            <button
+              type="button"
+              (click)="editar.emit()"
+              class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-border text-xs font-semibold transition hover:bg-muted"
+            >
+              <svg appIconeSolido="write" class="h-3.5 w-3.5"></svg>
+              editar
+            </button>
+            <button
+              type="button"
+              (click)="excluir.emit()"
+              [attr.aria-label]="'excluir o anúncio ' + anuncio().titulo"
+              class="grid h-10 w-10 place-items-center rounded-2xl border border-border text-muted-foreground transition hover:text-destructive"
+            >
+              <svg appIconeSolido="delete" class="h-4 w-4"></svg>
+            </button>
+          </div>
+        } @else if (!anuncio().meu) {
+          @if (interessada()) {
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="flex items-center gap-1.5 font-semibold text-lime-700">
+                <svg appIconeSolido="check-one" class="h-4 w-4"></svg>
+                interesse enviado
+              </span>
+              <button
+                type="button"
+                (click)="tirarInteresse()"
+                class="h-9 text-[11px] text-muted-foreground underline underline-offset-2 transition hover:text-foreground"
+              >
+                tirar interesse
+              </button>
+            </div>
+          } @else if (precisaEntrar() && podeComprar()) {
+            @if (anuncio().repasse?.comunidade; as c) {
+              @if (c.trancada) {
+                <a
+                  [routerLink]="ROTA_COMUNIDADES"
+                  [queryParams]="{ ver: c.id }"
+                  class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+                >
+                  <svg appIconeSolido="key" class="h-4 w-4"></svg>
+                  entrar com o código
+                </a>
+              } @else {
+                <button
+                  type="button"
+                  (click)="verNaComunidade()"
+                  class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+                >
+                  <svg appIconeSolido="home" class="h-4 w-4"></svg>
+                  entrar e ver o item
+                </button>
+              }
+            }
+          } @else if (situacao() !== "VENDIDO" && !anuncio().oculto && podeComprar()) {
+            <button
+              type="button"
+              (click)="interessando.set(true)"
+              class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+            >
+              <svg appIconeSolido="like" class="h-4 w-4"></svg>
+              tenho interesse
+            </button>
+          }
+          @if (anuncio().repasse?.souJoiner && !naVitrine() && podeComprar()) {
+            <button
+              type="button"
+              (click)="verNaComunidade()"
+              class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl border border-border text-sm font-semibold transition hover:bg-muted"
+            >
+              <svg appIconeSolido="home" class="h-4 w-4"></svg>
+              ver na comunidade
+            </button>
+          }
+          @if (whatsapp(); as link) {
+            <a
+              [href]="link"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="flex h-11 items-center justify-center gap-1.5 rounded-2xl border border-border text-sm font-semibold transition hover:bg-muted"
+            >
+              <svg appIconeSolido="message" class="h-4 w-4"></svg>
+              chamar no WhatsApp
+            </a>
+          }
+        }
+        @if (naPagina() && moderacao()) {
           <button
             type="button"
-            (click)="verNaComunidade()"
-            class="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl border border-border text-sm font-semibold transition hover:bg-muted"
+            (click)="anuncio().oculto ? mostrar.emit() : ocultar.emit()"
+            class="flex h-9 w-full items-center justify-center gap-1.5 rounded-2xl text-xs font-medium text-muted-foreground transition hover:bg-muted"
           >
-            <svg appIconeSolido="home" class="h-4 w-4"></svg>
-            ver na comunidade
+            <svg
+              [appIconeSolido]="anuncio().oculto ? 'preview-open' : 'preview-off'"
+              class="h-3.5 w-3.5"
+            ></svg>
+            {{ anuncio().oculto ? "mostrar de novo" : "ocultar anúncio" }}
           </button>
         }
-        @if (whatsapp(); as link) {
-          <a
-            [href]="link"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="flex h-11 items-center justify-center gap-1.5 rounded-2xl border border-border text-sm font-semibold transition hover:bg-muted"
-          >
-            <svg appIconeSolido="message" class="h-4 w-4"></svg>
-            chamar no WhatsApp
-          </a>
-        }
-      }
-      @if (naPagina() && moderacao()) {
-        <button
-          type="button"
-          (click)="anuncio().oculto ? mostrar.emit() : ocultar.emit()"
-          class="flex h-9 w-full items-center justify-center gap-1.5 rounded-2xl text-xs font-medium text-muted-foreground transition hover:bg-muted"
-        >
-          <svg
-            [appIconeSolido]="anuncio().oculto ? 'preview-open' : 'preview-off'"
-            class="h-3.5 w-3.5"
-          ></svg>
-          {{ anuncio().oculto ? "mostrar de novo" : "ocultar anúncio" }}
-        </button>
-      }
+      </div>
     </div>
-  </div>
+  }
 </article>
 <app-image-lightbox
   [open]="ampliada()"
