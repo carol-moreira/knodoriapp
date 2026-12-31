@@ -19,6 +19,7 @@ import {
   transacao,
   violouUnique,
 } from "./comum";
+import { exigirRitmo } from "./auth/limite";
 import { comArquivos, servirArquivo } from "./comprovantes";
 import { agoraIso, corpo, json, naoEncontrado } from "./http";
 import { lerEnvio } from "./mensagens";
@@ -148,6 +149,7 @@ async function mensagens(ctx: Ctx) {
 async function enviar(ctx: Ctx) {
   const { db, env, user, request } = ctx;
   const conta = contaDe(ctx);
+  await exigirRitmo(db, user.id, "mensagem");
   const { texto, envioId, arquivos, resumo } = await lerEnvio(request);
   const admin = user.role === "ADMIN";
   const id = envioId ? `sup_${envioId}` : novoId("sup");

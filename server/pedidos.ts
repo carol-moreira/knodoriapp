@@ -7,6 +7,7 @@ import {
   type MercariStatus,
   type SolicitacaoGOM,
 } from "../src/app/lib/gom-types";
+import { exigirRitmo } from "./auth/limite";
 import { comandoCriarCeg, cegDaEquipe, notificarJoinersDaCeg } from "./cegs";
 import { comArquivos, comprovantesPorRef, lerArquivos, servirArquivo } from "./comprovantes";
 import {
@@ -164,6 +165,7 @@ async function criar({ db, user, request }: Ctx) {
         : "você ainda não participa de nenhuma comunidade.",
     );
   }
+  await exigirRitmo(db, user.id, "pedido");
   const preco = calcularPreco(
     { valorJpy: d.valorJpy, itens: d.itens },
     await taxasDaComunidade(db, comunidadeId),

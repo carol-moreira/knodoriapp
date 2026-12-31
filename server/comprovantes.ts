@@ -11,6 +11,7 @@ import {
 import { fixarAtraso } from "./atraso";
 import { auditar, autoria, notificarEquipe, novoId, transacao } from "./comum";
 import { ErroHttp, json, naoEncontrado, type WorkerEnv } from "./http";
+import { semMetadados } from "./metadados";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 export type ContextoComprovante =
@@ -35,10 +36,14 @@ function tipoReal(bytes: ArrayBuffer): ComprovanteTipo | null {
   return null;
 }
 
-/** Lê o multipart e valida cada arquivo do campo "arquivo". */
+/** Lê o multipart e valida cada arquivo do campo "arquivo". Toda imagem sai daqui sem metadados. */
 export async function lerArquivos(
   request: Request,
-  { max = 1, soImagens = false }: { max?: number; soImagens?: boolean } = {},
+  {
+    max = 1,
+    soImagens = false,
+    maxPorImagem,
+  }: { max?: number; soImagens?: boolean; maxPorImagem?: number } = {},
 ): Promise<{ arquivos: Arquivo[]; campos: Record<string, string> }> {
   const limite = COMPROVANTE_MAX_BYTES;
   // Sem o tamanho declarado não dá para recusar antes de ler tudo na memória
@@ -64,6 +69,12 @@ export async function lerArquivos(
     if (arquivos.length >= max) throw new ErroHttp(400, `envie no máximo ${max} arquivo(s).`);
     if (f.size === 0) throw new ErroHttp(400, "o arquivo está vazio.");
     if (f.size > limite) throw new ErroHttp(413, "arquivo grande demais — o limite é 25 MB.");
+    if (maxPorImagem && f.size > maxPorImagem) {
+      throw new ErroHttp(
+        413,
+        `imagem muito grande. máximo ${maxPorImagem / 1024 / 1024} MB por imagem.`,
+      );
+    }
     const bytes = await f.arrayBuffer();
     const tipo = tipoReal(bytes);
     if (!tipo || (soImagens && tipo === "application/pdf")) {
@@ -74,7 +85,7 @@ export async function lerArquivos(
     }
     // eslint-disable-next-line no-control-regex
     const nome = f.name.replace(/[\x00-\x1f\x7f"\\/]/g, "_").slice(-120) || "arquivo";
-    arquivos.push({ bytes, nome, tipo });
+    arquivos.push({ bytes: semMetadados(bytes, tipo), nome, tipo });
   }
   return { arquivos, campos };
 }
@@ -91,6 +102,7 @@ export async function comArquivos<T>(
       arquivos.map((a) =>
         env.ARQUIVOS.put(a.chave, a.arquivo.bytes, {
           httpMetadata: { contentType: a.arquivo.tipo },
+          customMetadata: { limpo: "1" },
         }),
       ),
     );
@@ -104,6 +116,18 @@ export async function comArquivos<T>(
 /** O arquivo de uma chave do banco: comprovante de vários itens tem uma cópia "#n" por item. */
 const chaveDoArquivo = (chave: string) => chave.split("#")[0];
 
+/** Imagem guardada antes de `lerArquivos` limpar tudo: os metadados saem na hora de servir. */
+async function conteudo(obj: R2ObjectBody): Promise<ReadableStream | ArrayBuffer> {
+  const tipo = obj.httpMetadata?.contentType ?? "";
+  if (obj.customMetadata?.["limpo"] || !tipo.startsWith("image/")) return obj.body;
+  const bytes = await obj.arrayBuffer();
+  try {
+    return semMetadados(bytes, tipo as ComprovanteTipo);
+  } catch {
+    return bytes; // fora do padrão: melhor o arquivo como veio do que um comprovante perdido
+  }
+}
+
 export async function servirArquivo(
   env: WorkerEnv,
   chave: string,
@@ -111,7 +135,7 @@ export async function servirArquivo(
 ): Promise<Response> {
   const obj = await env.ARQUIVOS.get(chaveDoArquivo(chave));
   if (!obj) throw naoEncontrado();
-  return new Response(obj.body, {
+  return new Response(await conteudo(obj), {
     headers: {
       "content-type": obj.httpMetadata?.contentType ?? "application/octet-stream",
       "content-disposition": `${baixar ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(nome)}`,

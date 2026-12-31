@@ -9,15 +9,16 @@
 import { z } from "zod";
 import {
   MAX_IMAGENS_MENSAGEM,
-  MAX_IMAGEM_BYTES,
   MAX_MENSAGENS_LEITURA,
   MAX_TEXTO_MENSAGEM,
   type Conversa,
   type Mensagem,
 } from "../src/app/lib/mensagens-types";
 import { autoria, avatarSql, novoId, transacao, violouUnique } from "./comum";
-import { comArquivos, lerArquivos, servirArquivo } from "./comprovantes";
+import { exigirRitmo } from "./auth/limite";
+import { comArquivos, servirArquivo } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
+import { lerImagens } from "./imagem";
 import { comunidadeAtiva, comunidadeDaSessao, desdeDe, idDoEnvio, rota, type Ctx } from "./rotas";
 
 const EQUIPE_E_JOINER = ["GOM", "JOINER"] as const;
@@ -200,13 +201,7 @@ const EnvioSchema = z.object({
 
 /** Formulário de uma mensagem (diretas e suporte), com o resumo que vai no aviso. */
 export async function lerEnvio(request: Request) {
-  const { arquivos, campos } = await lerArquivos(request, {
-    max: MAX_IMAGENS_MENSAGEM,
-    soImagens: true,
-  });
-  if (arquivos.some((a) => a.bytes.byteLength > MAX_IMAGEM_BYTES)) {
-    throw new ErroHttp(413, "imagem muito grande. máximo 4 MB por imagem.");
-  }
+  const { arquivos, campos } = await lerImagens(request, MAX_IMAGENS_MENSAGEM);
   const lido = EnvioSchema.safeParse(campos);
   if (!lido.success) throw new ErroHttp(400, lido.error.issues[0].message);
   const { texto } = lido.data;
@@ -229,6 +224,7 @@ async function enviar(ctx: Ctx) {
   const p = await par(ctx);
   const fora = "vocês não estão mais na mesma comunidade.";
   if (!p.ativa) throw new ErroHttp(409, fora);
+  await exigirRitmo(db, user.id, "mensagem");
   const { texto, pedidoId, envioId, arquivos, resumo } = await lerEnvio(request);
   if (pedidoId) {
     const pedido = await db

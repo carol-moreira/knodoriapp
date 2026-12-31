@@ -20,6 +20,7 @@ import {
   grupoDe,
   valorCheio,
 } from "./avulsos";
+import { exigirRitmo } from "./auth/limite";
 import { cegsVisiveis } from "./cegs";
 import { comprovantesPorRef } from "./comprovantes";
 import {
@@ -299,6 +300,7 @@ async function publicar(
   itens: ItemCitado[],
   envioId?: string,
 ) {
+  await exigirRitmo(db, user.id, "claim");
   const mensagemId = envioId ? `cmsg_${envioId}` : novoId("cmsg");
   // Nos avulsos o item vem do banco e entra na CEG interna agora, na mesma transação
   const abrir = s.avulsos ? itens.flatMap((i) => abrirAvulso(db, s.comunidade_id, i.id)) : [];

@@ -29,7 +29,11 @@ export class UsuariosService {
     );
   }
 
-  editar(id: string, dados: Pick<GlobalUser, "nome" | "email">): Promise<void> {
+  /** Trocar o e-mail exige a senha da própria admin, conferida no servidor. */
+  editar(
+    id: string,
+    dados: Pick<GlobalUser, "nome" | "email"> & { senha?: string },
+  ): Promise<void> {
     return this.aplicar(
       this.api.patch<GlobalUser>(`/api/admin/usuarios/${encodeURIComponent(id)}`, dados),
     );

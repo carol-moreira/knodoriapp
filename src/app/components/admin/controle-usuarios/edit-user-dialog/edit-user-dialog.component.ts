@@ -25,6 +25,11 @@ export class EditUserDialogComponent {
 
   protected readonly nome = signal("");
   protected readonly email = signal("");
+  protected readonly senha = signal("");
+  /** Trocar o e-mail dá acesso à conta: o servidor pede a senha de admin. */
+  protected readonly trocaEmail = computed(
+    () => this.email().trim().toLowerCase() !== this.user()?.email.toLowerCase(),
+  );
   protected readonly salvando = signal(false);
   protected readonly erro = signal("");
   protected readonly open = computed(() => !!this.user());
@@ -35,6 +40,7 @@ export class EditUserDialogComponent {
       if (user) {
         this.nome.set(user.nome);
         this.email.set(user.email);
+        this.senha.set("");
         this.erro.set("");
       }
     });
@@ -50,7 +56,11 @@ export class EditUserDialogComponent {
     this.salvando.set(true);
     this.erro.set("");
     try {
-      await this.usuarios.editar(user.id, { nome: this.nome(), email: this.email() });
+      await this.usuarios.editar(user.id, {
+        nome: this.nome(),
+        email: this.email(),
+        ...(this.trocaEmail() ? { senha: this.senha() } : {}),
+      });
       this.closed.emit();
     } catch (e) {
       this.erro.set(e instanceof Error ? e.message : "não deu para salvar.");

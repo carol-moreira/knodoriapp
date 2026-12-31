@@ -561,6 +561,9 @@ async function mercari() {
       [c.j1, f.p2],
       [c.j2, f.p3],
     ]) {
+      // Antes de a equipe confirmar o pedido, ainda não dá para pagar
+      await j.post(`/api/comprovantes/PEDIDO_MERCARI/${p}`, formulario(), 409);
+      await c.gom.post(`/api/pedidos/${p}/status`, { status: "AGUARDANDO_PAGAMENTO" });
       await j.post(`/api/comprovantes/PEDIDO_MERCARI/${p}`, formulario());
       await c.gom.post(`/api/pedidos/${p}/status`, { status: "PAGO" });
       await c.gom.post(`/api/pedidos/${p}/confirmar-compra`, formulario({ cegId: caixa }, 2));
@@ -1677,7 +1680,11 @@ async function equipeEModeracao() {
   });
   await passo("trocar o e-mail da conta troca também o da equipe", async () => {
     const mudar = (email) =>
-      c.admin.api("PATCH", `/api/admin/usuarios/${c.gom.id}`, { nome: "Teste gom", email });
+      c.admin.api("PATCH", `/api/admin/usuarios/${c.gom.id}`, {
+        nome: "Teste gom",
+        email,
+        senha: "knodori123",
+      });
     const daEquipe = async () =>
       (await c.gom.get("/api/comunidade")).membros.find((m) => m.userId === c.gom.id).email;
     const novo = `novo-${c.gom.email}`;
@@ -2668,6 +2675,209 @@ function rotasDeclaradas() {
   }
   return [...achadas].sort();
 }
+/** Falhas da auditoria de segurança de 31/12/2026: nenhuma pode voltar. */
+async function seguranca() {
+  const zerarLimites = () => noBanco("DELETE FROM tentativas_login");
+  const login = (email, password, esperado, ip = "10.0.0.1") =>
+    new Conta().api("POST", "/api/auth/login", { email, password }, esperado, {
+      "cf-connecting-ip": ip,
+    });
+  const umDe = async (sql, ...v) => {
+    const db = new DatabaseSync(arquivoDoBanco(), { readOnly: true });
+    try {
+      return db.prepare(sql).get(...v);
+    } finally {
+      db.close();
+    }
+  };
+  const links = () => [...log.matchAll(/redefinir-senha#token=([\w-]+)/g)].map((m) => m[1]);
+  const pedirLink = async (email) => {
+    const antes = links().length;
+    await new Conta().post("/api/auth/senha/esqueci", { email });
+    for (let i = 0; i < 40 && links().length === antes; i++) {
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    exigir(links().length > antes, "o link de recuperação não foi gerado");
+    return links().at(-1);
+  };
+  const comGps = (campos = {}) => {
+    const form = formulario(campos, 0);
+    form.append("arquivo", new Blob([JPEG_COM_GPS]), "f.jpg");
+    return form;
+  };
+  const limpa = async (conta, url) => {
+    const lida = Buffer.from(await conta.get(url));
+    exigir(lida.length > 200, `${url}: a imagem voltou vazia`);
+    exigir(!lida.includes("SEGREDOPHONE"), `${url}: ainda tem os metadados`);
+  };
+
+  zerarLimites();
+  const v = await novaConta("seg");
+  const admin = await entrar("admin@knodori.app", "knodori123");
+
+  await passo("login: erros simultâneos não passam do limite, e o acerto não gasta", async () => {
+    zerarLimites();
+    for (let i = 0; i < 25; i++) await login(v.email, SENHA, 200, "10.0.0.9");
+    const r = await Promise.all(
+      Array.from({ length: 40 }, () => login(v.email, "errada123", [401, 429])),
+    );
+    const conferidas = r.filter((x) => /incorretos/.test(x.message)).length;
+    igual(conferidas, 5, "senhas conferidas");
+  });
+  await passo("login: errar a senha de alguém não bloqueia a pessoa em outro lugar", async () => {
+    await login(v.email, SENHA, 429);
+    await login(v.email, SENHA, 200, "10.0.0.2");
+    // Mesma rede IPv6, outro endereço: gasta as mesmas tentativas
+    for (let i = 0; i < 5; i++) await login(v.email, "errada123", 401, `2001:db8:1:2::${i + 1}`);
+    await login(v.email, SENHA, 429, "2001:db8:1:2:aaaa::1");
+    await login(v.email, SENHA, 200, "2001:db8:1:3::1");
+  });
+  await passo("login: a soma dos IPs também tem limite, e a recuperação libera tudo", async () => {
+    zerarLimites();
+    for (let ip = 1; ip <= 10; ip++) {
+      await Promise.all(
+        Array.from({ length: 5 }, () => login(v.email, "errada123", 401, `10.1.0.${ip}`)),
+      );
+    }
+    await login(v.email, SENHA, 429, "10.1.0.99");
+    const token = await pedirLink(v.email);
+    await new Conta().post("/api/auth/senha/redefinir", { token, novaSenha: SENHA });
+    await login(v.email, SENHA, 200, "10.1.0.1");
+  });
+  await passo("cadastro: e-mail que já existe também gasta o limite", async () => {
+    zerarLimites();
+    const tentar = (e) =>
+      new Conta().post("/api/auth/register", { email: v.email, password: SENHA }, e);
+    for (let i = 0; i < 10; i++) await tentar(409);
+    await tentar(429);
+    zerarLimites();
+  });
+  await passo("trocar a senha derruba os links de recuperação", async () => {
+    const token = await pedirLink(v.email);
+    const dela = await entrar(v.email, SENHA);
+    await dela.post("/api/auth/senha", { senhaAtual: SENHA, novaSenha: "outra1234" });
+    const novo = { token, novaSenha: "invasor123" };
+    await new Conta().post("/api/auth/senha/redefinir", novo, 400);
+    await dela.post("/api/auth/senha", { senhaAtual: "outra1234", novaSenha: SENHA });
+  });
+  await passo("trocar o e-mail de uma conta pede a senha de admin e avisa", async () => {
+    const { user } = await login(v.email, SENHA);
+    const url = `/api/admin/usuarios/${user.id}`;
+    const token = await pedirLink(v.email);
+    const mudar = (dados, esperado) => admin.api("PATCH", url, dados, esperado);
+    await mudar({ nome: "Só o nome", email: v.email });
+    const novo = { nome: "Seg", email: "seg-novo@teste.invalid" };
+    await mudar(novo, 400);
+    await mudar({ ...novo, senha: "errada123" }, 400);
+    await login(v.email, SENHA, 200);
+    await mudar({ ...novo, senha: "knodori123" });
+    await new Conta().post("/api/auth/senha/redefinir", { token, novaSenha: SENHA }, 400);
+    exigir(log.includes(`[e-mail local] ${v.email} · o e-mail da sua conta`), "faltou o aviso");
+    v.email = novo.email;
+  });
+  await passo("foto e capa: sem endereço de outro site e sem metadados", async () => {
+    const dela = await entrar(v.email, SENHA);
+    const mudar = (dados, esperado) => dela.api("PATCH", "/api/auth/perfil", dados, esperado);
+    for (const url of [
+      "https://rastreador.example/p.png",
+      "https://evil.example/x.googleusercontent.com/a",
+      "https://evil.example?.googleusercontent.com/a",
+    ]) {
+      await mudar({ avatarUrl: url }, 400);
+      await mudar({ capaUrl: url }, 400);
+    }
+    await mudar({ avatarUrl: "https://lh3.googleusercontent.com/a/foto=s96-c" });
+    const foto = `data:image/jpeg;base64,${JPEG_COM_GPS.toString("base64")}`;
+    const { user } = await mudar({ avatarUrl: foto, capaUrl: foto });
+    await limpa(dela, `/api/avatares/${user.id}`);
+    const { capaUrl } = await dela.get(`/api/perfis/${user.username.slice(1)}`);
+    const capa = Buffer.from(capaUrl.split(",")[1], "base64");
+    exigir(capa.length > 200 && !capa.includes("SEGREDOPHONE"), "a capa ainda tem os metadados");
+  });
+
+  const gom = await entrar("gom@knodori.app", "knodori123");
+  const ana = await entrar("ana@exemplo.com", "knodori123");
+  await passo("chat, suporte e comprovante: imagens sem metadados", async () => {
+    const chat = await ana.post("/api/conversas/com_01/mensagens", comGps({ texto: "foto" }));
+    await limpa(gom, chat.imagens[0]);
+    const sup = await ana.post(`/api/suporte/${ana.id}/mensagens`, comGps({ texto: "foto" }));
+    await limpa(admin, sup.imagens[0]);
+    const cmp = await ana.post("/api/comprovantes/PEDIDO_MERCARI/req_e2", comGps());
+    await limpa(gom, `/api/comprovantes/${cmp.id}`);
+  });
+  await passo("mensagens, claims e pedidos em massa são freados", async () => {
+    zerarLimites();
+    const enviar = () =>
+      ana.post("/api/conversas/com_01/mensagens", formulario({ texto: "oi" }, 0), [201, 429]);
+    let aceitas = 0;
+    for (let i = 0; i < 62; i++) if ((await enviar()).id) aceitas++;
+    igual(aceitas, 60, "mensagens aceitas");
+    // O freio de uma conta não segura as outras
+    await gom.post(`/api/conversas/${ana.id}/mensagens`, formulario({ texto: "oi" }, 0));
+    const cheio = (chave, n) =>
+      noBanco(
+        "INSERT OR REPLACE INTO tentativas_login (chave, falhas, janela_inicio) VALUES (?,?,?)",
+        `${chave}:${ana.id}`,
+        n,
+        new Date().toISOString(),
+      );
+    const pedido = {
+      linkMercari: "https://jp.mercari.com/item/m10000000099",
+      valorJpy: 1000,
+      itens: { photocard: 1 },
+      formaPagamento: "pix",
+      parcelas: 1,
+    };
+    cheio("pedido", 29);
+    await ana.post("/api/pedidos", pedido, 201);
+    await ana.post("/api/pedidos", pedido, 429);
+    const { itens } = await ana.get("/api/vitrine/avulsos").then((r) => ({ itens: r.itens ?? r }));
+    exigir(itens.length > 0, "os mocks não têm item avulso à venda");
+    cheio("claim", 120);
+    await ana.post(`/api/vitrine/avulsos/${itens[0].id}/claims`, {}, 429);
+    zerarLimites();
+  });
+  await passo("cobranças das comunidades não vão para a administração", async () => {
+    const cobradas = (lista) => lista.flatMap((x) => x.cobrancas ?? []).length;
+    exigir(cobradas(await gom.get("/api/cegs")) > 0, "a equipe deixou de ver as cobranças");
+    igual(cobradas(await admin.get("/api/cegs")), 0, "cobranças vistas pela administração");
+  });
+  await passo("envio com comprovante não pode ser cancelado", async () => {
+    const { envios: lista } = await gom.get("/api/envios");
+    const e = lista.find((x) => x.id === "env_e1");
+    igual(e.status, "COTACAO_ENVIADA", "etapa do envio de exemplo");
+    const dona = await umDe("SELECT joiner_id FROM envios WHERE id = 'env_e1'");
+    igual(dona.joiner_id, ana.id, "de quem é o envio de exemplo");
+    await ana.post("/api/comprovantes/ENVIO/env_e1", formulario());
+    await gom.api("DELETE", "/api/envios/env_e1", undefined, 409);
+    await gom.post("/api/envios/env_e1/pagamento");
+    await gom.api("DELETE", "/api/envios/env_e1", undefined, 409);
+    igual(
+      (await ana.get("/api/envios")).envios.some((x) => x.id === "env_e1"),
+      true,
+      "o envio",
+    );
+  });
+  await passo("excluir a conta limpa a moderação", async () => {
+    const dela = await entrar(v.email, SENHA);
+    noBanco(
+      `INSERT INTO moderacao_solicitacoes (id, tipo, joiner_id, comunidade_id, motivo, status,
+         solicitado_por_id, resposta) VALUES ('mod_seg','REMOCAO',?,'com_01',?,'RECUSADA','usr_gom_01',?)`,
+      dela.id,
+      "a Fulana de Tal mora na rua X",
+      "Fulana de Tal",
+    );
+    await excluirDeVez(dela);
+    const r = await umDe("SELECT * FROM moderacao_solicitacoes WHERE id = 'mod_seg'");
+    exigir(!JSON.stringify(r).includes("Fulana"), "o texto da moderação ficou");
+    const { n } = await umDe(
+      "SELECT COUNT(*) AS n FROM tentativas_login WHERE instr(chave, ?) > 0",
+      dela.id,
+    );
+    igual(n, 0, "contagens com o id da conta");
+  });
+}
+
 /** Dependem de serviço externo. */
 const NAO_TESTAVEIS = [/google/, /\/api\/push\//];
 
@@ -2760,6 +2970,7 @@ try {
     if (a && b) await fluxo("várias contas e comunidades", variasContas);
     if (a && b) await fluxo("acesso", acesso);
     else registrar("acesso entre comunidades", "não rodou: depende de claims e mercari");
+    await fluxo("segurança", seguranca);
   }
   await pararWorker();
   // O Windows pode demorar a soltar o arquivo: só o erro de E/S é tentado de novo

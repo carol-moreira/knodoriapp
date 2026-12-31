@@ -83,7 +83,8 @@ async function listar({ db, user }: Ctx) {
       )
       .bind(...visiveis.binds)
       .all<CegRow>(),
-    cobrancasPorCeg(db, visiveis, joinerId),
+    // Quem deve e quanto é assunto da comunidade: não vai para a administração da plataforma
+    user.role === "ADMIN" ? null : cobrancasPorCeg(db, visiveis, joinerId),
     db
       .prepare(
         `SELECT id, ceg_id FROM ceg_imagens WHERE ceg_id IN (${visiveis.sql}) ORDER BY em, rowid`,
@@ -116,7 +117,7 @@ async function listar({ db, user }: Ctx) {
       ...(r.avulsos ? { avulsos: true } : {}),
       ...(r.tipo === "CAIXA_MERCARI" ? { tipo: "CAIXA_MERCARI" as const } : {}),
       imagens: imagensPorCeg.get(r.id),
-      cobrancas: cobrancas.get(r.id) ?? [],
+      cobrancas: cobrancas?.get(r.id) ?? [],
       atualizadoPor: autoria(r.atualizado_por_id, r.a_nome, r.a_username, r.atualizado_em),
     })),
   );

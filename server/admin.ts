@@ -16,7 +16,8 @@ import { LIMITES, tentar, zerar } from "./auth/limite";
 import { equipesDaConta } from "./auth/usuario";
 import { criarComunidade } from "./cadastro-comunidade";
 import { auditar, avatarSql, novoId, urlDaLogo } from "./comum";
-import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
+import { enviarEmail } from "./email";
+import { ErroHttp, agoraIso, corpo, json, naoEncontrado, origemPublica } from "./http";
 import { rota, type Ctx } from "./rotas";
 
 /** Papel da conta em cada comunidade: responsável, admin e joiner, nessa ordem. */
@@ -84,15 +85,43 @@ async function alvoEditavel({ db, user, params }: Ctx): Promise<GlobalUser> {
 const EditarSchema = z.object({
   nome: z.string().trim().min(1, "informe o nome.").max(80, "nome longo demais."),
   email: z.string().trim().toLowerCase().max(254).email("e-mail inválido."),
+  /** Só para trocar o e-mail, que é por onde se recupera a senha da conta. */
+  senha: z.string().max(200).optional(),
 });
 
+/** Confere a senha da própria admin antes de uma ação que dá acesso a uma conta. */
+async function exigirSenhaDeAdmin({ db, user, sessao }: Ctx, senha: string | undefined) {
+  if (!senha) throw new ErroHttp(400, "digite sua senha de admin.");
+  const chave = `senha:${user.id}`;
+  if (!(await tentar(db, chave, LIMITES.senhaConta))) {
+    throw new ErroHttp(429, "muitas tentativas. aguarde alguns minutos e tente de novo.");
+  }
+  const hash = sessao.row.password_hash;
+  if (!hash || !(await conferirSenha(senha, hash))) throw new ErroHttp(400, "senha incorreta.");
+  await zerar(db, chave);
+}
+
+/** Para o endereço antigo: quem usa a conta fica sabendo, mesmo sem abrir o app. */
+const avisoEmailTrocado = (para: string) => {
+  const texto =
+    "a administração da KNODORI trocou o e-mail da sua conta. este endereço não serve mais para entrar nem para recuperar a senha. se você não pediu essa troca, entre com o seu @ e fale com o suporte, no menu da sua foto.";
+  return {
+    para,
+    assunto: "o e-mail da sua conta KNODORI mudou",
+    texto,
+    html: `<div style="font-family:sans-serif;max-width:480px;margin:auto;color:#222"><p>${texto}</p></div>`,
+  };
+};
+
 async function editarUsuario(ctx: Ctx) {
-  const { db, user, request, params } = ctx;
-  const { nome, email } = await corpo(request, EditarSchema);
+  const { db, env, user, request, params, url } = ctx;
+  const { nome, email, senha } = await corpo(request, EditarSchema);
   const alvo = await buscarUsuario(db, params["id"]);
   if (alvo.role === "ADMIN" && alvo.id !== user.id) {
     throw new ErroHttp(403, "contas de admin não são alteradas por aqui.");
   }
+  const trocaEmail = email !== alvo.email.toLowerCase();
+  if (trocaEmail) await exigirSenhaDeAdmin(ctx, senha);
   try {
     await db.batch([
       // Um e-mail novo ainda não foi comprovado: volta a ser "não verificado"
@@ -108,13 +137,28 @@ async function editarUsuario(ctx: Ctx) {
       db
         .prepare(`UPDATE comunidade_membros SET email = ?1 WHERE user_id = ?2`)
         .bind(email, alvo.id),
-      auditar(db, user, "MODERACAO", `editou o cadastro de ${alvo.username}`, alvo.id),
+      // Links de recuperação que foram para o endereço antigo
+      ...(trocaEmail
+        ? [db.prepare(`DELETE FROM senha_tokens WHERE user_id = ?`).bind(alvo.id)]
+        : []),
+      auditar(
+        db,
+        user,
+        "MODERACAO",
+        `editou o cadastro de ${alvo.username}${trocaEmail ? " e trocou o e-mail" : ""}`,
+        alvo.id,
+      ),
     ]);
   } catch (e) {
     if (e instanceof Error && e.message.includes("UNIQUE")) {
       throw new ErroHttp(409, "este e-mail já é de outra conta.");
     }
     throw e;
+  }
+  if (trocaEmail) {
+    await enviarEmail(env, origemPublica(env, url), avisoEmailTrocado(alvo.email)).catch((e) =>
+      console.error("aviso de e-mail trocado", e),
+    );
   }
   return json(await buscarUsuario(db, alvo.id));
 }
@@ -156,16 +200,9 @@ const RoleSchema = z.object({
  *     com o acesso de GOM.
  */
 async function alterarRole(ctx: Ctx) {
-  const { db, user, sessao, request } = ctx;
+  const { db, user, request } = ctx;
   const { role, senha } = await corpo(request, RoleSchema);
-
-  const chave = `senha:${user.id}`;
-  if (!(await tentar(db, chave, LIMITES.senhaConta))) {
-    throw new ErroHttp(429, "muitas tentativas. aguarde alguns minutos e tente de novo.");
-  }
-  const hash = sessao.row.password_hash;
-  if (!hash || !(await conferirSenha(senha, hash))) throw new ErroHttp(400, "senha incorreta.");
-  await zerar(db, chave);
+  await exigirSenhaDeAdmin(ctx, senha);
 
   const alvo = await alvoEditavel(ctx);
   if (alvo.role === role) return json(alvo);

@@ -16,7 +16,7 @@ import {
 } from "../src/app/lib/legal";
 import { avisarUmaVez, naoEnviado } from "./alertas";
 import { conferirSenha } from "./auth/cripto";
-import { LIMITES, tentar, zerar } from "./auth/limite";
+import { LIMITES, LOGINS_DA_CONTA, chaveLogin, tentar, zerar } from "./auth/limite";
 import type { SessaoAtual } from "./auth/sessao";
 import { auditar, notificar, notificarEquipe, transacao } from "./comum";
 import { chavesDe } from "./feedbacks";
@@ -519,6 +519,9 @@ async function apagarConta(env: WorkerEnv, conta: ContaVencida, limite: string):
       da(`UPDATE repasses SET observacao = NULL,
                  motivo = CASE WHEN motivo IS NOT NULL THEN '' END WHERE remetente_id = ?1`),
       da(`UPDATE cobrancas SET mensagem = '' WHERE joiner_id = ?1`),
+      // O motivo tem tamanho mínimo no banco
+      da(`UPDATE moderacao_solicitacoes SET motivo = '[texto removido com a conta]', resposta = NULL
+           WHERE joiner_id = ?1`),
       da(`UPDATE comprovantes SET nome = 'comprovante.' ||
             CASE tipo WHEN 'application/pdf' THEN 'pdf' ELSE substr(tipo, 7) END
            WHERE joiner_id = ?1`),
@@ -537,14 +540,16 @@ async function apagarConta(env: WorkerEnv, conta: ContaVencida, limite: string):
       da(`DELETE FROM comunidade_pedidos WHERE joiner_id = ?1`),
       da(`DELETE FROM comunidade_joiners WHERE joiner_id = ?1`),
       da(`DELETE FROM comunidade_membros WHERE user_id = ?1`),
+      db.prepare(LOGINS_DA_CONTA).bind(chaveLogin(id)),
       db
         .prepare(`DELETE FROM tentativas_login WHERE chave IN (SELECT value FROM json_each(?))`)
         .bind(
-          JSON.stringify([
-            ...["login", "senha", "esqueci", "comunidade", "entrada", "dados", "interesse"].map(
-              (c) => `${c}:${id}`,
-            ),
-          ]),
+          JSON.stringify(
+            [
+              ...["senha", "esqueci", "comunidade", "entrada", "entrar", "dados", "interesse"],
+              ...["mensagem", "claim", "pedido"],
+            ].map((c) => `${c}:${id}`),
+          ),
         ),
       auditar(db, { id }, "MODERACAO", "teve a conta excluída, a pedido", id),
       da(`DELETE FROM sessoes WHERE user_id = ?1`),

@@ -120,7 +120,9 @@ export class GomEnviosComponent {
     return ANTES_DE_POSTAR.includes(e.status) || e.status === "A_CAMINHO";
   }
 
+  /** Com comprovante não dá: ele ficaria sem o envio a que pertence. */
   protected podeCancelar(e: EnvioNacional): boolean {
+    if (e.comprovantes?.length) return false;
     const etapa = e.status === "AGUARDANDO" ? etapaAntesDeAguardar(e) : e.status;
     return ANTES_DE_POSTAR.includes(etapa);
   }

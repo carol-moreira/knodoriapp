@@ -348,7 +348,9 @@ Faça as ações da primeira coluna e confira o resultado.
 | Faça | Deve acontecer |
 | --- | --- |
 | Como Bia, peça um envio e siga as etapas dos dois lados | Cada etapa avisa a outra pessoa |
-| Cancele um envio antes da postagem | Os itens voltam a ficar prontos |
+| Cancele um envio antes da postagem, sem comprovante do frete | Os itens voltam a ficar prontos |
+| Tente cancelar um envio que já tem comprovante do frete | O botão não aparece; use “marcar aguardando” e explique o motivo |
+| Como administração, troque o e-mail de uma conta | O app pede a sua senha de admin |
 | Como Bia, repasse um item pago para `@larakim` | Depois da confirmação, o item aparece para a Lara |
 | Como GOM, use “avisar joiners” no financeiro | Só quem aceitou aparece na lista do WhatsApp |
 
