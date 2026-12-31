@@ -2858,6 +2858,55 @@ async function seguranca() {
       "o envio",
     );
   });
+  await passo("remoção e banimento tiram os claims da fila", async () => {
+    const sakura = await entrar("sakura@exemplo.com", "knodori123");
+    const comunidade = { com_01: gom, com_02: sakura };
+    const itens = {};
+    for (const [com, dona] of Object.entries(comunidade)) {
+      itens[com] = (await dona.post("/api/banco-itens", { nome: `Fila ${com}`, valor: 10 })).id;
+    }
+    const naFila = async (conta) => {
+      const { n } = await umDe(
+        "SELECT COUNT(*) AS n FROM claims WHERE joiner_id = ? AND status = 'PENDENTE'",
+        conta.id,
+      );
+      return n;
+    };
+    const comClaims = async (apelido) => {
+      const conta = await novaConta(apelido);
+      for (const com of Object.keys(comunidade)) {
+        await conta.post(`/api/club/comunidades/${com}/entrar`);
+        await conta.post("/api/auth/comunidade", { id: com });
+        await conta.post(`/api/vitrine/avulsos/${itens[com]}/claims`, {}, 201);
+      }
+      igual(await naFila(conta), 2, "claims na fila antes");
+      return conta;
+    };
+    const moderar = async (tipo, conta) => {
+      const motivo = "motivo de teste com mais de quinze letras";
+      await gom.post("/api/moderacao", { tipo, joinerId: conta.id, motivo });
+      const { id } = (await admin.get("/api/moderacao")).find(
+        (x) => x.joinerId === conta.id && x.status === "PENDENTE",
+      );
+      await admin.post(`/api/moderacao/${id}/aprovar`);
+    };
+    const situacao = async (com) =>
+      (await umDe("SELECT status FROM ceg_items WHERE banco_id = ?", itens[com])).status;
+
+    const banida = await comClaims("fila1");
+    const removida = await comClaims("fila2");
+    await moderar("BANIMENTO", banida);
+    igual(await naFila(banida), 0, "claims de quem foi banido");
+    igual(await situacao("com_01"), "RESERVADO", "item que ainda tem fila");
+    await moderar("REMOCAO", removida);
+    igual(await naFila(removida), 1, "a remoção só vale na comunidade que pediu");
+    igual(await situacao("com_01"), "DISPONIVEL", "item sem ninguém na fila");
+    igual(await situacao("com_02"), "RESERVADO", "item da outra comunidade");
+  });
+  await passo("upload maior do que a rota aproveita é recusado antes de ler", async () => {
+    const form = formulario({ sobra: "x".repeat(5 * 1024 * 1024) });
+    await gom.post("/api/comunidade/logo", form, 413);
+  });
   await passo("excluir a conta limpa a moderação", async () => {
     const dela = await entrar(v.email, SENHA);
     noBanco(

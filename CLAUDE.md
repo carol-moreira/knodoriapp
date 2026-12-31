@@ -51,6 +51,10 @@ server/
 
 Path alias `@/*` → `src/app/*`.
 
+### Security headers
+
+[public/_headers](public/_headers) sets the CSP (scripts only from the site itself, no framing) and applies only when Cloudflare or `wrangler dev` serves the build, not under `ng serve`. **A new external service (script, image, API called by the browser) must be added there**, and inline scripts or `on…=""` attributes don't run: that is why `inlineCritical` is off in `angular.json`. Test with `npm run preview`.
+
 ### Auth & RBAC
 
 Real login, run by the Worker ([server/auth/](server/auth/)); the browser never sees the session token.
@@ -265,7 +269,7 @@ Every ready-made text sent to joiners is a template in [mensagens-prontas.ts](sr
 
 ### Entrada na comunidade
 
-**A community is open unless its dona locks it** (`comunidades.trancada`, `PUT /api/comunidade/tranca`, in Ajustes da comunidade › comunidade). Every community is listed on `/club/comunidades` (`GET /api/club/comunidades`, only public data: name, logo, instagram, counts, and the dona's @ unless her profile is private; never who the joiners are). In an open one any account becomes a joiner at once (`POST /api/club/comunidades/:id/entrar`, `ClubService.entrar`), the team gets a notice (with the age up to 16) and the app opens it. Whoever was removed from it, or had the last request refused (`barrada`), still goes through approval. A locked one takes only the code plus the approval, as below. **The team code always needs the dona's approval**, locked or not. A joiner leaves by herself in the same screen (`POST /api/club/comunidades/:id/sair`, `AuthService.sairDaComunidade`; not for the team): her claims in the queue are withdrawn, everything already bought or owed stays, and the team gets a notice. Coming back follows the usual entry rules.
+**A community is open unless its dona locks it** (`comunidades.trancada`, `PUT /api/comunidade/tranca`, in Ajustes da comunidade › comunidade). Every community is listed on `/club/comunidades` (`GET /api/club/comunidades`, only public data: name, logo, instagram, counts, and the dona's @ unless her profile is private; never who the joiners are). In an open one any account becomes a joiner at once (`POST /api/club/comunidades/:id/entrar`, `ClubService.entrar`), the team gets a notice (with the age up to 16) and the app opens it. Whoever was removed from it, or had the last request refused (`barrada`), still goes through approval. A locked one takes only the code plus the approval, as below. **The team code always needs the dona's approval**, locked or not. A joiner leaves by herself in the same screen (`POST /api/club/comunidades/:id/sair`, `AuthService.sairDaComunidade`; not for the team): her claims in the queue are withdrawn (`tirarDaFila()`, also used when a removal or ban is approved; a ban covers every community), everything already bought or owed stays, and the team gets a notice. Coming back follows the usual entry rules.
 
 Each community has two codes, in Ajustes da comunidade › comunidade, and only the dona replaces them: `codigo_entrada` (joiner, shown to the team) and `codigo_equipe` (admin, starts with `EQ`, shown only to the dona). The person types either one in `EntrarComunidadeComponent` (`/club/comunidades`, linked from the photo menu; also `/inicio` while she has no community, `/vitrine` and `/preferencias#comunidades`) and, in a locked community or for the team, gets in only after approval at the top of `/membros` (`PedidosEntradaComponent`, nav badge): any team member answers joiner requests, only the dona sees and answers the ones for the team. A joiner who enters the team keeps her purchases and stays a joiner there too; leaving the team doesn't touch them. An approval never switches the community the person has open. Server: [server/entrada.ts](server/entrada.ts), table `comunidade_pedidos` (`papel`; one pending request per account and community).
 
@@ -292,7 +296,7 @@ Set rule: from `MINIMO_PARA_SET` units of a type (2 photocards) in one listing, 
 
 `ConfigTaxasGOM` holds all configurable parameters. `calcularValorBrl()` (client-side preview) is exported from [painel-taxas.component.ts](src/app/components/gom/painel-taxas/painel-taxas.component.ts).
 
-The `/calculadora` page uses the same endpoint. Card fee percentages are never sent to the client (only totals).
+The `/calculadora` page uses the same endpoint. Card fee percentages are never sent to the client (only totals), but they and the markups **can be worked out** by comparing totals: that is inherent to showing the prices, so never treat them as a secret.
 
 ### Fila Mercari & caixas mercari
 

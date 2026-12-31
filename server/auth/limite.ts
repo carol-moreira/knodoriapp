@@ -23,6 +23,8 @@ export const LIMITES = {
   senhaConta: { max: 5, janelaMin: 15 },
   /** Cadastros pelo mesmo IP, também os recusados porque o e-mail já tem conta. */
   registroIp: { max: 10, janelaMin: 60 },
+  /** Idas ao login do Google pelo mesmo IP: cada uma grava uma linha até voltar ou vencer. */
+  googleIp: { max: 60, janelaMin: 15 },
   /** Links de recuperação de senha pedidos (ou tentados) pelo mesmo IP. */
   esqueciIp: { max: 10, janelaMin: 60 },
   /** E-mails de recuperação enviados para a mesma conta. */

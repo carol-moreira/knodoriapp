@@ -286,6 +286,43 @@ async function comunidades({ db, user }: Ctx) {
 }
 
 /**
+ * Tira da fila os claims pendentes de quem deixa a comunidade (`comunidadeId` nulo: de todas, no
+ * banimento). `texto` vai para o chat de cada sala: elas só recarregam a fila com uma mensagem do
+ * sistema. Item sem mais ninguém na fila volta a ficar disponível.
+ */
+export function tirarDaFila(
+  db: D1Database,
+  d: { joinerId: string; comunidadeId: string | null; porId: string; texto: string },
+): D1PreparedStatement[] {
+  const agora = agoraIso();
+  const DA_COMUNIDADE = `ceg_id IN (SELECT id FROM cegs WHERE ?2 IS NULL OR comunidade_id = ?2)`;
+  const NA_FILA = `joiner_id = ?1 AND status = 'PENDENTE' AND ${DA_COMUNIDADE}`;
+  return [
+    db
+      .prepare(
+        `INSERT INTO claim_mensagens (id, ceg_id, autor_id, autor_username, texto, data, tipo)
+         SELECT 'cmsg_' || lower(hex(randomblob(16))), ceg_id, 'sistema', 'KNODORI', ?3, ?4, 'SISTEMA'
+           FROM claims WHERE ${NA_FILA} GROUP BY ceg_id`,
+      )
+      .bind(d.joinerId, d.comunidadeId, d.texto, agora),
+    db
+      .prepare(
+        `UPDATE claims SET status = 'REJEITADO', motivo = 'saiu da comunidade', decidido_em = ?3,
+                decidido_por_id = ?4 WHERE ${NA_FILA}`,
+      )
+      .bind(d.joinerId, d.comunidadeId, agora, d.porId),
+    db
+      .prepare(
+        `UPDATE ceg_items SET status = 'DISPONIVEL' WHERE status = 'RESERVADO' AND ${DA_COMUNIDADE}
+            AND id IN (SELECT item_id FROM claims WHERE joiner_id = ?1)
+            AND NOT EXISTS (SELECT 1 FROM claims k
+                             WHERE k.item_id = ceg_items.id AND k.status = 'PENDENTE')`,
+      )
+      .bind(d.joinerId, d.comunidadeId),
+  ];
+}
+
+/**
  * POST /api/club/comunidades/:id/sair: deixa de ser joiner. Os claims na fila são retirados; compras,
  * pagamentos, envios e a conversa continuam, e a comunidade segue aberta para consulta enquanto houver.
  */
@@ -299,9 +336,6 @@ async function sair(ctx: Ctx) {
   if (c.na_equipe) {
     throw new ErroHttp(409, `sua conta é da equipe da ${c.nome}. saia da equipe primeiro.`);
   }
-  const agora = agoraIso();
-  const NA_FILA = `joiner_id = ?1 AND status = 'PENDENTE'
-    AND ceg_id IN (SELECT id FROM cegs WHERE comunidade_id = ?2)`;
   await transacao(
     db,
     {
@@ -311,35 +345,12 @@ async function sair(ctx: Ctx) {
     },
     `você já saiu da ${c.nome}.`,
     [
-      // As salas só recarregam a fila quando chega uma mensagem do sistema
-      db
-        .prepare(
-          `INSERT INTO claim_mensagens (id, ceg_id, autor_id, autor_username, texto, data, tipo)
-           SELECT 'cmsg_' || lower(hex(randomblob(16))), ceg_id, 'sistema', 'KNODORI', ?3, ?4, 'SISTEMA'
-             FROM claims WHERE ${NA_FILA} GROUP BY ceg_id`,
-        )
-        .bind(
-          user.id,
-          c.id,
-          `${user.username} saiu da comunidade, e os claims na fila foram retirados`,
-          agora,
-        ),
-      db
-        .prepare(
-          `UPDATE claims SET status = 'REJEITADO', motivo = 'saiu da comunidade', decidido_em = ?3,
-                  decidido_por_id = ?1 WHERE ${NA_FILA}`,
-        )
-        .bind(user.id, c.id, agora),
-      // Sem ninguém na fila, o item volta a ficar disponível
-      db
-        .prepare(
-          `UPDATE ceg_items SET status = 'DISPONIVEL' WHERE status = 'RESERVADO'
-              AND ceg_id IN (SELECT id FROM cegs WHERE comunidade_id = ?2)
-              AND id IN (SELECT item_id FROM claims WHERE joiner_id = ?1)
-              AND NOT EXISTS (SELECT 1 FROM claims k
-                               WHERE k.item_id = ceg_items.id AND k.status = 'PENDENTE')`,
-        )
-        .bind(user.id, c.id),
+      ...tirarDaFila(db, {
+        joinerId: user.id,
+        comunidadeId: c.id,
+        porId: user.id,
+        texto: `${user.username} saiu da comunidade, e os claims na fila foram retirados`,
+      }),
       db
         .prepare(`DELETE FROM comunidade_joiners WHERE joiner_id = ? AND comunidade_id = ?`)
         .bind(user.id, c.id),

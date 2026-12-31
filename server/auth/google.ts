@@ -19,6 +19,7 @@ import {
   type WorkerEnv,
 } from "../http";
 import { deB64Url, sha256B64Url, tokenAleatorio } from "./cripto";
+import { LIMITES, ipDoLimite, tentar } from "./limite";
 import { criarSessao, encerrarTodas } from "./sessao";
 import { COLUNAS_USER, buscarPorEmail, registrarAcesso, type UserRow } from "./usuario";
 
@@ -41,9 +42,12 @@ function redirecionar(destino: string, cookies: string[] = []): Response {
 const falhar = (env: WorkerEnv, url: URL, codigo: string, cookies: string[] = []) =>
   redirecionar(`${origemPublica(env, url)}/login?erro=${codigo}`, cookies);
 
-export async function iniciarGoogle(env: WorkerEnv, url: URL): Promise<Response> {
+export async function iniciarGoogle(request: Request, env: WorkerEnv, url: URL): Promise<Response> {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
     return falhar(env, url, "google_indisponivel");
+  }
+  if (!(await tentar(env.DB, `google:${ipDoLimite(request)}`, LIMITES.googleIp))) {
+    return falhar(env, url, "google_limite");
   }
 
   const estado = tokenAleatorio();

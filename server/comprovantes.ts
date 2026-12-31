@@ -46,10 +46,15 @@ export async function lerArquivos(
   }: { max?: number; soImagens?: boolean; maxPorImagem?: number } = {},
 ): Promise<{ arquivos: Arquivo[]; campos: Record<string, string> }> {
   const limite = COMPROVANTE_MAX_BYTES;
-  // Sem o tamanho declarado não dá para recusar antes de ler tudo na memória
+  const grande = maxPorImagem
+    ? `imagem muito grande. máximo ${maxPorImagem / 1024 / 1024} MB por imagem.`
+    : "arquivo grande demais — o limite é 25 MB.";
+  // Só o que a rota pode aproveitar, e nunca mais que dois arquivos grandes na memória. Sem o tamanho
+  // declarado não dá para recusar antes de ler tudo
+  const total = Math.min((maxPorImagem ?? limite) * max, limite * 2);
   const tamanho = Number(request.headers.get("content-length") ?? NaN);
-  if (!(tamanho <= limite * Math.min(max, 2) + 64 * 1024)) {
-    throw new ErroHttp(413, "arquivo grande demais — o limite é 25 MB.");
+  if (!(tamanho <= total + 64 * 1024)) {
+    throw new ErroHttp(413, grande);
   }
   let form: FormData;
   try {
@@ -68,13 +73,7 @@ export async function lerArquivos(
     if (chave !== "arquivo") continue;
     if (arquivos.length >= max) throw new ErroHttp(400, `envie no máximo ${max} arquivo(s).`);
     if (f.size === 0) throw new ErroHttp(400, "o arquivo está vazio.");
-    if (f.size > limite) throw new ErroHttp(413, "arquivo grande demais — o limite é 25 MB.");
-    if (maxPorImagem && f.size > maxPorImagem) {
-      throw new ErroHttp(
-        413,
-        `imagem muito grande. máximo ${maxPorImagem / 1024 / 1024} MB por imagem.`,
-      );
-    }
+    if (f.size > (maxPorImagem ?? limite)) throw new ErroHttp(413, grande);
     const bytes = await f.arrayBuffer();
     const tipo = tipoReal(bytes);
     if (!tipo || (soImagens && tipo === "application/pdf")) {

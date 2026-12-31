@@ -565,7 +565,7 @@ export async function rotasAuth(
 
   switch (rota) {
     case "GET /api/auth/google":
-      return iniciarGoogle(env, url);
+      return iniciarGoogle(request, env, url);
     case "GET /api/auth/google/callback":
       return callbackGoogle(request, env, url);
     case "POST /api/auth/register":
