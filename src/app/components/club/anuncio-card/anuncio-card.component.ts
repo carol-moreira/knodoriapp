@@ -79,12 +79,24 @@ export class AnuncioCardComponent {
 
   protected readonly preco = computed(() => {
     const { tipo, valor, itens } = this.anuncio();
-    if (tipo === "SET") return brl(valor ?? 0);
+    if (tipo === "SET") return { valor: valor ?? 0, aPartir: false };
     const aVenda = itens.filter((i) => i.status !== "VENDIDO");
     const valores = (aVenda.length ? aVenda : itens).map((i) => i.valor ?? 0);
     const menor = Math.min(...valores);
-    return `${valores.some((v) => v !== menor) ? "a partir de " : ""}${brl(menor)}`;
+    return { valor: menor, aPartir: valores.some((v) => v !== menor) };
   });
+  /** O item, quando o anúncio tem um só: nome, preço e situação já estão no topo do cartão. */
+  protected readonly itemUnico = computed(() => {
+    const { tipo, itens } = this.anuncio();
+    return tipo === "UNITARIO" && itens.length === 1 ? itens[0] : undefined;
+  });
+  /** Uma situação para o anúncio inteiro: set ou item único. */
+  protected readonly situacaoUnica = computed(
+    () => this.anuncio().tipo === "SET" || !!this.itemUnico(),
+  );
+  /** Largura fixa: os campos ficam alinhados em coluna. */
+  protected readonly SELECT_CLS =
+    "h-9 w-28 shrink-0 rounded-xl border border-border bg-card px-2 text-xs font-semibold";
 
   private readonly service = inject(AnunciosService);
   private readonly avisos = inject(AvisosService);

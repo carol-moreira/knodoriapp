@@ -2166,7 +2166,9 @@ async function variasContas() {
       ),
       `dado restrito na visão de joiner: ${texto.slice(0, 300)}`,
     );
+    igual(deJoiner.comunidades[0].atividades, undefined, "atividades para outra joiner");
     const daEquipe = await perfil(gom, uBia);
+    exigir(daEquipe.comunidades[0].atividades.length > 0, "atividades para a equipe");
     exigir("telefone" in daEquipe.comunidades[0].contato, "contato para a equipe");
     exigir(
       daEquipe.comunidades[0].itens.every((i) => i.valorCents >= 0),
@@ -2552,6 +2554,40 @@ async function joinerShop() {
         "a equipe não foi avisada",
       );
       await c.admin.post(`${lista}/com_02/entrar`, {}, 403);
+
+      // Sair: a fila anda, a equipe fica sabendo, e a sessão passa para outra comunidade
+      const { id: ceg } = await sakura.post("/api/cegs", {
+        nome: "Para sair",
+        prazo: "2099-12-31",
+        status: "ABERTA",
+        origem: "NACIONAL",
+        itens: [{ codigo: "S1", nome: "Card de saída", valor: 10 }],
+        agenda: { abreEm: new Date(Date.now() - 60_000).toISOString(), avisoMinutos: 0 },
+      });
+      await uma.post(`/api/cegs/${ceg}/mensagens`, { texto: "S1" });
+      const noItem = async () =>
+        (await sakura.get("/api/claims")).itens.find((i) => i.cegId === ceg).status;
+      igual(await noItem(), "RESERVADO", "item na fila");
+      await sakura.post(`${lista}/com_02/sair`, {}, 404);
+      await lia.post(`${lista}/com_02/sair`, {}, 404);
+      await uma.post(`${lista}/com_02/sair`);
+      await uma.post(`${lista}/com_02/sair`, {}, 404);
+      igual(await noItem(), "DISPONIVEL", "item depois da saída");
+      igual((await daLista(uma)).papel, undefined, "papel depois de sair");
+      igual(
+        (await uma.get("/api/auth/me")).user.comunidadeId,
+        "com_01",
+        "comunidade depois de sair",
+      );
+      exigir(
+        (await sakura.get("/api/notificacoes")).some(
+          (n) => n.title === "uma pessoa saiu da comunidade",
+        ),
+        "a equipe não soube da saída",
+      );
+      igual((await uma.post(`${lista}/com_02/entrar`)).entrou, true, "volta");
+      await uma.post(`${lista}/com_02/sair`);
+      await sakura.api("DELETE", `/api/cegs/${ceg}?itens=EXCLUIR`);
 
       await trancar(lia, true, 403); // só quem é responsável
       await trancar(uma, true, 403);

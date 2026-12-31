@@ -41,9 +41,11 @@ export class PerfilComunidadeComponent {
     computation: () => POR_VEZ,
   });
   protected readonly itens = computed(() => this.dados().itens.slice(0, this.limite()));
-  protected readonly atividades = computed(() => this.dados().atividades.slice(0, this.limite()));
+  protected readonly atividades = computed(() =>
+    (this.dados().atividades ?? []).slice(0, this.limite()),
+  );
   protected readonly temMais = computed(() => {
-    return this.dados()[this.aba()].length > this.limite();
+    return (this.dados()[this.aba()] ?? []).length > this.limite();
   });
   protected readonly whatsapp = computed(() => {
     const numero = telefoneWhatsApp(this.dados().contato?.telefone ?? "");

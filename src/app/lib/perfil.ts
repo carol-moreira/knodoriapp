@@ -29,7 +29,8 @@ export interface PerfilNaComunidade {
   completo: boolean;
   totalItens: number;
   itens: ItemPerfil[];
-  atividades: AtividadePerfil[];
+  /** Só para a própria pessoa e a equipe da comunidade. */
+  atividades?: AtividadePerfil[];
   totalPagoCents?: number;
   /** Só para a equipe. */
   contato?: { telefone: string | null; idade: number | null };

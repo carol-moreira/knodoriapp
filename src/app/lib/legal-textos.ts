@@ -53,7 +53,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
             "Valores em moeda estrangeira são convertidos com as taxas da comunidade. Frete, impostos e taxas podem ser cobrados depois, quando forem conhecidos.",
             "Prazos de compras internacionais dependem de lojas, transportadoras e alfândega.",
           ],
-          "O dori.club reúne o joiner shop e a tela social. Ele é da plataforma inteira, à parte das comunidades, e usa o mesmo login e o mesmo perfil. Ele também lista as comunidades: na que está aberta, qualquer conta entra na hora; na trancada, só com o código e a aprovação da equipe. No joiner shop, as pessoas vendem itens pessoais entre si e anunciam repasses de itens comprados em uma comunidade. O repasse só vale depois que a equipe dela confirma. Toda a comunicação é feita entre quem vende e quem compra. A KNODORI e quem é responsável por comunidades não participam da venda nem têm responsabilidade pelo processo de compra, como pagamento, entrega e estado do item.",
+          "O dori.club reúne o joiner shop e a tela social. Ele é da plataforma inteira, à parte das comunidades, e usa o mesmo login e o mesmo perfil. Ele também lista as comunidades: na que está aberta, qualquer conta entra na hora; na trancada, só com o código e a aprovação da equipe. Você pode sair de uma comunidade quando quiser, e as compras e os pagamentos já feitos continuam valendo. No joiner shop, as pessoas vendem itens pessoais entre si e anunciam repasses de itens comprados em uma comunidade. O repasse só vale depois que a equipe dela confirma. Toda a comunicação é feita entre quem vende e quem compra. A KNODORI e quem é responsável por comunidades não participam da venda nem têm responsabilidade pelo processo de compra, como pagamento, entrega e estado do item.",
           "Dúvidas, trocas, cancelamentos e reembolsos são tratados primeiro com GOM. Nada nestes termos retira direitos que a lei garante a você como parte consumidora.",
         ],
       },
@@ -146,7 +146,7 @@ export const DOCUMENTOS: Record<PaginaLegal, DocumentoLegal> = {
         blocos: [
           [
             "Quem entrou no app com a própria conta, de qualquer comunidade: nome, @, foto, capa, faves e wishlist do seu perfil, que é o mesmo na plataforma inteira e aparece na tela social do dori.club.",
-            "Participantes da comunidade, no seu perfil: os itens que você tem nela e suas atividades, como claims confirmados, compras na Mercari e feedbacks. Valores, pagamentos, envios e repasses não aparecem.",
+            "Participantes da comunidade, no seu perfil: os itens que você tem nela. Suas atividades, valores, pagamentos, envios e repasses não aparecem.",
             "Se você deixar o perfil privado, em preferências, ele sai da tela social e outras pessoas veem nele só nome, @, foto e capa. A equipe da comunidade continua vendo o perfil completo de quem é joiner nela.",
             "Participantes da comunidade: o que você escreve nas salas de claims, a sua posição na fila e os seus feedbacks, com nome, @, foto do perfil e o item avaliado. Isso inclui as avaliações de envio que você já tinha feito.",
             "Quem entrou no app com a própria conta, de qualquer comunidade: os seus anúncios no joiner shop, com nome, @, foto do perfil e o contato que você informou. Eles ficam no joiner shop mesmo com o perfil privado.",

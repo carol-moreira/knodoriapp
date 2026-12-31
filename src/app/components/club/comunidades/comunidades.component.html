@@ -78,6 +78,17 @@
               >
                 {{ c.papel === "EQUIPE" ? "abrir (você é da equipe)" : "abrir (você participa)" }}
               </button>
+              @if (c.papel === "JOINER") {
+                <button
+                  type="button"
+                  (click)="sair(c)"
+                  [disabled]="!!abrindo()"
+                  [attr.aria-label]="'sair da ' + c.nome"
+                  class="mt-1 h-10 w-full rounded-2xl text-xs font-medium text-muted-foreground transition hover:text-destructive disabled:opacity-60"
+                >
+                  sair da comunidade
+                </button>
+              }
             } @else if (c.pendente) {
               <p
                 class="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-muted text-xs font-semibold text-muted-foreground"

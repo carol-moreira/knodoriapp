@@ -1,7 +1,7 @@
 /**
  * O que o perfil mostra da pessoa em uma comunidade: os itens dela e as atividades. Tudo sai dos
- * registros, sempre de uma comunidade por vez. A visão pública não tem valor, pagamento, claim na fila,
- * comprovante, repasse nem envio: isso é só da própria pessoa e da equipe.
+ * registros, sempre de uma comunidade por vez. Outros joiners veem só os itens, sem valor nem pagamento:
+ * as atividades são da própria pessoa e da equipe.
  */
 
 import { idadeDe } from "../src/app/lib/auth";
@@ -37,7 +37,7 @@ interface Fonte {
 
 const item = `'#' || i.codigo || ' ' || i.nome || ' · ' || c.nome`;
 
-const PUBLICAS: Fonte[] = [
+const FONTES: Fonte[] = [
   {
     tipo: "ENTRADA",
     sql: `SELECT 'entrada' AS id, desde AS em, '' AS texto FROM comunidade_joiners
@@ -66,9 +66,6 @@ const PUBLICAS: Fonte[] = [
            WHERE por_id = ?1 AND comunidade_id = ?2 AND tipo <> 'EQUIPE' AND oculto_em IS NULL`,
     frase: (r) => `avaliou ${r.texto} com ${r.nota} ${r.nota === 1 ? "estrela" : "estrelas"}`,
   },
-];
-
-const SO_COMPLETAS: Fonte[] = [
   {
     tipo: "CLAIM",
     sql: `SELECT k.id, k.criado_em AS em, ${item} AS texto
@@ -158,7 +155,7 @@ export async function perfilNaComunidade(
   comunidade: { id: string; nome: string },
   visao: Visao,
 ): Promise<PerfilNaComunidade> {
-  const fontes = visao.completa ? [...PUBLICAS, ...SO_COMPLETAS] : PUBLICAS;
+  const fontes = visao.completa ? FONTES : [];
   // Um pedido Mercari só conta como item da pessoa, para os outros, depois de pago
   const visiveis = visao.completa ? "" : "AND (v.origem = 'CLAIM' OR v.pago)";
   const [itens, totais, contato, ...listas] = await db.batch([
@@ -217,8 +214,7 @@ export async function perfilNaComunidade(
       ...(visao.fotos ? { fotos: fotosDe(r.fotos) } : {}),
       ...(visao.completa ? { valorCents: r.valor_cents, pago: !!r.pago, data: r.data } : {}),
     })),
-    atividades,
-    ...(visao.completa ? { totalPagoCents: pago } : {}),
+    ...(visao.completa ? { atividades, totalPagoCents: pago } : {}),
     ...(visao.contato ? { contato: { telefone, idade: idadeDe(nascimento) } } : {}),
   };
 }
