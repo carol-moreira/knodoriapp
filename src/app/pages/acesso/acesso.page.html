@@ -1,0 +1,136 @@
+@if (user(); as u) {
+  <main
+    class="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-5 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
+  >
+    <header class="space-y-4 text-center">
+      <img src="/images/init/logo.svg" alt="KNODORI" class="mx-auto h-12 w-12" />
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">onde você quer entrar?</h1>
+        <p class="mt-1 text-sm text-muted-foreground wrap-anywhere">
+          {{ u.nome }} · {{ u.username }}
+        </p>
+      </div>
+    </header>
+
+    <section aria-label="acessos" class="space-y-2">
+      @if (admin()) {
+        <a [routerLink]="ROTA_INICIO" [class]="LINHA">
+          <span [class]="ICONE"><svg appIconeSolido="all-application" class="h-5 w-5"></svg></span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-semibold">administração</span>
+            <span class="block text-xs text-muted-foreground">painel da KNODORI</span>
+          </span>
+          <svg appIconeSolido="right-one" class="h-4 w-4 shrink-0 text-muted-foreground"></svg>
+        </a>
+      } @else {
+        <app-estado-lista [de]="comunidade.recursoMinhas">
+          <div class="space-y-2">
+            @for (c of comunidade.acessos(); track chave(c)) {
+              <button
+                type="button"
+                (click)="entrar(c)"
+                [disabled]="!!abrindo()"
+                [class]="LINHA"
+                data-testid="acesso"
+              >
+                <span [class]="ICONE">
+                  @if (c.logoUrl) {
+                    <img [src]="c.logoUrl" alt="" class="h-full w-full object-contain" />
+                  } @else {
+                    <svg appIconeSolido="home" class="h-5 w-5"></svg>
+                  }
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-sm font-semibold wrap-anywhere">{{ c.nome }}</span>
+                  <span class="block text-xs text-muted-foreground">{{ c.detalhe }}</span>
+                </span>
+                @if (c.pendencias > 0) {
+                  <span
+                    [attr.aria-label]="c.pendencias + ' pendências'"
+                    class="grid h-5 min-w-5 shrink-0 place-items-center rounded-pill bg-amber-500 px-1.5 text-[10px] font-bold text-white"
+                    >{{ c.pendencias }}</span
+                  >
+                }
+                <svg
+                  [appIconeSolido]="abrindo() === chave(c) ? 'ring-one' : 'right-one'"
+                  [class]="
+                    'h-4 w-4 shrink-0 text-muted-foreground ' +
+                    (abrindo() === chave(c) ? 'animate-spin' : '')
+                  "
+                ></svg>
+              </button>
+            } @empty {
+              <a [routerLink]="ROTA_INICIO" [class]="LINHA">
+                <span [class]="ICONE"><svg appIconeSolido="home" class="h-5 w-5"></svg></span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-sm font-semibold">começar</span>
+                  <span class="block text-xs text-muted-foreground"
+                    >entre em uma comunidade ou cadastre a sua</span
+                  >
+                </span>
+                <svg
+                  appIconeSolido="right-one"
+                  class="h-4 w-4 shrink-0 text-muted-foreground"
+                ></svg>
+              </a>
+            }
+          </div>
+        </app-estado-lista>
+      }
+
+      <a [routerLink]="ROTA_SHOP" [class]="LINHA">
+        <span [class]="ICONE"><svg appIconeSolido="diamond-one" class="h-5 w-5"></svg></span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-sm font-semibold">{{ CLUB }}</span>
+          <span class="block text-xs text-muted-foreground">joiner shop, social e comunidades</span>
+        </span>
+        <svg appIconeSolido="right-one" class="h-4 w-4 shrink-0 text-muted-foreground"></svg>
+      </a>
+    </section>
+
+    <section aria-labelledby="outras-contas" class="space-y-2">
+      @if (outrasContas().length) {
+        <h2 id="outras-contas" class="text-xs font-semibold text-muted-foreground">
+          entrar com outra conta
+        </h2>
+      }
+      @for (c of outrasContas(); track c.id) {
+        <button
+          type="button"
+          (click)="trocarConta(c.id)"
+          [disabled]="!!abrindo()"
+          [attr.aria-label]="'trocar para ' + (c.username || c.nome)"
+          [class]="LINHA"
+        >
+          <app-avatar
+            [src]="c.avatarUrl"
+            [nome]="c.nome"
+            class="h-10 w-10 shrink-0 rounded-xl text-xs"
+          />
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-semibold">{{ c.nome }}</span>
+            <span class="block truncate text-xs text-muted-foreground">{{
+              c.username || "cadastro não concluído"
+            }}</span>
+          </span>
+          <svg
+            [appIconeSolido]="abrindo() === c.id ? 'ring-one' : 'right-one'"
+            [class]="
+              'h-4 w-4 shrink-0 text-muted-foreground ' + (abrindo() === c.id ? 'animate-spin' : '')
+            "
+          ></svg>
+        </button>
+      }
+      @if (podeAdicionar()) {
+        <a
+          routerLink="/login"
+          [queryParams]="{ etapa: 'entrar', adicionar: 1 }"
+          class="flex h-11 items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground transition hover:text-foreground"
+        >
+          <svg appIconeSolido="people-plus" class="h-4 w-4"></svg>
+          adicionar conta
+        </a>
+      }
+    </section>
+  </main>
+}

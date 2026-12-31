@@ -273,6 +273,75 @@ html.dark[data-theme="classic-elegance"],
     font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", system-ui, sans-serif;
   }
 
+  /* Checkbox e radio do app: o tamanho vem do template (h-4 ou h-5) */
+  input[type="checkbox"],
+  input[type="radio"] {
+    appearance: none;
+    display: inline-grid;
+    place-content: stretch;
+    margin: 0;
+    background-color: var(--color-card);
+    border: 1.5px solid color-mix(in oklch, var(--color-foreground) 45%, var(--color-card));
+    border-radius: calc(0.4rem * var(--radius-scale));
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  input[type="radio"] {
+    border-radius: 50%;
+  }
+  input:is([type="checkbox"], [type="radio"])::before {
+    content: "";
+    transform: scale(0);
+    transition: transform 0.15s;
+    background-color: var(--color-primary-foreground);
+  }
+  input[type="checkbox"]::before {
+    clip-path: polygon(17% 49%, 28% 38%, 43% 53%, 73% 22%, 84% 33%, 43% 75%);
+  }
+  input[type="checkbox"]:indeterminate::before {
+    clip-path: inset(42% 20%);
+  }
+  input[type="radio"]::before {
+    clip-path: circle(27%);
+  }
+  input:is([type="checkbox"], [type="radio"]):not(:disabled):hover {
+    border-color: var(--color-primary);
+  }
+  input:is([type="checkbox"], [type="radio"]):is(:checked, :indeterminate) {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+  }
+  /* Radio sem nenhuma opção do grupo escolhida também é :indeterminate */
+  input[type="radio"]:indeterminate {
+    background-color: var(--color-card);
+    border-color: color-mix(in oklch, var(--color-foreground) 45%, var(--color-card));
+  }
+  input[type="checkbox"]:is(:checked, :indeterminate)::before,
+  input[type="radio"]:checked::before {
+    transform: scale(1);
+  }
+  input:is([type="checkbox"], [type="radio"]):focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+  input:is([type="checkbox"], [type="radio"]):disabled {
+    opacity: 0.5;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    input:is([type="checkbox"], [type="radio"]),
+    input:is([type="checkbox"], [type="radio"])::before {
+      transition: none;
+    }
+  }
+  /* Alto contraste: volta ao desenho do sistema */
+  @media (forced-colors: active) {
+    input:is([type="checkbox"], [type="radio"]) {
+      appearance: auto;
+    }
+  }
+
   /* Global cursor rules */
   button:not(:disabled),
   a,

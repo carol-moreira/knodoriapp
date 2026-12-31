@@ -9,7 +9,7 @@ import {
   type ContaConectada,
   type UserRole,
 } from "@/lib/auth";
-import { PAPEL_LABEL, type ComunidadeDaConta } from "@/lib/comunidade-types";
+import type { AcessoComunidade } from "@/lib/comunidade-types";
 import { CLUB, ROTA_COMUNIDADES, ROTA_SHOP } from "@/lib/club";
 import { rotaPerfil } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
@@ -69,22 +69,8 @@ export class MenuContaComponent {
     this.user().role === "ADMIN" ? 0 : this.suporte.naoLidas(),
   );
 
-  /**
-   * Comunidades entre as quais a conta pode trocar, com o papel dela em cada uma. A de cuja equipe
-   * ela faz parte aparece duas vezes: para gerir e para comprar.
-   */
-  protected readonly comunidades = computed(() => {
-    const lista = this.comunidade.recursoMinhas.valor();
-    const daEquipe = new Set(lista.filter((c) => c.papel !== "JOINER").map((c) => c.id));
-    return lista.map((c) => ({
-      ...c,
-      detalhe: !c.participa
-        ? "você saiu · suas compras continuam aqui"
-        : c.papel === "JOINER" && daEquipe.has(c.id)
-          ? "joiner · suas compras"
-          : PAPEL_LABEL[c.papel],
-    }));
-  });
+  /** Comunidades entre as quais a conta pode trocar, com o papel dela em cada uma. */
+  protected readonly comunidades = this.comunidade.acessos;
 
   protected readonly configuracoes = computed(() =>
     CONFIGURACOES.filter((c) => !c.role || c.role === this.user().role),
@@ -128,11 +114,10 @@ export class MenuContaComponent {
     void this.avisos.tentar(this.auth.trocarConta(id));
   }
 
-  protected trocarComunidade(c: ComunidadeDaConta): void {
-    const como = c.papel === "JOINER" ? "JOINER" : "EQUIPE";
+  protected trocarComunidade(c: AcessoComunidade): void {
     // Já aberta: só volta para ela (de dentro do dori.club, por exemplo)
     if (c.ativa) void this.router.navigateByUrl(ROTA_INICIO);
-    else void this.avisos.tentar(this.auth.trocarComunidade(c.id, undefined, como));
+    else void this.avisos.tentar(this.auth.trocarComunidade(c.id, ROTA_INICIO, c.como));
   }
 
   protected sairDeTodas(): void {
