@@ -1,4 +1,4 @@
-import { Component, inject, input, linkedSignal, output, signal } from "@angular/core";
+import { Component, computed, inject, input, linkedSignal, output, signal } from "@angular/core";
 import { INPUT_CLS } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import {
   AVISO_VENDA,
@@ -12,8 +12,8 @@ import {
   type DadosAnuncio,
   type TipoAnuncio,
 } from "@/lib/anuncios";
-import { TelefoneVisivelComponent } from "@/components/auth/telefone-visivel/telefone-visivel.component";
 import type { Imagem } from "@/lib/imagem-types";
+import { AuthService } from "@/services/auth.service";
 import { AnunciosService } from "@/services/anuncios.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
@@ -34,7 +34,7 @@ interface Linha {
   valor: number;
 }
 
-/** Cria ou edita um anúncio do joiner shopping. */
+/** Cria ou edita um anúncio do joiner shop. */
 @Component({
   selector: "app-anuncio-modal",
   imports: [
@@ -43,7 +43,6 @@ interface Linha {
     GaleriaImagensComponent,
     IconeSolidoDirective,
     NumberValueDirective,
-    TelefoneVisivelComponent,
   ],
   templateUrl: "./anuncio-modal.component.html",
   styleUrl: "./anuncio-modal.component.scss",
@@ -57,6 +56,8 @@ export class AnuncioModalComponent {
   private readonly avisos = inject(AvisosService);
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly AVISO = AVISO_VENDA;
+  private readonly auth = inject(AuthService);
+  protected readonly telefoneVisivel = computed(() => !!this.auth.user()?.telefoneVisivel);
   protected readonly MAX = {
     titulo: MAX_TITULO_ANUNCIO,
     descricao: MAX_DESCRICAO_ANUNCIO,

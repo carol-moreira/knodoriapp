@@ -1,0 +1,16 @@
+<section class="cozy-card space-y-3 p-5">
+  <h2 class="text-sm font-semibold">à venda no joiner shop ({{ anuncios().length }})</h2>
+  @for (a of anuncios(); track a.id) {
+    <app-anuncio-card [anuncio]="a" />
+  } @empty {
+    <p class="text-xs text-muted-foreground">seus anúncios de venda aparecem aqui.</p>
+  }
+  @if (meu()) {
+    <a
+      [routerLink]="ROTA_SHOP"
+      [queryParams]="{ ver: 'meus' }"
+      class="flex h-11 items-center justify-center rounded-2xl border border-border text-sm font-semibold transition hover:bg-muted"
+      >{{ anuncios().length ? "gerenciar no joiner shop" : "ir ao joiner shop" }}</a
+    >
+  }
+</section>

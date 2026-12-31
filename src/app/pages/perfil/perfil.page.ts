@@ -12,12 +12,12 @@ import {
 import { Title } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import type { Subscription } from "rxjs";
+import { telefoneWhatsApp } from "@/lib/financeiro-types";
 import { linkHttp, rotaPerfil, type PerfilPublico } from "@/lib/perfil";
 import { AuthService } from "@/services/auth.service";
 import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
-import { TelefoneVisivelComponent } from "@/components/auth/telefone-visivel/telefone-visivel.component";
-import { PrivacidadePerfilComponent } from "@/components/auth/privacidade-perfil/privacidade-perfil.component";
+import { PerfilAnunciosComponent } from "./perfil-anuncios/perfil-anuncios.component";
 import { PerfilComunidadeComponent } from "./perfil-comunidade/perfil-comunidade.component";
 import { EditarPerfilComponent } from "./editar-perfil/editar-perfil.component";
 
@@ -30,9 +30,8 @@ type Estado = "carregando" | "pronto" | "nao-encontrado" | "erro";
     AvatarComponent,
     EditarPerfilComponent,
     IconeSolidoDirective,
+    PerfilAnunciosComponent,
     PerfilComunidadeComponent,
-    PrivacidadePerfilComponent,
-    TelefoneVisivelComponent,
   ],
   templateUrl: "./perfil.page.html",
   styleUrl: "./perfil.page.scss",
@@ -63,6 +62,12 @@ export class PerfilPage {
     return url && linkHttp(url)
       ? { url, texto: url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "") }
       : null;
+  });
+
+  /** Só se a pessoa deixou o telefone visível. */
+  protected readonly whatsapp = computed(() => {
+    const numero = telefoneWhatsApp(this.perfil()?.telefone ?? "");
+    return numero ? `https://wa.me/${numero}` : null;
   });
 
   constructor() {

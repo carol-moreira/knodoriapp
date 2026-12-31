@@ -29,10 +29,6 @@ export interface PerfilNaComunidade {
   totalItens: number;
   itens: ItemPerfil[];
   atividades: AtividadePerfil[];
-  /** Só se a pessoa deixou visível na conta. */
-  telefone?: string;
-  /** Do joiner shopping. */
-  anuncios: Anuncio[];
   totalPagoCents?: number;
   /** Só para a equipe. */
   contato?: { telefone: string | null; idade: number | null };
@@ -52,6 +48,10 @@ export interface PerfilPublico {
   privado: boolean;
   /** Privado para quem está olhando: vieram só nome, @, foto e capa. */
   restrito: boolean;
+  /** Só se a pessoa deixou visível na conta. */
+  telefone?: string;
+  /** Do joiner shop; vazio com o perfil restrito. */
+  anuncios: Anuncio[];
   /** Ausente sem comunidade em comum aberta, ou com o perfil restrito. */
   comunidade?: PerfilNaComunidade;
 }

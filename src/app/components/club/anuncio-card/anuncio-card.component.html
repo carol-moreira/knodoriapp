@@ -45,7 +45,7 @@
             class="flex items-center gap-1 rounded-pill bg-muted px-2 py-0.5 text-muted-foreground"
           >
             <svg appIconeSolido="preview-off" class="h-3 w-3"></svg>
-            {{ anuncio().meu ? "ocultado pela equipe" : "oculto" }}
+            {{ anuncio().meu ? "ocultado pela KNODORI" : "oculto" }}
           </span>
         }
       </div>
@@ -209,7 +209,7 @@
               tirar interesse
             </button>
           </div>
-        } @else if (situacao() !== "VENDIDO" && !anuncio().oculto) {
+        } @else if (situacao() !== "VENDIDO" && !anuncio().oculto && podeComprar()) {
           <button
             type="button"
             (click)="interessando.set(true)"
@@ -231,7 +231,7 @@
           </a>
         }
       }
-      @if (naPagina() && equipe()) {
+      @if (naPagina() && moderacao()) {
         <button
           type="button"
           (click)="anuncio().oculto ? mostrar.emit() : ocultar.emit()"

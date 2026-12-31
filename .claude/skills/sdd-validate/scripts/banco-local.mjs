@@ -2252,7 +2252,7 @@ async function acesso() {
   });
 }
 
-async function joinerShopping() {
+async function joinerShop() {
   const url = "/api/anuncios";
   const base = { titulo: "photocards", descricao: "", contato: "insta @a" };
   const unit = {
@@ -2272,7 +2272,7 @@ async function joinerShopping() {
   };
   const ver = async (conta, id) => (await conta.get(url)).find((a) => a.id === id);
   await passo("anúncio por unidade e em set, com as regras conferidas", async () => {
-    await c.gom.post(url, unit, 403);
+    await c.admin.post(url, unit, 403);
     for (const ruim of [
       { ...unit, titulo: " " },
       { ...unit, itens: [] },
@@ -2288,20 +2288,26 @@ async function joinerShopping() {
     igual(visto.itens.map((i) => i.valor).join(), "20.5,15", "valores por item");
     igual(visto.meu, false, "de outra pessoa");
     exigir(!visto.whatsapp && !JSON.stringify(visto).includes("98888"), "telefone sem permissão");
-    exigir(!!(await ver(c.gom, f.anu)), "a equipe vê");
+    const fora = await entrar("sakura@exemplo.com", "knodori123");
+    for (const conta of [c.gom, c.admin, fora]) {
+      exigir(!!(await ver(conta, f.anu)), "a plataforma inteira vê");
+    }
+    const daGom = (await c.gom.post(url, unit, 201)).id;
+    exigir(!!(await ver(c.j1, daGom)), "a equipe também anuncia");
+    await c.gom.api("DELETE", `${url}/${daGom}`);
   });
   await passo("telefone visível é escolha da conta, no perfil e nos anúncios", async () => {
     const perfil = `/api/perfis/${c.j1.username.slice(1)}`;
     const mostrar = (telefoneVisivel) => c.j1.api("PATCH", "/api/auth/perfil", { telefoneVisivel });
-    igual((await c.j2.get(perfil)).comunidade.telefone, undefined, "começa escondido");
+    igual((await c.j2.get(perfil)).telefone, undefined, "começa escondido");
     igual((await mostrar(true)).user.telefoneVisivel, true, "visível na sessão");
     for (const id of [f.anu, f.set]) {
       exigir(/98888/.test((await ver(c.j2, id)).whatsapp), "telefone no anúncio");
     }
-    exigir(/98888/.test((await c.j2.get(perfil)).comunidade.telefone), "telefone no perfil");
+    exigir(/98888/.test((await c.j2.get(perfil)).telefone), "telefone no perfil");
     await mostrar(false);
     igual((await ver(c.j2, f.anu)).whatsapp, undefined, "escondido de novo no anúncio");
-    igual((await c.j2.get(perfil)).comunidade.telefone, undefined, "e no perfil");
+    igual((await c.j2.get(perfil)).telefone, undefined, "e no perfil");
   });
   await passo("situação por item e do set inteiro; vendido sai da página", async () => {
     const { itens } = await ver(c.j1, f.anu);
@@ -2328,11 +2334,11 @@ async function joinerShopping() {
     );
     await mudar(c.j1, f.set, { status: "VENDIDO" });
     igual(await ver(c.j2, f.set), undefined, "set vendido sai para os outros");
-    igual(await ver(c.gom, f.set), undefined, "e para a equipe");
+    igual(await ver(c.admin, f.set), undefined, "e para a administração");
     igual((await ver(c.j1, f.set)).itens.map((i) => i.status).join(), "VENDIDO,VENDIDO", "o set");
     await mudar(c.j1, f.set, { status: "DISPONIVEL" });
   });
-  await passo("fotos do anúncio: sem metadados, com limite e só para a comunidade", async () => {
+  await passo("fotos do anúncio: sem metadados, com limite e para quem está logado", async () => {
     const enviar = (conta, n, esperado) =>
       conta.post(`${url}/${f.anu}/fotos`, formulario({}, n), esperado);
     await enviar(c.j2, 1, 404);
@@ -2349,9 +2355,8 @@ async function joinerShopping() {
     const lida = Buffer.from(await c.j2.get(fotos[0].url));
     exigir(!lida.includes("SEGREDO"), "metadados na foto");
     const fora = await entrar("sakura@exemplo.com", "knodori123");
-    await fora.get(fotos[0].url, 404);
-    igual(await ver(fora, f.anu), undefined, "outra comunidade não vê");
-    await fora.post(`${url}/${f.anu}/ocultar`, {}, 404);
+    await fora.get(fotos[0].url);
+    await fora.post(`${url}/${f.anu}/ocultar`, {}, 403);
     await c.j2.api("DELETE", fotos[1].url, undefined, 404);
     await c.j1.api("DELETE", fotos[1].url);
     await c.j1.get(fotos[1].url, 404);
@@ -2366,7 +2371,9 @@ async function joinerShopping() {
     await enviar(c.j2, f.anu, { ...ok, itens: [itens[0].id] }, 409);
     await enviar(c.j2, f.anu, { ...ok, contato: "" }, 400);
     const fora = await entrar("sakura@exemplo.com", "knodori123");
-    await enviar(fora, f.anu, ok, 404);
+    await enviar(c.admin, f.anu, ok, 403);
+    await enviar(fora, f.anu, { ...ok, contato: "de outra comunidade" }, 201);
+    await fora.api("DELETE", `${url}/${f.anu}/interesse`);
     await enviar(c.j2, f.anu, ok, 201);
     await enviar(c.j2, f.anu, ok, 409);
     await enviar(c.gom, f.set, { itens: [], telefone: false, contato: "chat" }, 201);
@@ -2385,7 +2392,7 @@ async function joinerShopping() {
     }
     exigir(
       (await c.j1.get("/api/notificacoes")).some(
-        (n) => n.linkUrl === "/shopping?ver=meus" && n.message.includes("novo"),
+        (n) => n.linkUrl === "/club/shop?ver=meus" && n.message.includes("novo") && !n.comunidade,
       ),
       "quem vende não foi avisado",
     );
@@ -2395,30 +2402,54 @@ async function joinerShopping() {
     igual((await ver(c.j1, f.anu)).interesses.length, 0, "interesse tirado");
     await enviar(c.j2, f.anu, ok, 201);
   });
-  await passo("a equipe oculta e devolve; o perfil mostra os anúncios", async () => {
+  await passo("a administração oculta e devolve; o perfil mostra os anúncios", async () => {
     const noPerfil = async (conta) =>
-      (await conta.get(`/api/perfis/${c.j1.username.slice(1)}`)).comunidade.anuncios.length;
+      (await conta.get(`/api/perfis/${c.j1.username.slice(1)}`)).anuncios.length;
     igual(await noPerfil(c.j2), 2, "anúncios no perfil");
     const foto = (await ver(c.j2, f.anu)).fotos[0].url;
-    await c.j2.post(`${url}/${f.anu}/ocultar`, {}, 403);
-    await c.gom.post(`${url}/${f.anu}/ocultar`);
-    await c.gom.post(`${url}/${f.anu}/ocultar`, {}, 409);
+    await c.gom.post(`${url}/${f.anu}/ocultar`, {}, 403);
+    await c.admin.post(`${url}/${f.anu}/ocultar`);
+    await c.admin.post(`${url}/${f.anu}/ocultar`, {}, 409);
     igual(await ver(c.j2, f.anu), undefined, "oculto para os outros");
     await c.j2.get(foto, 404);
     await c.j1.get(foto);
     igual(await noPerfil(c.j2), 1, "oculto também no perfil");
-    exigir((await ver(c.j1, f.anu)).oculto && (await ver(c.gom, f.anu)).oculto, "marcado");
+    exigir((await ver(c.j1, f.anu)).oculto && (await ver(c.admin, f.anu)).oculto, "marcado");
     const avisos = await c.j1.get("/api/notificacoes");
     exigir(
-      avisos.some((n) => n.linkUrl === "/shopping"),
+      avisos.some((n) => n.type === "MODERACAO" && n.linkUrl === "/club/shop?ver=meus"),
       "quem anunciou não foi avisado",
     );
-    await c.gom.post(`${url}/${f.anu}/mostrar`);
+    await c.admin.post(`${url}/${f.anu}/mostrar`);
     exigir(!!(await ver(c.j2, f.anu)), "voltou");
     await c.j2.api("DELETE", `${url}/${f.set}`, undefined, 404);
     await c.j1.api("DELETE", `${url}/${f.set}`);
     await c.j1.api("DELETE", `${url}/${f.set}`, undefined, 404);
   });
+  await passo(
+    "social: perfis públicos da plataforma, com busca, sem privados nem admin",
+    async () => {
+      const fora = await entrar("sakura@exemplo.com", "knodori123");
+      const buscar = async (texto, conta = fora) =>
+        (await conta.get(`/api/social?busca=${encodeURIComponent(texto)}`)).pessoas;
+      const achou = async (texto, conta) =>
+        (await buscar(texto, conta)).some((p) => p.username === c.j1.username);
+      exigir(await achou(c.j1.username), "gente de outra comunidade aparece");
+      igual(await achou(c.j1.username, c.j1), false, "a própria pessoa");
+      igual((await buscar("zzz ninguém")).length, 0, "busca sem resultado");
+      await c.j1.api("PATCH", "/api/auth/perfil", { faves: "Álbum da KARINÃ" });
+      exigir(await achou("karina album"), "busca sem acento, em qualquer ordem");
+      const [p] = await buscar(c.j1.username);
+      igual(Object.keys(p).sort().join(), "aVenda,avatarUrl,faves,nome,username", "só o público");
+      await c.j1.api("PATCH", "/api/auth/perfil", { perfilPrivado: true, telefoneVisivel: true });
+      igual(await achou(c.j1.username), false, "perfil privado fora da lista");
+      const restrito = await fora.get(`/api/perfis/${c.j1.username.slice(1)}`);
+      igual([restrito.telefone, restrito.anuncios.length].join(), ",0", "perfil restrito");
+      await c.j1.api("PATCH", "/api/auth/perfil", { perfilPrivado: false, telefoneVisivel: false });
+      const admin = (await c.admin.get("/api/auth/me")).user.username;
+      igual((await buscar(admin)).length, 0, "administração fora da lista");
+    },
+  );
 }
 
 /** Toda rota GET sem parâmetro, com as contas dos mocks (dados variados). */
@@ -2534,7 +2565,7 @@ try {
       fluxo("mercari", mercari),
       fluxo("banco de itens", bancoDeItens),
       fluxo("mensagens", mensagens),
-      fluxo("joiner shopping", joinerShopping),
+      fluxo("dori.club", joinerShop),
       leituras(rotas),
     ]);
     await fluxo("CEG e chat", cegEChat);

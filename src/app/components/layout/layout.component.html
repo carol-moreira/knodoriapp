@@ -12,7 +12,7 @@
       <div class="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6 lg:h-16 lg:gap-4">
         <!-- Logo -->
         <a
-          routerLink="/"
+          [routerLink]="noClub() ? '/club/shop' : '/'"
           [attr.aria-label]="nomeNoTopo() + ' — início'"
           class="flex shrink-0 items-center gap-2 text-lg font-bold"
         >
@@ -37,7 +37,7 @@
         <!-- Título da página (celular — a navegação fica na barra inferior) -->
         <div class="min-w-0 flex-1 lg:hidden">
           <p class="truncate text-base font-bold leading-tight">{{ tituloAtual() }}</p>
-          @if (comunidadeAtiva(); as nome) {
+          @if (ondeEstou(); as nome) {
             <p class="truncate text-[11px] font-medium text-primary">{{ nome }}</p>
           }
         </div>
@@ -132,30 +132,31 @@
         <!-- Ações do usuário: mensagens, notificações e perfil (afastadas da nav) -->
         @if (auth.user(); as user) {
           <div class="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1.5">
-            <!-- Mensagens -->
+            <!-- Mensagens: são da comunidade, e no dori.club não aparecem -->
             @let c = chat();
-
-            <a
-              [routerLink]="c.rota"
-              data-tutorial="topo:mensagens"
-              [attr.aria-label]="c.label"
-              [title]="c.label"
-              [class]="
-                'relative grid h-10 w-10 place-items-center rounded-xl outline-none transition focus-visible:ring-2 focus-visible:ring-primary ' +
-                (path() === c.rota
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground')
-              "
-            >
-              <svg appIconeSolido="message" class="h-4.5 w-4.5"></svg>
-              @if (c.naoLidas > 0) {
-                <span
-                  class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-pill bg-primary px-1 text-[9px] font-bold text-primary-foreground"
-                >
-                  {{ c.naoLidas }}
-                </span>
-              }
-            </a>
+            @if (!noClub() || user.role === "ADMIN") {
+              <a
+                [routerLink]="c.rota"
+                data-tutorial="topo:mensagens"
+                [attr.aria-label]="c.label"
+                [title]="c.label"
+                [class]="
+                  'relative grid h-10 w-10 place-items-center rounded-xl outline-none transition focus-visible:ring-2 focus-visible:ring-primary ' +
+                  (path() === c.rota
+                    ? 'bg-primary/10 text-primary'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground')
+                "
+              >
+                <svg appIconeSolido="message" class="h-4.5 w-4.5"></svg>
+                @if (c.naoLidas > 0) {
+                  <span
+                    class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-pill bg-primary px-1 text-[9px] font-bold text-primary-foreground"
+                  >
+                    {{ c.naoLidas }}
+                  </span>
+                }
+              </a>
+            }
 
             <!-- Notificações (central: bottom sheet no celular, painel no desktop) -->
             <button

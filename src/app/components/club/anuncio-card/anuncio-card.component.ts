@@ -15,12 +15,13 @@ import { AvatarComponent } from "@/shared/avatar/avatar.component";
 import { inputValue } from "@/shared/dom";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
+import { AuthService } from "@/services/auth.service";
 import { AnunciosService } from "@/services/anuncios.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { InteresseModalComponent } from "../interesse-modal/interesse-modal.component";
 
-/** Um anúncio, no joiner shopping e no perfil de quem vende. */
+/** Um anúncio, no joiner shop e no perfil de quem vende. */
 @Component({
   selector: "app-anuncio-card",
   imports: [
@@ -36,9 +37,10 @@ import { InteresseModalComponent } from "../interesse-modal/interesse-modal.comp
 })
 export class AnuncioCardComponent {
   readonly anuncio = input.required<Anuncio>();
-  /** No joiner shopping, com quem vende e as ações. No perfil, só o anúncio. */
+  /** No joiner shop, com quem vende e as ações. No perfil, só o anúncio. */
   readonly naPagina = input(false);
-  readonly equipe = input(false);
+  /** A administração oculta e devolve, mas não compra. */
+  readonly moderacao = input(false);
   readonly editar = output<void>();
   readonly excluir = output<void>();
   readonly ocultar = output<void>();
@@ -66,6 +68,8 @@ export class AnuncioCardComponent {
   private readonly service = inject(AnunciosService);
   private readonly avisos = inject(AvisosService);
   private readonly confirm = inject(ConfirmService);
+  private readonly auth = inject(AuthService);
+  protected readonly podeComprar = computed(() => this.auth.user()?.role !== "ADMIN");
   protected readonly interessando = signal(false);
   /** No perfil o anúncio não é recarregado: a marca muda aqui. */
   protected readonly interessada = linkedSignal(() => !!this.anuncio().meuInteresse);
@@ -83,14 +87,14 @@ export class AnuncioCardComponent {
 
   protected linkDe(i: Interesse): string | null {
     const numero = telefoneWhatsApp(i.whatsapp ?? "");
-    const texto = `oi! vi seu interesse em “${this.anuncio().titulo}” no joiner shopping da KNODORI. vamos combinar?`;
+    const texto = `oi! vi seu interesse em “${this.anuncio().titulo}” no joiner shop da KNODORI. vamos combinar?`;
     return numero ? `https://wa.me/${numero}?text=${encodeURIComponent(texto)}` : null;
   }
 
   protected readonly whatsapp = computed(() => {
     const { whatsapp, titulo } = this.anuncio();
     const numero = telefoneWhatsApp(whatsapp ?? "");
-    const texto = `oi! vi seu anúncio “${titulo}” no joiner shopping da KNODORI. ainda está disponível?`;
+    const texto = `oi! vi seu anúncio “${titulo}” no joiner shop da KNODORI. ainda está disponível?`;
     return numero ? `https://wa.me/${numero}?text=${encodeURIComponent(texto)}` : null;
   });
 

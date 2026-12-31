@@ -100,6 +100,23 @@ export const routes: Routes = [
         canDeactivate: [(p: PerfilPage) => p.podeSair()],
         loadComponent: () => import("./pages/perfil/perfil.page").then((m) => m.PerfilPage),
       },
+      // dori.club: da plataforma inteira, sem relação com a comunidade aberta
+      {
+        path: "club/shop",
+        title: "joiner shop · dori.club",
+        data: { seo: seo("itens pessoais à venda na KNODORI inteira.") },
+        loadComponent: () =>
+          import("./components/club/joiner-shop/joiner-shop.component").then(
+            (m) => m.JoinerShopComponent,
+          ),
+      },
+      {
+        path: "club/social",
+        title: "social · dori.club",
+        data: { seo: seo("as pessoas da KNODORI e o que elas colecionam.") },
+        loadComponent: () =>
+          import("./components/club/social/social.component").then((m) => m.SocialComponent),
+      },
       {
         path: "preferencias",
         title: "preferências · KNODORI",
@@ -135,15 +152,6 @@ export const routes: Routes = [
         loadComponent: () =>
           import("./components/feedbacks/galeria-feedbacks/galeria-feedbacks.component").then(
             (m) => m.GaleriaFeedbacksComponent,
-          ),
-      },
-      {
-        path: "shopping",
-        title: "joiner shopping · KNODORI",
-        data: { seo: seo("itens pessoais à venda entre joiners da comunidade.") },
-        loadComponent: () =>
-          import("./components/shopping/joiner-shopping/joiner-shopping.component").then(
-            (m) => m.JoinerShoppingComponent,
           ),
       },
       {
@@ -436,6 +444,8 @@ export const routes: Routes = [
   antiga("joiner/mensagens", "/mensagens"),
   antiga("joiner/extrato", "/financeiro"),
   antiga("extrato", "/financeiro"),
+  antiga("shopping", "/club/shop"),
+  antiga("club", "/club/shop"),
 
   // ── 404 ──────────────────────────────────────────────────────────────────
   {

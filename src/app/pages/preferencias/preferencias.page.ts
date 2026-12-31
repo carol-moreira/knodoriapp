@@ -45,14 +45,22 @@ export class PreferenciasPage {
   protected readonly trocandoSenha = signal(false);
   protected readonly senhaSalva = signal(false);
 
-  /** "/preferencias#comunidades", do menu da foto. */
+  /** "#comunidades", do menu da foto, e "#visibilidade", da tela social. */
   private readonly fragmento = toSignal(inject(ActivatedRoute).fragment);
   private readonly comunidades = viewChild("comunidades", { read: ElementRef<HTMLElement> });
+  private readonly visibilidade = viewChild("visibilidade", { read: ElementRef<HTMLElement> });
 
   constructor() {
     afterRenderEffect(() => {
-      if (this.fragmento() === "comunidades") {
-        this.comunidades()?.nativeElement.scrollIntoView({ block: "start" });
+      const f = this.fragmento();
+      const parte =
+        f === "comunidades"
+          ? this.comunidades()
+          : f === "visibilidade"
+            ? this.visibilidade()
+            : null;
+      if (parte) {
+        parte.nativeElement.scrollIntoView({ block: "start" });
       }
     });
   }

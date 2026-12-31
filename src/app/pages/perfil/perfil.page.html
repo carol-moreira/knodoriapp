@@ -105,6 +105,17 @@
                   <span class="truncate">wishlist: {{ w.texto }}</span>
                 </a>
               }
+              @if (whatsapp(); as link) {
+                <a
+                  [href]="link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="flex items-center gap-1.5 font-semibold text-primary hover:underline"
+                >
+                  <svg appIconeSolido="message" class="h-3.5 w-3.5"></svg>
+                  {{ p.telefone }}
+                </a>
+              }
               <span class="flex items-center gap-1.5">
                 <svg appIconeSolido="calendar" class="h-3.5 w-3.5"></svg>
                 na KNODORI desde {{ desde() }}
@@ -115,18 +126,17 @@
       </article>
 
       <div class="mx-auto mt-4 max-w-2xl space-y-4">
-        @if (p.meu) {
-          <app-privacidade-perfil />
-          <app-telefone-visivel />
-        }
         @if (p.restrito) {
           <section class="cozy-card p-6 text-center" data-testid="restrito">
             <svg appIconeSolido="lock" class="mx-auto h-6 w-6 text-muted-foreground"></svg>
             <h2 class="mt-2 text-sm font-semibold">este perfil é privado</h2>
             <p class="mt-1 text-xs text-muted-foreground">
-              os itens e as atividades desta pessoa não aparecem para outros joiners.
+              os itens, os anúncios e as atividades desta pessoa não aparecem aqui.
             </p>
           </section>
+        }
+        @if (!p.restrito && (p.meu || p.anuncios.length)) {
+          <app-perfil-anuncios [anuncios]="p.anuncios" [meu]="p.meu" />
         }
         @if (p.comunidade; as c) {
           <app-perfil-comunidade [dados]="c" [meu]="p.meu" />
