@@ -21,7 +21,7 @@
         type="checkbox"
         [checked]="ligada()"
         (change)="ligada.set($any($event.target).checked)"
-        class="h-5 w-5 accent-primary"
+        class="h-5 w-5"
       />
       cobrar taxa de atraso
     </label>
@@ -37,7 +37,7 @@
               <input
                 type="radio"
                 name="base-atraso"
-                class="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                class="mt-0.5 h-4 w-4 shrink-0"
                 [checked]="base() === b"
                 (change)="base.set(b)"
               />

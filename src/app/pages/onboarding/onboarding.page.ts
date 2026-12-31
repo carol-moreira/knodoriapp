@@ -1,6 +1,6 @@
 import { Component, ElementRef, afterRenderEffect, effect, inject, viewChild } from "@angular/core";
 import { Router } from "@angular/router";
-import { ROTA_INICIO } from "@/lib/auth";
+import { ROTA_ACESSO } from "@/lib/auth";
 import { AberturaService } from "@/services/abertura.service";
 import { AuthService } from "@/services/auth.service";
 import { AceiteScreenComponent } from "@/components/auth/aceite-screen/aceite-screen.component";
@@ -50,9 +50,9 @@ export class OnboardingPage {
         void this.router.navigateByUrl("/login", { replaceUrl: true });
         return;
       }
-      // Já completou onboarding → vai para o dashboard
+      // Já completou onboarding → escolhe onde entrar
       if (!needsOnboarding) {
-        void this.router.navigateByUrl(ROTA_INICIO, { replaceUrl: true });
+        void this.router.navigateByUrl(ROTA_ACESSO, { replaceUrl: true });
       }
     });
   }

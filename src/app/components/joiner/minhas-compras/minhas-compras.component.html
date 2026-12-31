@@ -74,7 +74,7 @@
                     [checked]="g.marcados === g.itens.length"
                     [indeterminate]="g.marcados > 0 && g.marcados < g.itens.length"
                     (change)="alternarGrupo(g)"
-                    class="h-5 w-5 shrink-0 cursor-pointer accent-primary"
+                    class="h-5 w-5 shrink-0 cursor-pointer"
                   />
                   <span class="min-w-0 flex-1">
                     <span class="block text-sm font-semibold wrap-break-word">{{ g.nome }}</span>

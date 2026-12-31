@@ -12,7 +12,7 @@
       <div class="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6 lg:h-16 lg:gap-4">
         <!-- Logo -->
         <a
-          [routerLink]="noClub() ? '/club/shop' : '/'"
+          [routerLink]="noClub() ? '/club/shop' : auth.user() ? '/inicio' : '/'"
           [attr.aria-label]="nomeNoTopo() + ' — início'"
           class="flex shrink-0 items-center gap-2 text-lg font-bold"
         >

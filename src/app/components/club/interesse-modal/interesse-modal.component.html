@@ -36,7 +36,7 @@
                 type="checkbox"
                 [checked]="escolhidos().includes(i.id)"
                 (change)="alternar(i.id)"
-                class="h-4 w-4 shrink-0 accent-primary"
+                class="h-4 w-4 shrink-0"
               />
               <span class="min-w-0 flex-1 wrap-anywhere"
                 >{{ i.nome }}{{ i.status === "RESERVADO" ? " (reservado)" : "" }}</span
@@ -61,7 +61,7 @@
             type="checkbox"
             [checked]="telefone()"
             (change)="telefone.set(!telefone()); erro.set('')"
-            class="h-4 w-4 shrink-0 accent-primary"
+            class="h-4 w-4 shrink-0"
           />
           enviar meu WhatsApp, {{ t }}
         </label>

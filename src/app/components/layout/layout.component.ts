@@ -26,7 +26,14 @@ import { CONFIGURACOES, MenuContaComponent } from "./menu-conta/menu-conta.compo
 // Rotas que renderizam sem header/footer (tela cheia)
 // ---------------------------------------------------------------------------
 
-const FULL_PAGE_ROUTES = ["/login", "/onboarding", "/esqueci-senha", "/redefinir-senha", "/abrir"];
+const FULL_PAGE_ROUTES = [
+  "/login",
+  "/onboarding",
+  "/esqueci-senha",
+  "/redefinir-senha",
+  "/abrir",
+  "/acesso",
+];
 
 // ---------------------------------------------------------------------------
 // Nav items por role

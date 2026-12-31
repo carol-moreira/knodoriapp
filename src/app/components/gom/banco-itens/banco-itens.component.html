@@ -100,7 +100,7 @@
         <label class="mb-3 flex w-fit cursor-pointer items-center gap-2 px-1 text-xs font-medium">
           <input
             type="checkbox"
-            class="h-5 w-5 accent-primary"
+            class="h-5 w-5"
             [checked]="todosMarcados()"
             (change)="marcarTodos()"
           />
@@ -116,7 +116,7 @@
               @if (selecionando()) {
                 <input
                   type="checkbox"
-                  class="h-5 w-5 shrink-0 accent-primary"
+                  class="h-5 w-5 shrink-0"
                   [checked]="marcado(l.item.id)"
                   (change)="selecao.alternar(l.item.id)"
                   [attr.aria-label]="'selecionar ' + l.item.codigo"
@@ -273,7 +273,7 @@
                   <td class="py-3 pl-4">
                     <input
                       type="checkbox"
-                      class="h-5 w-5 shrink-0 accent-primary"
+                      class="h-5 w-5 shrink-0"
                       [checked]="marcado(l.item.id)"
                       (change)="selecao.alternar(l.item.id)"
                       [attr.aria-label]="'selecionar ' + l.item.codigo"

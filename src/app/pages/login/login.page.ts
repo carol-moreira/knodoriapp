@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input } from "@angular/core";
 import { Router } from "@angular/router";
-import { ROTA_INICIO } from "@/lib/auth";
+import { ROTA_ACESSO, ROTA_INICIO } from "@/lib/auth";
 import { AberturaService } from "@/services/abertura.service";
 import { AuthService } from "@/services/auth.service";
 import { AuthScreenComponent } from "@/components/auth/auth-screen/auth-screen.component";
@@ -45,7 +45,7 @@ export class LoginPage {
   }
 
   protected irParaBoasVindas(): void {
-    if (this.adicionando()) return this.goToNext();
+    if (this.adicionando()) return void this.router.navigateByUrl(ROTA_INICIO);
     void this.router.navigate(["/login"], { replaceUrl: true });
   }
 
@@ -60,7 +60,7 @@ export class LoginPage {
     if (this.auth.needsOnboarding()) {
       void this.router.navigateByUrl("/onboarding", { replaceUrl: true });
     } else {
-      void this.router.navigateByUrl(ROTA_INICIO, { replaceUrl: true });
+      void this.router.navigateByUrl(ROTA_ACESSO, { replaceUrl: true });
     }
   }
 }

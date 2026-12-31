@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { firstValueFrom } from "rxjs";
 import {
+  ROTA_INICIO,
   contextoDe,
   type AuthStatus,
   type AuthUser,
@@ -118,7 +119,8 @@ export class AuthService {
         const mudou =
           antes?.id !== r.user.id ||
           (!!antes.comunidadeId && contextoDe(antes) !== contextoDe(r.user));
-        if (antes && mudou) await recomecar();
+        // Só a comunidade mudou (em outra aba): segue nela, sem escolher de novo
+        if (antes && mudou) await recomecar(antes.id === r.user.id ? ROTA_INICIO : undefined);
         this.aplicar(r);
       } catch (err) {
         // Sem rede ou com o servidor fora, a sessão continua: a próxima chamada confere de novo

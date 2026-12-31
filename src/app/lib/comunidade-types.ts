@@ -27,6 +27,12 @@ export interface ComunidadeDaConta {
   ativa: boolean;
 }
 
+/** Um jeito de entrar no app: a comunidade e o lado dela que abre. */
+export interface AcessoComunidade extends ComunidadeDaConta {
+  como: ComoAbrir;
+  detalhe: string;
+}
+
 export interface Comunidade {
   id: string;
   nome: string;

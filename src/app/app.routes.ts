@@ -100,6 +100,12 @@ export const routes: Routes = [
         canDeactivate: [(p: PerfilPage) => p.podeSair()],
         loadComponent: () => import("./pages/perfil/perfil.page").then((m) => m.PerfilPage),
       },
+      {
+        path: "acesso",
+        title: "onde entrar · KNODORI",
+        data: { seo: seo("escolha a comunidade ou a conta para entrar.") },
+        loadComponent: () => import("./pages/acesso/acesso.page").then((m) => m.AcessoPage),
+      },
       // dori.club: da plataforma inteira, seja qual for a comunidade aberta
       {
         path: "club/shop",
