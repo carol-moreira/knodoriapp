@@ -1,4 +1,4 @@
-<label class="block space-y-1.5">
+<label class="col-span-2 block space-y-1.5 sm:col-span-1">
   <span [class]="labelClass()">origem</span>
   <select [disabled]="disabled()" (change)="origem.set($any(val($event)))" [class]="INPUT_CLS">
     @for (o of origens; track o[0]) {
@@ -7,7 +7,7 @@
   </select>
 </label>
 @if (origem() === "INTER") {
-  <label class="block space-y-1.5">
+  <label class="col-span-2 block space-y-1.5 sm:col-span-1">
     <span [class]="labelClass()">país</span>
     <select [disabled]="disabled()" (change)="pais.set($any(val($event)))" [class]="INPUT_CLS">
       @if (!pais()) {

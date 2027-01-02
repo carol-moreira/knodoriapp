@@ -26,12 +26,18 @@ import { inputValue } from "@/shared/dom";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { NumberValueDirective } from "@/shared/number-value.directive";
+import { PagamentosConfirmadosComponent } from "@/components/gom/pagamentos-confirmados/pagamentos-confirmados.component";
 import { INPUT_CLS, brl, type CegGOM } from "../cegs.model";
 
 /** Cobrança de frete e taxas: quanto ficou cada unidade, por tipo de item. */
 @Component({
   selector: "app-cobrar-ceg-modal",
-  imports: [DialogComponent, IconeSolidoDirective, NumberValueDirective],
+  imports: [
+    DialogComponent,
+    IconeSolidoDirective,
+    NumberValueDirective,
+    PagamentosConfirmadosComponent,
+  ],
   templateUrl: "./cobrar-ceg-modal.component.html",
   styleUrl: "./cobrar-ceg-modal.component.scss",
 })
@@ -60,6 +66,13 @@ export class CobrarCegModalComponent implements OnInit {
 
   protected readonly caixaAberta = computed(
     () => this.ceg().tipo === "CAIXA_MERCARI" && this.ceg().status === "ABERTA",
+  );
+  /** Falta a confirmação dos pagamentos, ou entrou um item ainda em aberto. */
+  protected readonly bloqueada = computed(
+    () => !this.cegs.situacaoPagamentos(this.cegs.porId(this.ceg().id) ?? this.ceg()).liberada,
+  );
+  protected readonly podeCobrar = computed(
+    () => this.tipos().length > 0 && !this.caixaAberta() && !this.bloqueada(),
   );
   protected readonly tipos = computed(() =>
     TIPOS_COBRANCA.map((tipo) => ({

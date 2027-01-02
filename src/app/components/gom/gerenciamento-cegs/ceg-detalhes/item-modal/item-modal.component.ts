@@ -1,5 +1,7 @@
+import { CampoGrupoKpopComponent } from "@/components/gom/campo-grupo-kpop/campo-grupo-kpop.component";
 import { CampoGrupoComponent } from "@/components/gom/campo-grupo/campo-grupo.component";
 import type { Grupo } from "@/lib/grupos";
+import { erroGrupoKpop } from "@/lib/grupos-kpop";
 import { FotosDoItemComponent } from "@/components/gom/fotos-do-item/fotos-do-item.component";
 import { MAX_DESCONTO, comDesconto, descontoDe } from "@/lib/desconto";
 import { AvisosService } from "@/shared/avisos/avisos.service";
@@ -39,6 +41,7 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
   selector: "app-item-modal",
   imports: [
     CampoGrupoComponent,
+    CampoGrupoKpopComponent,
     FotosDoItemComponent,
     CampoTagsComponent,
     LinkPerfilComponent,
@@ -97,6 +100,12 @@ export class ItemModalComponent {
     const escolhido = this.grupoEscolhido();
     return escolhido === undefined ? (this.item()?.grupo ?? null) : escolhido;
   });
+  /** undefined = a pessoa não mexeu. */
+  protected readonly grupoKpopEscolhido = signal<string | null | undefined>(undefined);
+  protected readonly grupoKpop = computed(() => {
+    const escolhido = this.grupoKpopEscolhido();
+    return escolhido === undefined ? (this.item()?.grupoKpop ?? null) : escolhido;
+  });
   protected readonly gruposDaCeg = computed(() =>
     this.claims.itensDa(this.cegId()).map((i) => i.grupo ?? null),
   );
@@ -139,6 +148,7 @@ export class ItemModalComponent {
       this.categoriaEscolhida.set(null);
       this.tagsEscolhidas.set(null);
       this.grupoEscolhido.set(undefined);
+      this.grupoKpopEscolhido.set(undefined);
       this.avaria.set(!!item?.avaria);
       this.avariaNota.set(item?.avariaNota ?? "");
       this.abandonado.set(!!item?.abandonado);
@@ -165,6 +175,9 @@ export class ItemModalComponent {
   /** false = não salvou (o erro aparece no formulário). */
   private async gravar(): Promise<boolean> {
     if (this.salvando()) return false;
+    const invalido = erroGrupoKpop(this.grupoKpopEscolhido());
+    this.erro.set(invalido ?? "");
+    if (invalido) return false;
     const dados = {
       codigo: this.codigo(),
       nome: this.nome(),
@@ -174,6 +187,7 @@ export class ItemModalComponent {
       categoria: this.categoriaParaEnviar(),
       tags: this.tagsEscolhidas() ?? undefined,
       grupo: this.grupoEscolhido(),
+      grupoKpop: this.grupoKpopEscolhido(),
       avaria: this.avaria(),
       avariaNota: this.avariaNota(),
       abandonado: this.abandonado(),

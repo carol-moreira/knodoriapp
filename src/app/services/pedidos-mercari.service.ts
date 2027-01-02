@@ -1,3 +1,4 @@
+import type { CegStatus } from "@/lib/ceg-status";
 import { Injectable, inject } from "@angular/core";
 import { etapaMercari, type MercariStatus, type SolicitacaoGOM } from "@/lib/gom-types";
 import {
@@ -103,5 +104,10 @@ export class PedidosMercariService {
 
   liberarEnvio(cegId: string): Promise<void> {
     return this.api.post(`/api/caixas/${cegId}/liberar-envio`);
+  }
+
+  /** Volta uma etapa da caixa. `de` é a etapa na tela: se ela já mudou, o servidor recusa. */
+  voltarCaixa(cegId: string, de: CegStatus): Promise<void> {
+    return this.api.post(`/api/caixas/${cegId}/voltar`, { de });
   }
 }

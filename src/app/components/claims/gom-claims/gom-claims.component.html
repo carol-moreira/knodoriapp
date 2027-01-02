@@ -104,7 +104,7 @@
                 {{ brl(f.valor) }}
               </span>
             </div>
-            <app-selo-grupo [grupo]="f.grupo" />
+            <app-selo-grupo [grupo]="f.grupo" [kpop]="f.grupoKpop" />
             <ol class="space-y-1.5">
               @for (c of f.fila; track c.id; let i = $index) {
                 <li

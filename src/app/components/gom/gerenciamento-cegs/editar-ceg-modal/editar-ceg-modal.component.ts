@@ -5,9 +5,16 @@ import { CegsService } from "@/services/cegs.service";
 import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { inputValue } from "@/shared/dom";
-import { STATUS_DA_ORIGEM, statusNaOrigem } from "@/lib/ceg-status";
+import { STATUS_DA_ORIGEM, statusNaOrigem, voltaDeStatus } from "@/lib/ceg-status";
 import type { Origem, Pais } from "@/lib/origem";
-import { CEG_STATUS_META, INPUT_CLS, type CegGOM, type CegStatus } from "../cegs.model";
+import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
+import {
+  CEG_STATUS_META,
+  INPUT_CLS,
+  confirmarVolta,
+  type CegGOM,
+  type CegStatus,
+} from "../cegs.model";
 import { OrigemCamposComponent } from "../origem-campos/origem-campos.component";
 
 /** GOM edita os dados gerais da CEG (nome, origem, prazo e status). */
@@ -23,6 +30,7 @@ export class EditarCegModalComponent {
   readonly closed = output<void>();
 
   private readonly cegs = inject(CegsService);
+  private readonly confirm = inject(ConfirmService);
   protected readonly INPUT_CLS = INPUT_CLS;
   protected readonly STATUS_META = CEG_STATUS_META;
   protected readonly val = inputValue;
@@ -73,6 +81,13 @@ export class EditarCegModalComponent {
   protected async salvar(): Promise<void> {
     const ceg = this.ceg();
     if (!ceg || !this.canSave() || this.salvando()) return;
+    if (
+      ceg.tipo !== "CAIXA_MERCARI" &&
+      voltaDeStatus(ceg.status, this.status(), this.origem()) &&
+      !(await this.confirm.confirmar(confirmarVolta(ceg.nome, this.status())))
+    ) {
+      return;
+    }
     const dados = {
       nome: this.nome().trim(),
       prazo: this.prazo(),

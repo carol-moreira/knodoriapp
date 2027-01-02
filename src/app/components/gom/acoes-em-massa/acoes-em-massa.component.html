@@ -50,12 +50,21 @@
       </button>
       <button
         type="button"
+        (click)="editar('GRUPO_KPOP')"
+        [disabled]="itens().length === 0 || salvando()"
+        [class]="BOTAO_CLS"
+      >
+        <svg appIconeSolido="music-cd" class="h-3.5 w-3.5"></svg>
+        grupo
+      </button>
+      <button
+        type="button"
         (click)="editar('GRUPO')"
         [disabled]="itens().length === 0 || salvando()"
         [class]="BOTAO_CLS"
       >
         <svg appIconeSolido="layers" class="h-3.5 w-3.5"></svg>
-        grupo
+        sai junto com
       </button>
       <button
         type="button"
@@ -173,8 +182,17 @@
         }
         @case ("GRUPO") {
           <div class="space-y-1.5">
+            <span class="text-xs font-semibold">sai junto com</span>
+            <app-campo-grupo [(grupo)]="grupo" rotulo="sai junto com, nos itens marcados" />
+            <span class="block text-[11px] text-muted-foreground">
+              troca a cor que cada item já tem. em "nenhum", os itens saem sozinhos.
+            </span>
+          </div>
+        }
+        @case ("GRUPO_KPOP") {
+          <div class="space-y-1.5">
             <span class="text-xs font-semibold">grupo</span>
-            <app-campo-grupo [(grupo)]="grupo" rotulo="grupo dos itens marcados" />
+            <app-campo-grupo-kpop [(grupo)]="grupoKpop" rotulo="grupo dos itens marcados" />
             <span class="block text-[11px] text-muted-foreground">
               troca o grupo que cada item já tem. em "sem grupo", os itens ficam sem nenhum.
             </span>

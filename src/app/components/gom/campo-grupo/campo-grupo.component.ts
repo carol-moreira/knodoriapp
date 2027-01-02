@@ -13,7 +13,7 @@ import { inputValue } from "@/shared/dom";
 export class CampoGrupoComponent {
   readonly grupo = model.required<Grupo | null>();
   /** Nome do campo (leitor de tela). */
-  readonly rotulo = input("grupo do item");
+  readonly rotulo = input("sai junto com");
   /** Grupos dos outros itens do formulário: a mesma cor começa com a mesma regra. */
   readonly vizinhos = input<(Grupo | null)[]>([]);
 

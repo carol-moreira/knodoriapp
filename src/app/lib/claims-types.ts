@@ -56,6 +56,8 @@ export interface CegItem {
   tags?: string[];
   /** Grupo que só sai com outros, se tiver. */
   grupo?: Grupo;
+  /** Grupo de k-pop (lib/grupos-kpop.ts). */
+  grupoKpop?: string;
   /** Item chegou avariado (amassado, riscado, faltando parte…). */
   avaria?: boolean;
   /** O que aconteceu com o item — visível para a dona do claim. */
@@ -91,6 +93,8 @@ export interface ItemAvulso {
   tags?: string[];
   /** Grupo que só sai com outros, se tiver. */
   grupo?: Grupo;
+  /** Grupo de k-pop (lib/grupos-kpop.ts). */
+  grupoKpop?: string;
   /** Quantos claims estão na fila. */
   naFila: number;
   /** Lugar da própria conta na fila, se já deu claim. */

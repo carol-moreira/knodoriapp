@@ -1,5 +1,7 @@
+import { CampoGrupoKpopComponent } from "@/components/gom/campo-grupo-kpop/campo-grupo-kpop.component";
 import { CampoGrupoComponent } from "@/components/gom/campo-grupo/campo-grupo.component";
 import type { Grupo } from "@/lib/grupos";
+import { erroGrupoKpop } from "@/lib/grupos-kpop";
 import { Component, computed, inject, input, output, signal } from "@angular/core";
 import type { AcaoEmMassa } from "@/lib/banco-itens-types";
 import { CATEGORIAS } from "@/lib/colar-lista";
@@ -25,13 +27,14 @@ export interface ItemMarcado {
   valorTravado: boolean;
 }
 
-type Edicao = "VALOR" | "DESCONTO" | "CATEGORIA" | "GRUPO" | "TAGS";
+type Edicao = "VALOR" | "DESCONTO" | "CATEGORIA" | "GRUPO" | "GRUPO_KPOP" | "TAGS";
 
 const TITULO: Record<Edicao, string> = {
   VALOR: "mudar o valor",
   DESCONTO: "dar desconto",
   CATEGORIA: "mudar a categoria",
-  GRUPO: "mudar o grupo",
+  GRUPO: "mudar o “sai junto com”",
+  GRUPO_KPOP: "mudar o grupo",
   TAGS: "incluir tags",
 };
 
@@ -42,6 +45,7 @@ const qtd = (n: number) => `${n} ${n === 1 ? "item" : "itens"}`;
   selector: "app-acoes-em-massa",
   imports: [
     CampoGrupoComponent,
+    CampoGrupoKpopComponent,
     CampoTagsComponent,
     DialogComponent,
     IconeSolidoDirective,
@@ -83,6 +87,7 @@ export class AcoesEmMassaComponent {
   protected readonly categoria = signal<ItemKey | "" | null>(null);
   protected readonly tags = signal<string[]>([]);
   protected readonly grupo = signal<Grupo | null>(null);
+  protected readonly grupoKpop = signal<string | null>(null);
   protected readonly erro = signal("");
   protected readonly salvando = signal(false);
   protected readonly travados = computed(() => this.itens().filter((i) => i.valorTravado).length);
@@ -93,6 +98,7 @@ export class AcoesEmMassaComponent {
     this.categoria.set(null);
     this.tags.set([]);
     this.grupo.set(null);
+    this.grupoKpop.set(null);
     this.erro.set("");
     this.edicao.set(edicao);
   }
@@ -159,6 +165,10 @@ export class AcoesEmMassaComponent {
       }
       case "GRUPO":
         return { acao: "GRUPO", grupo: this.grupo() };
+      case "GRUPO_KPOP":
+        return (
+          erroGrupoKpop(this.grupoKpop()) ?? { acao: "GRUPO_KPOP", grupoKpop: this.grupoKpop() }
+        );
       default:
         return this.tags().length
           ? { acao: "TAGS", tags: this.tags() }

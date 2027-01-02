@@ -1,5 +1,7 @@
+import { CampoGrupoKpopComponent } from "@/components/gom/campo-grupo-kpop/campo-grupo-kpop.component";
 import { CampoGrupoComponent } from "@/components/gom/campo-grupo/campo-grupo.component";
 import type { Grupo } from "@/lib/grupos";
+import { erroGrupoKpop } from "@/lib/grupos-kpop";
 import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
 import { BancoItensService } from "@/services/banco-itens.service";
@@ -34,6 +36,7 @@ interface LinhaItem {
   categoria: ItemKey | "";
   tags: string[];
   grupo: Grupo | null;
+  grupoKpop: string | null;
   fotos: ImagemEscolhida[];
 }
 
@@ -45,11 +48,19 @@ const linhaVazia = (key: number): LinhaItem => ({
   categoria: "",
   tags: [],
   grupo: null,
+  grupoKpop: null,
   fotos: [],
 });
 
 const preenchida = (i: LinhaItem) =>
-  !!(i.codigo.trim() || i.nome.trim() || i.valor > 0 || i.grupo || i.fotos.length);
+  !!(
+    i.codigo.trim() ||
+    i.nome.trim() ||
+    i.valor > 0 ||
+    i.grupo ||
+    i.grupoKpop !== null ||
+    i.fotos.length
+  );
 
 /**
  * Nova CEG com os mesmos campos da visualização detalhada: dados (origem, prazo, status),
@@ -60,6 +71,7 @@ const preenchida = (i: LinhaItem) =>
   selector: "app-criar-ceg-modal",
   imports: [
     CampoGrupoComponent,
+    CampoGrupoKpopComponent,
     CampoTagsComponent,
     DialogComponent,
     EscolherImagensComponent,
@@ -192,6 +204,7 @@ export class CriarCegModalComponent {
         categoria: i.categoria ?? ("" as const),
         tags: i.tags ?? [],
         grupo: null,
+        grupoKpop: null,
         fotos: [],
         key: this.proximaKey++,
       })),
@@ -227,6 +240,8 @@ export class CriarCegModalComponent {
       if (!codigo || !i.nome.trim()) return `${linha}: preencha código e nome.`;
       if (/\s/.test(codigo)) return `${linha}: o código não pode ter espaços.`;
       if (!(i.valor > 0)) return `${linha}: informe um valor maior que zero.`;
+      const grupo = erroGrupoKpop(i.grupoKpop);
+      if (grupo) return `${linha}: ${grupo}`;
       if (codigos.has(codigo)) return `o código ${i.codigo.trim()} está repetido.`;
       codigos.add(codigo);
     }
@@ -257,13 +272,14 @@ export class CriarCegModalComponent {
         prazo: this.prazo(),
         status: this.status(),
         tags: this.tags(),
-        itens: linhas.map(({ codigo, nome, valor, categoria, tags, grupo }) => ({
+        itens: linhas.map(({ codigo, nome, valor, categoria, tags, grupo, grupoKpop }) => ({
           codigo,
           nome,
           valor,
           categoria: categoria || undefined,
           tags,
           grupo,
+          grupoKpop,
         })),
         agenda: this.agendar()
           ? {

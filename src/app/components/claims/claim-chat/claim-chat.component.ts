@@ -1,6 +1,7 @@
 import { COR_META, gruposSemPar, nomeDoGrupo, paresDoGrupo, regraDoGrupo } from "@/lib/grupos";
 import { SeloGrupoComponent } from "@/shared/selo-grupo/selo-grupo.component";
 import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
+import { tagsComGrupo } from "@/lib/grupos-kpop";
 import { tagsEmUso, temTags } from "@/lib/tags";
 import {
   Component,
@@ -82,10 +83,10 @@ export class ClaimChatComponent {
     source: this.cegId,
     computation: () => [],
   });
-  /** Só as dos itens: as da CEG valem para todos e não separam nada. */
-  protected readonly tags = computed(() => tagsEmUso(this.visiveis().map((i) => i.tags)));
+  /** Com o grupo de k-pop. Só as dos itens: as da CEG valem para todos e não separam nada. */
+  protected readonly tags = computed(() => tagsEmUso(this.visiveis().map(tagsComGrupo)));
   protected readonly visiveis = computed(() =>
-    this.atalhos().filter((i) => temTags(i.tags ?? [], this.tagsEscolhidas())),
+    this.atalhos().filter((i) => temTags(tagsComGrupo(i), this.tagsEscolhidas())),
   );
   /** Itens já separados, esperando o envio. */
   protected readonly rascunho = computed(() =>

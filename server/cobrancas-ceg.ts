@@ -12,7 +12,7 @@ import {
   type TipoCobranca,
   type ValoresPorTipo,
 } from "../src/app/lib/cobranca-ceg";
-import { cegDaEquipe } from "./cegs";
+import { cegDaEquipe, exigirTudoPago, tudoPago } from "./cegs";
 import { auditar, autoria, brl, centavos, notificar, novoId, transacao } from "./comum";
 import { comprovantesPorRef } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
@@ -77,6 +77,16 @@ async function cobrar(ctx: Ctx) {
   const d = await corpo(request, Schema);
   if (d.vence < diaBrasilia()) throw new ErroHttp(400, "a data para pagar já passou.");
   const c = await cegDaEquipe(ctx, params["id"]);
+  if (c.tipo === "CAIXA_MERCARI" && c.status === "ABERTA") {
+    throw new ErroHttp(409, "feche a caixa antes de cobrar o frete e as taxas.");
+  }
+  if (!c.pagamentos_ok_em) {
+    throw new ErroHttp(
+      409,
+      "confirme que todos os pagamentos foram realizados antes de cobrar o frete e as taxas.",
+    );
+  }
+  await exigirTudoPago(db, c.id);
   const { joiners, retrato } = await comprados(db, c.id);
   const partes = joiners
     .map((j) => ({ ...j, ...parteDaJoiner(j.itens, d.valores) }))
@@ -100,14 +110,14 @@ async function cobrar(ctx: Ctx) {
   await transacao(
     db,
     {
-      sql: `EXISTS (SELECT 1 FROM cegs WHERE id = ?1 AND (tipo <> 'CAIXA_MERCARI' OR status <> 'ABERTA'))
+      sql: `EXISTS (SELECT 1 FROM cegs WHERE id = ?1 AND pagamentos_ok_em IS NOT NULL
+                       AND (tipo <> 'CAIXA_MERCARI' OR status <> 'ABERTA'))
+            AND ${tudoPago("?1")}
             AND NOT EXISTS (SELECT 1 FROM ceg_cobrancas WHERE ceg_id = ?1 AND data > ?3)
             AND (SELECT json_group_array(joiner_id || '|' || tipo || '|' || qtd) FROM (${COMPRADOS})) = ?2`,
       binds: [c.id, retrato, new Date(Date.now() - 20_000).toISOString()],
     },
-    c.tipo === "CAIXA_MERCARI" && c.status === "ABERTA"
-      ? "feche a caixa antes de cobrar o frete e as taxas."
-      : "os itens da CEG mudaram ou uma cobrança acabou de sair. confira e tente de novo.",
+    "os itens ou os pagamentos da CEG mudaram, ou uma cobrança acabou de sair. confira e tente de novo.",
     [
       db
         .prepare(
@@ -216,21 +226,26 @@ async function cancelar(ctx: Ctx) {
   return json({ ok: true });
 }
 
-/**
- * A equipe confere o pagamento de uma pessoa. Exige um comprovante já anexado, menos na parte de quem é
- * responsável, que ela mesma marca.
- */
-async function confirmar(ctx: Ctx) {
-  const { db, user, params } = ctx;
-  const c = await daEquipe(ctx);
+async function joinerDaCobranca({ db, params }: Ctx, cobrancaId: string) {
   const joiner = await db
     .prepare(
       `SELECT u.id, u.username FROM ceg_cobranca_joiners j JOIN users u ON u.id = j.joiner_id
         WHERE j.cobranca_id = ? AND j.joiner_id = ?`,
     )
-    .bind(c.id, params["joiner"])
+    .bind(cobrancaId, params["joiner"])
     .first<{ id: string; username: string }>();
   if (!joiner) throw naoEncontrado();
+  return joiner;
+}
+
+/**
+ * A equipe confere o pagamento de uma pessoa. Exige um comprovante já anexado, menos na parte de quem é
+ * responsável, que ela mesma marca.
+ */
+async function confirmar(ctx: Ctx) {
+  const { db, user } = ctx;
+  const c = await daEquipe(ctx);
+  const joiner = await joinerDaCobranca(ctx, c.id);
   const daDona = joiner.id === user.gomId;
   const semComprovante = daDona && user.id === joiner.id;
   const montar = await mensagensDaEquipe(db, user);
@@ -266,6 +281,50 @@ async function confirmar(ctx: Ctx) {
               tipo: "PAGAMENTO_CONFIRMADO",
               titulo: "frete e taxas confirmados",
               mensagem: montar("caixa_paga", { caixa: c.nome }),
+              link: "/financeiro",
+            }),
+          ]),
+    ],
+  );
+  return json({ ok: true });
+}
+
+/** Desfaz a conferência: a dívida volta e o comprovante continua lá. */
+async function desfazerPagamento(ctx: Ctx) {
+  const { db, user } = ctx;
+  const c = await daEquipe(ctx);
+  const joiner = await joinerDaCobranca(ctx, c.id);
+  const montar = await mensagensDaEquipe(db, user);
+  await transacao(
+    db,
+    {
+      sql: `EXISTS (SELECT 1 FROM ceg_cobranca_joiners
+              WHERE cobranca_id = ? AND joiner_id = ? AND pago_em IS NOT NULL)`,
+      binds: [c.id, joiner.id],
+    },
+    "este pagamento não está confirmado.",
+    [
+      db
+        .prepare(
+          `UPDATE ceg_cobranca_joiners SET pago_em = NULL, confirmado_por_id = NULL
+            WHERE cobranca_id = ? AND joiner_id = ?`,
+        )
+        .bind(c.id, joiner.id),
+      auditar(
+        db,
+        user,
+        "PAGAMENTO",
+        `desfez o pagamento do frete e das taxas da ${c.nome} de ${joiner.username}`,
+        c.id,
+      ),
+      ...(joiner.id === user.gomId
+        ? []
+        : [
+            notificar(db, joiner.id, {
+              comunidadeId: comunidadeDaSessao(user),
+              tipo: "COBRANCA",
+              titulo: "pagamento reaberto",
+              mensagem: montar("caixa_pagamento_desfeito", { caixa: c.nome }),
               link: "/financeiro",
             }),
           ]),
@@ -370,4 +429,5 @@ export const rotasCobrancasCeg = [
   rota("POST", "/api/cegs/:id/cobrancas", ["GOM"], cobrar),
   rota("DELETE", "/api/ceg-cobrancas/:id", ["GOM"], cancelar),
   rota("POST", "/api/ceg-cobrancas/:id/:joiner/pago", ["GOM"], confirmar),
+  rota("DELETE", "/api/ceg-cobrancas/:id/:joiner/pago", ["GOM"], desfazerPagamento),
 ];

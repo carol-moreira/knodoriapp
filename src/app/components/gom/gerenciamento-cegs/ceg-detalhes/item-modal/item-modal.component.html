@@ -120,6 +120,13 @@
 
     <div class="space-y-1.5">
       <span class="text-xs font-semibold">grupo <span class="font-normal">(opcional)</span></span>
+      <app-campo-grupo-kpop [grupo]="grupoKpop()" (grupoChange)="grupoKpopEscolhido.set($event)" />
+    </div>
+
+    <div class="space-y-1.5">
+      <span class="text-xs font-semibold"
+        >sai junto com <span class="font-normal">(opcional)</span></span
+      >
       <app-campo-grupo
         [grupo]="grupo()"
         (grupoChange)="grupoEscolhido.set($event)"

@@ -72,8 +72,8 @@ export interface Anuncio {
   contato?: string;
   criadoEm: string; // ISO
   oculto: boolean;
-  /** O interesse de quem está olhando: ids dos itens (vazio = o set). */
-  meuInteresse?: { itens: string[] };
+  /** O interesse de quem está olhando, só para a própria pessoa (sem itens = o set). */
+  meuInteresse?: DadosInteresse;
   repasse?: RepasseAnunciado;
   /** Só para quem anunciou. */
   interesses?: Interesse[];

@@ -143,7 +143,7 @@
                   </p>
                 }
                 <app-lista-tags [tags]="l.item.tags" />
-                <app-selo-grupo [grupo]="l.item.grupo" />
+                <app-selo-grupo [grupo]="l.item.grupo" [kpop]="l.item.grupoKpop" />
               </div>
               <app-preco
                 class="max-w-20 shrink-0 justify-end"
@@ -322,7 +322,7 @@
                         </p>
                       }
                       <app-lista-tags [tags]="l.item.tags" />
-                      <app-selo-grupo [grupo]="l.item.grupo" />
+                      <app-selo-grupo [grupo]="l.item.grupo" [kpop]="l.item.grupoKpop" />
                       @if (l.item.atualizadoPor; as por) {
                         <p class="mt-1 text-[10px] text-muted-foreground">
                           <app-assinatura [por]="por" acao="por" />

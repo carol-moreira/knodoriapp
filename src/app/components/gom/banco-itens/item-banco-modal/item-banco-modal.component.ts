@@ -1,5 +1,7 @@
+import { CampoGrupoKpopComponent } from "@/components/gom/campo-grupo-kpop/campo-grupo-kpop.component";
 import { CampoGrupoComponent } from "@/components/gom/campo-grupo/campo-grupo.component";
 import type { Grupo } from "@/lib/grupos";
+import { erroGrupoKpop } from "@/lib/grupos-kpop";
 import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
 import {
   Component,
@@ -40,6 +42,7 @@ import { INPUT_CLS, brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
   selector: "app-item-banco-modal",
   imports: [
     CampoGrupoComponent,
+    CampoGrupoKpopComponent,
     CampoTagsComponent,
     DialogComponent,
     FotosDoItemComponent,
@@ -80,6 +83,7 @@ export class ItemBancoModalComponent {
   protected readonly notas = signal("");
   protected readonly tags = signal<string[]>([]);
   protected readonly grupo = signal<Grupo | null>(null);
+  protected readonly grupoKpop = signal<string | null>(null);
   protected readonly naVitrine = signal(true);
   protected readonly etapa = signal<AvulsoStatus>("DISPONIVEL");
   /** Avulso pago não volta para a venda. */
@@ -122,6 +126,7 @@ export class ItemBancoModalComponent {
       this.notas.set(item?.notas ?? "");
       this.tags.set(item?.tags ?? []);
       this.grupo.set(item?.grupo ?? null);
+      this.grupoKpop.set(item?.grupoKpop ?? null);
       this.naVitrine.set(item?.naVitrine ?? true);
       this.etapa.set(item?.etapa ?? "DISPONIVEL");
       this.erro.set("");
@@ -135,6 +140,9 @@ export class ItemBancoModalComponent {
 
   protected async salvar(): Promise<void> {
     if (this.salvando()) return;
+    const invalido = erroGrupoKpop(this.grupoKpop());
+    this.erro.set(invalido ?? "");
+    if (invalido) return;
     const dados = {
       nome: this.nome(),
       valor: this.valor() || 0,
@@ -143,6 +151,7 @@ export class ItemBancoModalComponent {
       notas: this.notas(),
       tags: this.tags(),
       grupo: this.grupo(),
+      grupoKpop: this.grupoKpop(),
       naVitrine: this.naVitrine(),
       // Só quando mudou aqui: o status também muda sozinho, com o claim e o pagamento
       ...(this.avulso() && this.etapa() !== this.item()?.etapa ? { etapa: this.etapa() } : {}),

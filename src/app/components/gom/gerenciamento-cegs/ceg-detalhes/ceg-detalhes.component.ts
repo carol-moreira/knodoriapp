@@ -1,3 +1,4 @@
+import { PagamentosConfirmadosComponent } from "@/components/gom/pagamentos-confirmados/pagamentos-confirmados.component";
 import { CobrancasCegComponent } from "../cobrancas-ceg/cobrancas-ceg.component";
 import { SeloGrupoComponent } from "@/shared/selo-grupo/selo-grupo.component";
 import { PrecoComponent } from "@/shared/preco/preco.component";
@@ -59,6 +60,7 @@ import {
   INPUT_CLS,
   PAGAMENTO_META,
   brl,
+  confirmarPagamentoDesfeito,
   fmtDate,
   type CegGOM,
   type PagamentoJoiner,
@@ -88,6 +90,7 @@ export const AVISO_OPCOES = [0, 5, 15, 30, 60];
     ClaimsJoinerModalComponent,
     AssinaturaComponent,
     CobrancasCegComponent,
+    PagamentosConfirmadosComponent,
     VerComprovantesComponent,
     GaleriaImagensComponent,
     ColarListaModalComponent,
@@ -341,6 +344,8 @@ export class CegDetalhesComponent {
     // Controlado: o select só muda junto com o estado (o comprovante pode ser cancelado)
     select.value = item.pagamento ?? "PENDENTE";
     if (pagamento !== "PAGO") {
+      if (item.pagamento !== "PAGO") return;
+      if (!(await this.confirm.confirmar(confirmarPagamentoDesfeito(item)))) return;
       await this.avisos.tentar(this.claims.marcarPagamento(item.id, pagamento));
       return;
     }

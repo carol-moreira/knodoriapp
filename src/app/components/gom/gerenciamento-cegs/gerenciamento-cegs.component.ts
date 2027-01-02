@@ -2,8 +2,9 @@ import { CobrarCegModalComponent } from "./cobrar-ceg-modal/cobrar-ceg-modal.com
 import { ExcluirCegModalComponent } from "./excluir-ceg-modal/excluir-ceg-modal.component";
 import { ListaTagsComponent } from "@/shared/lista-tags/lista-tags.component";
 import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
+import { tagsComGrupo } from "@/lib/grupos-kpop";
 import { achou, tagsEmUso, temTags } from "@/lib/tags";
-import { STATUS_DA_ORIGEM, progresso } from "@/lib/ceg-status";
+import { STATUS_DA_ORIGEM, progresso, voltaDeStatus } from "@/lib/ceg-status";
 import {
   Component,
   ElementRef,
@@ -20,6 +21,7 @@ import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directi
 import { CegPostsService } from "@/services/ceg-posts.service";
 import { CegsService } from "@/services/cegs.service";
 import { AvisosService } from "@/shared/avisos/avisos.service";
+import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { EstadoListaComponent } from "@/shared/estado-lista/estado-lista.component";
 import { ClaimsService } from "@/services/claims.service";
 import { RepassesService } from "@/services/repasses.service";
@@ -28,6 +30,7 @@ import {
   CEG_STATUS_META,
   FILTROS,
   INPUT_CLS,
+  confirmarVolta,
   fmtDate,
   type CegGOM,
   type CegStatus,
@@ -64,6 +67,7 @@ import { PagamentosModalComponent } from "./pagamentos-modal/pagamentos-modal.co
 })
 export class GerenciamentoCegsComponent {
   private readonly avisos = inject(AvisosService);
+  private readonly confirm = inject(ConfirmService);
   protected readonly repasseService = inject(RepassesService);
 
   protected readonly posts = inject(CegPostsService);
@@ -132,7 +136,7 @@ export class GerenciamentoCegsComponent {
 
   /** As da CEG e as dos itens dela. */
   private tagsDa(c: CegGOM): string[] {
-    return [...c.tags, ...this.claims.itensDa(c.id).flatMap((i) => i.tags ?? [])];
+    return [...c.tags, ...this.claims.itensDa(c.id).flatMap(tagsComGrupo)];
   }
 
   protected readonly pagamentosDoModal = computed(() => {
@@ -194,6 +198,12 @@ export class GerenciamentoCegsComponent {
     const status = inputValue(e) as CegStatus;
     // Controlado: o select só muda junto com o dado salvo
     (e.target as HTMLSelectElement).value = ceg.status;
+    if (
+      voltaDeStatus(ceg.status, status, ceg.origem) &&
+      !(await this.confirm.confirmar(confirmarVolta(ceg.nome, status)))
+    ) {
+      return;
+    }
     await this.avisos.tentar(this.cegsService.editar(ceg.id, { status }));
   }
 

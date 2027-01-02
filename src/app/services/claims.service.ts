@@ -48,6 +48,8 @@ export interface NovoItem {
   tags?: string[];
   /** null tira. */
   grupo?: Grupo | null;
+  /** Grupo de k-pop; null tira. */
+  grupoKpop?: string | null;
   avaria?: boolean;
   avariaNota?: string;
   abandonado?: boolean;

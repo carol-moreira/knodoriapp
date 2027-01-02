@@ -42,10 +42,20 @@
               <app-comprovante-chip [comprovante]="k" />
             }
             @if (j.pago) {
-              <span
-                class="cozy-pill inline-block bg-lime-50 text-[10px] font-semibold text-lime-700 ring-1 ring-lime-200"
-                >pago</span
-              >
+              <div class="flex items-center gap-2">
+                <span
+                  class="cozy-pill inline-block bg-lime-50 text-[10px] font-semibold text-lime-700 ring-1 ring-lime-200"
+                  >pago</span
+                >
+                <button
+                  type="button"
+                  (click)="desfazer(c, j)"
+                  [attr.aria-label]="'desfazer o pagamento de ' + j.username"
+                  class="h-9 px-2 text-[11px] text-muted-foreground underline underline-offset-2 transition hover:text-foreground"
+                >
+                  desfazer
+                </button>
+              </div>
             } @else {
               <button
                 type="button"

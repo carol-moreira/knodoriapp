@@ -47,6 +47,8 @@ export interface ItemBanco {
   tags: string[];
   /** Grupo que só sai com outros, se tiver. */
   grupo?: Grupo;
+  /** Grupo de k-pop (lib/grupos-kpop.ts). */
+  grupoKpop?: string;
   criadoEm: string; // ISO
   /** Cadastro ou última edição, e quem fez. */
   atualizadoPor?: Autoria;
@@ -64,6 +66,8 @@ export interface NovoItemBanco {
   tags?: string[];
   /** null tira; ausente, fica como está. */
   grupo?: Grupo | null;
+  /** Grupo de k-pop: null tira; ausente, fica como está. */
+  grupoKpop?: string | null;
 }
 
 /** Uma ação sobre vários itens. Com `cegId`, o valor é o daquela CEG, e não o do banco. */
@@ -74,6 +78,7 @@ export type AcaoEmMassa =
   | { acao: "DESCONTO"; desconto: number }
   | { acao: "CATEGORIA"; categoria: ItemKey | null }
   | { acao: "GRUPO"; grupo: Grupo | null }
+  | { acao: "GRUPO_KPOP"; grupoKpop: string | null }
   | { acao: "TAGS"; tags: string[] };
 
 export interface ResultadoEmMassa {

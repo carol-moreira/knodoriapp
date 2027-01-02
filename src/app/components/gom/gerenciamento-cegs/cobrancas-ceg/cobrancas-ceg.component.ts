@@ -75,6 +75,18 @@ export class CobrancasCegComponent {
     if (r) await this.avisos.tentar(this.cegs.confirmarCobranca(c.id, j.joinerId, r.arquivo));
   }
 
+  protected async desfazer(c: CobrancaCeg, j: CobrancaDaJoiner): Promise<void> {
+    const ok = await this.confirm.confirmar({
+      titulo: `desfazer o pagamento de ${j.username}?`,
+      mensagem: this.minhaParte(j)
+        ? "sua parte do frete e das taxas volta a ficar em aberto."
+        : "o frete e as taxas voltam a ficar em aberto, e a pessoa recebe um aviso. o comprovante continua guardado.",
+      confirmar: "desfazer",
+      icone: "back",
+    });
+    if (ok) await this.avisos.tentar(this.cegs.desfazerCobranca(c.id, j.joinerId));
+  }
+
   protected async cancelar(c: CobrancaCeg): Promise<void> {
     const ok = await this.confirm.confirmar({
       titulo: "cancelar esta cobrança?",

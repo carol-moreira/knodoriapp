@@ -15,7 +15,7 @@ import { cegDaEquipe } from "./cegs";
 import { auditar, brl, centavos, transacao } from "./comum";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { apagarFotos } from "./imagem";
-import { TagsSchema, categoria, desconto, dinheiro, grupo } from "./itens";
+import { TagsSchema, categoria, desconto, dinheiro, grupo, grupoKpop } from "./itens";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 const base = {
@@ -32,6 +32,7 @@ const Schema = z.discriminatedUnion("acao", [
   z.object({ ...base, acao: z.literal("DESCONTO"), desconto }),
   z.object({ ...base, acao: z.literal("CATEGORIA"), categoria: categoria.nullable() }),
   z.object({ ...base, acao: z.literal("GRUPO"), grupo }),
+  z.object({ ...base, acao: z.literal("GRUPO_KPOP"), grupoKpop }),
   z.object({
     ...base,
     acao: z.literal("TAGS"),
@@ -135,6 +136,15 @@ function comandos({ db, user }: Ctx, d: Dados, linhas: Linha[]): D1PreparedState
           )
           .bind(ids, d.grupo && JSON.stringify(d.grupo), user.id, agora),
       ];
+    case "GRUPO_KPOP":
+      return [
+        db
+          .prepare(
+            `UPDATE itens_banco SET grupo_kpop = ?2, atualizado_por_id = ?3, atualizado_em = ?4
+              WHERE id IN ${DOS_IDS}`,
+          )
+          .bind(ids, d.grupoKpop, user.id, agora),
+      ];
     case "TAGS":
       return [
         db
@@ -165,6 +175,9 @@ const descricao = (d: Dados): string => {
   }
   if (d.acao === "CATEGORIA") return `mudou a categoria para ${d.categoria ?? "nenhuma"} em`;
   if (d.acao === "GRUPO") return d.grupo ? `pôs no ${nomeDoGrupo(d.grupo)}` : "tirou do grupo";
+  if (d.acao === "GRUPO_KPOP") {
+    return d.grupoKpop ? `mudou o grupo para ${d.grupoKpop} em` : "tirou o grupo de k-pop de";
+  }
   return `incluiu as tags ${d.tags.join(", ")} em`;
 };
 

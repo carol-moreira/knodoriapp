@@ -119,6 +119,7 @@
             </li>
           }
         </ul>
+        <app-pagamentos-confirmados [ceg]="ceg()" />
       }
     </section>
 
@@ -293,7 +294,7 @@
         </div>
       </div>
 
-      <div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+      <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
         <label class="space-y-1">
           <span class="text-[11px] font-medium text-muted-foreground">abre em</span>
           <input
@@ -314,7 +315,7 @@
         </label>
         <label class="space-y-1">
           <span class="text-[11px] font-medium text-muted-foreground">aviso prévio</span>
-          <select (change)="avisoMinutos.set(+val($event))" [class]="INPUT_CLS + ' sm:w-32'">
+          <select (change)="avisoMinutos.set(+val($event))" [class]="INPUT_CLS + ' lg:w-32'">
             @for (m of avisoOpcoes; track m) {
               <option [value]="m" [selected]="m === avisoMinutos()">
                 {{ m === 0 ? "sem aviso" : m + " min antes" }}
@@ -496,7 +497,7 @@
                   @if (codigoBanco(l.item); as bc) {
                     <p class="text-[10px] text-muted-foreground">do banco · {{ bc }}</p>
                   }
-                  <app-selo-grupo [grupo]="l.item.grupo" />
+                  <app-selo-grupo [grupo]="l.item.grupo" [kpop]="l.item.grupoKpop" />
                   @if (l.item.avaria || l.item.abandonado) {
                     <div class="mt-1 flex flex-wrap gap-1">
                       @if (l.item.avaria) {
@@ -669,7 +670,7 @@
                         @if (codigoBanco(l.item); as bc) {
                           <p class="text-[10px] text-muted-foreground">do banco · {{ bc }}</p>
                         }
-                        <app-selo-grupo [grupo]="l.item.grupo" />
+                        <app-selo-grupo [grupo]="l.item.grupo" [kpop]="l.item.grupoKpop" />
                         @if (l.item.avaria || l.item.abandonado) {
                           <div class="mt-1 flex flex-wrap gap-1">
                             @if (l.item.avaria) {

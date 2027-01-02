@@ -1,0 +1,20 @@
+<select (change)="escolher(val($event))" [attr.aria-label]="rotulo()" [class]="INPUT_CLS">
+  <option value="" [selected]="grupo() === null">sem grupo</option>
+  @for (g of GRUPOS; track g) {
+    <option [value]="g" [selected]="!outros() && grupo() === g">{{ g }}</option>
+  }
+  <option [value]="OUTROS" [selected]="outros()">outros</option>
+</select>
+@if (outros()) {
+  <input
+    type="text"
+    [value]="grupo()"
+    (input)="digitar(val($event))"
+    (blur)="sair()"
+    [attr.maxlength]="MAX"
+    required
+    placeholder="nome do grupo"
+    [attr.aria-label]="'nome do ' + rotulo()"
+    [class]="INPUT_CLS + ' mt-2'"
+  />
+}

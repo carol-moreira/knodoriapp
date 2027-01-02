@@ -21,6 +21,12 @@
   <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-5" tabindex="-1" data-foco-inicial>
     @if (caixaAberta()) {
       <p class="text-xs">feche a caixa em fila mercari antes de cobrar o frete e as taxas.</p>
+    } @else if (bloqueada()) {
+      <p class="text-xs">
+        o frete e as taxas só podem ser cobrados depois que todos os itens forem pagos e alguém da
+        equipe confirmar isso aqui.
+      </p>
+      <app-pagamentos-confirmados [ceg]="ceg()" />
     } @else if (joiners() === null) {
       @if (!erro()) {
         <p class="flex items-center gap-2 py-6 text-xs text-muted-foreground">
@@ -118,7 +124,7 @@
   </div>
 
   <div class="space-y-3 border-t border-border/60 px-5 py-4">
-    @if (tipos().length && !caixaAberta()) {
+    @if (podeCobrar()) {
       <p class="flex justify-between text-xs">
         <span class="text-muted-foreground">total da cobrança</span>
         <span class="font-bold tabular-nums">{{ brl(total()) }}</span>
@@ -130,9 +136,9 @@
         (click)="closed.emit()"
         class="h-11 flex-1 rounded-2xl border border-border text-sm font-medium text-muted-foreground transition hover:text-foreground"
       >
-        {{ tipos().length && !caixaAberta() ? "cancelar" : "fechar" }}
+        {{ podeCobrar() ? "cancelar" : "fechar" }}
       </button>
-      @if (tipos().length && !caixaAberta()) {
+      @if (podeCobrar()) {
         <button
           type="button"
           (click)="cobrar()"
