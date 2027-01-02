@@ -1,6 +1,7 @@
 import { COR_META, gruposSemPar, nomeDoGrupo, paresDoGrupo, regraDoGrupo } from "@/lib/grupos";
 import { SeloGrupoComponent } from "@/shared/selo-grupo/selo-grupo.component";
 import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
+import { tagsComGrupo } from "@/lib/grupos-kpop";
 import { tagsEmUso, temTags } from "@/lib/tags";
 import {
   Component,
@@ -23,6 +24,7 @@ import {
   type Claim,
 } from "@/lib/claims-types";
 import { ClaimsService, type ClaimMensagemNaTela } from "@/services/claims.service";
+import { EstadoEntregaComponent } from "@/shared/estado-entrega/estado-entrega.component";
 import { EstadoEnvioComponent } from "@/shared/estado-envio/estado-envio.component";
 import { brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
@@ -30,6 +32,8 @@ import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component"
 interface LinhaChat {
   mensagem: ClaimMensagemNaTela;
   minha: boolean;
+  /** A última própria já entregue: é a que escreve o estado. */
+  ultimaMinha: boolean;
   claims: { claim: Claim; item: CegItem | undefined; posicao: number }[];
 }
 
@@ -46,6 +50,7 @@ interface LinhaChat {
     IconeSolidoDirective,
     LinkPerfilComponent,
     EstadoEnvioComponent,
+    EstadoEntregaComponent,
   ],
   templateUrl: "./claim-chat.component.html",
   styleUrl: "./claim-chat.component.scss",
@@ -78,10 +83,10 @@ export class ClaimChatComponent {
     source: this.cegId,
     computation: () => [],
   });
-  /** Só as dos itens: as da CEG valem para todos e não separam nada. */
-  protected readonly tags = computed(() => tagsEmUso(this.visiveis().map((i) => i.tags)));
+  /** Com o grupo de k-pop. Só as dos itens: as da CEG valem para todos e não separam nada. */
+  protected readonly tags = computed(() => tagsEmUso(this.visiveis().map(tagsComGrupo)));
   protected readonly visiveis = computed(() =>
-    this.atalhos().filter((i) => temTags(i.tags ?? [], this.tagsEscolhidas())),
+    this.atalhos().filter((i) => temTags(tagsComGrupo(i), this.tagsEscolhidas())),
   );
   /** Itens já separados, esperando o envio. */
   protected readonly rascunho = computed(() =>
@@ -118,9 +123,13 @@ export class ClaimChatComponent {
 
   protected readonly linhas = computed<LinhaChat[]>(() => {
     const itens = new Map(this.itens().map((i) => [i.id, i] as const));
-    return (this.mensagens() ?? []).map((m) => ({
+    const mensagens = this.mensagens() ?? [];
+    const minha = (m: ClaimMensagemNaTela) => m.autorId === this.meuId();
+    const ultimaMinha = mensagens.filter((m) => minha(m) && !m.envio).at(-1)?.id;
+    return mensagens.map((m) => ({
       mensagem: m,
-      minha: m.autorId === this.meuId(),
+      minha: minha(m),
+      ultimaMinha: m.id === ultimaMinha,
       claims: (m.claimIds ?? [])
         .map((id) => this.claimsService.claimPorId(id))
         .filter((c): c is Claim => !!c)

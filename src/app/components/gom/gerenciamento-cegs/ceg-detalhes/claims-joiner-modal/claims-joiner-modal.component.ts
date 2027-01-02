@@ -11,7 +11,8 @@ import { DialogComponent } from "@/shared/dialog.component";
 import { IconeSolidoDirective } from "@/shared/icone-solido/icone-solido.directive";
 import { VerComprovantesComponent } from "@/shared/ver-comprovantes/ver-comprovantes.component";
 import { ComprovanteService } from "@/shared/comprovante/comprovante.service";
-import { brl } from "../../cegs.model";
+import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
+import { brl, confirmarPagamentoDesfeito } from "../../cegs.model";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 import { LinkPerfilComponent } from "@/shared/link-perfil/link-perfil.component";
 
@@ -41,6 +42,7 @@ export class ClaimsJoinerModalComponent {
   protected readonly claims = inject(ClaimsService);
   private readonly comprovantes = inject(ComprovanteService);
   private readonly avisos = inject(AvisosService);
+  private readonly confirm = inject(ConfirmService);
   protected readonly CLAIM_META = CLAIM_STATUS_META;
   protected readonly brl = brl;
   protected readonly aguardaConferencia = aguardaConferencia;
@@ -92,6 +94,8 @@ export class ClaimsJoinerModalComponent {
     // Controlado: o select só muda junto com o estado (o comprovante pode ser cancelado)
     select.value = item.pagamento ?? "PENDENTE";
     if (pagamento !== "PAGO") {
+      if (item.pagamento !== "PAGO") return;
+      if (!(await this.confirm.confirmar(confirmarPagamentoDesfeito(item)))) return;
       await this.avisos.tentar(this.claims.marcarPagamento(item.id, pagamento));
       return;
     }

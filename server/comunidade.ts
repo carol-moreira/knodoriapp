@@ -240,18 +240,26 @@ async function removerAdmin({ db, user, params }: Ctx) {
   const comunidadeId = comunidadeDaDona(user);
   const m = await db
     .prepare(
-      `SELECT id, user_id, nome FROM comunidade_membros
-        WHERE id = ? AND comunidade_id = ? AND papel = 'ADMIN'`,
+      `SELECT m.id, m.user_id, u.username FROM comunidade_membros m
+         LEFT JOIN users u ON u.id = m.user_id
+        WHERE m.id = ? AND m.comunidade_id = ? AND m.papel = 'ADMIN'`,
     )
     .bind(params["id"], comunidadeId)
-    .first<{ id: string; user_id: string; nome: string }>();
+    .first<{ id: string; user_id: string | null; username: string | null }>();
   if (!m) throw naoEncontrado();
   await db.batch([
     db.prepare(`DELETE FROM comunidade_membros WHERE id = ?`).bind(m.id),
     db
       .prepare(`UPDATE users SET role = 'JOINER' WHERE id = ?1 AND role = 'GOM' AND ${SEM_EQUIPE}`)
       .bind(m.user_id),
-    auditar(db, user, "COMUNIDADE", `removeu ${m.nome} da equipe de admins`, m.id),
+    // Pelo @, que a exclusão da conta sabe trocar; o nome ficaria para trás
+    auditar(
+      db,
+      user,
+      "COMUNIDADE",
+      `removeu ${m.username ?? "um convite"} da equipe de admins`,
+      m.id,
+    ),
   ]);
   return json({ ok: true });
 }

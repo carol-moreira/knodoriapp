@@ -292,6 +292,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: "meus-itens",
+        title: "meus itens · KNODORI",
+        data: { seo: seo("os seus itens na comunidade, com o que falta pagar.") },
+        loadComponent: () =>
+          import("./components/gom/meus-itens/meus-itens.component").then(
+            (m) => m.MeusItensComponent,
+          ),
+      },
+      {
         path: "claims",
         title: "claims · KNODORI",
         data: { seo: seo("salas de claims: chat da rodada e moderação dos claims.") },

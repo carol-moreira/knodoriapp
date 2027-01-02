@@ -17,6 +17,7 @@ export interface ItemNaVitrine {
   valorCheio?: number;
   tags?: string[];
   grupo?: Grupo;
+  grupoKpop?: string;
   fotos?: Imagem[];
   /** De onde é (nome da CEG): só na parte de SALE, que mistura tudo. */
   origem: string;

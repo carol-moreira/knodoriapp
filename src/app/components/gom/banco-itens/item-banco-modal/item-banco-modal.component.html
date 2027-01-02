@@ -111,6 +111,13 @@
 
     <div class="space-y-1.5">
       <span class="text-xs font-semibold">grupo <span class="font-normal">(opcional)</span></span>
+      <app-campo-grupo-kpop [(grupo)]="grupoKpop" />
+    </div>
+
+    <div class="space-y-1.5">
+      <span class="text-xs font-semibold"
+        >sai junto com <span class="font-normal">(opcional)</span></span
+      >
       <app-campo-grupo [(grupo)]="grupo" />
       <span class="block text-[11px] text-muted-foreground"
         >para itens que só saem com outros. quem dá claim vê o aviso.</span

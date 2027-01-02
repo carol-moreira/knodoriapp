@@ -44,6 +44,11 @@ export class AnunciosService {
     return this.api.post(`/api/anuncios/${id}/interesse`, dados, [this.recurso]);
   }
 
+  /** Muda os itens e o contato do próprio interesse; quem vende é avisado se algo mudou. */
+  editarInteresse(id: string, dados: DadosInteresse): Promise<void> {
+    return this.api.patch(`/api/anuncios/${id}/interesse`, dados, [this.recurso]);
+  }
+
   tirarInteresse(id: string): Promise<void> {
     return this.api.delete(`/api/anuncios/${id}/interesse`, [this.recurso]);
   }

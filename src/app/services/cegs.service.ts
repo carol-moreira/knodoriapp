@@ -80,24 +80,47 @@ export class CegsService {
     return this.api.post(`/api/cegs/${id}/cobrancas`, { valores, vence });
   }
 
+  /** Quanto falta pagar na CEG e de quem; `liberada` = o frete e as taxas podem ser cobrados. */
+  situacaoPagamentos(ceg: CegGOM) {
+    const lista = this.pagamentos()[ceg.id] ?? [];
+    const devem = lista.filter((p) => p.qtdEmAberto > 0);
+    const abertos = devem.reduce((t, p) => t + p.qtdEmAberto, 0);
+    return {
+      temCompras: lista.length > 0,
+      abertos,
+      quem: devem.map((p) => `${p.joinerUsername} (${p.qtdEmAberto})`).join(", "),
+      liberada: !!ceg.pagamentosConfirmados && lista.length > 0 && !abertos,
+    };
+  }
+
+  /** Libera a cobrança de frete e taxas. O servidor recusa enquanto faltar pagamento. */
+  confirmarPagamentos(id: string): Promise<void> {
+    return this.api.post(`/api/cegs/${id}/pagamentos-confirmados`);
+  }
+
+  desfazerPagamentos(id: string): Promise<void> {
+    return this.api.delete(`/api/cegs/${id}/pagamentos-confirmados`);
+  }
+
   cancelarCobranca(id: string): Promise<void> {
     return this.api.delete(`/api/ceg-cobrancas/${id}`);
   }
 
-  /** A joiner paga a parte dela. */
-  pagarCobranca(id: string, comprovante: File): Promise<void> {
-    return this.api.enviarArquivo(`/api/comprovantes/COBRANCA_CAIXA/${id}`, comprovante);
+  /** Envia o comprovante da própria parte. Pelo lado da equipe, `conta` diz de quem ela é. */
+  pagarCobranca(id: string, comprovante: File, conta?: string): Promise<void> {
+    const de = conta ? `?joiner=${encodeURIComponent(conta)}` : "";
+    return this.api.enviarArquivo(`/api/comprovantes/COBRANCA_CAIXA/${id}${de}`, comprovante);
   }
 
   /** A equipe confere, com o comprovante que já chegou ou um anexado agora. */
   async confirmarCobranca(id: string, joinerId: string, comprovante?: File): Promise<void> {
-    if (comprovante) {
-      await this.api.enviarArquivo(
-        `/api/comprovantes/COBRANCA_CAIXA/${id}?joiner=${encodeURIComponent(joinerId)}`,
-        comprovante,
-      );
-    }
+    if (comprovante) await this.pagarCobranca(id, comprovante, joinerId);
     await this.api.post(`/api/ceg-cobrancas/${id}/${joinerId}/pago`);
+  }
+
+  /** Reabre a dívida; o comprovante continua lá. */
+  desfazerCobranca(id: string, joinerId: string): Promise<void> {
+    return this.api.delete(`/api/ceg-cobrancas/${id}/${joinerId}/pago`);
   }
 
   /** Imagens da CEG inteira, vistas pela comunidade. */

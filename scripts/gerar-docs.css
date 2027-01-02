@@ -15,7 +15,7 @@ body {
   margin: 0;
 }
 h1 {
-  font-size: 26pt;
+  font-size: 24pt;
   margin: 0 0 4pt;
   color: #023850;
 }
@@ -70,6 +70,7 @@ code {
   padding: 0.5pt 3pt;
 }
 pre code {
+  font-size: 8pt;
   padding: 0;
   background: none;
 }
@@ -120,6 +121,10 @@ nav a {
   display: block;
   break-inside: avoid;
 }
+/* Uma seção do índice não se divide entre as colunas */
+nav div {
+  break-inside: avoid;
+}
 .n2 {
   font-weight: 600;
   margin-top: 5pt;
@@ -136,7 +141,7 @@ nav a {
 }
 .fotos figure {
   margin: 0;
-  width: 122pt;
+  width: 154pt;
 }
 .fotos img {
   width: 100%;
@@ -156,6 +161,11 @@ h2 {
 h2.parte {
   break-before: page;
   margin-top: 0;
+}
+/* Listas e tabelas curtas ficam inteiras na mesma página */
+ol:not(:has(> li:nth-child(6))),
+table:not(:has(tbody tr:nth-child(6))) {
+  break-inside: avoid;
 }
 td:first-child {
   min-width: 90pt;

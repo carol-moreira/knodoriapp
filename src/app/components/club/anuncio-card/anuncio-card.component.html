@@ -343,18 +343,29 @@
           </div>
         } @else if (!anuncio().meu) {
           @if (interessada()) {
-            <div class="flex items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-x-2 text-xs">
               <span class="flex items-center gap-1.5 font-semibold text-lime-700">
                 <svg appIconeSolido="check-one" class="h-4 w-4"></svg>
                 interesse enviado
               </span>
-              <button
-                type="button"
-                (click)="tirarInteresse()"
-                class="h-9 text-[11px] text-muted-foreground underline underline-offset-2 transition hover:text-foreground"
-              >
-                tirar interesse
-              </button>
+              <span class="flex gap-4">
+                @if (podeEditarInteresse()) {
+                  <button
+                    type="button"
+                    (click)="interessando.set(true)"
+                    class="h-9 text-[11px] font-semibold text-primary underline underline-offset-2 transition hover:opacity-80"
+                  >
+                    editar interesse
+                  </button>
+                }
+                <button
+                  type="button"
+                  (click)="tirarInteresse()"
+                  class="h-9 text-[11px] text-muted-foreground underline underline-offset-2 transition hover:text-foreground"
+                >
+                  tirar interesse
+                </button>
+              </span>
             </div>
           } @else if (precisaEntrar() && podeComprar()) {
             @if (anuncio().repasse?.comunidade; as c) {
@@ -436,7 +447,8 @@
 @if (interessando()) {
   <app-interesse-modal
     [anuncio]="anuncio()"
-    (enviado)="interessada.set(true)"
+    [atual]="interesse()"
+    (enviado)="interesse.set($event)"
     (closed)="interessando.set(false)"
   />
 }

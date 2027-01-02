@@ -17,6 +17,7 @@ import {
   novoId,
   transacao,
 } from "./comum";
+import { tirarDaFila } from "./entrada";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
@@ -153,6 +154,13 @@ const decidir = (decisao: "APROVADA" | "RECUSADA") => async (ctx: Ctx) => {
       .bind(decisao, user.id, agoraIso(), resposta || null, row.id),
     ...(aprovada
       ? [
+          // O banimento suspende a conta na plataforma: ela sai da fila de todas as comunidades
+          ...tirarDaFila(db, {
+            joinerId: row.joiner_id,
+            comunidadeId: row.tipo === "BANIMENTO" ? null : row.comunidade_id,
+            porId: user.id,
+            texto: `os claims de ${row.joiner_username} na fila foram retirados`,
+          }),
           db
             .prepare(`DELETE FROM comunidade_joiners WHERE joiner_id = ? AND comunidade_id = ?`)
             .bind(row.joiner_id, row.comunidade_id),

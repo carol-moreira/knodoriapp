@@ -40,6 +40,25 @@
         class="w-full rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
       />
     </div>
+    @if (trocaEmail()) {
+      <div class="space-y-1.5">
+        <label for="editar-conta-senha" class="text-xs font-semibold">senha de admin</label>
+        <input
+          id="editar-conta-senha"
+          type="password"
+          [value]="senha()"
+          (input)="senha.set(val($event))"
+          (keydown.enter)="handleSave()"
+          placeholder="••••••••"
+          autocomplete="current-password"
+          class="w-full rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+        />
+        <p class="text-xs text-muted-foreground">
+          é pelo e-mail que se recupera a senha da conta, então a troca pede a sua. o endereço
+          antigo recebe um aviso.
+        </p>
+      </div>
+    }
   </div>
 
   @if (erro()) {
@@ -57,7 +76,7 @@
     <button
       type="button"
       (click)="handleSave()"
-      [disabled]="!nome() || !email() || salvando()"
+      [disabled]="!nome() || !email() || (trocaEmail() && !senha()) || salvando()"
       class="flex items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
     >
       <svg appIconeSolido="check-one" class="h-4 w-4"></svg>

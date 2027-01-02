@@ -15,7 +15,7 @@ const DOCUMENTOS = [
     pdf: "guia-de-uso-e-testes.pdf",
     titulo: "Guia da KNODORI: uso, testes e publicação",
     /** Seções que começam em uma página nova. */
-    novaPagina: /^[2-7A]/,
+    novaPagina: /^[1-7A]/,
   },
   { fonte: "banco.md", pdf: "banco-de-dados.pdf", titulo: "Banco de dados da KNODORI" },
 ];
@@ -43,7 +43,9 @@ async function montarHtml({ fonte, titulo, novaPagina }, css) {
       heading({ tokens, depth }) {
         const texto = this.parser.parseInline(tokens);
         const id = texto.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-");
-        indice.push(`<a class="n${depth}" href="#${id}">${texto}</a>`);
+        const link = `<a class="n${depth}" href="#${id}">${texto}</a>`;
+        if (depth === 2 || !indice.length) indice.push(link);
+        else indice[indice.length - 1] += link;
         const classe = depth === 2 && novaPagina?.test(texto) ? ' class="parte"' : "";
         return `<h${depth} id="${id}"${classe}>${texto}</h${depth}>`;
       },
@@ -56,7 +58,7 @@ async function montarHtml({ fonte, titulo, novaPagina }, css) {
   const inicio = corpo.indexOf("<h2");
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${titulo}</title>
 <style>${css}</style></head><body><h1>${titulo}</h1>${corpo.slice(0, inicio)}
-<nav><h2 class="i">Índice</h2>${indice.join("")}</nav>${corpo.slice(inicio)}</body></html>`;
+<nav><h2 class="i">Índice</h2>${indice.map((secao) => `<div>${secao}</div>`).join("")}</nav>${corpo.slice(inicio)}</body></html>`;
 }
 
 async function abrirNavegador() {

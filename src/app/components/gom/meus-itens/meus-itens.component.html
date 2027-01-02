@@ -1,0 +1,236 @@
+<div class="space-y-5 sm:space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <!-- No celular o título já aparece no header -->
+      <h1 class="sr-only text-2xl font-bold tracking-tight sm:not-sr-only">meus itens</h1>
+      <p class="mt-0.5 text-sm text-muted-foreground">
+        o que é seu nesta comunidade. só a equipe vê de quem é.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      @if (podeAbrirComoJoiner()) {
+        <button
+          type="button"
+          (click)="abrirComoJoiner()"
+          class="flex h-10 items-center gap-2 rounded-2xl border border-border bg-card px-4 text-sm font-medium transition hover:bg-muted"
+        >
+          <svg appIconeSolido="transporter" class="h-4 w-4"></svg>
+          pedir envio ou repassar
+        </button>
+      }
+      <a
+        routerLink="/itens"
+        data-tutorial="meus-itens"
+        class="flex h-10 items-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
+      >
+        <svg appIconeSolido="like" class="h-4 w-4"></svg>
+        escolher no banco
+      </a>
+    </div>
+  </div>
+
+  <app-estado-lista [de]="recursos">
+    @if (resumoGeral(); as r) {
+      <div class="space-y-4">
+        <dl class="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+          <div class="cozy-card p-4">
+            <dt class="text-xs text-muted-foreground">itens</dt>
+            <dd class="mt-1 text-lg font-bold tabular-nums">{{ r.qtd }}</dd>
+          </div>
+          <div class="cozy-card p-4">
+            <dt class="text-xs text-muted-foreground">valor dos itens</dt>
+            <dd class="mt-1 text-lg font-bold tabular-nums">{{ brl(r.valor) }}</dd>
+          </div>
+          @if (!ehDona()) {
+            <div class="cozy-card p-4">
+              <dt class="text-xs text-muted-foreground">itens a pagar</dt>
+              <dd class="mt-1 text-lg font-bold tabular-nums">{{ brl(r.itensAPagar) }}</dd>
+            </div>
+          }
+          <div class="cozy-card p-4">
+            <dt class="text-xs text-muted-foreground">frete e taxas a pagar</dt>
+            <dd class="mt-1 text-lg font-bold tabular-nums">{{ brl(r.freteAPagar) }}</dd>
+          </div>
+        </dl>
+
+        @if (r.qtd > 0) {
+          <div class="relative sm:w-72">
+            <svg
+              appIconeSolido="search"
+              class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            ></svg>
+            <input
+              [value]="busca()"
+              (input)="busca.set(val($event))"
+              placeholder="código, nome ou CEG"
+              aria-label="buscar nos meus itens"
+              [class]="INPUT_CLS + ' pl-9'"
+            />
+          </div>
+        }
+
+        @for (g of grupos(); track g.ceg.id) {
+          <article class="cozy-card p-4 sm:p-5">
+            <header class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h2 class="text-sm font-bold wrap-anywhere">{{ nome(g.ceg) }}</h2>
+                @if (!g.ceg.avulsos) {
+                  <p class="text-[11px] text-muted-foreground">{{ g.ceg.codigo }}</p>
+                }
+              </div>
+              @if (!g.ceg.avulsos) {
+                <span
+                  [class]="'cozy-pill text-[10px] font-semibold ' + STATUS_META[g.ceg.status].badge"
+                  >{{ STATUS_META[g.ceg.status].label }}</span
+                >
+              }
+            </header>
+
+            <ul class="mt-2 divide-y divide-border/50">
+              @for (i of g.itens; track i.id) {
+                <li class="space-y-2 py-3">
+                  <div class="flex items-start gap-3">
+                    @if (i.fotos; as fotos) {
+                      <app-foto-item [fotos]="fotos" [nome]="i.nome" class="shrink-0" />
+                    }
+                    <div class="min-w-0 flex-1">
+                      <p class="text-[11px] font-bold text-muted-foreground">#{{ i.codigo }}</p>
+                      <p class="text-sm font-semibold leading-snug wrap-anywhere">{{ i.nome }}</p>
+                      @if (i.avaria) {
+                        <p class="mt-0.5 text-[11px] font-medium text-destructive">
+                          com avaria{{ i.avariaNota ? ": " + i.avariaNota : "" }}
+                        </p>
+                      }
+                    </div>
+                    <app-preco
+                      class="max-w-24 shrink-0 justify-end"
+                      [valor]="i.valor"
+                      [cheio]="i.valorCheio"
+                    />
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    @if (g.ceg.avulsos && i.etapa; as etapa) {
+                      <span
+                        [class]="'cozy-pill text-[10px] font-semibold ' + STATUS_META[etapa].badge"
+                        >{{ STATUS_META[etapa].label }}</span
+                      >
+                    }
+                    @if (!ehDona()) {
+                      <span
+                        [class]="
+                          'cozy-pill text-[10px] font-semibold ring-1 ' +
+                          (i.pagamento === 'PAGO'
+                            ? 'bg-lime-50 text-lime-700 ring-lime-200'
+                            : 'bg-amber-50 text-amber-700 ring-amber-200')
+                        "
+                      >
+                        {{
+                          i.pagamento === "PAGO"
+                            ? "pago"
+                            : emConferencia(i)
+                              ? "comprovante em conferência"
+                              : "a pagar"
+                        }}
+                      </span>
+                      @if (i.atraso) {
+                        <span class="text-[11px] font-semibold text-destructive"
+                          >+ atraso {{ brl(i.atraso) }}</span
+                        >
+                      }
+                    }
+                    <span class="flex-1"></span>
+                    @if (podeDevolver(i)) {
+                      <button
+                        type="button"
+                        (click)="devolver(i)"
+                        class="h-9 rounded-xl border border-border px-3 text-[11px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                      >
+                        devolver
+                      </button>
+                    }
+                    @if (!ehDona() && i.pagamento !== "PAGO" && !emConferencia(i)) {
+                      <button
+                        type="button"
+                        (click)="pagarItem(i)"
+                        class="h-9 rounded-xl bg-primary px-3 text-[11px] font-semibold text-primary-foreground transition hover:opacity-90"
+                      >
+                        enviar comprovante
+                      </button>
+                    }
+                  </div>
+                  @for (k of i.comprovantes; track k.id) {
+                    <app-comprovante-chip [comprovante]="k" />
+                  }
+                </li>
+              }
+            </ul>
+
+            @for (c of g.cobrancas; track c.id) {
+              <section class="mt-2 space-y-2 rounded-2xl border border-border/60 bg-muted/30 p-3">
+                <div class="flex items-start justify-between gap-3 text-xs">
+                  <div class="min-w-0">
+                    <h3 class="flex items-center gap-1.5 font-semibold">
+                      <svg appIconeSolido="transporter" class="h-3.5 w-3.5 text-primary"></svg>
+                      frete e taxas
+                    </h3>
+                    <p class="mt-0.5 text-[11px] text-muted-foreground">
+                      {{ resumo(c.itens) }}{{ resumo(c.itens) ? " · " : "" }}frete
+                      {{ brl(c.frete) }} + taxas {{ brl(c.taxa) }}
+                      @if (c.atraso) {
+                        <span class="font-semibold text-destructive"
+                          >+ atraso {{ brl(c.atraso) }}</span
+                        >
+                      }
+                    </p>
+                  </div>
+                  <span class="shrink-0 font-bold tabular-nums">{{ brl(totalCobrado(c)) }}</span>
+                </div>
+                @for (k of c.comprovantes; track k.id) {
+                  <app-comprovante-chip [comprovante]="k" />
+                }
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[11px] text-muted-foreground">
+                    {{
+                      c.pago
+                        ? "pago"
+                        : c.comprovantes.length
+                          ? "comprovante em conferência"
+                          : c.vence
+                            ? "pagar até " + diaMes(c.vence)
+                            : "a pagar"
+                    }}
+                  </span>
+                  @if (!c.pago && (ehDona() || !c.comprovantes.length)) {
+                    <button
+                      type="button"
+                      (click)="pagarCobranca(g.ceg, c)"
+                      class="h-9 rounded-xl bg-primary px-3 text-[11px] font-semibold text-primary-foreground transition hover:opacity-90"
+                    >
+                      {{ ehDona() ? "marcar como pago" : "enviar comprovante" }}
+                    </button>
+                  }
+                </div>
+              </section>
+            }
+          </article>
+        } @empty {
+          <div class="cozy-card flex flex-col items-center gap-3 py-14 text-center">
+            <svg appIconeSolido="like" class="h-8 w-8 text-muted-foreground/40"></svg>
+            <div>
+              <p class="text-sm font-semibold">
+                {{ busca().trim() ? "nenhum item encontrado" : "nenhum item seu ainda" }}
+              </p>
+              <p class="mx-auto mt-0.5 max-w-xs text-xs text-muted-foreground">
+                {{
+                  busca().trim()
+                    ? "tente outra busca."
+                    : "no banco de itens ou dentro de uma CEG, toque em “atrelar a mim” no item que você quer."
+                }}
+              </p>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </app-estado-lista>
+</div>

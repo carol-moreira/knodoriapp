@@ -262,7 +262,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["nova-ceg"],
           titulo: "crie uma CEG",
           texto:
-            "informe os dados e, se já tiver, os itens (dá para colar a lista inteira) e o horário da rodada. depois, tudo da CEG fica no cartão dela: itens, status, novidades e pagamentos.",
+            "informe os dados e, se já tiver, os itens (dá para colar a lista inteira) e o horário da rodada. depois, tudo da CEG fica no cartão dela: itens, status, novidades e pagamentos. com tudo pago, confirme os pagamentos para liberar a cobrança de frete e taxas.",
         },
         {
           id: "itens",
@@ -271,6 +271,14 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           titulo: "banco de itens",
           texto:
             "guarde aqui os itens da comunidade. a página abre nos disponíveis, que podem entrar em uma CEG ou ficar à venda na vitrine, como avulsos. os filtros mostram também os que estão em CEG e os que já têm dono.",
+        },
+        {
+          id: "meus-itens",
+          rota: "/meus-itens",
+          alvo: ["meus-itens"],
+          titulo: "meus itens",
+          texto:
+            "quer ficar com um item? toque em “atrelar a mim” nele, no banco ou na CEG. tudo o que é seu aparece aqui, com o frete e as taxas a pagar. joiners não veem de quem é.",
         },
         {
           id: "claims",
@@ -293,7 +301,7 @@ export const TUTORIAL: Record<UserRole, AssuntoTutorial[]> = {
           alvo: ["fila"],
           titulo: "fila mercari",
           texto:
-            "os pedidos de compra chegam aqui. confirme cada um para liberar o pagamento e depois mude o status conforme avança: joiners recebem o aviso. as caixas ficam no fim da página.",
+            "os pedidos de compra chegam aqui. confirme cada um para liberar o pagamento e depois mude o status conforme avança: joiners recebem o aviso. as caixas ficam no fim da página, e dá para voltar uma etapa se algo foi marcado errado.",
         },
         {
           id: "financeiro",

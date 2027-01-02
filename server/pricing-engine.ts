@@ -38,7 +38,8 @@ export const MINIMO_PARA_SET: Partial<Record<ItemKey, number>> = { photocard: 2 
 const contaComoSet = (key: ItemKey, qtd: number) => qtd >= (MINIMO_PARA_SET[key] ?? Infinity);
 
 // ---------------------------------------------------------------------------
-// Tabela de taxas de cartão — NUNCA exposta ao client
+// Tabela de taxas de cartão. Não vai para o client, mas quem compara o total no Pix com o do cartão
+// deduz o percentual: não conte com ela como segredo.
 // Indexada pelo número de parcelas (1x a 7x).
 // Nota: 1x no cartão tem taxa própria (custo de processamento); PIX é 0%.
 // ---------------------------------------------------------------------------

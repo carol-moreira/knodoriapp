@@ -400,3 +400,36 @@ html.dark[data-theme="classic-elegance"],
     display: none;
   }
 }
+
+/* ── Campos no celular ──────────────────────────────────────────────────── */
+/* Fora das camadas de propósito: precisa vencer as classes text-* e de tamanho do Tailwind. */
+
+/*
+ * Datas no iOS: a aparência nativa tem largura e altura próprias, que o w-full não vence. O valor é um
+ * elemento interno centralizado, com margens, que some quando o campo está vazio. O toque continua
+ * abrindo o seletor do sistema.
+ */
+input:is([type="date"], [type="datetime-local"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+input:is([type="date"], [type="datetime-local"])::-webkit-date-and-time-value {
+  margin: 0;
+  min-height: 1lh;
+  text-align: left;
+}
+
+/*
+ * O Safari do iOS dá zoom ao focar um campo com fonte menor que 16px. Os que já são maiores
+ * (text-lg, text-xl) ficam como estão.
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], .text-lg, .text-xl),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

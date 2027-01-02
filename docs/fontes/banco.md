@@ -56,7 +56,7 @@ As tabelas são criadas pelos arquivos da pasta `migrations`, em ordem numérica
 
 **Exemplo: criar um campo para o TikTok da comunidade**
 
-1. Crie o próximo arquivo, como `migrations/0048_tiktok_da_comunidade.sql`:
+1. Crie o próximo arquivo, como `migrations/0052_tiktok_da_comunidade.sql`:
 
    ```
    ALTER TABLE comunidades ADD COLUMN tiktok TEXT;
@@ -169,10 +169,13 @@ Essas cópias **não incluem os arquivos do R2**. Um comprovante apagado de lá 
 | --- | --- |
 | Alguém copiar o banco e ler as senhas | Senhas guardadas só como hash (PBKDF2 com sal) |
 | Roubo de sessão | O navegador guarda um cookie que os scripts da página não leem; o banco guarda só o hash dele |
-| Adivinhar a senha | Bloqueio após 5 erros na mesma conta, e também por endereço de internet |
+| Adivinhar a senha | Bloqueio de 15 minutos após 5 erros na mesma conta e no mesmo endereço de internet, 20 erros no mesmo endereço ou 50 na mesma conta |
+| Tomar uma conta trocando o e-mail dela | A administração precisa digitar a própria senha para trocar o e-mail de uma conta, e o endereço antigo recebe um aviso |
+| Encher a equipe de mensagens | Há um limite de mensagens, claims e pedidos por conta em poucos minutos |
 | Ver dados de outra comunidade | O servidor confere a sessão, o papel e de quem é o registro em cada pedido |
 | Abrir comprovante alheio | Arquivos privados, com conferência a cada download |
-| Foto revelar onde a pessoa mora | Os metadados das fotos de feedbacks e anúncios, como a localização, são removidos |
+| Foto revelar onde a pessoa mora | Os metadados, como a localização, são removidos de toda imagem enviada: chats, comprovantes, itens, feedbacks, anúncios, foto de perfil e capa |
+| Foto de perfil rastrear quem a vê | Só vale imagem enviada, avatar do app ou a foto da conta Google, nunca o endereço de outro site |
 | Comandos maliciosos nos campos (SQL injection) | Os valores nunca são colados dentro do comando SQL |
 | Disputa entre dois cliques | A mudança de status é conferida no momento de gravar |
 | Interceptação ou acesso ao disco | A Cloudflare criptografa os dados guardados e em trânsito |

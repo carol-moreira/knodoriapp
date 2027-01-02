@@ -1,6 +1,7 @@
 import { gruposSemPar, nomeDoGrupo, paresDoGrupo, regraDoGrupo, type Grupo } from "@/lib/grupos";
 import { ListaTagsComponent } from "@/shared/lista-tags/lista-tags.component";
 import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
+import { tagsComGrupo } from "@/lib/grupos-kpop";
 import { achou, tagsEmUso, temTags } from "@/lib/tags";
 import { inputValue } from "@/shared/dom";
 import { AVULSO_EM_VENDA, CEG_STATUS_META } from "@/lib/ceg-status";
@@ -185,14 +186,14 @@ export class VitrineCegsComponent {
   /** Tags do que está na tela, para refinar o filtro. */
   protected readonly tags = computed(() =>
     tagsEmUso([
-      ...this.vitrine().flatMap((v) => [v.ceg.tags, ...v.itens.map((i) => i.tags)]),
-      ...this.avulsos().map((i) => i.tags),
+      ...this.vitrine().flatMap((v) => [v.ceg.tags, ...v.itens.map(tagsComGrupo)]),
+      ...this.avulsos().map(tagsComGrupo),
     ]),
   );
 
   /** O item responde pelas próprias tags e pelas da CEG dele; sem item, só a CEG. */
   private combina(item?: CegItem | ItemAvulso, ceg?: CegGOM): boolean {
-    const tags = [...(item?.tags ?? []), ...(ceg?.tags ?? [])];
+    const tags = [...(item ? tagsComGrupo(item) : []), ...(ceg?.tags ?? [])];
     return (
       temTags(tags, this.tagsEscolhidas()) &&
       achou(this.busca(), [

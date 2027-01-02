@@ -10,7 +10,13 @@ import {
   type PagamentoJoiner,
 } from "../src/app/components/gom/gerenciamento-cegs/cegs.model";
 import type { AuthUser } from "../src/app/lib/auth";
-import { STATUS_DA_ORIGEM, TODOS_STATUS, statusNaOrigem } from "../src/app/lib/ceg-status";
+import {
+  CEG_ENVIA,
+  STATUS_DA_ORIGEM,
+  TODOS_STATUS,
+  statusNaOrigem,
+  voltaDeStatus,
+} from "../src/app/lib/ceg-status";
 import { moedaDaOrigem, type Origem, type Pais } from "../src/app/lib/origem";
 import type { CegPostTipo } from "../src/app/lib/ceg-posts-types";
 import { avisoDaVitrine } from "./avisos-vitrine";
@@ -28,6 +34,7 @@ import { auditar, autoria, novoId, transacao, type Aviso } from "./comum";
 import { comArquivos, comprovantesPorRef, servirArquivo } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { apagarFotos, lerImagens } from "./imagem";
+import { mensagensDaEquipe } from "./mensagens-prontas";
 import { comunidadeAtiva, TODAS, comunidadeDaSessao, rota, type Ctx } from "./rotas";
 
 /**
@@ -69,6 +76,10 @@ interface CegRow {
   atualizado_em: string | null;
   a_nome: string | null;
   a_username: string | null;
+  pagamentos_ok_em: string | null;
+  pagamentos_ok_por_id: string | null;
+  ok_nome: string | null;
+  ok_username: string | null;
 }
 
 async function listar({ db, user }: Ctx) {
@@ -77,13 +88,17 @@ async function listar({ db, user }: Ctx) {
   const [cegs, cobrancas, imagens] = await Promise.all([
     db
       .prepare(
-        `SELECT v.*, a.nome AS a_nome, a.username AS a_username FROM vw_cegs v
+        `SELECT v.*, a.nome AS a_nome, a.username AS a_username, k.pagamentos_ok_em,
+                k.pagamentos_ok_por_id, o.nome AS ok_nome, o.username AS ok_username
+           FROM vw_cegs v JOIN cegs k ON k.id = v.id
            LEFT JOIN users a ON a.id = v.atualizado_por_id
+           LEFT JOIN users o ON o.id = k.pagamentos_ok_por_id
           WHERE v.id IN (${visiveis.sql}) ORDER BY v.criado_em DESC, v.codigo DESC`,
       )
       .bind(...visiveis.binds)
       .all<CegRow>(),
-    cobrancasPorCeg(db, visiveis, joinerId),
+    // Quem deve e quanto é assunto da comunidade: não vai para a administração da plataforma
+    user.role === "ADMIN" ? null : cobrancasPorCeg(db, visiveis, joinerId),
     db
       .prepare(
         `SELECT id, ceg_id FROM ceg_imagens WHERE ceg_id IN (${visiveis.sql}) ORDER BY em, rowid`,
@@ -116,8 +131,19 @@ async function listar({ db, user }: Ctx) {
       ...(r.avulsos ? { avulsos: true } : {}),
       ...(r.tipo === "CAIXA_MERCARI" ? { tipo: "CAIXA_MERCARI" as const } : {}),
       imagens: imagensPorCeg.get(r.id),
-      cobrancas: cobrancas.get(r.id) ?? [],
+      cobrancas: cobrancas?.get(r.id) ?? [],
       atualizadoPor: autoria(r.atualizado_por_id, r.a_nome, r.a_username, r.atualizado_em),
+      // A conferência é assunto da equipe
+      ...(user.role === "GOM" && r.pagamentos_ok_em
+        ? {
+            pagamentosConfirmados: autoria(
+              r.pagamentos_ok_por_id,
+              r.ok_nome,
+              r.ok_username,
+              r.pagamentos_ok_em,
+            ),
+          }
+        : {}),
     })),
   );
 }
@@ -126,7 +152,7 @@ async function listar({ db, user }: Ctx) {
 export async function cegDaEquipe({ db, user }: Ctx, id: string) {
   const row = await db
     .prepare(
-      `SELECT id, codigo, nome, tipo, origem, status, comunidade_id FROM cegs
+      `SELECT id, codigo, nome, tipo, origem, status, comunidade_id, pagamentos_ok_em FROM cegs
         WHERE id = ? AND comunidade_id = ? AND avulsos = 0`,
     )
     .bind(id, comunidadeDaSessao(user))
@@ -138,6 +164,7 @@ export async function cegDaEquipe({ db, user }: Ctx, id: string) {
       origem: Origem;
       status: CegStatus;
       comunidade_id: string;
+      pagamentos_ok_em: string | null;
     }>();
   if (!row) throw naoEncontrado();
   return row;
@@ -289,54 +316,81 @@ async function editar(ctx: Ctx) {
   if (dados.origem && ceg.tipo === "CAIXA_MERCARI") {
     throw new ErroHttp(409, "a caixa mercari é sempre inter, do Japão.");
   }
+  const volta = mudou && voltaDeStatus(ceg.status, dados.status!, origem);
+  const montar = volta ? await mensagensDaEquipe(db, user) : undefined;
+  const nome = dados.nome ?? ceg.nome;
   const texto = mudou ? AVISO_STATUS[dados.status!] : undefined;
+  // A volta é uma correção: não pode sair com o texto de quem avançou
+  const aviso: Aviso | undefined = montar
+    ? {
+        tipo: "CEG_STATUS",
+        titulo: `status corrigido: ${nome}`,
+        mensagem: montar("status_corrigido", {
+          ceg: nome,
+          status: CEG_STATUS_META[dados.status!].label,
+        }),
+        link: "/cegs",
+      }
+    : texto
+      ? {
+          tipo: "CEG_STATUS",
+          titulo: `${nome} ${texto}`,
+          mensagem: `status da CEG: ${CEG_STATUS_META[dados.status!].label}.`,
+          link: dados.status === "ENVIOS" ? "/envios" : "/cegs",
+        }
+      : undefined;
   // Reaberta, a CEG volta para a vitrine com os itens dela
   const avisar =
     mudou && dados.status === "ABERTA"
       ? await avisoDaVitrine(db, user, await itensDoBancoNa(db, ceg.id))
       : [];
-  await db.batch([
-    db
-      .prepare(
-        `UPDATE cegs SET nome = COALESCE(?1, nome), prazo = COALESCE(?2, prazo),
+  const semEnvio = mudou && !CEG_ENVIA.includes(dados.status!);
+  await transacao(
+    db,
+    {
+      sql: semEnvio
+        ? `NOT EXISTS (SELECT 1 FROM envio_itens e JOIN ceg_items i ON i.id = e.ref_id
+                        WHERE e.origem = 'CLAIM' AND i.ceg_id = ?)`
+        : `? IS NOT NULL`,
+      binds: [ceg.id],
+    },
+    `a ${ceg.nome} tem itens em um envio nacional, então não pode voltar para antes de “${CEG_STATUS_META.ENVIOS.label}”.`,
+    [
+      db
+        .prepare(
+          `UPDATE cegs SET nome = COALESCE(?1, nome), prazo = COALESCE(?2, prazo),
                 status = COALESCE(?3, status), origem = COALESCE(?4, origem),
                 pais = CASE WHEN ?4 IS NULL THEN pais ELSE ?5 END, moeda = COALESCE(?6, moeda),
                 tags = COALESCE(?10, tags),
                 atualizado_por_id = ?7, atualizado_em = ?8 WHERE id = ?9`,
-      )
-      .bind(
-        dados.nome ?? null,
-        dados.prazo ?? null,
-        dados.status ?? null,
-        dados.origem ?? null,
-        dados.origem === "INTER" ? dados.pais : null,
-        (dados.origem && moedaDaOrigem(dados.origem, dados.pais)) ?? null,
-        user.id,
-        agoraIso(),
+        )
+        .bind(
+          dados.nome ?? null,
+          dados.prazo ?? null,
+          dados.status ?? null,
+          dados.origem ?? null,
+          dados.origem === "INTER" ? dados.pais : null,
+          (dados.origem && moedaDaOrigem(dados.origem, dados.pais)) ?? null,
+          user.id,
+          agoraIso(),
+          ceg.id,
+          dados.tags ? JSON.stringify(dados.tags) : null,
+        ),
+      auditar(
+        db,
+        user,
+        "CEG",
+        `${volta ? "corrigiu (voltou o status de)" : "editou"} a CEG ${ceg.nome}: ${Object.entries(
+          dados,
+        )
+          .map(([k, v]) => `${k} “${v}”`)
+          .join(", ")}`,
         ceg.id,
-        dados.tags ? JSON.stringify(dados.tags) : null,
       ),
-    auditar(
-      db,
-      user,
-      "CEG",
-      `editou a CEG ${ceg.nome}: ${Object.entries(dados)
-        .map(([k, v]) => `${k} “${v}”`)
-        .join(", ")}`,
-      ceg.id,
-    ),
-    ...(texto
-      ? [
-          notificarJoinersDaCeg(db, ceg.id, {
-            tipo: "CEG_STATUS",
-            titulo: `${dados.nome ?? ceg.nome} ${texto}`,
-            mensagem: `status da CEG: ${CEG_STATUS_META[dados.status!].label}.`,
-            link: dados.status === "ENVIOS" ? "/envios" : "/cegs",
-          }),
-        ]
-      : []),
-    ...avisar,
-  ]);
+      ...(aviso ? [notificarJoinersDaCeg(db, ceg.id, aviso)] : []),
+      ...avisar,
+    ],
+  );
   return json({ ok: true });
 }
 
@@ -572,6 +626,7 @@ async function pagamentos({ db, user }: Ctx) {
     .prepare(
       `SELECT v.ceg_id, v.joiner_id, j.nome, j.username, COUNT(*) AS itens,
               SUM(v.valor_cents) AS total, SUM(CASE WHEN v.pago THEN v.valor_cents ELSE 0 END) AS pago,
+              SUM(CASE WHEN v.pago THEN 0 ELSE 1 END) AS abertos,
               MIN(CASE WHEN v.pago THEN NULL ELSE v.data END) AS desde
          FROM vw_compras v JOIN users j ON j.id = v.joiner_id
         WHERE v.comunidade_id = ? AND v.ceg_id IS NOT NULL
@@ -584,6 +639,7 @@ async function pagamentos({ db, user }: Ctx) {
       nome: string;
       username: string;
       itens: number;
+      abertos: number;
       total: number;
       pago: number;
       desde: string | null;
@@ -595,6 +651,7 @@ async function pagamentos({ db, user }: Ctx) {
       joinerNome: r.nome,
       joinerUsername: r.username,
       qtdItens: r.itens,
+      qtdEmAberto: r.abertos,
       valorTotal: r.total / 100,
       valorPago: r.pago / 100,
       status: r.desde === null ? "PAGO" : r.pago > 0 ? "PARCIAL" : "PENDENTE",
@@ -602,6 +659,80 @@ async function pagamentos({ db, user }: Ctx) {
     });
   }
   return json(porCeg);
+}
+
+/** SQL: a CEG `id` tem compras, e todas estão pagas. Item abandonado não conta (vw_compras). */
+export const tudoPago = (id: string) => `(
+  EXISTS (SELECT 1 FROM vw_compras WHERE ceg_id = ${id})
+  AND NOT EXISTS (SELECT 1 FROM vw_compras WHERE ceg_id = ${id} AND pago = 0))`;
+
+/** A confirmação cai quando um pagamento é desfeito. As cobranças que já saíram ficam. */
+export const limparConfirmacao = (db: D1Database, cegId: string) =>
+  db
+    .prepare(`UPDATE cegs SET pagamentos_ok_em = NULL, pagamentos_ok_por_id = NULL WHERE id = ?`)
+    .bind(cegId);
+
+/** Erro com quantos itens faltam pagar e de quem; não faz nada se está tudo pago. */
+export async function exigirTudoPago(db: D1Database, cegId: string): Promise<void> {
+  const { results } = await db
+    .prepare(
+      `SELECT u.username, SUM(CASE WHEN v.pago THEN 0 ELSE 1 END) AS abertos
+         FROM vw_compras v JOIN users u ON u.id = v.joiner_id
+        WHERE v.ceg_id = ? GROUP BY v.joiner_id ORDER BY u.username`,
+    )
+    .bind(cegId)
+    .all<{ username: string; abertos: number }>();
+  if (!results.length) throw new ErroHttp(409, "ninguém tem item confirmado nesta CEG ainda.");
+  const faltam = results.filter((r) => r.abertos > 0);
+  if (!faltam.length) return;
+  const total = faltam.reduce((t, r) => t + r.abertos, 0);
+  const quem = faltam.slice(0, 10).map((r) => `${r.username} (${r.abertos})`);
+  if (faltam.length > quem.length) quem.push(`mais ${faltam.length - quem.length}`);
+  throw new ErroHttp(
+    409,
+    `${total === 1 ? "falta 1 pagamento" : `faltam ${total} pagamentos`}: ${quem.join(", ")}.`,
+  );
+}
+
+/** POST /api/cegs/:id/pagamentos-confirmados: libera a cobrança de frete e taxas. */
+async function confirmarPagamentos(ctx: Ctx) {
+  const { db, user, params } = ctx;
+  const ceg = await cegDaEquipe(ctx, params["id"]);
+  await exigirTudoPago(db, ceg.id);
+  await transacao(
+    db,
+    {
+      sql: `EXISTS (SELECT 1 FROM cegs WHERE id = ?1 AND pagamentos_ok_em IS NULL) AND ${tudoPago("?1")}`,
+      binds: [ceg.id],
+    },
+    "os pagamentos já foram confirmados, ou um item novo entrou agora. confira e tente de novo.",
+    [
+      db
+        .prepare(`UPDATE cegs SET pagamentos_ok_em = ?, pagamentos_ok_por_id = ? WHERE id = ?`)
+        .bind(agoraIso(), user.id, ceg.id),
+      auditar(db, user, "PAGAMENTO", `confirmou todos os pagamentos da ${ceg.nome}`, ceg.id),
+    ],
+  );
+  return json({ ok: true });
+}
+
+/** Ninguém é avisado: joiners não veem a confirmação, e nada do que receberam muda. */
+async function desfazerPagamentos(ctx: Ctx) {
+  const { db, user, params } = ctx;
+  const ceg = await cegDaEquipe(ctx, params["id"]);
+  await transacao(
+    db,
+    {
+      sql: `EXISTS (SELECT 1 FROM cegs WHERE id = ? AND pagamentos_ok_em IS NOT NULL)`,
+      binds: [ceg.id],
+    },
+    "os pagamentos desta CEG não estão confirmados.",
+    [
+      limparConfirmacao(db, ceg.id),
+      auditar(db, user, "PAGAMENTO", `desfez a confirmação dos pagamentos da ${ceg.nome}`, ceg.id),
+    ],
+  );
+  return json({ ok: true });
 }
 
 export const rotasCegs = [
@@ -616,4 +747,6 @@ export const rotasCegs = [
   rota("POST", "/api/cegs/:id/novidades", ["GOM"], publicar),
   rota("DELETE", "/api/novidades/:id", ["GOM"], excluirNovidade),
   rota("GET", "/api/ceg-pagamentos", ["GOM"], pagamentos),
+  rota("POST", "/api/cegs/:id/pagamentos-confirmados", ["GOM"], confirmarPagamentos),
+  rota("DELETE", "/api/cegs/:id/pagamentos-confirmados", ["GOM"], desfazerPagamentos),
 ];

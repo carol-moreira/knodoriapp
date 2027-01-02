@@ -1,0 +1,10 @@
+# Cabeçalhos dos arquivos do app na Cloudflare (as respostas de /api vêm do Worker e não passam aqui).
+# CSP: a página só executa scripts do próprio site e não abre dentro de outro. Um serviço externo novo
+# (script, imagem ou chamada) precisa entrar aqui, senão o navegador bloqueia.
+#   style-src 'unsafe-inline': o Angular põe o CSS dos componentes em <style>
+#   img-src: data: (foto e capa), blob: (prévias) e a foto da conta Google
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

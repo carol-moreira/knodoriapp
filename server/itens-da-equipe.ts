@@ -1,7 +1,8 @@
 /**
  * A equipe atrela a si mesma um item livre, sem dar claim: ele fica confirmado na hora. O de quem é
  * responsável já nasce pago, porque seria um pagamento para si mesma; o de admin segue o caminho
- * normal, com pagamento e envio.
+ * normal, com pagamento e envio. É como escrever o próprio nome na planilha: joiners veem que o item
+ * não está disponível, mas não de quem é (`da_equipe` na mensagem e no claim).
  */
 
 import { avisoDaVitrine } from "./avisos-vitrine";
@@ -44,17 +45,19 @@ async function atrelar({ db, user }: Ctx, a: Alvo) {
         ]),
     db
       .prepare(
-        `INSERT INTO claim_mensagens (id, ceg_id, autor_id, autor_username, texto, data, tipo)
-         VALUES (?, ?, ?, ?, ?, ?, 'CLAIM')`,
+        `INSERT INTO claim_mensagens (id, ceg_id, autor_id, autor_username, texto, data, tipo,
+                                      da_equipe)
+         VALUES (?, ?, ?, ?, ?, ?, 'CLAIM', 1)`,
       )
       .bind(mensagemId, a.cegId, user.id, user.username, `#${rotulo} fica comigo`, agora),
     db
       .prepare(
         `INSERT INTO claims (id, ceg_id, item_id, mensagem_id, joiner_id, joiner_nome, joiner_username,
-                             joiner_telefone, criado_em, seq, status, decidido_em, decidido_por_id)
+                             joiner_telefone, criado_em, seq, status, decidido_em, decidido_por_id,
+                             da_equipe)
          SELECT ?2, i.ceg_id, i.id, ?3, ?4, ?5, ?6, ?7, ?8,
                 (SELECT COALESCE(MAX(seq), 0) + 1 FROM claims WHERE ceg_id = i.ceg_id),
-                'CONFIRMADO', ?8, ?4
+                'CONFIRMADO', ?8, ?4, 1
            FROM ceg_items i WHERE i.${a.coluna} = ?1`,
       )
       .bind(
@@ -170,7 +173,7 @@ async function devolver({ db, user, params }: Ctx) {
                   abandonado = 0, atualizado_por_id = ?, atualizado_em = ? WHERE id = ?`,
         )
         .bind(user.id, agora, i.id),
-      mensagemSistema(db, i.ceg_id, `${user.username} devolveu o ${rotulo}. ele está disponível.`),
+      mensagemSistema(db, i.ceg_id, `o ${rotulo} está disponível.`),
       auditar(db, user, "CLAIM", `devolveu o item ${rotulo}, que era seu`, i.claim_id),
       ...avisar,
     ],

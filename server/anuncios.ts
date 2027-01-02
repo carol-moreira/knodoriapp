@@ -130,7 +130,8 @@ export async function anunciosVisiveis(
       `SELECT a.id, a.autor_id, a.tipo, a.titulo, a.descricao, a.valor_cents, a.contato, a.criado_em,
               a.oculto_em, u.nome, u.username, ${avatarSql("u")} AS avatar,
               CASE u.telefone_visivel WHEN 1 THEN u.telefone END AS telefone,
-              (SELECT itens FROM anuncio_interesses
+              (SELECT json_object('itens', json(itens), 'telefone', telefone, 'contato', contato)
+                 FROM anuncio_interesses
                 WHERE anuncio_id = a.id AND interessado_id = ?1) AS meu_interesse,
               CASE a.autor_id WHEN ?1 THEN (SELECT json_group_array(json_object('id', x.id,
                   'nome', p.nome, 'username', p.username, 'avatar', ${avatarSql("p")},
@@ -161,9 +162,7 @@ export async function anunciosVisiveis(
     .bind(user.id, ehAdmin(user), autorId)
     .all<AnuncioRow>();
   return results.map((r) => ({
-    ...(r.meu_interesse
-      ? { meuInteresse: { itens: JSON.parse(r.meu_interesse) as string[] } }
-      : {}),
+    ...(r.meu_interesse ? { meuInteresse: meuInteresseDe(r.meu_interesse) } : {}),
     ...(r.interesses ? { interesses: interessesDe(r) } : {}),
     id: r.id,
     tipo: r.tipo,
@@ -204,6 +203,12 @@ function repasseDe(r: AnuncioRow, meu: boolean): RepasseAnunciado {
     ...(c.participo ? { origem: c.origem ?? undefined, etapa: c.etapa ?? undefined } : {}),
     ...(meu ? { refId: r.ref_id ?? undefined, fora: !c.vale } : {}),
   };
+}
+
+/** Só para a própria pessoa: o que ela escolheu, para poder editar. */
+function meuInteresseDe(texto: string): NonNullable<Anuncio["meuInteresse"]> {
+  const i = JSON.parse(texto) as { itens: string[]; telefone: number; contato: string | null };
+  return { itens: i.itens, telefone: !!i.telefone, contato: i.contato ?? "" };
 }
 
 function interessesDe(r: AnuncioRow): Interesse[] {
@@ -579,8 +584,8 @@ const InteresseSchema = z.object({
   contato,
 });
 
-/** POST /api/anuncios/:id/interesse: avisa quem vende, com o contato que a pessoa escolheu dar. */
-async function mostrarInteresse(ctx: Ctx) {
+/** O que vale para enviar e para editar: o anúncio aceita, os itens estão à venda e há um contato. */
+async function conferirInteresse(ctx: Ctx) {
   const { db, user, params, request } = ctx;
   const d = await corpo(request, InteresseSchema);
   const a = await db
@@ -614,10 +619,27 @@ async function mostrarInteresse(ctx: Ctx) {
   }
   if (!d.telefone && !d.contato) throw new ErroHttp(400, "deixe um contato para quem vende.");
   if (d.telefone) await conferirTelefone(ctx);
+  return {
+    anuncio: a,
+    itens: escolhidos.map((i) => i.id),
+    oQue: escolhidos.length ? `${escolhidos.map((i) => i.nome).join(", ")}, de ` : "",
+    telefone: d.telefone ? 1 : 0,
+    contato: d.contato || null,
+  };
+}
+
+/** Enviar e editar avisam quem vende: contam no mesmo limite. */
+async function exigirRitmoDeInteresse({ db, user }: Ctx) {
   if (!(await tentar(db, `interesse:${user.id}`, LIMITES.interesse))) {
     throw new ErroHttp(429, "você mostrou interesse em muitos anúncios. tente de novo mais tarde.");
   }
-  const oQue = escolhidos.length ? `${escolhidos.map((i) => i.nome).join(", ")}, de ` : "";
+}
+
+/** POST /api/anuncios/:id/interesse: avisa quem vende, com o contato que a pessoa escolheu dar. */
+async function mostrarInteresse(ctx: Ctx) {
+  const { db, user } = ctx;
+  const { anuncio: a, itens, oQue, telefone, contato } = await conferirInteresse(ctx);
+  await exigirRitmoDeInteresse(ctx);
   try {
     await transacao(
       db,
@@ -632,15 +654,7 @@ async function mostrarInteresse(ctx: Ctx) {
             `INSERT INTO anuncio_interesses (id, anuncio_id, interessado_id, itens, telefone, contato, em)
              VALUES (?,?,?,?,?,?,?)`,
           )
-          .bind(
-            novoId("int"),
-            a.id,
-            user.id,
-            JSON.stringify(escolhidos.map((i) => i.id)),
-            d.telefone ? 1 : 0,
-            d.contato || null,
-            agoraIso(),
-          ),
+          .bind(novoId("int"), a.id, user.id, JSON.stringify(itens), telefone, contato, agoraIso()),
         notificar(db, a.autor_id, {
           comunidadeId: null,
           tipo: "ANUNCIO_INTERESSE",
@@ -656,6 +670,54 @@ async function mostrarInteresse(ctx: Ctx) {
     throw e;
   }
   return json({ ok: true }, 201);
+}
+
+/** PATCH /api/anuncios/:id/interesse: muda os itens e o contato do próprio interesse. */
+async function editarInteresse(ctx: Ctx) {
+  const { db, user, params } = ctx;
+  const atual = await db
+    .prepare(
+      `SELECT id, itens, telefone, contato FROM anuncio_interesses
+        WHERE anuncio_id = ? AND interessado_id = ?`,
+    )
+    .bind(params["id"], user.id)
+    .first<{ id: string; itens: string; telefone: number; contato: string | null }>();
+  if (!atual) throw naoEncontrado();
+  const { anuncio: a, itens, oQue, telefone, contato } = await conferirInteresse(ctx);
+  const antes = JSON.parse(atual.itens) as string[];
+  const mudouItens = antes.length !== itens.length || itens.some((i) => !antes.includes(i));
+  const mudouContato = telefone !== atual.telefone || contato !== atual.contato;
+  if (!mudouItens && !mudouContato) return json({ ok: true });
+  await exigirRitmoDeInteresse(ctx);
+  const mudancas = [
+    mudouItens ? `agora quer ${oQue}“${a.titulo}”` : "",
+    mudouContato ? `mudou o contato${mudouItens ? "" : ` no interesse em “${a.titulo}”`}` : "",
+  ].filter(Boolean);
+  await transacao(
+    db,
+    {
+      // Igual ao que foi lido: dois envios ao mesmo tempo não avisam duas vezes
+      sql: `EXISTS (SELECT 1 FROM anuncios a WHERE a.id = ? AND ${A_VENDA_NO_SHOP})
+            AND EXISTS (SELECT 1 FROM anuncio_interesses
+                         WHERE id = ? AND itens = ? AND telefone = ? AND contato IS ?)`,
+      binds: [a.id, atual.id, atual.itens, atual.telefone, atual.contato],
+    },
+    "este anúncio não está mais à venda, ou seu interesse acabou de mudar. recarregue a página.",
+    [
+      db
+        .prepare(`UPDATE anuncio_interesses SET itens = ?, telefone = ?, contato = ? WHERE id = ?`)
+        .bind(JSON.stringify(itens), telefone, contato, atual.id),
+      notificar(db, a.autor_id, {
+        comunidadeId: null,
+        tipo: "ANUNCIO_INTERESSE",
+        titulo: "interesse atualizado",
+        mensagem: `${user.username} ${mudancas.join(" e ")}. abra para ver.`,
+        link: `${ROTA_SHOP}?ver=meus`,
+      }),
+      registrar(ctx, "editou o interesse em um anúncio", a.id),
+    ],
+  );
+  return json({ ok: true });
 }
 
 /** DELETE /api/anuncios/:id/interesse: tira o próprio interesse, com o contato. */
@@ -718,6 +780,7 @@ export const rotasAnuncios = [
   rota("POST", "/api/anuncios/:id/status", PESSOAS, mudarStatus),
   rota("POST", "/api/anuncios/:id/fotos", PESSOAS, incluirFotos),
   rota("POST", "/api/anuncios/:id/interesse", PESSOAS, mostrarInteresse),
+  rota("PATCH", "/api/anuncios/:id/interesse", PESSOAS, editarInteresse),
   rota("DELETE", "/api/anuncios/:id/interesse", PESSOAS, tirarInteresse),
   rota("GET", "/api/anuncio-fotos/:id", TODAS, verFoto),
   rota("DELETE", "/api/anuncio-fotos/:id", PESSOAS, excluirFoto),

@@ -8,9 +8,9 @@
  */
 
 import { enviarEmail, exigirEmail } from "../email";
-import { agoraIso, erro, ipDe, json, origemPublica, type WorkerEnv } from "../http";
+import { agoraIso, erro, json, origemPublica, type WorkerEnv } from "../http";
 import { gerarHashSenha, sha256Hex, tokenAleatorio } from "./cripto";
-import { LIMITES, tentar, zerar } from "./limite";
+import { LIMITES, LOGINS_DA_CONTA, chaveLogin, ipDoLimite, tentar } from "./limite";
 import { buscarPorEmail } from "./usuario";
 
 const VALIDADE_MIN = 60;
@@ -24,7 +24,7 @@ export async function esqueciSenha(
 ): Promise<Response> {
   const origem = origemPublica(env, url);
   exigirEmail(env, origem);
-  if (!(await tentar(env.DB, `esqueci-ip:${ipDe(request)}`, LIMITES.esqueciIp))) {
+  if (!(await tentar(env.DB, `esqueci-ip:${ipDoLimite(request)}`, LIMITES.esqueciIp))) {
     return erro(429, "muitas tentativas. aguarde alguns minutos e tente de novo.");
   }
   // Depois da resposta: o tempo não revela se o e-mail tem conta
@@ -74,7 +74,7 @@ export async function redefinirSenha(
   token: string,
   novaSenha: string,
 ): Promise<Response> {
-  if (!(await tentar(env.DB, `redefinir-ip:${ipDe(request)}`, LIMITES.esqueciIp))) {
+  if (!(await tentar(env.DB, `redefinir-ip:${ipDoLimite(request)}`, LIMITES.esqueciIp))) {
     return erro(429, "muitas tentativas. aguarde alguns minutos e tente de novo.");
   }
   const id = await sha256Hex(token);
@@ -98,6 +98,6 @@ export async function redefinirSenha(
     env.DB.prepare(`DELETE FROM senha_tokens WHERE user_id = ${dona}`).bind(id, agora),
   ]);
   if (!gravou.meta.changes) return invalido();
-  await zerar(env.DB, `login:${conta.id}`);
+  await env.DB.prepare(LOGINS_DA_CONTA).bind(chaveLogin(conta.id)).run();
   return json({ ok: true });
 }

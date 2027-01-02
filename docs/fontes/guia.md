@@ -68,7 +68,7 @@ Quem já é joiner em outra comunidade continua sendo.
 
 [[bia-vitrine: Vitrine | bia-compras: Minhas compras | bia-envios: Envios]]
 
-1. Abra a **vitrine**. Os itens com desconto aparecem antes, em **SALE**, e os que não são de nenhuma CEG ficam em **itens avulsos**. Use a busca e as tags para achar um grupo.
+1. Abra a **vitrine**. Os itens com desconto aparecem antes, em **SALE**, e os que não são de nenhuma CEG ficam em **itens avulsos**. Use a busca ou as tags para achar um grupo.
 2. Toque em “dar claim”. Se alguém chegou antes, o botão vira “entrar na fila”.
 3. Espere a confirmação da equipe. O aviso chega no sino.
 
@@ -76,7 +76,7 @@ Quando a equipe põe itens novos na vitrine ou em SALE, joiners da comunidade re
 
 Também dá para dar claim pelo chat da CEG, em **claims**. Antes de a rodada abrir, separe os itens no **rascunho**. Quando abrir, envie tudo com um toque.
 
-**Grupos de cores:** alguns itens só saem junto com itens de outra cor. O app avisa na hora do claim, mas não impede.
+**Sai junto com:** alguns itens só saem junto com itens de outra cor. O app avisa na hora do claim, mas não impede.
 
 ### 2.2 Pagar
 
@@ -114,7 +114,7 @@ Ainda não sabe quem vai querer? Toque em “anunciar repasse”: o item vai par
 
 - **Minhas CEGs:** seus itens, a etapa de cada CEG e as novidades.
 - **Feedbacks:** a galeria da comunidade e o que espera a sua avaliação.
-- **Mensagens:** conversa com a equipe, com até 4 imagens por mensagem.
+- **Mensagens:** conversa com a equipe, com até 4 imagens por mensagem. Cada resposta mostra o @ de quem escreveu, e as suas mostram se estão enviando, se foram entregues ou se já foram lidas.
 
 ## 3. Para a equipe da comunidade
 
@@ -138,12 +138,15 @@ Em **ajustes da comunidade**, no menu da foto:
 O **banco de itens** guarda tudo, dentro ou fora de uma CEG. Ele abre em **disponíveis**, com o que não tem dono nem está em uma CEG. Os outros filtros são **em CEG**, **com dono**, que mostra de quem é cada item, e **todos**.
 
 - “novo item” cadastra vários de uma vez, e “colar lista” lê uma lista pronta.
-- Cada item aceita fotos, categoria, tags, desconto e grupo de cor. Só nome e valor são obrigatórios.
+- Cada item aceita fotos, categoria, tags, desconto, grupo e “sai junto com”. Só nome e valor são obrigatórios.
+- **Grupo** é o grupo de K-pop: stray kids, bts ou outro que você escrever. Ele aparece no item, e a busca o encontra.
+- **Sai junto com** é a cor dos itens que só saem com os de outra cor. Quem dá claim vê o aviso.
 - Marque o item para venda, e ele aparece na vitrine como avulso, sem precisar de CEG.
 - Um avulso com claim na fila continua em disponíveis, com um selo. Até você decidir o claim, ele não pode ser excluído, mudar de valor nem ir para uma CEG.
 - Itens novos na vitrine e itens em SALE avisam joiners da comunidade, com um aviso só por ação. Cadastre juntos o que for do mesmo lote.
-- “selecionar vários” muda valor, desconto, categoria, tags ou grupo de todos de uma vez, ou exclui.
-- “atrelar a mim” deixa o item com você.
+- “selecionar vários” muda valor, desconto, categoria, tags, grupo ou “sai junto com” de todos de uma vez, ou exclui.
+- “atrelar a mim” deixa o item com você. É como pôr o seu nome na planilha: a equipe vê de quem é, e joiners só veem que o item não está disponível.
+- **Meus itens**, no menu, reúne tudo o que é seu na comunidade, por CEG, com o frete e as taxas a pagar. Quem é responsável marca a própria parte como paga; admin envia o comprovante. Dá para devolver um item ainda não pago.
 
 Preencha a **categoria**: é por ela que o frete e as taxas são cobrados.
 
@@ -160,6 +163,8 @@ Preencha a **categoria**: é por ela que o frete e as taxas são cobrados.
 | Nacional | aberta, fechada, em trânsito GOM, chegou GOM, envios joiner, finalizada |
 | Item avulso | disponível ou reservado; depois de pago, sai da vitrine e segue para o envio |
 
+Escolheu o status errado? Selecione o anterior. O app pede confirmação e avisa joiners de que foi uma correção. Uma CEG com item em um envio não volta para antes de “envios joiner”.
+
 O pedido de envio só libera a partir de “envios joiner”. Para excluir uma CEG, vá ao fim dos detalhes dela. Com claim confirmado, ela não pode ser excluída: use “finalizada”.
 
 ### 3.4 Confirmar claims e pagamentos
@@ -170,13 +175,20 @@ O pedido de envio só libera a partir de “envios joiner”. Para excluir uma C
 2. Confirme um claim. Os outros do mesmo item são rejeitados, e todo mundo é avisado.
 3. Quando chegar o comprovante, abra e marque o item como pago.
 
+Marcou por engano? Volte o item para “pagamento pendente”. Quem comprou recebe um aviso, e o comprovante continua guardado. Um item que já está em um envio, ou que foi repassado, não volta.
+
 ### 3.5 Cobrar frete e taxas
 
-1. No cartão da CEG, toque em “cobrar frete e taxas”.
-2. Informe quanto ficou **por unidade de cada tipo de item** e a data para pagar.
-3. Toque em “cobrar e avisar”. O app calcula a parte de cada pessoa e envia a notificação.
+1. Nos detalhes da CEG, em **pagamentos**, toque em “confirmar que tudo foi pago”. O botão só funciona com todos os itens pagos; antes disso, o app mostra quantos faltam e de quem.
+2. No cartão da CEG, toque em “cobrar frete e taxas”. O cadeado indica que falta a confirmação.
+3. Informe quanto ficou **por unidade de cada tipo de item** e a data para pagar.
+4. Toque em “cobrar e avisar”. O app calcula a parte de cada pessoa e envia a notificação.
+
+Os itens da equipe entram na conta. Admin paga a própria parte com comprovante, como joiner. A de quem é responsável aparece só no painel da CEG, com o botão “marcar como pago”, e não soma no financeiro. Joiners veem apenas a própria parte.
 
 Dá para fazer mais de uma cobrança na mesma CEG. Só é possível cancelar enquanto ninguém pagou nem enviou comprovante.
+
+Se você desfizer a confirmação, ou o pagamento de um item, novas cobranças ficam bloqueadas até confirmar de novo. As que já saíram continuam valendo. Para corrigir o pagamento do frete de uma pessoa, use “desfazer” ao lado do nome dela: a dívida volta, e o comprovante fica.
 
 **Taxa de atraso:** começa desligada. Em ajustes › taxas, escolha o valor, o prazo e se a cobrança é por dia, por item ou por CEG. Ela para de contar quando o comprovante é enviado, e a equipe pode dispensar no **financeiro**.
 
@@ -185,8 +197,10 @@ Dá para fazer mais de uma cobrança na mesma CEG. Só é possível cancelar enq
 1. Toque em “confirmar pedido” em cada pedido novo. Isso libera o pagamento e avisa a pessoa com os itens e o valor. Antes disso ela não consegue pagar.
 2. Mude o status conforme o pedido avança. Para marcar “pago”, é preciso ter um comprovante.
 3. Em “compra confirmada”, anexe as imagens da compra e escolha a caixa.
-4. Com todos os pedidos na warehouse, feche a caixa e use “cobrar fretes e taxas”.
+4. Com todos os pedidos na warehouse, feche a caixa, confirme os pagamentos e use “cobrar fretes e taxas”.
 5. Quando ela chegar, marque “caixa chegou na comunidade” e depois “liberar envio nacional”.
+
+Para corrigir, use “voltar para…” no cartão da caixa: ela e os pedidos voltam uma etapa por vez. Para reabrir a caixa, cancele antes a cobrança. Com um pedido já em um envio, a liberação não volta.
 
 ### 3.7 Lembrar os pagamentos
 
@@ -225,7 +239,8 @@ Fica no menu da foto e é da plataforma inteira, à parte das comunidades. O log
 2. A página mostra um resumo de cada anúncio. Toque nele para ver fotos, itens e descrição.
 3. Quem quiser comprar toca em “tenho interesse”, escolhe os itens e deixa um contato.
 4. Quem vende recebe o aviso, vê o contato em “meus anúncios” e chama a pessoa.
-5. Mude a situação para reservado ou vendido quando combinar. O interesse não reserva o item.
+5. Quem mostrou interesse pode tocar em “editar interesse” para mudar os itens ou o contato. Quem vende é avisado.
+6. Mude a situação para reservado ou vendido quando combinar. O interesse não reserva o item.
 
 > A venda acontece fora do app, entre quem vende e quem compra. A KNODORI e quem é responsável por comunidades não têm responsabilidade pelo processo de compra.
 
@@ -333,9 +348,15 @@ Faça as ações da primeira coluna e confira o resultado.
 | Como Bia e depois como Ana, dê claim no item 02 da “spring box ktown4u” | Ana fica na fila, depois da Bia |
 | Como GOM, confirme o da Bia | O da Ana é rejeitado, e as duas são avisadas |
 | Em ajustes › recebimento, cadastre uma chave Pix e, como Bia, pague dois itens juntos | O total soma os dois, e o código Pix já vem com o valor |
-| Cobre frete e taxas de uma CEG com itens confirmados | Cada joiner recebe só a própria parte |
+| Toque em “cobrar frete e taxas” em uma CEG com item em aberto | O app mostra quantos pagamentos faltam e de quem, e não deixa cobrar |
+| Marque todos os itens como pagos, confirme os pagamentos e cobre | Cada joiner recebe só a própria parte |
+| Volte um desses itens para “pagamento pendente” | A confirmação cai, a cobrança enviada fica e novas são bloqueadas |
+| Confirme o frete de uma pessoa e toque em “desfazer” | A dívida volta, com o comprovante |
+| Volte o status da “haul golden hour” para “chegou BR” | O app não deixa: ela tem item em um envio |
+| Feche a “caixa mercari 2” e use “voltar para aberta” | Os pedidos voltam para “na warehouse” |
+| Em um item, escolha o grupo “outros” e escreva “BTS” | Ele vira a opção “bts”, e a busca encontra o item |
 | Ligue a taxa de atraso | O que estava em aberto ganha o prazo inteiro a partir de hoje |
-| Dê um grupo de cor a um item disponível e abra o claim dele | A confirmação avisa com qual cor ele sai |
+| Escolha uma cor em “sai junto com” em um item disponível e abra o claim dele | A confirmação avisa com qual cor ele sai |
 | Aplique um desconto em um item da vitrine | Ele aparece antes, em SALE, e joiners recebem um aviso |
 | Cadastre 3 itens de uma vez no banco | Cada joiner recebe um aviso só, “3 itens novos na vitrine” |
 | Abra o banco de itens | Ele abre em “disponíveis”; os itens com claim confirmado estão em “com dono” |
@@ -348,7 +369,9 @@ Faça as ações da primeira coluna e confira o resultado.
 | Faça | Deve acontecer |
 | --- | --- |
 | Como Bia, peça um envio e siga as etapas dos dois lados | Cada etapa avisa a outra pessoa |
-| Cancele um envio antes da postagem | Os itens voltam a ficar prontos |
+| Cancele um envio antes da postagem, sem comprovante do frete | Os itens voltam a ficar prontos |
+| Tente cancelar um envio que já tem comprovante do frete | O botão não aparece; use “marcar aguardando” e explique o motivo |
+| Como administração, troque o e-mail de uma conta | O app pede a sua senha de admin |
 | Como Bia, repasse um item pago para `@larakim` | Depois da confirmação, o item aparece para a Lara |
 | Como GOM, use “avisar joiners” no financeiro | Só quem aceitou aparece na lista do WhatsApp |
 
@@ -360,6 +383,7 @@ Faça as ações da primeira coluna e confira o resultado.
 | --- | --- |
 | Anuncie com a Ana e abra o joiner shop com a conta `anak@exemplo.com` | O anúncio aparece, mesmo em outra comunidade |
 | Toque em “tenho interesse” e deixe um contato | Ana recebe o aviso e vê o contato em “meus anúncios” |
+| Toque em “editar interesse” e mude o contato | Ana recebe um aviso novo; sem mudança, não recebe |
 | Ligue “perfil privado” com a Ana | Ela sai da social, mas o anúncio continua |
 | Ligue “mostrar meu telefone” com a Ana | O telefone aparece nos anúncios dela |
 | Como Lara, entre na Sakura CEGs pela tela de comunidades | Entra na hora, e a equipe recebe um aviso |
@@ -439,7 +463,7 @@ O anexo A explica as três últimas linhas.
 Não há tela para criar a primeira conta de administração. Crie a conta pelo site e rode, com o e-mail em minúsculas:
 
 ```
-npx wrangler d1 execute knodori-db --remote --command "UPDATE users SET role = 'ADMIN' WHERE email = 'seu-email'"
+npx wrangler d1 execute knodori-db --remote --command "UPDATE users SET role='ADMIN' WHERE email='seu-email'"
 ```
 
 ## 8. Problemas comuns

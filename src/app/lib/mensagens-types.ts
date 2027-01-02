@@ -20,6 +20,7 @@ export interface Conversa {
   /** Nome da joiner ou da comunidade. */
   nome: string;
   username: string;
+  /** Foto da pessoa ou logo da comunidade. */
   avatarUrl?: string;
   /** Quem é a pessoa, no cabeçalho da conversa. */
   detalhe?: string;
@@ -31,7 +32,7 @@ export interface Conversa {
 
 export interface Mensagem {
   id: string;
-  /** Do lado de quem está logada (a equipe inteira fala como a GOM). */
+  /** Do lado de quem está logada (a equipe inteira fica do mesmo lado). */
   minha: boolean;
   texto: string;
   data: string; // ISO
@@ -41,7 +42,7 @@ export interface Mensagem {
   imagens?: string[];
   /** Lida pelo destinatário. */
   lida: boolean;
-  /** Admin que escreveu em nome da GOM. */
+  /** Quem da equipe (ou da administração, no suporte) escreveu; nunca a própria conta. */
   enviadoPor?: Autoria;
 }
 

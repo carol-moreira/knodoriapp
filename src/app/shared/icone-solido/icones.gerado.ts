@@ -61,6 +61,7 @@ export const ICONES = {
   "layers": '<path fill="currentColor" d="M2 10h7V3H8v6H2ZM0 8h7V1H2v1H1v1H0Zm4 4h7V5h-1v6H4ZM2 6V5h3v1Zm0-2V3h3v1Zm0 0"/>',
   "left-one": '<path fill="currentColor" d="M7 2h1v1h-1zM6 3h2v1h-2zM5 4h3v1h-3zM4 5h4v1h-4zM4 6h4v1h-4zM5 7h3v1h-3zM6 8h2v1h-2zM7 9h1v1h-1z"/>',
   "left-two": '<path fill="currentColor" d="M5 2h1v1h-1zM4 3h2v1h-2zM3 4h3v1h-3zM2 5h9v1h-9zM1 6h10v1h-10zM2 7h9v1h-9zM3 8h3v1h-3zM4 9h2v1h-2zM5 10h1v1h-1z"/>',
+  "lida": '<path fill="currentColor" d="M6 3h2v1h-2zM10 3h2v1h-2zM5 4h2v1h-2zM9 4h2v1h-2zM0 5h2v1h-2zM4 5h2v1h-2zM8 5h2v1h-2zM1 6h4v1h-4zM6 6h3v1h-3zM2 7h2v1h-2zM7 7h1v1h-1z"/>',
   "like": '<path fill="currentColor" d="M5 12h1v-1h1v-1h1V9h1V8h1V6h1V3h-1V2H7v1H6v1H5V3H4V2H1v1H0v3h1v2h1v1h1v1h1v1h1Zm2-4V7h1v1Zm1-2V4h1v2Zm0 0"/>',
   "list-success": '<path fill="currentColor" d="M1 12h9v-1h1V2h-1V1H1v1H0v9h1Zm2-4V7H2V6h1v1h1v1h1V7h1V6h1V5h1V4h1v1H8v1H7v1H6v1H5v1H4V8Zm0 0"/>',
   "local-two": '<path fill="currentColor" d="M5 12h1v-1h1v-1h1V9h1V7h1V3H9V2H8V1H3v1H2v1H1v4h1v2h1v1h1v1h1ZM4 7V6H3V4h1V3h3v1h1v2H7v1Zm0 0"/>',

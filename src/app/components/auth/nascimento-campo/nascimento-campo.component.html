@@ -12,7 +12,7 @@
     (input)="valor.set(val($event))"
     (blur)="tocado.set(true)"
     [attr.aria-invalid]="!!erro()"
-    [class]="inputCls(!!erro()) + ' min-h-[3.125rem] appearance-none'"
+    [class]="inputCls(!!erro())"
   />
   @if (erro()) {
     <p role="alert" class="flex items-center gap-1 text-xs text-destructive">

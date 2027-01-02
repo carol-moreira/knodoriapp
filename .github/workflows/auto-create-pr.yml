@@ -21,9 +21,12 @@ jobs:
 
       - name: Definir Branch de Destino
         id: target
+        # O nome da branch entra por variável: dentro do comando, ele poderia ser executado
+        env:
+          BRANCH: ${{ github.ref_name }}
         run: |
           # Se o push foi na develop, o PR vai para a main
-          if [[ "${{ github.ref_name }}" == "develop" ]]; then
+          if [[ "$BRANCH" == "develop" ]]; then
             echo "branch=main" >> $GITHUB_OUTPUT
           # Caso contrário (feature ou bugfix), o PR vai para a develop
           else
@@ -33,11 +36,13 @@ jobs:
       - name: Criar Pull Request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+          DESTINO: ${{ steps.target.outputs.branch }}
         run: |
           # Tenta criar o PR. O "|| true" no final garante que o workflow 
           # não dê erro vermelho caso o PR já exista para esta branch.
           gh pr create \
-            --base ${{ steps.target.outputs.branch }} \
-            --head ${{ github.ref_name }} \
-            --title "PR created automatically: ${{ github.ref_name }} -> ${{ steps.target.outputs.branch }}" \
+            --base "$DESTINO" \
+            --head "$BRANCH" \
+            --title "PR created automatically: $BRANCH -> $DESTINO" \
             --body "Pull Request criado automaticamente pelo GitHub Actions." || true

@@ -89,6 +89,12 @@ export function statusNaOrigem(status: CegStatus, origem: Origem): CegStatus {
   return status === "CHEGOU_BR" ? "CHEGOU_GOM" : "TRANSITO_GOM";
 }
 
+/** A mudança é uma volta (correção), e não um avanço. `para` já é um status da `origem`. */
+export function voltaDeStatus(de: CegStatus, para: CegStatus, origem: Origem): boolean {
+  const etapas = STATUS_DA_ORIGEM[origem];
+  return etapas.indexOf(para) < etapas.indexOf(statusNaOrigem(de, origem));
+}
+
 /** Etapas da CEG para a barra de progresso: as que já passaram (e a atual) vêm com `feita`. */
 export function progresso(c: { origem: Origem; status: CegStatus }) {
   const etapas = STATUS_DA_ORIGEM[c.origem];

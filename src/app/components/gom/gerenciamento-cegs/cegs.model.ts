@@ -2,6 +2,7 @@ import type { Autoria } from "@/lib/autoria";
 import type { CobrancaCeg } from "@/lib/cobranca-ceg";
 import { CEG_STATUS_META, TODOS_STATUS, type CegStatus } from "@/lib/ceg-status";
 import type { Moeda, Origem, Pais } from "@/lib/origem";
+import type { ConfirmOptions } from "@/shared/confirm-dialog/confirm.service";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -36,6 +37,8 @@ export interface CegGOM {
   imagens?: { id: string; url: string }[];
   /** Frete e taxas já cobrados, da mais nova para a mais antiga. */
   cobrancas: CobrancaCeg[];
+  /** Só para a equipe: quem confirmou que todos os itens (ou pedidos) estão pagos. */
+  pagamentosConfirmados?: Autoria;
   /** Última alteração feita por alguém da equipe (criação, edição, status). */
   atualizadoPor?: Autoria;
 }
@@ -46,6 +49,8 @@ export interface PagamentoJoiner {
   joinerNome: string;
   joinerUsername: string;
   qtdItens: number;
+  /** Itens ainda sem pagamento. */
+  qtdEmAberto: number;
   valorTotal: number;
   valorPago: number;
   status: "PENDENTE" | "PARCIAL" | "PAGO";
@@ -67,6 +72,25 @@ export const FILTROS: { label: string; value: CegStatus | "TODAS" }[] = [
   { label: "todas", value: "TODAS" },
   ...TODOS_STATUS.map((value) => ({ label: CEG_STATUS_META[value].label, value })),
 ];
+
+/** Confirmação de quem volta o status de uma CEG: é uma correção, e joiners são avisados. */
+export const confirmarVolta = (nome: string, para: CegStatus): ConfirmOptions => ({
+  titulo: `voltar o status para “${CEG_STATUS_META[para].label}”?`,
+  mensagem: `a ${nome} sai da etapa atual, e quem tem itens nela recebe um aviso de correção.`,
+  confirmar: "voltar o status",
+  icone: "back",
+});
+
+/** Confirmação de quem desfaz o pagamento de um item. */
+export const confirmarPagamentoDesfeito = (item: {
+  codigo: string;
+  nome: string;
+}): ConfirmOptions => ({
+  titulo: `desfazer o pagamento do #${item.codigo}?`,
+  mensagem: `${item.nome} volta a ficar em aberto, e quem comprou recebe um aviso. o comprovante continua guardado. se os pagamentos da CEG estavam confirmados, a confirmação cai, e as cobranças de frete e taxas que já saíram continuam valendo.`,
+  confirmar: "desfazer",
+  icone: "back",
+});
 
 export const INPUT_CLS =
   "w-full rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground/60";

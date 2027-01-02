@@ -507,6 +507,35 @@ async function cegEChat() {
       await c.gom.post(`/api/claims/${meus[0].id}/rejeitar`, { motivo: "teste" });
     },
   );
+  await passo("leitura de uma sala ou só das abertas é igual à completa", async () => {
+    const da = (r, id) =>
+      JSON.stringify(
+        ["itens", "agendas", "claims"].map((k) =>
+          r[k].filter((x) => x.cegId === id).sort((a, b) => ((a.id ?? "") < (b.id ?? "") ? -1 : 1)),
+        ),
+      );
+    for (const conta of [c.gom, c.j1, c.j2]) {
+      const tudo = await conta.get("/api/claims");
+      const sala = await conta.get(`/api/claims?ceg=${f.ceg}`);
+      igual(sala.cegs.join(), f.ceg, "CEGs da leitura de uma sala");
+      exigir(
+        sala.itens.length > 0 && sala.itens.every((i) => i.cegId === f.ceg),
+        "outra sala veio",
+      );
+      igual(da(sala, f.ceg), da(tudo, f.ceg), "sala diferente da leitura completa");
+      const abertas = await conta.get("/api/claims?abertas=1");
+      const status = new Map((await conta.get("/api/cegs")).map((x) => [x.id, x]));
+      for (const id of tudo.cegs) {
+        const x = status.get(id);
+        igual(abertas.cegs.includes(id), x.status === "ABERTA" || !!x.avulsos, `aberta: ${x.nome}`);
+      }
+      for (const id of abertas.cegs) igual(da(abertas, id), da(tudo, id), "aberta diferente");
+    }
+    await c.gom.get("/api/claims?ceg=nao_existe", 404);
+    // Os mocks têm uma CEG de outra comunidade: quem não participa dela não a lê
+    await c.j1.get("/api/claims?ceg=ceg_01", 404);
+    await c.gom.get("/api/claims?ceg=ceg_01", 404);
+  });
 }
 
 async function mercari() {
@@ -561,6 +590,9 @@ async function mercari() {
       [c.j1, f.p2],
       [c.j2, f.p3],
     ]) {
+      // Antes de a equipe confirmar o pedido, ainda não dá para pagar
+      await j.post(`/api/comprovantes/PEDIDO_MERCARI/${p}`, formulario(), 409);
+      await c.gom.post(`/api/pedidos/${p}/status`, { status: "AGUARDANDO_PAGAMENTO" });
       await j.post(`/api/comprovantes/PEDIDO_MERCARI/${p}`, formulario());
       await c.gom.post(`/api/pedidos/${p}/status`, { status: "PAGO" });
       await c.gom.post(`/api/pedidos/${p}/confirmar-compra`, formulario({ cegId: caixa }, 2));
@@ -1568,6 +1600,21 @@ async function mensagens() {
     igual((await c.gom.get("/api/conversas"))[0].naoLidas, 0, "não lidas após ler");
     await c.gom.post(`/api/conversas/${c.j1.id}/mensagens`, formulario({ texto: "oi!" }, 0));
     igual((await c.j1.get("/api/conversas"))[0].naoLidas, 1, "não lidas da joiner");
+    const resposta = (await c.j1.get(`/api/conversas/${c.comunidade}/mensagens`)).at(-1);
+    igual(resposta.enviadoPor?.id, c.gom.id, "quem respondeu aparece para a joiner");
+    // Quem escreveu descobre a leitura mesmo pedindo só o que é novo
+    const depois = "?desde=2999-01-01T00:00:00.000Z";
+    const doGom = `/api/conversas/${c.j1.id}/mensagens${depois}`;
+    igual((await c.gom.get(doGom)).length, 0, "nada lido ainda");
+    await c.j1.post(`/api/conversas/${c.comunidade}/lidas`, { ate: resposta.data });
+    const [lidaPelaJoiner] = await c.gom.get(doGom);
+    igual(
+      `${lidaPelaJoiner?.id} ${lidaPelaJoiner?.lida}`,
+      `${resposta.id} true`,
+      "lida pela joiner",
+    );
+    const daGom = (await c.gom.get(`/api/conversas/${c.j1.id}/mensagens`)).at(-1);
+    igual(daGom.enviadoPor, undefined, "a própria pessoa não se vê assinada");
   });
   await passo("suporte: cada conta fala com a administração, e só com ela", async () => {
     const daConta = (conta) => `/api/suporte/${conta.id}/mensagens`;
@@ -1601,6 +1648,12 @@ async function mensagens() {
     igual(lista[1].enviadoPor, undefined, "quem respondeu não aparece para a conta");
     await c.j1.post(`/api/suporte/${c.j1.id}/lidas`, { ate: lista[1].data });
     igual((await c.j1.get("/api/suporte"))[0].naoLidas, 0, "resposta lida");
+    const lidas = await c.admin.get(`${daConta(c.j1)}?desde=2999-01-01T00:00:00.000Z`);
+    igual(
+      lidas.map((m) => `${m.id} ${m.lida}`).join(),
+      `${lista[1].id} true`,
+      "leitura no suporte",
+    );
     igual(
       (await c.j1.get("/api/auth/dados")).mensagens_enviadas_ao_suporte.length,
       1,
@@ -1618,7 +1671,9 @@ async function mensagens() {
     igual(um.minha, true, "lado da mensagem devolvida");
     await c.gom.get(um.imagens[0]);
     const desde = await c.gom.get(`/api/conversas/${c.j1.id}/mensagens?desde=${um.data}`);
-    igual(desde.map((m) => m.id).join(), um.id, "mensagens novas");
+    igual(desde.at(-1).id, um.id, "mensagem nova");
+    // Além dela, só a última da equipe que a joiner já leu
+    exigir(desde.length <= 2 && desde.slice(0, -1).every((m) => m.minha && m.lida), "só o novo");
     await enviar(c.j4, conversa, 0).then(
       () => exigir(false, "o id de outra conta foi aceito"),
       (e) => exigir(e.message.includes("404"), `resposta inesperada: ${e.message}`),
@@ -1677,7 +1732,11 @@ async function equipeEModeracao() {
   });
   await passo("trocar o e-mail da conta troca também o da equipe", async () => {
     const mudar = (email) =>
-      c.admin.api("PATCH", `/api/admin/usuarios/${c.gom.id}`, { nome: "Teste gom", email });
+      c.admin.api("PATCH", `/api/admin/usuarios/${c.gom.id}`, {
+        nome: "Teste gom",
+        email,
+        senha: "knodori123",
+      });
     const daEquipe = async () =>
       (await c.gom.get("/api/comunidade")).membros.find((m) => m.userId === c.gom.id).email;
     const novo = `novo-${c.gom.email}`;
@@ -1933,7 +1992,7 @@ async function variasContas() {
     const LISTAS = ["cegs", "pedidos", "repasses", "vitrine/avulsos", "novidades"];
     const ver = async () => ({
       listas: await Promise.all(LISTAS.map((l) => c.j2.get(`/api/${l}`))),
-      claims: { ...(await c.j2.get("/api/claims")), agora: "" },
+      claims: { ...(await c.j2.get("/api/claims")), agora: "", lidoEm: "" },
       extrato: await c.j2.get("/api/extrato"),
       envios: await c.j2.get("/api/envios"),
       feedbacks: await c.j2.get("/api/feedbacks"),
@@ -2110,7 +2169,72 @@ async function variasContas() {
     const livre = dados.itens.find((i) => i.status === "DISPONIVEL" && cegs.has(i.cegId));
     await gom.post(`/api/itens/${livre.id}/para-mim`);
     await gom.post(`/api/itens/${livre.id}/para-mim`, {}, 409);
+
+    // Como o nome na planilha: a equipe vê de quem é; joiners, só que o item não está livre
+    const sala = `/api/cegs/${livre.cegId}/mensagens`;
+    const citado = async (x) => ({
+      claims: (await x.get(`/api/claims?ceg=${livre.cegId}`)).claims.filter(
+        (k) => k.itemId === livre.id,
+      ).length,
+      naCompleta: (await x.get("/api/claims")).claims.some((k) => k.itemId === livre.id),
+      chat: (await x.get(sala)).some((m) => m.texto.includes("fica comigo")),
+      item: (await x.get("/api/claims")).itens.find((i) => i.id === livre.id).status,
+    });
+    const ver = async (x) => JSON.stringify(Object.values(await citado(x)));
+    igual(await ver(gom), '[1,true,true,"CONFIRMADO"]', "item da responsável para a equipe");
+    igual(await ver(lia), '[1,true,true,"CONFIRMADO"]', "item da responsável para admin");
+    igual(await ver(bia), '[0,false,false,"CONFIRMADO"]', "item da responsável para joiner");
+
+    // Frete e taxas: a parte dela entra, fica só no painel e não é dívida nem recebido
+    const vence = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10);
+    const tipos = (await gom.get(`/api/cegs/${livre.cegId}/cobrancas/previa`)).find(
+      (p) => p.id === "usr_gom_01",
+    );
+    exigir(tipos, "a responsável não entrou na prévia da cobrança");
+    const valores = Object.fromEntries(
+      Object.keys(tipos.itens).map((t) => [t, { frete: 7, taxa: 3 }]),
+    );
+    const fin = async () => {
+      const x = await gom.get("/api/financeiro");
+      return x.recebidoFretes + "/" + x.aReceberFretes;
+    };
+    const nova = async () =>
+      (await gom.post(`/api/cegs/${livre.cegId}/cobrancas`, { valores, vence })).id;
+    const finAntes = await fin();
+    const avisosAntes = (await gom.get("/api/notificacoes")).length;
+    const cob = await nova();
+    const parte = async (x) =>
+      (await x.get("/api/cegs"))
+        .find((y) => y.id === livre.cegId)
+        .cobrancas.find((y) => y.id === cob)
+        ?.joiners.find((j) => j.joinerId === "usr_gom_01");
+    const minha = await parte(gom);
+    exigir(minha && minha.frete >= 7 && !minha.pago, "parte da responsável no painel");
+    igual(await parte(bia), undefined, "parte da responsável para joiner");
+    exigir(
+      !(await gom.get("/api/devedores")).some((d) => d.joinerId === "usr_gom_01"),
+      "a responsável virou devedora",
+    );
+    igual((await gom.get("/api/notificacoes")).length, avisosAntes, "aviso para si mesma");
+    const pago = `/api/ceg-cobrancas/${cob}/usr_gom_01/pago`;
+    await lia.post(pago, {}, 409); // só ela marca sem comprovante
+    await bia.post(pago, {}, 403);
+    await gom.post(pago);
+    await gom.post(pago, {}, 409);
+    igual((await parte(gom)).pago, true, "parte paga");
+    const outras = (await gom.get("/api/cegs"))
+      .find((y) => y.id === livre.cegId)
+      .cobrancas.find((y) => y.id === cob).joiners.length;
+    if (outras === 1) igual(await fin(), finAntes, "a parte dela contou no financeiro");
+    igual((await fin()).split("/")[0], finAntes.split("/")[0], "a parte dela contou como recebida");
+    // Paga só por ela, a cobrança ainda pode ser cancelada
+    await gom.api("DELETE", `/api/ceg-cobrancas/${cob}`);
+    igual(await fin(), finAntes, "financeiro depois de cancelar");
+
     await gom.api("DELETE", `/api/itens/${livre.id}/para-mim`);
+    const depois = (await bia.get(sala)).at(-1);
+    exigir(/está disponível/.test(depois.texto) && !depois.texto.includes("@"), "aviso com o nome");
+    igual(await ver(bia), '[0,false,false,"DISPONIVEL"]', "item devolvido para joiner");
 
     // Com claim de joiner na fila, a equipe não passa na frente
     const b = await novo("Card disputado", true);
@@ -2121,12 +2245,31 @@ async function variasContas() {
     const c1 = await novo("Card da Lia", true);
     await lia.post(`/api/banco-itens/${c1}/para-mim`);
     igual((await doBanco(c1)).pagamento, "PENDENTE", "item da admin");
+    // Pelo lado da equipe (/meus-itens), o comprovante próprio avisa a equipe
+    const c2 = await novo("Card pago pela equipe", true);
+    await lia.post(`/api/banco-itens/${c2}/para-mim`);
+    await lia.post(`/api/comprovantes/CEG_ITEM/${(await doBanco(c2)).id}`, formulario());
+    igual((await doBanco(c2)).comprovantes?.length, 1, "comprovante da admin pela equipe");
+    exigir(
+      (await gom.get("/api/notificacoes")).some(
+        (n) => n.type === "COMPROVANTE_ENVIADO" && n.message.includes("Card pago pela equipe"),
+      ),
+      "a equipe não soube do comprovante da admin",
+    );
     const { user } = await modo(lia, "JOINER");
     igual(user.role, "JOINER", "acesso de joiner da admin");
     exigir(JSON.stringify(await lia.get("/api/extrato")).includes("Card da Lia"), "extrato dela");
     await lia.post("/api/conversas/com_01/mensagens", formulario({ texto: "oi, sou a Lia" }));
     const conversa = (await gom.get("/api/conversas")).find((x) => x.id === "adm_lia");
     igual(conversa?.naoLidas, 1, "mensagem da admin para a equipe");
+    // Admin responde: joiner e o resto da equipe veem o @ de quem escreveu, não o da dona
+    await modo(lia, "EQUIPE");
+    const daBia = `/api/conversas/${bia.id}/mensagens`;
+    const enviada = await lia.post(daBia, formulario({ texto: "é a Lia" }, 0));
+    igual(enviada.enviadoPor, undefined, "a própria admin não se vê assinada");
+    igual((await gom.get(daBia)).at(-1).enviadoPor?.id, "adm_lia", "assinatura para a equipe");
+    const lida = (await bia.get("/api/conversas/com_01/mensagens")).at(-1);
+    igual(lida.enviadoPor?.id, "adm_lia", "assinatura para a joiner");
     const linha = (await gom.get("/api/comunidade/joiners")).find((j) => j.id === "adm_lia");
     igual(linha.daEquipe, true, "marca de equipe entre joiners");
     const motivo = "teste de remoção de alguém da equipe";
@@ -2176,8 +2319,12 @@ async function variasContas() {
     );
     const daDona = await perfil(ana, uGom);
     exigir(
-      JSON.stringify(daDona.comunidades[0].itens).includes("Card da GOM"),
-      "itens da responsável",
+      !JSON.stringify(daDona.comunidades[0].itens).includes("Card da GOM"),
+      "joiner vê o item que a responsável pôs no próprio nome",
+    );
+    exigir(
+      JSON.stringify((await perfil(lia, uGom)).comunidades[0].itens).includes("Card da GOM"),
+      "itens da responsável para a equipe",
     );
 
     const { user } = await bia.api("PATCH", "/api/auth/perfil", { perfilPrivado: true });
@@ -2668,6 +2815,258 @@ function rotasDeclaradas() {
   }
   return [...achadas].sort();
 }
+/** Falhas da auditoria de segurança de 31/12/2026: nenhuma pode voltar. */
+async function seguranca() {
+  const zerarLimites = () => noBanco("DELETE FROM tentativas_login");
+  const login = (email, password, esperado, ip = "10.0.0.1") =>
+    new Conta().api("POST", "/api/auth/login", { email, password }, esperado, {
+      "cf-connecting-ip": ip,
+    });
+  const umDe = async (sql, ...v) => {
+    const db = new DatabaseSync(arquivoDoBanco(), { readOnly: true });
+    try {
+      return db.prepare(sql).get(...v);
+    } finally {
+      db.close();
+    }
+  };
+  const links = () => [...log.matchAll(/redefinir-senha#token=([\w-]+)/g)].map((m) => m[1]);
+  const pedirLink = async (email) => {
+    const antes = links().length;
+    await new Conta().post("/api/auth/senha/esqueci", { email });
+    for (let i = 0; i < 40 && links().length === antes; i++) {
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    exigir(links().length > antes, "o link de recuperação não foi gerado");
+    return links().at(-1);
+  };
+  const comGps = (campos = {}) => {
+    const form = formulario(campos, 0);
+    form.append("arquivo", new Blob([JPEG_COM_GPS]), "f.jpg");
+    return form;
+  };
+  const limpa = async (conta, url) => {
+    const lida = Buffer.from(await conta.get(url));
+    exigir(lida.length > 200, `${url}: a imagem voltou vazia`);
+    exigir(!lida.includes("SEGREDOPHONE"), `${url}: ainda tem os metadados`);
+  };
+
+  zerarLimites();
+  const v = await novaConta("seg");
+  const admin = await entrar("admin@knodori.app", "knodori123");
+
+  await passo("login: erros simultâneos não passam do limite, e o acerto não gasta", async () => {
+    zerarLimites();
+    for (let i = 0; i < 25; i++) await login(v.email, SENHA, 200, "10.0.0.9");
+    const r = await Promise.all(
+      Array.from({ length: 40 }, () => login(v.email, "errada123", [401, 429])),
+    );
+    const conferidas = r.filter((x) => /incorretos/.test(x.message)).length;
+    igual(conferidas, 5, "senhas conferidas");
+  });
+  await passo("login: errar a senha de alguém não bloqueia a pessoa em outro lugar", async () => {
+    await login(v.email, SENHA, 429);
+    await login(v.email, SENHA, 200, "10.0.0.2");
+    // Mesma rede IPv6, outro endereço: gasta as mesmas tentativas
+    for (let i = 0; i < 5; i++) await login(v.email, "errada123", 401, `2001:db8:1:2::${i + 1}`);
+    await login(v.email, SENHA, 429, "2001:db8:1:2:aaaa::1");
+    await login(v.email, SENHA, 200, "2001:db8:1:3::1");
+  });
+  await passo("login: a soma dos IPs também tem limite, e a recuperação libera tudo", async () => {
+    zerarLimites();
+    for (let ip = 1; ip <= 10; ip++) {
+      await Promise.all(
+        Array.from({ length: 5 }, () => login(v.email, "errada123", 401, `10.1.0.${ip}`)),
+      );
+    }
+    await login(v.email, SENHA, 429, "10.1.0.99");
+    const token = await pedirLink(v.email);
+    await new Conta().post("/api/auth/senha/redefinir", { token, novaSenha: SENHA });
+    await login(v.email, SENHA, 200, "10.1.0.1");
+  });
+  await passo("cadastro: e-mail que já existe também gasta o limite", async () => {
+    zerarLimites();
+    const tentar = (e) =>
+      new Conta().post("/api/auth/register", { email: v.email, password: SENHA }, e);
+    for (let i = 0; i < 10; i++) await tentar(409);
+    await tentar(429);
+    zerarLimites();
+  });
+  await passo("trocar a senha derruba os links de recuperação", async () => {
+    const token = await pedirLink(v.email);
+    const dela = await entrar(v.email, SENHA);
+    await dela.post("/api/auth/senha", { senhaAtual: SENHA, novaSenha: "outra1234" });
+    const novo = { token, novaSenha: "invasor123" };
+    await new Conta().post("/api/auth/senha/redefinir", novo, 400);
+    await dela.post("/api/auth/senha", { senhaAtual: "outra1234", novaSenha: SENHA });
+  });
+  await passo("trocar o e-mail de uma conta pede a senha de admin e avisa", async () => {
+    const { user } = await login(v.email, SENHA);
+    const url = `/api/admin/usuarios/${user.id}`;
+    const token = await pedirLink(v.email);
+    const mudar = (dados, esperado) => admin.api("PATCH", url, dados, esperado);
+    await mudar({ nome: "Só o nome", email: v.email });
+    const novo = { nome: "Seg", email: "seg-novo@teste.invalid" };
+    await mudar(novo, 400);
+    await mudar({ ...novo, senha: "errada123" }, 400);
+    await login(v.email, SENHA, 200);
+    await mudar({ ...novo, senha: "knodori123" });
+    await new Conta().post("/api/auth/senha/redefinir", { token, novaSenha: SENHA }, 400);
+    exigir(log.includes(`[e-mail local] ${v.email} · o e-mail da sua conta`), "faltou o aviso");
+    v.email = novo.email;
+  });
+  await passo("foto e capa: sem endereço de outro site e sem metadados", async () => {
+    const dela = await entrar(v.email, SENHA);
+    const mudar = (dados, esperado) => dela.api("PATCH", "/api/auth/perfil", dados, esperado);
+    for (const url of [
+      "https://rastreador.example/p.png",
+      "https://evil.example/x.googleusercontent.com/a",
+      "https://evil.example?.googleusercontent.com/a",
+    ]) {
+      await mudar({ avatarUrl: url }, 400);
+      await mudar({ capaUrl: url }, 400);
+    }
+    await mudar({ avatarUrl: "https://lh3.googleusercontent.com/a/foto=s96-c" });
+    const foto = `data:image/jpeg;base64,${JPEG_COM_GPS.toString("base64")}`;
+    const { user } = await mudar({ avatarUrl: foto, capaUrl: foto });
+    await limpa(dela, `/api/avatares/${user.id}`);
+    const { capaUrl } = await dela.get(`/api/perfis/${user.username.slice(1)}`);
+    const capa = Buffer.from(capaUrl.split(",")[1], "base64");
+    exigir(capa.length > 200 && !capa.includes("SEGREDOPHONE"), "a capa ainda tem os metadados");
+  });
+
+  const gom = await entrar("gom@knodori.app", "knodori123");
+  const ana = await entrar("ana@exemplo.com", "knodori123");
+  await passo("chat, suporte e comprovante: imagens sem metadados", async () => {
+    const chat = await ana.post("/api/conversas/com_01/mensagens", comGps({ texto: "foto" }));
+    await limpa(gom, chat.imagens[0]);
+    const sup = await ana.post(`/api/suporte/${ana.id}/mensagens`, comGps({ texto: "foto" }));
+    await limpa(admin, sup.imagens[0]);
+    const cmp = await ana.post("/api/comprovantes/PEDIDO_MERCARI/req_e2", comGps());
+    await limpa(gom, `/api/comprovantes/${cmp.id}`);
+  });
+  await passo("mensagens, claims e pedidos em massa são freados", async () => {
+    zerarLimites();
+    const enviar = () =>
+      ana.post("/api/conversas/com_01/mensagens", formulario({ texto: "oi" }, 0), [201, 429]);
+    let aceitas = 0;
+    for (let i = 0; i < 62; i++) if ((await enviar()).id) aceitas++;
+    igual(aceitas, 60, "mensagens aceitas");
+    // O freio de uma conta não segura as outras
+    await gom.post(`/api/conversas/${ana.id}/mensagens`, formulario({ texto: "oi" }, 0));
+    const cheio = (chave, n) =>
+      noBanco(
+        "INSERT OR REPLACE INTO tentativas_login (chave, falhas, janela_inicio) VALUES (?,?,?)",
+        `${chave}:${ana.id}`,
+        n,
+        new Date().toISOString(),
+      );
+    const pedido = {
+      linkMercari: "https://jp.mercari.com/item/m10000000099",
+      valorJpy: 1000,
+      itens: { photocard: 1 },
+      formaPagamento: "pix",
+      parcelas: 1,
+    };
+    cheio("pedido", 29);
+    await ana.post("/api/pedidos", pedido, 201);
+    await ana.post("/api/pedidos", pedido, 429);
+    const { itens } = await ana.get("/api/vitrine/avulsos").then((r) => ({ itens: r.itens ?? r }));
+    exigir(itens.length > 0, "os mocks não têm item avulso à venda");
+    cheio("claim", 120);
+    await ana.post(`/api/vitrine/avulsos/${itens[0].id}/claims`, {}, 429);
+    zerarLimites();
+  });
+  await passo("cobranças das comunidades não vão para a administração", async () => {
+    const cobradas = (lista) => lista.flatMap((x) => x.cobrancas ?? []).length;
+    exigir(cobradas(await gom.get("/api/cegs")) > 0, "a equipe deixou de ver as cobranças");
+    igual(cobradas(await admin.get("/api/cegs")), 0, "cobranças vistas pela administração");
+  });
+  await passo("envio com comprovante não pode ser cancelado", async () => {
+    const { envios: lista } = await gom.get("/api/envios");
+    const e = lista.find((x) => x.id === "env_e1");
+    igual(e.status, "COTACAO_ENVIADA", "etapa do envio de exemplo");
+    const dona = await umDe("SELECT joiner_id FROM envios WHERE id = 'env_e1'");
+    igual(dona.joiner_id, ana.id, "de quem é o envio de exemplo");
+    await ana.post("/api/comprovantes/ENVIO/env_e1", formulario());
+    await gom.api("DELETE", "/api/envios/env_e1", undefined, 409);
+    await gom.post("/api/envios/env_e1/pagamento");
+    await gom.api("DELETE", "/api/envios/env_e1", undefined, 409);
+    igual(
+      (await ana.get("/api/envios")).envios.some((x) => x.id === "env_e1"),
+      true,
+      "o envio",
+    );
+  });
+  await passo("remoção e banimento tiram os claims da fila", async () => {
+    const sakura = await entrar("sakura@exemplo.com", "knodori123");
+    const comunidade = { com_01: gom, com_02: sakura };
+    const itens = {};
+    for (const [com, dona] of Object.entries(comunidade)) {
+      itens[com] = (await dona.post("/api/banco-itens", { nome: `Fila ${com}`, valor: 10 })).id;
+    }
+    const naFila = async (conta) => {
+      const { n } = await umDe(
+        "SELECT COUNT(*) AS n FROM claims WHERE joiner_id = ? AND status = 'PENDENTE'",
+        conta.id,
+      );
+      return n;
+    };
+    const comClaims = async (apelido) => {
+      const conta = await novaConta(apelido);
+      for (const com of Object.keys(comunidade)) {
+        await conta.post(`/api/club/comunidades/${com}/entrar`);
+        await conta.post("/api/auth/comunidade", { id: com });
+        await conta.post(`/api/vitrine/avulsos/${itens[com]}/claims`, {}, 201);
+      }
+      igual(await naFila(conta), 2, "claims na fila antes");
+      return conta;
+    };
+    const moderar = async (tipo, conta) => {
+      const motivo = "motivo de teste com mais de quinze letras";
+      await gom.post("/api/moderacao", { tipo, joinerId: conta.id, motivo });
+      const { id } = (await admin.get("/api/moderacao")).find(
+        (x) => x.joinerId === conta.id && x.status === "PENDENTE",
+      );
+      await admin.post(`/api/moderacao/${id}/aprovar`);
+    };
+    const situacao = async (com) =>
+      (await umDe("SELECT status FROM ceg_items WHERE banco_id = ?", itens[com])).status;
+
+    const banida = await comClaims("fila1");
+    const removida = await comClaims("fila2");
+    await moderar("BANIMENTO", banida);
+    igual(await naFila(banida), 0, "claims de quem foi banido");
+    igual(await situacao("com_01"), "RESERVADO", "item que ainda tem fila");
+    await moderar("REMOCAO", removida);
+    igual(await naFila(removida), 1, "a remoção só vale na comunidade que pediu");
+    igual(await situacao("com_01"), "DISPONIVEL", "item sem ninguém na fila");
+    igual(await situacao("com_02"), "RESERVADO", "item da outra comunidade");
+  });
+  await passo("upload maior do que a rota aproveita é recusado antes de ler", async () => {
+    const form = formulario({ sobra: "x".repeat(5 * 1024 * 1024) });
+    await gom.post("/api/comunidade/logo", form, 413);
+  });
+  await passo("excluir a conta limpa a moderação", async () => {
+    const dela = await entrar(v.email, SENHA);
+    noBanco(
+      `INSERT INTO moderacao_solicitacoes (id, tipo, joiner_id, comunidade_id, motivo, status,
+         solicitado_por_id, resposta) VALUES ('mod_seg','REMOCAO',?,'com_01',?,'RECUSADA','usr_gom_01',?)`,
+      dela.id,
+      "a Fulana de Tal mora na rua X",
+      "Fulana de Tal",
+    );
+    await excluirDeVez(dela);
+    const r = await umDe("SELECT * FROM moderacao_solicitacoes WHERE id = 'mod_seg'");
+    exigir(!JSON.stringify(r).includes("Fulana"), "o texto da moderação ficou");
+    const { n } = await umDe(
+      "SELECT COUNT(*) AS n FROM tentativas_login WHERE instr(chave, ?) > 0",
+      dela.id,
+    );
+    igual(n, 0, "contagens com o id da conta");
+  });
+}
+
 /** Dependem de serviço externo. */
 const NAO_TESTAVEIS = [/google/, /\/api\/push\//];
 
@@ -2760,6 +3159,7 @@ try {
     if (a && b) await fluxo("várias contas e comunidades", variasContas);
     if (a && b) await fluxo("acesso", acesso);
     else registrar("acesso entre comunidades", "não rodou: depende de claims e mercari");
+    await fluxo("segurança", seguranca);
   }
   await pararWorker();
   // O Windows pode demorar a soltar o arquivo: só o erro de E/S é tentado de novo

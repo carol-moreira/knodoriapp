@@ -48,6 +48,8 @@ export interface NovoItem {
   tags?: string[];
   /** null tira. */
   grupo?: Grupo | null;
+  /** Grupo de k-pop; null tira. */
+  grupoKpop?: string | null;
   avaria?: boolean;
   avariaNota?: string;
   abandonado?: boolean;
@@ -84,12 +86,34 @@ export interface ResultadoEnvio {
 interface Rodadas {
   /** Relógio do servidor no momento da resposta. */
   agora: string;
+  /** Quando o servidor começou a ler: entre duas respostas, vale a maior. */
+  lidoEm: string;
+  /** CEGs de que esta resposta traz tudo. */
+  cegs: string[];
   itens: CegItem[];
   agendas: CegSchedule[];
   claims: Claim[];
 }
 
-const VAZIO: Rodadas = { agora: "", itens: [], agendas: [], claims: [] };
+const VAZIO: Rodadas = { agora: "", lidoEm: "", cegs: [], itens: [], agendas: [], claims: [] };
+
+/** Troca em `tudo` as CEGs que `parte` traz mais novas. */
+function juntar(tudo: Rodadas, parte: Rodadas, cegs: Set<string>): Rodadas {
+  const trocar = <T extends { cegId: string }>(antes: T[], novas: T[]) => [
+    ...antes.filter((x) => !cegs.has(x.cegId)),
+    ...novas.filter((x) => cegs.has(x.cegId)),
+  ];
+  return {
+    ...tudo,
+    itens: trocar(tudo.itens, parte.itens),
+    agendas: trocar(tudo.agendas, parte.agendas),
+    claims: trocar(tudo.claims, parte.claims),
+  };
+}
+
+/** Repetição das salas abertas. O histórico (CEGs fechadas) muda pouco e se repete mais devagar. */
+const ABERTAS_MS = 20_000;
+const TUDO_MS = 120_000;
 
 /**
  * Rodadas de claims das CEGs: itens, agenda, fila e chat. O servidor decide tudo (ordem da fila,
@@ -105,14 +129,26 @@ export class ClaimsService {
 
   readonly recurso = this.api.recurso<Rodadas>("/api/claims", VAZIO, {
     roles: ["GOM", "JOINER"],
-    intervaloMs: 20_000,
+    intervaloMs: TUDO_MS,
   });
+  /** Leituras de uma sala ou das abertas: a última de cada CEG. */
+  private readonly partes = signal<ReadonlyMap<string, Rodadas>>(new Map());
+  /** Leitura parcial a caminho, e a que ficou esperando por ela. */
+  private readonly lendo = new Map<string, { agora: Promise<void>; depois?: Promise<void> }>();
   /** Itens avulsos à venda nas comunidades da joiner logada. */
   readonly avulsos = this.api.recurso<ItemAvulso[]>("/api/vitrine/avulsos", [], {
     roles: ["JOINER"],
     intervaloMs: 20_000,
   });
-  private readonly dados = this.recurso.valor;
+  private readonly dados = computed(() => {
+    const tudo = this.recurso.valor();
+    if (!tudo.lidoEm) return tudo;
+    const novas = new Map<Rodadas, Set<string>>();
+    for (const [cegId, parte] of this.partes()) {
+      if (parte.lidoEm > tudo.lidoEm) novas.set(parte, (novas.get(parte) ?? new Set()).add(cegId));
+    }
+    return [...novas].reduce((d, [parte, cegs]) => juntar(d, parte, cegs), tudo);
+  });
   private readonly itens = computed(() => this.dados().itens);
   readonly claims = computed(() => this.dados().claims);
 
@@ -183,7 +219,18 @@ export class ClaimsService {
       });
     });
     effect(() => {
-      const { agora } = this.dados();
+      this.auth.contexto();
+      untracked(() => {
+        this.partes.set(new Map());
+        this.lendo.clear();
+      });
+    });
+    const abertas = setInterval(() => {
+      if (!document.hidden && this.recurso.valor().lidoEm) void this.lerParte("abertas=1");
+    }, ABERTAS_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(abertas));
+    effect(() => {
+      const { agora } = this.recurso.valor();
       if (!agora) return;
       this.desvio = Date.parse(agora) - Date.now();
       untracked(() => this._agora.set(Date.now() + this.desvio));
@@ -193,6 +240,38 @@ export class ClaimsService {
   }
 
   // ── Leitura ──────────────────────────────────────────────────────────────
+
+  /** Itens, agenda e fila de uma sala, sem buscar as outras. */
+  private lerSala = (cegId: string) => this.lerParte(`ceg=${encodeURIComponent(cegId)}`);
+
+  /**
+   * Uma leitura por vez de cada parte. Quem pede com uma a caminho espera a seguinte, que já traz a
+   * mudança: com muitos claims seguidos, as telas não acumulam consultas.
+   */
+  private lerParte(filtro: string): Promise<void> {
+    const atual = this.lendo.get(filtro);
+    if (atual) return (atual.depois ??= atual.agora.then(() => this.lerParte(filtro)));
+    const contexto = untracked(this.auth.contexto);
+    const estado = {} as { agora: Promise<void> };
+    this.lendo.set(filtro, estado);
+    return (estado.agora = this.api
+      .get<Rodadas>(`/api/claims?${filtro}`)
+      .then((parte) => {
+        if (contexto !== untracked(this.auth.contexto)) return;
+        this.partes.update((antes) => {
+          const mapa = new Map(antes);
+          for (const id of parte.cegs) {
+            if ((mapa.get(id)?.lidoEm ?? "") < parte.lidoEm) mapa.set(id, parte);
+          }
+          return mapa;
+        });
+      })
+      // O que está na tela continua; a próxima repetição tenta de novo
+      .catch((e) => console.error("falha ao atualizar os claims", e))
+      .finally(() => {
+        if (this.lendo.get(filtro) === estado) this.lendo.delete(filtro);
+      }));
+  }
 
   itensDa(cegId: string): CegItem[] {
     return this.itens()
@@ -363,10 +442,10 @@ export class ClaimsService {
       sala: cegId,
       buscar: (id, desde) =>
         this.api.get(`/api/cegs/${id}/mensagens${desde ? `?desde=${desde}` : ""}`),
-      aoLer: (_, novas, primeira) => {
+      aoLer: (sala, novas, primeira) => {
         this.fila.confirmar(new Set(novas.map((m) => m.id.replace(/^cmsg_/, ""))));
         // Claim novo ou decidido sempre deixa mensagem na sala: só aí a fila mudou
-        if (!primeira && novas.some((m) => m.tipo !== "TEXTO")) void this.recurso.recarregar();
+        if (!primeira && novas.some((m) => m.tipo !== "TEXTO")) void this.lerSala(sala);
       },
     });
     effect((onCleanup) => {
@@ -424,7 +503,7 @@ export class ClaimsService {
     );
     for (const chat of this.abertas) chat.acrescentar(cegId, resultado.mensagem);
     this._ultimoEnvio.set({ cegId, resultado, aberta: this.estado(cegId) === "ABERTA" });
-    if (resultado.claims > 0) void this.recurso.recarregar();
+    if (resultado.claims > 0) void this.lerSala(cegId);
   }
 
   // ── Rascunho (joiner) ────────────────────────────────────────────────────
@@ -482,7 +561,11 @@ export class ClaimsService {
 
   /** Claim pela vitrine: segue o mesmo caminho do chat. */
   darClaim(cegId: string, itemId: string): Promise<ResultadoEnvio> {
-    return this.mudar(this.api.post(`/api/cegs/${cegId}/claims`, { itemId }, [this.recurso]));
+    return this.mudar(
+      this.api.post(`/api/cegs/${cegId}/claims`, { itemId }, [
+        { recarregar: () => this.lerSala(cegId) },
+      ]),
+    );
   }
 
   /** Claim em um item avulso da vitrine (`id` do banco). */

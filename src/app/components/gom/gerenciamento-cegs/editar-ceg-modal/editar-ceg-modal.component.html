@@ -35,11 +35,11 @@
     </div>
 
     <div class="grid grid-cols-2 gap-3">
-      <label class="block space-y-1.5">
+      <label class="col-span-2 block space-y-1.5 min-[430px]:col-span-1">
         <span class="text-xs font-semibold">prazo</span>
         <input type="date" [value]="prazo()" (input)="prazo.set(val($event))" [class]="INPUT_CLS" />
       </label>
-      <label class="block space-y-1.5">
+      <label class="col-span-2 block space-y-1.5 min-[430px]:col-span-1">
         <span class="text-xs font-semibold">status</span>
         <select
           [disabled]="ceg()?.tipo === 'CAIXA_MERCARI'"

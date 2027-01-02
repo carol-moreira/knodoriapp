@@ -99,10 +99,12 @@
               }
             }
             @case (1) {
+              <app-pagamentos-confirmados [ceg]="c" />
               <button
                 type="button"
                 (click)="cobrando.set(c)"
-                class="flex items-center gap-1.5 rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+                [disabled]="!cegsService.situacaoPagamentos(c).liberada"
+                class="flex items-center gap-1.5 rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
               >
                 <svg appIconeSolido="wallet" class="h-3.5 w-3.5"></svg>
                 cobrar fretes e taxas
@@ -184,6 +186,23 @@
                 <svg appIconeSolido="check-one" class="h-3.5 w-3.5"></svg>
                 envio nacional liberado
               </p>
+            }
+          }
+          @if (etapaAnterior(c); as anterior) {
+            @if (c.status === "TRANSITO_BR" && c.cobrancas.length) {
+              <p class="text-[11px] text-muted-foreground">
+                para reabrir a caixa, cancele antes a cobrança em CEGs, nos detalhes dela.
+              </p>
+            } @else {
+              <button
+                type="button"
+                (click)="voltar(c)"
+                [disabled]="enviando()"
+                class="flex h-9 items-center gap-1.5 text-[11px] text-muted-foreground underline underline-offset-2 transition hover:text-foreground disabled:opacity-50"
+              >
+                <svg appIconeSolido="back" class="h-3.5 w-3.5"></svg>
+                voltar para “{{ anterior }}”
+              </button>
             }
           }
         </div>

@@ -8,6 +8,7 @@ import {
 import { SelecaoItensService } from "@/services/selecao-itens.service";
 import { ListaTagsComponent } from "@/shared/lista-tags/lista-tags.component";
 import { FiltroTagsComponent } from "@/shared/filtro-tags/filtro-tags.component";
+import { tagsComGrupo } from "@/lib/grupos-kpop";
 import { achou, tagsEmUso, temTags } from "@/lib/tags";
 import { CEG_STATUS_META } from "@/lib/ceg-status";
 import { Component, DestroyRef, computed, inject, signal } from "@angular/core";
@@ -188,7 +189,7 @@ export class BancoItensComponent {
 
   /** As do item e as da CEG em que ele está. */
   private tagsDa(l: Linha): string[] {
-    return [...l.item.tags, ...(l.ceg?.tags ?? [])];
+    return [...tagsComGrupo(l.item), ...(l.ceg?.tags ?? [])];
   }
 
   protected readonly podeAtrelar = computed(() => this.claims.cegsParaAtrelar().length > 0);

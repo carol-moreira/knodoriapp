@@ -11,6 +11,7 @@ import {
   STATUS_ANUNCIO_META,
   statusDoAnuncio,
   type Anuncio,
+  type DadosInteresse,
   type Interesse,
   type ItemAnuncio,
   type StatusAnuncio,
@@ -130,7 +131,19 @@ export class AnuncioCardComponent {
   protected readonly podeComprar = computed(() => this.auth.user()?.role !== "ADMIN");
   protected readonly interessando = signal(false);
   /** No perfil o anúncio não é recarregado: a marca muda aqui. */
-  protected readonly interessada = linkedSignal(() => !!this.anuncio().meuInteresse);
+  protected readonly interesse = linkedSignal<DadosInteresse | undefined>(
+    () => this.anuncio().meuInteresse,
+  );
+  protected readonly interessada = computed(() => !!this.interesse());
+  /** Vendido, oculto ou fora da comunidade, o servidor recusa: só resta tirar o interesse. */
+  protected readonly podeEditarInteresse = computed(
+    () =>
+      this.interessada() &&
+      !this.anuncio().oculto &&
+      !this.precisaEntrar() &&
+      this.situacao() !== "VENDIDO" &&
+      this.podeComprar(),
+  );
 
   protected readonly podeInteressar = computed(
     () =>
@@ -149,7 +162,7 @@ export class AnuncioCardComponent {
       confirmar: "tirar",
     });
     if (ok && (await this.avisos.tentar(this.service.tirarInteresse(this.anuncio().id)))) {
-      this.interessada.set(false);
+      this.interesse.set(undefined);
     }
   }
 

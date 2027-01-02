@@ -1,5 +1,7 @@
+import { CampoGrupoKpopComponent } from "@/components/gom/campo-grupo-kpop/campo-grupo-kpop.component";
 import { CampoGrupoComponent } from "@/components/gom/campo-grupo/campo-grupo.component";
 import type { Grupo } from "@/lib/grupos";
+import { erroGrupoKpop } from "@/lib/grupos-kpop";
 import { Component, computed, inject, output, signal } from "@angular/core";
 import { CampoTagsComponent } from "@/components/gom/campo-tags/campo-tags.component";
 import { INPUT_CLS, brl } from "@/components/gom/gerenciamento-cegs/cegs.model";
@@ -29,6 +31,7 @@ interface LinhaItem {
   categoria: ItemKey | "";
   tags: string[];
   grupo: Grupo | null;
+  grupoKpop: string | null;
   notas: string;
   fotos: ImagemEscolhida[];
 }
@@ -40,6 +43,7 @@ const linhaVazia = (key: number): LinhaItem => ({
   categoria: "",
   tags: [],
   grupo: null,
+  grupoKpop: null,
   notas: "",
   fotos: [],
 });
@@ -52,6 +56,7 @@ const preenchida = (i: LinhaItem) =>
     i.tags.length ||
     i.categoria ||
     i.grupo ||
+    i.grupoKpop !== null ||
     i.fotos.length
   );
 
@@ -63,6 +68,7 @@ const preenchida = (i: LinhaItem) =>
   selector: "app-novos-itens-modal",
   imports: [
     CampoGrupoComponent,
+    CampoGrupoKpopComponent,
     CampoTagsComponent,
     ColarListaModalComponent,
     DialogComponent,
@@ -153,6 +159,8 @@ export class NovosItensModalComponent {
       const linha = itens.length > 1 ? `item ${n + 1}: ` : "";
       if (!i.nome.trim()) return `${linha}dê um nome para o item.`;
       if (!(i.valor > 0)) return `${linha}informe um valor maior que zero.`;
+      const grupo = erroGrupoKpop(i.grupoKpop);
+      if (grupo) return linha + grupo;
     }
     return null;
   }
@@ -167,12 +175,13 @@ export class NovosItensModalComponent {
     this.salvando.set(true);
     try {
       const criados = await this.banco.adicionar(
-        itens.map(({ nome, valor, categoria, tags, grupo, notas }) => ({
+        itens.map(({ nome, valor, categoria, tags, grupo, grupoKpop, notas }) => ({
           nome,
           valor,
           categoria: categoria || undefined,
           tags,
           grupo,
+          grupoKpop,
           notas,
           naVitrine: this.naVitrine(),
           etapa: this.etapa(),

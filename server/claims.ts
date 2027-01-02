@@ -20,6 +20,7 @@ import {
   grupoDe,
   valorCheio,
 } from "./avulsos";
+import { exigirRitmo } from "./auth/limite";
 import { cegsVisiveis } from "./cegs";
 import { comprovantesPorRef } from "./comprovantes";
 import {
@@ -41,11 +42,26 @@ const EQUIPE_E_JOINER = ["GOM", "JOINER"] as const;
 type Linha = Record<string, string | number | null>;
 const txt = (v: Linha[string]) => (v === null ? undefined : String(v));
 
-/** Tudo das rodadas visíveis, menos o chat. Joiner não recebe contato nem pagamento de outras. */
-async function rodadas({ db, user }: Ctx) {
+/**
+ * Tudo das rodadas visíveis, menos o chat. Joiner não recebe contato nem pagamento de outras.
+ * `?ceg=` traz só uma sala (muda a cada claim, para todo mundo que está nela) e `?abertas=1`, só as
+ * que aceitam claim: são as leituras que se repetem, e não podem levar o histórico inteiro junto.
+ */
+async function rodadas({ db, user, url }: Ctx) {
   const v = cegsVisiveis(user);
+  const ceg = url.searchParams.get("ceg");
+  if (ceg !== null) {
+    v.sql = `SELECT id FROM cegs WHERE id = ? AND id IN (${v.sql})`;
+    v.binds = [ceg, ...v.binds];
+  } else if (url.searchParams.has("abertas")) {
+    v.sql = `SELECT id FROM cegs WHERE (status = 'ABERTA' OR avulsos = 1) AND id IN (${v.sql})`;
+  }
   const minha = user.role === "JOINER" ? user.id : null;
-  const [itens, agendas, claims, comprovantes, atrasos, devida] = await Promise.all([
+  // Antes de consultar: entre duas respostas, a de horário maior nunca é a mais velha
+  const lidoEm = agoraIso();
+  // Em uma ida só: o banco atende uma chamada por vez
+  const lidas = db.batch<Linha>([
+    db.prepare(v.sql).bind(...v.binds),
     db
       .prepare(
         `SELECT i.*, cl.joiner_id, u.nome AS u_nome, u.username AS u_username,
@@ -54,46 +70,53 @@ async function rodadas({ db, user }: Ctx) {
                 (SELECT ${ETAPA_AVULSO} FROM itens_banco b JOIN cegs c ON c.id = i.ceg_id
                   WHERE b.id = i.banco_id AND c.avulsos = 1) AS etapa,
                 (SELECT b.tags FROM itens_banco b WHERE b.id = i.banco_id) AS tags,
-                (SELECT b.grupo FROM itens_banco b WHERE b.id = i.banco_id) AS grupo
+                (SELECT b.grupo FROM itens_banco b WHERE b.id = i.banco_id) AS grupo,
+                (SELECT b.grupo_kpop FROM itens_banco b WHERE b.id = i.banco_id) AS grupo_kpop
            FROM ceg_items i
            LEFT JOIN claims cl ON cl.id = i.claim_id LEFT JOIN users u ON u.id = i.atualizado_por_id
           WHERE i.ceg_id IN (${v.sql})`,
       )
-      .bind(...v.binds)
-      .all<Linha>(),
+      .bind(...v.binds),
     db
       .prepare(
         `SELECT s.*, u.nome AS u_nome, u.username AS u_username FROM ceg_schedules s
            LEFT JOIN users u ON u.id = s.por_id WHERE s.ceg_id IN (${v.sql})`,
       )
-      .bind(...v.binds)
-      .all<Linha>(),
+      .bind(...v.binds),
     db
       .prepare(
         `SELECT c.*, u.nome AS u_nome, u.username AS u_username FROM claims c
-           LEFT JOIN users u ON u.id = c.decidido_por_id WHERE c.ceg_id IN (${v.sql})`,
+           LEFT JOIN users u ON u.id = c.decidido_por_id WHERE c.ceg_id IN (${v.sql})
+          -- De quem é o item que a equipe pôs no próprio nome, só ela vê
+          ${minha ? "AND (c.da_equipe = 0 OR c.joiner_id = ?)" : ""}`,
       )
-      .bind(...v.binds)
-      .all<Linha>(),
+      .bind(...v.binds, ...(minha ? [minha] : [])),
+    db
+      .prepare(
+        `SELECT ref_id, valor_cents FROM vw_debitos WHERE tipo = 'ATRASO' AND origem = 'CLAIM'
+            AND comunidade_id = ? ${minha ? "AND joiner_id = ?" : ""}`,
+      )
+      .bind(user.comunidadeId ?? null, ...(minha ? [minha] : [])),
+    haRodadaDevida(db),
+  ]);
+  const [[cegs, itens, agendas, claims, atrasos, devidas], comprovantes] = await Promise.all([
+    lidas,
     comprovantesPorRef(
       db,
       "CEG_ITEM",
       { sql: `SELECT id FROM ceg_items WHERE ceg_id IN (${v.sql})`, binds: v.binds },
       minha ?? undefined,
     ),
-    db
-      .prepare(
-        `SELECT ref_id, valor_cents FROM vw_debitos WHERE tipo = 'ATRASO' AND origem = 'CLAIM'
-            AND comunidade_id = ? ${minha ? "AND joiner_id = ?" : ""}`,
-      )
-      .bind(user.comunidadeId ?? null, ...(minha ? [minha] : []))
-      .all<{ ref_id: string; valor_cents: number }>(),
-    haRodadaDevida(db).first(),
   ]);
-  const atraso = new Map(atrasos.results.map((a) => [a.ref_id, a.valor_cents / 100]));
-  if (devida) await abrirRodadas(db);
+  if (ceg !== null && !cegs.results.length) throw naoEncontrado();
+  const atraso = new Map(
+    atrasos.results.map((a) => [String(a["ref_id"]), Number(a["valor_cents"]) / 100]),
+  );
+  if (devidas.results.length) await abrirRodadas(db);
   return json({
     agora: agoraIso(),
+    lidoEm,
+    cegs: cegs.results.map((c) => String(c["id"])),
     itens: itens.results.map((r): CegItem => {
       const id = String(r["id"]);
       // Detalhes do item (pagamento, avaria, comprovante) só para a equipe e a dona do claim
@@ -113,6 +136,7 @@ async function rodadas({ db, user }: Ctx) {
         etapa: meu ? (txt(r["etapa"]) as CegItem["etapa"]) : undefined,
         tags: JSON.parse(txt(r["tags"]) ?? "[]") as string[],
         grupo: grupoDe(r["grupo"] as string | null),
+        grupoKpop: txt(r["grupo_kpop"]),
         ...(minha
           ? {}
           : {
@@ -268,9 +292,10 @@ async function mensagens(ctx: Ctx) {
     db
       .prepare(
         `${MENSAGEM_SQL} WHERE m.ceg_id = ? AND m.data >= ?
+            ${user.role === "GOM" ? "" : "AND (m.da_equipe = 0 OR m.autor_id = ?)"}
           ORDER BY m.data DESC, m.rowid DESC LIMIT ${MAX_MENSAGENS_LEITURA}`,
       )
-      .bind(params["id"], desdeDe(ctx)),
+      .bind(params["id"], desdeDe(ctx), ...(user.role === "GOM" ? [] : [user.id])),
     haRodadaDevida(db),
   ]);
   if (!salas.results.length) throw naoEncontrado();
@@ -299,6 +324,7 @@ async function publicar(
   itens: ItemCitado[],
   envioId?: string,
 ) {
+  await exigirRitmo(db, user.id, "claim");
   const mensagemId = envioId ? `cmsg_${envioId}` : novoId("cmsg");
   // Nos avulsos o item vem do banco e entra na CEG interna agora, na mesma transação
   const abrir = s.avulsos ? itens.flatMap((i) => abrirAvulso(db, s.comunidade_id, i.id)) : [];

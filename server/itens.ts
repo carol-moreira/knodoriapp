@@ -13,6 +13,7 @@ import { MAX_TAG, MAX_TAGS, juntarTags } from "../src/app/lib/tags";
 import { MAX_DESCONTO, comDesconto } from "../src/app/lib/desconto";
 import { IMAGENS_POR_ENVIO } from "../src/app/lib/imagem-types";
 import { CORES_GRUPO, type Grupo } from "../src/app/lib/grupos";
+import { MAX_GRUPO_KPOP, normalizarGrupoKpop } from "../src/app/lib/grupos-kpop";
 import type { ItemBanco } from "../src/app/lib/banco-itens-types";
 import {
   auditar,
@@ -37,7 +38,7 @@ import {
   soltarAvulsos,
   valorCheio,
 } from "./avulsos";
-import { cegDaEquipe, cegsVisiveis } from "./cegs";
+import { cegDaEquipe, cegsVisiveis, limparConfirmacao } from "./cegs";
 import { comArquivos, servirArquivo } from "./comprovantes";
 import { ErroHttp, agoraIso, corpo, json, naoEncontrado } from "./http";
 import { apagarFotos, lerImagens } from "./imagem";
@@ -105,6 +106,15 @@ export const grupo = z
   .nullable();
 const grupoJson = (g: Grupo | null | undefined) => (g ? JSON.stringify(g) : null);
 
+/** Grupo de k-pop, já normalizado; null = sem grupo. Ausente, fica como está. */
+export const grupoKpop = z
+  .string()
+  .max(200)
+  .transform(normalizarGrupoKpop)
+  .refine((g) => g.length > 0, "escreva o nome do grupo.")
+  .refine((g) => g.length <= MAX_GRUPO_KPOP, `o grupo tem até ${MAX_GRUPO_KPOP} letras.`)
+  .nullable();
+
 // ── Banco de itens ──────────────────────────────────────────────────────────
 
 const BancoSchema = z.object({
@@ -118,6 +128,7 @@ const BancoSchema = z.object({
   etapa: z.enum(STATUS_AVULSO).optional(),
   tags: TagsSchema.optional(),
   grupo: grupo.optional(),
+  grupoKpop: grupoKpop.optional(),
 });
 
 async function listarBanco({ db, user }: Ctx) {
@@ -144,6 +155,7 @@ async function listarBanco({ db, user }: Ctx) {
       etapa_atual: AvulsoStatus;
       tags: string;
       grupo: string | null;
+      grupo_kpop: string | null;
       criado_em: string;
       atualizado_por_id: string | null;
       atualizado_em: string | null;
@@ -165,6 +177,7 @@ async function listarBanco({ db, user }: Ctx) {
       etapa: r.etapa_atual,
       tags: JSON.parse(r.tags) as string[],
       grupo: grupoDe(r.grupo),
+      grupoKpop: r.grupo_kpop ?? undefined,
       criadoEm: r.criado_em,
       atualizadoPor: autoria(r.atualizado_por_id, r.u_nome, r.u_username, r.atualizado_em),
     })),
@@ -186,14 +199,14 @@ async function cadastrarNoBanco({ db, user }: Ctx, novos: z.infer<typeof BancoSc
       .prepare(
         `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, valor_cheio_cents,
                                   categoria, notas, atualizado_por_id, atualizado_em, na_vitrine, etapa, tags,
-                                  grupo)
+                                  grupo, grupo_kpop)
          SELECT value ->> 'id',
                 'ITM-' || printf('%04d', key + 1 + (SELECT COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0)
                                                       FROM itens_banco WHERE comunidade_id = ?1)),
                 ?1, value ->> 'nome', value ->> 'valor_cents', value ->> 'valor_cheio_cents',
                 value ->> 'categoria', value ->> 'notas',
                 ?2, ?3, value ->> 'naVitrine', value ->> 'etapa', value ->> 'tags',
-                value ->> 'grupo'
+                value ->> 'grupo', value ->> 'grupoKpop'
            FROM json_each(?4)`,
       )
       .bind(
@@ -211,6 +224,7 @@ async function cadastrarNoBanco({ db, user }: Ctx, novos: z.infer<typeof BancoSc
             etapa: d.etapa ?? "DISPONIVEL",
             tags: JSON.stringify(d.tags ?? []),
             grupo: grupoJson(d.grupo),
+            grupoKpop: d.grupoKpop ?? null,
           })),
         ),
       ),
@@ -323,7 +337,9 @@ async function editarBanco(ctx: Ctx) {
         .prepare(
           `UPDATE itens_banco SET nome = ?, valor_cents = ?, valor_cheio_cents = ?, categoria = ?, notas = ?,
                   na_vitrine = ?, etapa = COALESCE(?, etapa), tags = COALESCE(?, tags),
-                  grupo = CASE WHEN ? = 1 THEN ? ELSE grupo END, atualizado_por_id = ?, atualizado_em = ?
+                  grupo = CASE WHEN ? = 1 THEN ? ELSE grupo END,
+                  grupo_kpop = CASE WHEN ? = 1 THEN ? ELSE grupo_kpop END,
+                  atualizado_por_id = ?, atualizado_em = ?
             WHERE id = ?`,
         )
         .bind(
@@ -337,6 +353,8 @@ async function editarBanco(ctx: Ctx) {
           d.tags ? JSON.stringify(d.tags) : null,
           d.grupo === undefined ? 0 : 1,
           grupoJson(d.grupo),
+          d.grupoKpop === undefined ? 0 : 1,
+          d.grupoKpop ?? null,
           user.id,
           agoraIso(),
           item.id,
@@ -476,6 +494,7 @@ export const NovoItemSchema = z.object({
   /** Também ficam no item do banco. */
   tags: TagsSchema.optional(),
   grupo: grupo.optional(),
+  grupoKpop: grupoKpop.optional(),
   avaria: z.boolean().optional(),
   avariaNota: z.string().trim().max(500).optional(),
 });
@@ -530,13 +549,14 @@ export function comandosItensNovos(
     db
       .prepare(
         `INSERT INTO itens_banco (id, codigo, comunidade_id, nome, valor_cents, valor_cheio_cents,
-                                  categoria, atualizado_por_id, atualizado_em, etapa, tags, grupo)
+                                  categoria, atualizado_por_id, atualizado_em, etapa, tags, grupo,
+                                  grupo_kpop)
          SELECT value ->> 'id',
                 'ITM-' || printf('%04d', key + 1 + (SELECT COALESCE(MAX(CAST(substr(codigo, 5) AS INTEGER)), 0)
                                                       FROM itens_banco WHERE comunidade_id = ?1)),
                 ?1, value ->> 'nome', value ->> 'valor_cents', value ->> 'valor_cheio_cents',
                 value ->> 'categoria', ?2, ?3, 'DISPONIVEL', value ->> 'tags',
-                value ->> 'grupo'
+                value ->> 'grupo', value ->> 'grupoKpop'
            FROM json_each(?4)`,
       )
       .bind(
@@ -552,6 +572,7 @@ export function comandosItensNovos(
             categoria: i.categoria ?? null,
             tags: JSON.stringify(i.tags ?? []),
             grupo: grupoJson(i.grupo),
+            grupoKpop: i.grupoKpop ?? null,
           })),
         ),
       ),
@@ -777,14 +798,15 @@ async function editarItem(ctx: Ctx) {
             agoraIso(),
             item.id,
           ),
-        // O nome é um só: vale também no banco, como a categoria, as tags e o grupo. O valor é de cada CEG.
+        // O nome é um só: vale também no banco, como a categoria, as tags e os grupos. O valor é de cada CEG.
         db
           .prepare(
             `UPDATE itens_banco SET nome = ?1, atualizado_por_id = ?2, atualizado_em = ?3,
                     categoria = CASE WHEN ?5 = 1 THEN ?6 ELSE categoria END, tags = COALESCE(?7, tags),
-                    grupo = CASE WHEN ?8 = 1 THEN ?9 ELSE grupo END
+                    grupo = CASE WHEN ?8 = 1 THEN ?9 ELSE grupo END,
+                    grupo_kpop = CASE WHEN ?10 = 1 THEN ?11 ELSE grupo_kpop END
               WHERE id = ?4 AND (nome <> ?1 OR (?5 = 1 AND categoria IS NOT ?6) OR tags <> ?7
-                 OR (?8 = 1 AND grupo IS NOT ?9))`,
+                 OR (?8 = 1 AND grupo IS NOT ?9) OR (?10 = 1 AND grupo_kpop IS NOT ?11))`,
           )
           .bind(
             d.nome,
@@ -796,6 +818,8 @@ async function editarItem(ctx: Ctx) {
             d.tags ? JSON.stringify(d.tags) : null,
             d.grupo === undefined ? 0 : 1,
             grupoJson(d.grupo),
+            d.grupoKpop === undefined ? 0 : 1,
+            d.grupoKpop ?? null,
           ),
         auditar(
           db,
@@ -921,6 +945,12 @@ async function pagamentoDoItem(ctx: Ctx) {
   const item = await itemDaEquipe(ctx);
   if (item.pagamento === pagamento) return json({ ok: true });
   const pago = pagamento === "PAGO";
+  if (!pago && item.joiner_id === user.gomId) {
+    throw new ErroHttp(
+      409,
+      "o item de quem é responsável pela comunidade já nasce pago. para liberar, devolva o item.",
+    );
+  }
   const montar = await mensagensDaEquipe(db, user);
   await transacao(
     db,
@@ -934,12 +964,14 @@ async function pagamentoDoItem(ctx: Ctx) {
         }
       : {
           sql: `NOT EXISTS (SELECT 1 FROM envio_itens WHERE origem = 'CLAIM' AND ref_id = ?1)
-                AND NOT EXISTS (SELECT 1 FROM repasses WHERE ceg_item_id = ?1 AND status = 'PENDENTE')`,
-          binds: [item.id],
+                -- Repassado, quem tem o item não é quem pagou por ele
+                AND NOT EXISTS (SELECT 1 FROM repasses WHERE ceg_item_id = ?1 AND (status = 'PENDENTE'
+                      OR (status = 'CONFIRMADO' AND destinatario_id = ?2)))`,
+          binds: [item.id, item.joiner_id],
         },
     pago
       ? "anexe o comprovante do pagamento antes de marcar como pago."
-      : "este item já está em um envio ou em um repasse.",
+      : "este item já está em um envio ou passou por um repasse, então o pagamento não pode ser desfeito.",
     [
       db
         .prepare(
@@ -951,9 +983,24 @@ async function pagamentoDoItem(ctx: Ctx) {
         db,
         user,
         "PAGAMENTO",
-        `marcou o item #${item.codigo} de ${item.joiner_username} como ${pago ? "pago" : "pagamento pendente"}`,
+        pago
+          ? `marcou o item #${item.codigo} de ${item.joiner_username} como pago`
+          : `desfez o pagamento do item #${item.codigo} de ${item.joiner_username}`,
         item.id,
       ),
+      // Com um item em aberto, a confirmação de que tudo foi pago não vale mais
+      ...(pago ? [] : [limparConfirmacao(db, item.ceg_id)]),
+      ...(!pago && item.joiner_id
+        ? [
+            notificar(db, item.joiner_id, {
+              comunidadeId: comunidadeDaSessao(user),
+              tipo: "COBRANCA",
+              titulo: "pagamento reaberto",
+              mensagem: montar("pagamento_desfeito", { item: `${item.codigo} (${item.nome})` }),
+              link: "/compras",
+            }),
+          ]
+        : []),
       ...(pago && item.joiner_id
         ? [
             notificar(db, item.joiner_id, {

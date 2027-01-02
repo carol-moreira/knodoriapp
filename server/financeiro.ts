@@ -312,7 +312,8 @@ async function resumo({ db, user }: Ctx) {
             AND joiner_id <> (SELECT gom_id FROM comunidades WHERE id = ?1)) AS itens,
         (SELECT COALESCE(SUM(j.frete_cents + j.taxa_cents), 0) FROM ceg_cobranca_joiners j
            JOIN ceg_cobrancas b ON b.id = j.cobranca_id JOIN cegs c ON c.id = b.ceg_id
-          WHERE c.comunidade_id = ?1 AND j.pago_em IS NOT NULL)
+          WHERE c.comunidade_id = ?1 AND j.pago_em IS NOT NULL
+            AND j.joiner_id <> (SELECT gom_id FROM comunidades WHERE id = ?1))
         + (SELECT COALESCE(SUM(m.valor_cents), 0) FROM multas_atraso m
             WHERE m.comunidade_id = ?1 AND ${MULTA_PAGA})
         + (SELECT COALESCE(SUM(frete_cents), 0) FROM envios e

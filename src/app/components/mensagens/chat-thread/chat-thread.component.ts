@@ -29,11 +29,16 @@ import {
 
 import { ConfirmService } from "@/shared/confirm-dialog/confirm.service";
 import { EstadoEnvioComponent } from "@/shared/estado-envio/estado-envio.component";
+import { EstadoEntregaComponent } from "@/shared/estado-entrega/estado-entrega.component";
 import { AssinaturaComponent } from "@/shared/assinatura/assinatura.component";
 
 interface LinhaMensagem {
   mensagem: MensagemNaTela;
   minha: boolean;
+  /** Mensagem própria que o outro lado já leu. */
+  lida: boolean;
+  /** A última própria já entregue: é a que escreve o estado. */
+  ultimaMinha: boolean;
   pedido: SolicitacaoGOM | undefined;
   /** Rótulo do dia, só na primeira mensagem de cada dia. */
   dia: string | null;
@@ -47,6 +52,7 @@ interface LinhaMensagem {
     ImageLightboxComponent,
     AssinaturaComponent,
     EstadoEnvioComponent,
+    EstadoEntregaComponent,
   ],
   templateUrl: "./chat-thread.component.html",
   styleUrl: "./chat-thread.component.scss",
@@ -120,13 +126,19 @@ export class ChatThreadComponent {
 
   protected readonly linhas = computed<LinhaMensagem[]>(() => {
     let diaAnterior = "";
-    return (this.mensagens() ?? []).map((m) => {
+    const mensagens = this.mensagens() ?? [];
+    // Ler uma mensagem é ler as anteriores: o servidor só repete a última lida
+    const lidaAte = mensagens.filter((m) => m.minha && m.lida).at(-1)?.data ?? "";
+    const ultimaMinha = mensagens.filter((m) => m.minha && !m.envio).at(-1)?.id;
+    return mensagens.map((m) => {
       const dia = fmtDia(m.data);
       const novoDia = dia !== diaAnterior;
       diaAnterior = dia;
       return {
         mensagem: m,
         minha: m.minha,
+        lida: m.minha && m.data <= lidaAte,
+        ultimaMinha: m.id === ultimaMinha,
         pedido: m.pedidoId ? this.pedidosPorId().get(m.pedidoId) : undefined,
         dia: novoDia ? dia : null,
       };

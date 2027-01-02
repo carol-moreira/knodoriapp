@@ -166,7 +166,12 @@
                 editar
               </button>
               <button type="button" (click)="cobrarCeg.set(ceg)" [class]="ACAO_CLS">
-                <svg appIconeSolido="transporter" class="h-3.5 w-3.5"></svg>
+                <svg
+                  [appIconeSolido]="
+                    cegsService.situacaoPagamentos(ceg).liberada ? 'transporter' : 'lock'
+                  "
+                  class="h-3.5 w-3.5"
+                ></svg>
                 cobrar frete e taxas
               </button>
               <button type="button" (click)="novidadesCeg.set(ceg)" [class]="ACAO_CLS">

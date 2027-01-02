@@ -10,7 +10,7 @@
     [attr.aria-label]="rotulo()"
     [class]="INPUT_CLS + (grupo() ? ' pl-9' : '')"
   >
-    <option value="" [selected]="!grupo()">sem grupo</option>
+    <option value="" [selected]="!grupo()">nenhum</option>
     @for (c of CORES; track c) {
       <option [value]="c" [selected]="grupo()?.cor === c">grupo {{ META[c].nome }}</option>
     }

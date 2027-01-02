@@ -7,6 +7,7 @@ import {
   type MercariStatus,
   type SolicitacaoGOM,
 } from "../src/app/lib/gom-types";
+import { exigirRitmo } from "./auth/limite";
 import { comandoCriarCeg, cegDaEquipe, notificarJoinersDaCeg } from "./cegs";
 import { comArquivos, comprovantesPorRef, lerArquivos, servirArquivo } from "./comprovantes";
 import {
@@ -164,6 +165,7 @@ async function criar({ db, user, request }: Ctx) {
         : "você ainda não participa de nenhuma comunidade.",
     );
   }
+  await exigirRitmo(db, user.id, "pedido");
   const preco = calcularPreco(
     { valorJpy: d.valorJpy, itens: d.itens },
     await taxasDaComunidade(db, comunidadeId),
@@ -488,8 +490,8 @@ async function caixaDaEquipe(ctx: Ctx) {
 const moverCaixa = (
   { db, user }: Ctx,
   cegId: string,
-  statusCeg: "TRANSITO_BR" | "CHEGOU_BR" | "FINALIZADA",
-  statusPedidos: "CAIXA_FECHADA" | "CHEGOU_GOM" | "ENVIO_LIBERADO",
+  statusCeg: "ABERTA" | "TRANSITO_BR" | "CHEGOU_BR" | "FINALIZADA",
+  statusPedidos: "NA_WAREHOUSE" | "CAIXA_FECHADA" | "CHEGOU_GOM" | "ENVIO_LIBERADO",
 ) => {
   const agora = agoraIso();
   return [
@@ -579,6 +581,58 @@ async function liberarEnvio(ctx: Ctx) {
   return json({ ok: true });
 }
 
+/** De cada etapa da caixa para a anterior, e o que impede a volta (SQL, ?1 = a caixa). */
+const VOLTAS = {
+  FINALIZADA: {
+    ceg: "CHEGOU_BR",
+    pedidos: "CHEGOU_GOM",
+    livre: `NOT EXISTS (SELECT 1 FROM envio_itens e JOIN pedidos_mercari p ON p.id = e.ref_id
+                         WHERE e.origem = 'MERCARI' AND p.ceg_id = ?1)`,
+    erro: "esta caixa tem pedidos em um envio nacional, então a liberação não pode ser desfeita.",
+  },
+  CHEGOU_BR: { ceg: "TRANSITO_BR", pedidos: "CAIXA_FECHADA", livre: "1", erro: "" },
+  TRANSITO_BR: {
+    ceg: "ABERTA",
+    pedidos: "NA_WAREHOUSE",
+    livre: `NOT EXISTS (SELECT 1 FROM ceg_cobrancas WHERE ceg_id = ?1)`,
+    erro: "cancele a cobrança de frete e taxas antes de reabrir a caixa.",
+  },
+} as const;
+
+/** `de` é a etapa que a pessoa via: dois cliques não voltam duas. */
+const VoltarSchema = z.object({ de: z.enum(["FINALIZADA", "CHEGOU_BR", "TRANSITO_BR"]) });
+
+/** POST /api/caixas/:id/voltar: uma etapa para trás, a caixa e os pedidos juntos. */
+async function voltar(ctx: Ctx) {
+  const { db, user, request } = ctx;
+  const { de } = await corpo(request, VoltarSchema);
+  const c = await caixaDaEquipe(ctx);
+  const v = VOLTAS[de];
+  const mudou = "a caixa mudou de etapa. confira e tente de novo.";
+  if (c.status !== de) throw new ErroHttp(409, mudou);
+  const montar = await mensagensDaEquipe(db, user);
+  const etapa = MERCARI_STATUS_META[v.pedidos].label;
+  await transacao(
+    db,
+    {
+      sql: `EXISTS (SELECT 1 FROM cegs WHERE id = ?1 AND status = ?2) AND ${v.livre}`,
+      binds: [c.id, de],
+    },
+    v.erro || mudou,
+    [
+      ...moverCaixa(ctx, c.id, v.ceg, v.pedidos),
+      auditar(db, user, "CAIXA", `voltou a ${c.nome} para “${etapa}”`, c.id),
+      notificarJoinersDaCeg(db, c.id, {
+        tipo: "CEG_STATUS",
+        titulo: `etapa corrigida: ${c.nome}`,
+        mensagem: montar("status_corrigido", { ceg: c.nome, status: etapa }),
+        link: "/cegs",
+      }),
+    ],
+  );
+  return json({ ok: true });
+}
+
 export const rotasPedidos = [
   rota("GET", "/api/pedidos", EQUIPE_E_JOINER, listar),
   rota("POST", "/api/pedidos", ["JOINER"], criar),
@@ -588,4 +642,5 @@ export const rotasPedidos = [
   rota("POST", "/api/caixas/:id/fechar", ["GOM"], fechar),
   rota("POST", "/api/caixas/:id/chegou", ["GOM"], chegou),
   rota("POST", "/api/caixas/:id/liberar-envio", ["GOM"], liberarEnvio),
+  rota("POST", "/api/caixas/:id/voltar", ["GOM"], voltar),
 ];

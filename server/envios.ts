@@ -589,7 +589,8 @@ async function retomar(ctx: Ctx) {
 
 /**
  * Cancela (joiner: só enquanto pendente; GOM: até o frete pago ou durante uma pendência).
- * O envio é apagado e os itens voltam a ficar prontos; o registro fica na auditoria.
+ * O envio é apagado e os itens voltam a ficar prontos; o registro fica na auditoria. Com comprovante
+ * não dá: a prova do pagamento ficaria sem o envio a que pertence.
  */
 async function cancelar(ctx: Ctx) {
   const { db, user } = ctx;
@@ -604,9 +605,19 @@ async function cancelar(ctx: Ctx) {
         : "este envio já foi postado.",
     );
   }
+  const semComprovante = `NOT EXISTS (SELECT 1 FROM comprovantes WHERE contexto = 'ENVIO' AND ref_id = ?)`;
+  if (!(await db.prepare(`SELECT 1 WHERE ${semComprovante}`).bind(e.id).first())) {
+    throw new ErroHttp(
+      409,
+      "este envio tem comprovante de pagamento e não pode ser cancelado. se algo mudou, marque como aguardando e explique o motivo.",
+    );
+  }
   await transacao(
     db,
-    { sql: `EXISTS (SELECT 1 FROM envios WHERE id = ? AND status = ?)`, binds: [e.id, e.status] },
+    {
+      sql: `EXISTS (SELECT 1 FROM envios WHERE id = ? AND status = ?) AND ${semComprovante}`,
+      binds: [e.id, e.status, e.id],
+    },
     "o envio mudou de etapa. confira e tente de novo.",
     [
       auditar(db, user, "ENVIO", `cancelou o envio de ${e.joiner_username}`, e.id, e.comunidade_id),

@@ -24,7 +24,7 @@ import { z } from "zod";
 import { ehMaior, pareceEmail, telefoneValido } from "../../src/app/lib/auth";
 import { telefoneWhatsApp } from "../../src/app/lib/financeiro-types";
 import { linkHttp } from "../../src/app/lib/perfil";
-import { agoraIso, erro, ipDe, json, lerCorpo, naoEncontrado, type WorkerEnv } from "../http";
+import { agoraIso, erro, json, lerCorpo, naoEncontrado, type WorkerEnv } from "../http";
 import { conferirSenha, gastarTempoDeSenha, gerarHashSenha } from "./cripto";
 import { callbackGoogle, iniciarGoogle, usernameProvisorio } from "./google";
 import { CadastroComunidadeSchema, pedirComunidade } from "../cadastro-comunidade";
@@ -38,9 +38,10 @@ import {
   situacaoExclusao,
   versaoAtual,
 } from "../privacidade";
+import { limparDataUrl } from "../metadados";
 import { salvarTutorial } from "../tutorial";
 import { esqueciSenha, redefinirSenha } from "./recuperacao";
-import { LIMITES, bloqueado, contar, tentar, zerar } from "./limite";
+import { LIMITES, chaveLogin, devolver, ipDoLimite, tentar, zerar } from "./limite";
 import {
   cookieApagado,
   criarSessao,
@@ -94,19 +95,24 @@ const username = z
 
 /** 1 MB de data URL ≈ 700 KB de imagem (o D1 aceita até 2 MB por valor). PENDENTE: trocar por R2. */
 const MAX_AVATAR = 1_000_000;
-const avatarUrl = z
-  .string()
-  .max(MAX_AVATAR, "a imagem é grande demais. use uma de até 700 KB.")
+const imagem = z.string().max(MAX_AVATAR, "a imagem é grande demais. use uma de até 700 KB.");
+const ehDataUrl = (v: string) => /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v);
+
+/**
+ * Imagem enviada, avatar pronto (onboarding) ou a foto da conta Google. Endereço de outro site, não:
+ * ele registraria quem abre o perfil e as listas.
+ */
+const avatarUrl = imagem
   .refine(
     (v) =>
-      /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v) ||
-      /^https:\/\/[^\s"'<>]+$/.test(v) ||
-      /^[a-z0-9_-]{1,40}$/.test(v), // id de avatar pronto (onboarding)
+      ehDataUrl(v) ||
+      /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/[^\s"'<>]+$/.test(v) ||
+      /^[a-z0-9_-]{1,40}$/.test(v),
     "imagem inválida.",
-  );
+  )
+  .transform(limparDataUrl);
 
-/** A capa aceita as mesmas imagens do avatar, menos os avatares prontos. */
-const capaUrl = avatarUrl.refine((v) => !/^[a-z0-9_-]{1,40}$/.test(v), "imagem de capa inválida.");
+const capaUrl = imagem.refine(ehDataUrl, "imagem de capa inválida.").transform(limparDataUrl);
 
 const linkOpcional = z
   .string()
@@ -211,18 +217,18 @@ async function respostaDaConta(
 // ---------------------------------------------------------------------------
 
 async function registrar(request: Request, env: WorkerEnv, url: URL) {
-  const chaveIp = `registro:${ipDe(request)}`;
-  if (await bloqueado(env.DB, chaveIp, LIMITES.registroIp)) return erro(429, MSG_LIMITE);
-
   const corpo = await lerCorpo(request, RegistroSchema);
   if (!corpo.ok) return corpo.resposta;
   const { email, password } = corpo.data;
   await exigirVaga(request, env, url);
+  // Antes de procurar o e-mail: a resposta "já tem conta" também gasta o limite
+  if (!(await tentar(env.DB, `registro:${ipDoLimite(request)}`, LIMITES.registroIp))) {
+    return erro(429, MSG_LIMITE);
+  }
 
   const msgExiste = "este e-mail já tem conta. entre com sua senha ou com o google.";
   if (await buscarPorEmail(env.DB, email)) return erro(409, msgExiste);
 
-  await contar(env.DB, chaveIp, LIMITES.registroIp);
   const id = crypto.randomUUID();
   try {
     await env.DB.prepare(
@@ -247,11 +253,16 @@ async function entrar(request: Request, env: WorkerEnv, url: URL) {
 
   const row = await contaDoLogin(env.DB, email);
   // O limite é da conta: tentar pelo e-mail e pelo @ gasta as mesmas tentativas
-  const chaveConta = `login:${row?.id ?? email}`;
-  const chaveIp = `ip:${ipDe(request)}`;
+  const conta = row?.id ?? email;
+  const ip = ipDoLimite(request);
+  const chaveDaqui = chaveLogin(conta, ip);
+  const chaveIp = `ip:${ip}`;
+  const chaveConta = chaveLogin(conta);
+  // Nesta ordem: o que um limite recusa não gasta os seguintes
   if (
-    (await bloqueado(env.DB, chaveConta, LIMITES.loginConta)) ||
-    (await bloqueado(env.DB, chaveIp, LIMITES.loginIp))
+    !(await tentar(env.DB, chaveDaqui, LIMITES.loginConta)) ||
+    !(await tentar(env.DB, chaveIp, LIMITES.loginIp)) ||
+    !(await tentar(env.DB, chaveConta, LIMITES.loginContaTotal))
   ) {
     return erro(429, MSG_LIMITE);
   }
@@ -260,15 +271,12 @@ async function entrar(request: Request, env: WorkerEnv, url: URL) {
     ? await conferirSenha(password, row.password_hash)
     : (await gastarTempoDeSenha(password), false);
 
-  if (!row || !ok) {
-    await contar(env.DB, chaveConta, LIMITES.loginConta);
-    await contar(env.DB, chaveIp, LIMITES.loginIp);
-    return erro(401, MSG_CREDENCIAIS);
-  }
+  if (!row || !ok) return erro(401, MSG_CREDENCIAIS);
+  await zerar(env.DB, chaveDaqui);
+  await devolver(env.DB, [chaveIp, chaveConta]);
   // Só depois da senha certa (não revela o status de contas alheias)
   if (row.status === "SUSPENSO") return erro(403, MSG_SUSPENSA);
 
-  await zerar(env.DB, chaveConta);
   await registrarAcesso(env.DB, row.id);
   return respostaDaConta(env, await criarSessao(request, env, url, row.id));
 }
@@ -354,6 +362,11 @@ async function salvarSenha(request: Request, env: WorkerEnv, sessao: SessaoAtual
       `DELETE FROM sessoes WHERE user_id = ?1 AND id <> ?2
           AND EXISTS (SELECT 1 FROM users WHERE id = ?1 AND password_hash = ?3)`,
     ).bind(id, sessao.sessaoId, novoHash),
+    // Link de recuperação pedido antes da troca deixa de valer
+    env.DB.prepare(
+      `DELETE FROM senha_tokens WHERE user_id = ?1
+          AND EXISTS (SELECT 1 FROM users WHERE id = ?1 AND password_hash = ?2)`,
+    ).bind(id, novoHash),
   ]);
   if (!gravou.meta.changes) return erro(409, "a senha acabou de ser alterada. tente de novo.");
   return respostaDaConta(env, desta(sessao));
@@ -552,7 +565,7 @@ export async function rotasAuth(
 
   switch (rota) {
     case "GET /api/auth/google":
-      return iniciarGoogle(env, url);
+      return iniciarGoogle(request, env, url);
     case "GET /api/auth/google/callback":
       return callbackGoogle(request, env, url);
     case "POST /api/auth/register":

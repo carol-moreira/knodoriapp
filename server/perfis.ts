@@ -104,6 +104,7 @@ async function ver(ctx: Ctx) {
         completa,
         fotos: meu || (daEquipe && user.role === "GOM"),
         contato: daEquipe,
+        itensDaEquipe: meu || !!r?.equipe,
       }),
     ),
   );

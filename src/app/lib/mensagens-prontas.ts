@@ -103,6 +103,15 @@ export const MODELOS = {
     variaveis: { item: "01 (photocard)" },
     padrao: "o pagamento do {item} foi conferido por {equipe}.",
   },
+  pagamento_desfeito: {
+    grupo: "PAGAMENTOS",
+    titulo: "pagamento de item desfeito",
+    quando: "quando a equipe desfaz a confirmação do pagamento de um item.",
+    variaveis: { item: "01 (photocard)" },
+    importantes: ["item"],
+    padrao:
+      "{equipe} desfez a confirmação do pagamento do {item}, que voltou a ficar em aberto. seu comprovante continua guardado. se tiver dúvida, fale com a equipe.",
+  },
 
   claim_confirmado: {
     grupo: "COMPRAS",
@@ -210,6 +219,23 @@ export const MODELOS = {
     quando: "quando a equipe confere o pagamento do frete e das taxas.",
     variaveis: { caixa: "caixa mercari 3" },
     padrao: "{equipe} conferiu o pagamento do frete e das taxas da {caixa}.",
+  },
+  caixa_pagamento_desfeito: {
+    grupo: "CAIXAS",
+    titulo: "pagamento de frete e taxas desfeito",
+    quando: "quando a equipe desfaz a confirmação do frete e das taxas.",
+    variaveis: { caixa: "caixa mercari 3" },
+    importantes: ["caixa"],
+    padrao:
+      "{equipe} desfez a confirmação do frete e das taxas da {caixa}, que voltaram a ficar em aberto. seu comprovante continua guardado. se tiver dúvida, fale com a equipe.",
+  },
+  status_corrigido: {
+    grupo: "CAIXAS",
+    titulo: "correção de status",
+    quando: "quando a equipe volta o status de uma CEG ou a etapa de uma caixa mercari.",
+    variaveis: { ceg: "caixa mercari 3", status: "caixa fechada" },
+    importantes: ["ceg", "status"],
+    padrao: "correção: o status da {ceg} voltou para “{status}”. o aviso anterior não vale mais.",
   },
   caixa_chegou: {
     grupo: "CAIXAS",

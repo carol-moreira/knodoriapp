@@ -44,13 +44,13 @@
           [class]="INPUT_CLS"
         />
       </label>
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div class="grid grid-cols-2 gap-3">
         <app-origem-campos
           [origem]="origem()"
           (origemChange)="trocarOrigem($event)"
           [(pais)]="pais"
         />
-        <label class="block space-y-1.5">
+        <label class="col-span-2 block space-y-1.5 min-[430px]:col-span-1">
           <span class="text-[11px] font-medium text-muted-foreground">prazo</span>
           <input
             type="date"
@@ -60,7 +60,7 @@
             [class]="INPUT_CLS"
           />
         </label>
-        <label class="block space-y-1.5">
+        <label class="col-span-2 block space-y-1.5 min-[430px]:col-span-1">
           <span class="text-[11px] font-medium text-muted-foreground">status</span>
           <select (change)="status.set($any(val($event)))" [class]="INPUT_CLS">
             @for (s of statusList(); track s) {
@@ -111,7 +111,7 @@
       <ul class="space-y-2">
         @for (i of itens(); track i.key; let n = $index) {
           <li
-            class="grid grid-cols-[4.5rem_1fr_auto] gap-2 rounded-2xl border border-border/60 bg-muted/20 p-2.5 sm:grid-cols-[4.5rem_1fr_6rem_8.5rem_auto]"
+            class="grid grid-cols-[5.5rem_1fr_auto] gap-2 rounded-2xl border border-border/60 bg-muted/20 p-2.5 sm:grid-cols-[5rem_1fr_6.5rem_8.5rem_auto]"
           >
             <label class="block min-w-0 space-y-1">
               <span class="block px-1 text-[10px] text-muted-foreground">código</span>
@@ -176,14 +176,22 @@
               />
             </div>
             <div class="col-span-full space-y-1">
+              <span class="block px-1 text-[10px] text-muted-foreground">grupo (opcional)</span>
+              <app-campo-grupo-kpop
+                [grupo]="i.grupoKpop"
+                (grupoChange)="atualizarLinha(i.key, { grupoKpop: $event })"
+                [rotulo]="'grupo do item ' + (n + 1)"
+              />
+            </div>
+            <div class="col-span-full space-y-1">
               <span class="block px-1 text-[10px] text-muted-foreground"
-                >grupo (opcional) · para itens que só saem com outros</span
+                >sai junto com (opcional) · para itens que só saem com outros</span
               >
               <app-campo-grupo
                 [grupo]="i.grupo"
                 (grupoChange)="atualizarLinha(i.key, { grupo: $event })"
                 [vizinhos]="grupos()"
-                [rotulo]="'grupo do item ' + (n + 1)"
+                [rotulo]="'sai junto com, item ' + (n + 1)"
               />
             </div>
             <div class="col-span-full space-y-1">
@@ -256,7 +264,7 @@
       </button>
 
       @if (agendar()) {
-        <div class="grid gap-3 sm:grid-cols-3">
+        <div class="grid gap-3 sm:grid-cols-[1fr_1fr_9rem]">
           <label class="block space-y-1.5">
             <span class="text-[11px] font-medium text-muted-foreground">abre em</span>
             <input

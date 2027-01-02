@@ -185,7 +185,7 @@ const ALVOS: Record<
     // O claim confirmado é quem diz de quem é o item: passa com os dados do perfil novo
     trocarDono: [
       `UPDATE claims SET (joiner_id, joiner_nome, joiner_username, joiner_telefone) =
-              (SELECT id, nome, username, telefone FROM users WHERE id = ?2)
+              (SELECT id, nome, username, telefone FROM users WHERE id = ?2), da_equipe = 0
         WHERE id = (SELECT claim_id FROM ceg_items WHERE id = ?1)`,
       `UPDATE ceg_items SET atualizado_por_id = ?3, atualizado_em = ?4 WHERE id = ?1`,
     ],

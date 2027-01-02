@@ -18,6 +18,7 @@ interface FilaItem {
   nome: string;
   valor: number;
   grupo?: Grupo;
+  grupoKpop?: string;
   fila: Claim[];
 }
 
@@ -83,6 +84,7 @@ export class GomClaimsComponent {
         nome: i.nome,
         valor: i.valor,
         grupo: i.grupo,
+        grupoKpop: i.grupoKpop,
         fila: this.claims.filaDoItem(i.id),
       }))
       .filter((f) => f.fila.length > 0)
